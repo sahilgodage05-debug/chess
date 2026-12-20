@@ -1,0 +1,88 @@
+/**
+ * 500-Level Tactical Campaign & Military Rank System
+ */
+const STORAGE_KEY = 'soldierChessCampaign_v1';
+
+const RANK_TIERS = [
+  { minLevel: 1,   title: 'Recruit',           badge: '🔰' },
+  { minLevel: 11,  title: 'Private',           badge: '🪖' },
+  { minLevel: 26,  title: 'Corporal',          badge: '🎖️' },
+  { minLevel: 51,  title: 'Sergeant',          badge: '⚔️' },
+  { minLevel: 101, title: 'Staff Sergeant',    badge: '🛡️' },
+  { minLevel: 151, title: 'Lieutenant',        badge: '⭐' },
+  { minLevel: 201, title: 'Captain',           badge: '⭐⭐' },
+  { minLevel: 276, title: 'Major',             badge: '🌟' },
+  { minLevel: 351, title: 'Colonel',           badge: '🦅' },
+  { minLevel: 426, title: 'Brigadier',         badge: '👑' },
+  { minLevel: 476, title: 'General',           badge: '🏆' },
+  { minLevel: 500, title: 'Field Marshal',     badge: '💎' }
+];
+
+const OP_THEMES = [
+  'Desert Outpost', 'Ridge Ambush', 'Iron Crossing', 'Canyon Watch',
+  'Shadow Bunker', 'Steel Perimeter', 'Thunder Valley', 'Redline Assault',
+  'Vanguard Strike', 'Command Citadel'
+];
+
+export function getRankForLevel(level) {
+  let rank = RANK_TIERS[0];
+  for (const tier of RANK_TIERS) {
+    if (level >= tier.minLevel) rank = tier;
+  }
+  return rank;
+}
+
+export function getLevelConfig(level) {
+  const lvl = Math.max(1, Math.min(500, level));
+  const rank = getRankForLevel(lvl);
+  const opName = OP_THEMES[(lvl - 1) % OP_THEMES.length];
+
+  // Smooth difficulty scaling across 500 levels
+  let aiDepth = 1;
+  let blunderChance = 0.35;
+  if (lvl >= 5) { blunderChance = 0.2; }
+  if (lvl >= 15) { blunderChance = 0.08; }
+  if (lvl >= 30) { aiDepth = 2; blunderChance = 0.15; }
+  if (lvl >= 80) { aiDepth = 2; blunderChance = 0.04; }
+  if (lvl >= 150) { aiDepth = 2; blunderChance = 0; }
+  if (lvl >= 250) { aiDepth = 3; blunderChance = 0.05; }
+  if (lvl >= 350) { aiDepth = 3; blunderChance = 0; }
+
+  return {
+    level: lvl,
+    title: `Level ${lvl}: ${opName}`,
+    rankTitle: rank.title,
+    rankBadge: rank.badge,
+    aiDepth,
+    blunderChance
+  };
+}
+
+export function loadProgress() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (raw && typeof raw.unlockedLevel === 'number') {
+      return {
+        unlockedLevel: Math.max(1, Math.min(500, raw.unlockedLevel)),
+        currentLevel: Math.max(1, Math.min(500, raw.currentLevel || 1)),
+        wins: raw.wins || 0
+      };
+    }
+  } catch (_) {}
+  return { unlockedLevel: 1, currentLevel: 1, wins: 0 };
+}
+
+export function saveProgress(prog) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(prog));
+}
+
+export function unlockNextLevel(wonLevel) {
+  const prog = loadProgress();
+  prog.wins += 1;
+  if (wonLevel >= prog.unlockedLevel && wonLevel < 500) {
+    prog.unlockedLevel = wonLevel + 1;
+  }
+  prog.currentLevel = Math.min(500, wonLevel + 1);
+  saveProgress(prog);
+  return prog;
+}

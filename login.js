@@ -1,0 +1,123 @@
+(function () {
+  'use strict';
+
+  // Optional: Paste your Google OAuth 2.0 Client ID here when deploying live
+  const GOOGLE_CLIENT_ID = '';
+
+  const loginForm = document.getElementById('loginForm');
+  const nameInput = document.getElementById('playerName');
+  const emailInput = document.getElementById('playerEmail');
+  const nameError = document.getElementById('nameError');
+  const emailError = document.getElementById('emailError');
+  const googleSignInBtn = document.getElementById('googleSignInBtn');
+
+  const googleModal = document.getElementById('googleModal');
+  const googleDemoForm = document.getElementById('googleDemoForm');
+  const gDemoName = document.getElementById('gDemoName');
+  const gDemoEmail = document.getElementById('gDemoEmail');
+  const closeGoogleModal = document.getElementById('closeGoogleModal');
+
+  const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  function saveUserAndProceed(user) {
+    localStorage.setItem('soldierChessUser', JSON.stringify({
+      name: user.name.trim(),
+      email: user.email.trim(),
+      authMethod: user.authMethod,
+      loggedInAt: new Date().toISOString()
+    }));
+    window.location.href = 'index.html';
+  }
+
+  // Pre-fill if returning user
+  try {
+    const existing = JSON.parse(localStorage.getItem('soldierChessUser') || 'null');
+    if (existing && existing.name && existing.email) {
+      nameInput.value = existing.name;
+      emailInput.value = existing.email;
+    }
+  } catch (_) {
+    // ignore storage parse error
+  }
+
+  // Standard Name + Email Login
+  loginForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    let valid = true;
+
+    const nameVal = nameInput.value.trim();
+    const emailVal = emailInput.value.trim();
+
+    if (nameVal.length < 2) {
+      nameError.textContent = 'Please enter at least 2 characters for your name.';
+      nameInput.classList.add('invalid');
+      valid = false;
+    } else {
+      nameError.textContent = '';
+      nameInput.classList.remove('invalid');
+    }
+
+    if (!EMAIL_REGEX.test(emailVal)) {
+      emailError.textContent = 'Please enter a valid email address.';
+      emailInput.classList.add('invalid');
+      valid = false;
+    } else {
+      emailError.textContent = '';
+      emailInput.classList.remove('invalid');
+    }
+
+    if (!valid) return;
+
+    saveUserAndProceed({
+      name: nameVal,
+      email: emailVal,
+      authMethod: 'email'
+    });
+  });
+
+  // Google Sign-In
+  googleSignInBtn.addEventListener('click', () => {
+    if (GOOGLE_CLIENT_ID && window.google && window.google.accounts) {
+      // Live Google Identity Services flow when Client ID is configured
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (response) => {
+          try {
+            const payload = JSON.parse(atob(response.credential.split('.')[1]));
+            saveUserAndProceed({
+              name: payload.name || 'Commander',
+              email: payload.email,
+              authMethod: 'google'
+            });
+          } catch (_) {
+            alert('Google Sign-In failed. Please try again.');
+          }
+        }
+      });
+      window.google.accounts.id.prompt();
+      return;
+    }
+
+    // Local preview mode fallback when Client ID isn't configured yet
+    gDemoName.value = nameInput.value.trim() || 'Commander';
+    gDemoEmail.value = emailInput.value.trim() || '';
+    googleModal.classList.remove('hidden');
+  });
+
+  closeGoogleModal.addEventListener('click', () => {
+    googleModal.classList.add('hidden');
+  });
+
+  googleDemoForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const gName = gDemoName.value.trim();
+    const gEmail = gDemoEmail.value.trim();
+    if (!gName || !EMAIL_REGEX.test(gEmail)) return;
+
+    saveUserAndProceed({
+      name: gName,
+      email: gEmail,
+      authMethod: 'google-preview'
+    });
+  });
+})();

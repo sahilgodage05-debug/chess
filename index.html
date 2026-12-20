@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Soldier Chess 3D — 500-Level Campaign</title>
+  <link rel="icon" type="image/jpeg" href="assets/general-king.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=3" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Fullscreen 3D Canvas Container -->
+  <div id="sceneContainer" class="scene-container"></div>
+
+  <!-- Top Tactical HUD -->
+  <header class="hud-top">
+    <div class="brand">
+      <div class="brand-badge">
+        <img src="assets/general-king.jpg" alt="General King" />
+      </div>
+      <div>
+        <div class="brand-title-row">
+          <h1>Soldier Chess 3D</h1>
+          <span class="rank-chip" id="rankChip">🔰 Recruit</span>
+        </div>
+        <p class="subtitle" id="commanderGreeting">Level 1 • Desert Outpost</p>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button id="levelsBtn" class="hud-btn accent-btn">🎖️ 500 Levels</button>
+      <button id="modeToggleBtn" class="hud-btn" title="Switch AI / 2P">🤖 vs AI</button>
+      <button id="resetCamBtn" class="hud-btn">🎯 3D</button>
+      <button id="topViewBtn" class="hud-btn">🦅 Top</button>
+      <button id="soundBtn" class="hud-btn">🔊</button>
+      <button id="restartBtn" class="hud-btn">🔄</button>
+      <a href="login.html" class="hud-btn link-btn" id="authLink">Login</a>
+    </div>
+  </header>
+
+  <!-- Bottom Tactical Status Pill -->
+  <div class="hud-bottom">
+    <div class="coord-pill" id="hoverCoord">Your Turn (White) — Tap a piece to move</div>
+  </div>
+
+  <!-- 500 Levels & Rank Modal -->
+  <div class="modal-backdrop hidden" id="levelsModal" role="dialog" aria-modal="true">
+    <div class="modal-card wide-modal">
+      <div class="modal-head-row">
+        <div>
+          <h2>500-Level Campaign</h2>
+          <p class="modal-sub" id="campaignSummary">Unlocked: 1 / 500 • Rank: Recruit</p>
+        </div>
+        <button id="closeLevelsBtn" class="hud-btn">✕</button>
+      </div>
+      <div class="tier-tabs" id="tierTabs"></div>
+      <div class="levels-grid" id="levelsGrid"></div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Modal -->
+  <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-icon" id="resultIcon">🏆</div>
+      <h2 id="resultTitle">Mission Complete!</h2>
+      <p class="modal-sub" id="resultDesc">Checkmate! Level 2 unlocked.</p>
+      <div class="rank-unlock-box hidden" id="rankUnlockBox">
+        <span id="newRankBadge">🪖</span>
+        <span id="newRankText">Promoted to Private!</span>
+      </div>
+      <div class="modal-btn-row">
+        <button id="retryLevelBtn" class="hud-btn">Replay</button>
+        <button id="nextLevelBtn" class="hud-btn accent-btn">Next Level →</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('error', (e) => {
+      const el = document.getElementById('hoverCoord');
+      if (el) {
+        el.style.color = '#f87171';
+        el.textContent = 'Error: ' + (e.message || 'Check console');
+      }
+    });
+  </script>
+  <script type="module" src="board3d.js?v=5"></script>
+</body>
+</html>

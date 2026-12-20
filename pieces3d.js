@@ -1,0 +1,1282 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { createCamoTexture } from './textures3d.js';
+
+const gltfLoader = new GLTFLoader();
+let cachedSoldierGLTF = null;
+
+/**
+ * Preloads the real 3D Tactical Soldier Pawn model from ./models/tactical_soldier_ready.glb
+ */
+export async function preloadModels() {
+  if (cachedSoldierGLTF) return;
+  try {
+    cachedSoldierGLTF = await new Promise((resolve, reject) => {
+      gltfLoader.load('./models/tactical_soldier_ready.glb', resolve, undefined, reject);
+    });
+  } catch (err) {
+    console.warn('Could not load tactical_soldier_ready.glb, using procedural fallback:', err);
+  }
+}
+
+/**
+ * Optional helper: load a custom .glb 3D model from Sketchfab / Poly Pizza / Meshy AI
+ */
+export function loadCustomGLB(url) {
+  return new Promise((resolve, reject) => {
+    gltfLoader.load(url, (gltf) => resolve(gltf.scene), undefined, reject);
+  });
+}
+
+// Shared radial contact shadow texture (grounds pieces onto the board)
+const contactShadowTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 10, 64, 64, 62);
+  g.addColorStop(0, 'rgba(0,0,0,0.68)');
+  g.addColorStop(0.6, 'rgba(0,0,0,0.28)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+})();
+
+const contactShadowMat = new THREE.MeshBasicMaterial({
+  map: contactShadowTex,
+  transparent: true,
+  depthWrite: false
+});
+
+function addContactShadow(group, radius = 0.48) {
+  const disc = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), contactShadowMat);
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 0.004;
+  group.add(disc);
+}
+
+function buildWalkingLegs(rig, xSpread, uniformMat, bootMat) {
+  const makeLeg = (xPos) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(xPos, 0.42, 0);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.065, 0.3, 10), uniformMat);
+    leg.position.y = -0.15;
+    leg.castShadow = true;
+    pivot.add(leg);
+
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.135, 0.195), bootMat);
+    boot.position.set(0, -0.35, 0.02);
+    boot.castShadow = true;
+    pivot.add(boot);
+
+    rig.add(pivot);
+    return pivot;
+  };
+  return { rightLeg: makeLeg(-xSpread), leftLeg: makeLeg(xSpread) };
+}
+
+/**
+ * Creates a 3D General King modeled after the user's reference image:
+ * - Tilted military beret with crest
+ * - Stern face with mustache
+ * - Camo uniform with belt, pouches, medals & shoulder tabs
+ * - Right arm aiming a pistol, left arm holding a tactical map
+ *
+ * team: 'w' (Player - Olive Forest Camo) | 'b' (Opponent - Dark Slate/Charcoal Camo + Crimson accents)
+ */
+export function createGeneralKing(team = 'w') {
+  const isPlayer = team === 'w';
+  const group = new THREE.Group();
+  group.userData = { type: 'K', team };
+
+  // Materials
+  const camoTex = createCamoTexture(isPlayer ? 7 : 19);
+  const uniformMat = new THREE.MeshStandardMaterial({
+    map: camoTex,
+    color: isPlayer ? '#ffffff' : '#555e66',
+    roughness: 0.78,
+    metalness: 0.08
+  });
+
+  const beretMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#4c5b34' : '#3a1f24',
+    roughness: 0.75
+  });
+
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: '#d49b78',
+    roughness: 0.72
+  });
+
+  const hairMat = new THREE.MeshStandardMaterial({
+    color: '#2b2420',
+    roughness: 0.85
+  });
+
+  const bootMat = new THREE.MeshStandardMaterial({
+    color: '#1b1917',
+    roughness: 0.55,
+    metalness: 0.2
+  });
+
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#eab308' : '#e11d48',
+    roughness: 0.3,
+    metalness: 0.85
+  });
+
+  const gunMetalMat = new THREE.MeshStandardMaterial({
+    color: '#272b30',
+    roughness: 0.35,
+    metalness: 0.85
+  });
+
+  const mapMat = new THREE.MeshStandardMaterial({
+    color: '#4d7c4f',
+    roughness: 0.7
+  });
+
+  // 1. Chess Pedestal Base
+  addContactShadow(group, 0.48);
+  const baseRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.4, 0.44, 0.08, 24),
+    new THREE.MeshStandardMaterial({ color: isPlayer ? '#d6cba8' : '#23272e', roughness: 0.5, metalness: 0.3 })
+  );
+  baseRing.position.y = 0.04;
+  baseRing.castShadow = true;
+  baseRing.receiveShadow = true;
+  group.add(baseRing);
+
+  const baseAccent = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.022, 8, 24), goldMat);
+  baseAccent.rotation.x = Math.PI / 2;
+  baseAccent.position.y = 0.08;
+  group.add(baseAccent);
+
+  // Character body root (for subtle idle animation)
+  const rig = new THREE.Group();
+  rig.position.y = 0.08;
+  group.add(rig);
+
+  // 2. Boots & Legs (pivoted for walking animation)
+  const { rightLeg, leftLeg } = buildWalkingLegs(rig, 0.12, uniformMat, bootMat);
+
+  // 3. Torso / Camo Jacket
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.42, 12), uniformMat);
+  torso.position.y = 0.62;
+  torso.scale.set(1.15, 1, 0.78);
+  torso.castShadow = true;
+  rig.add(torso);
+
+  // Tactical Belt & Ammo Pouches
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.06, 12), bootMat);
+  belt.position.y = 0.46;
+  belt.scale.set(1.15, 1, 0.8);
+  rig.add(belt);
+
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.065, 0.04), goldMat);
+  buckle.position.set(0, 0.46, 0.16);
+  rig.add(buckle);
+
+  // Medals & Ribbon Bar on Left Chest
+  const ribbonBar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.04, 0.02), goldMat);
+  ribbonBar.position.set(0.09, 0.7, 0.15);
+  rig.add(ribbonBar);
+
+  [-0.02, 0.03].forEach((mx) => {
+    const medal = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.015, 10), goldMat);
+    medal.rotation.x = Math.PI / 2;
+    medal.position.set(0.09 + mx, 0.64, 0.155);
+    rig.add(medal);
+  });
+
+  // Shoulder Epaulettes
+  [-0.22, 0.22].forEach((sx) => {
+    const tab = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.09), goldMat);
+    tab.position.set(sx, 0.82, 0);
+    rig.add(tab);
+  });
+
+  // 4. Head, Mustache & Tilted Beret
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.98, 0);
+  rig.add(headGroup);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 14), skinMat);
+  head.scale.set(0.95, 1.08, 0.98);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  // Stern Brows & Eyes
+  [-0.05, 0.05].forEach((ex) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), hairMat);
+    eye.position.set(ex, 0.02, 0.14);
+    headGroup.add(eye);
+  });
+
+  // Thick Mustache
+  const mustache = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.035, 0.04), hairMat);
+  mustache.position.set(0, -0.045, 0.145);
+  headGroup.add(mustache);
+
+  // Military Beret (tilted like reference image)
+  const beret = new THREE.Mesh(new THREE.SphereGeometry(0.175, 16, 12), beretMat);
+  beret.scale.set(1.12, 0.55, 1.12);
+  beret.position.set(-0.02, 0.12, 0);
+  beret.rotation.z = 0.24;
+  beret.castShadow = true;
+  headGroup.add(beret);
+
+  const beretBand = new THREE.Mesh(new THREE.CylinderGeometry(0.158, 0.158, 0.035, 16), bootMat);
+  beretBand.position.set(0, 0.075, 0);
+  headGroup.add(beretBand);
+
+  const beretCrest = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), goldMat);
+  beretCrest.position.set(0.03, 0.13, 0.155);
+  headGroup.add(beretCrest);
+
+  // 5. Right Arm (Straight down at side by default; lifts up when shooting)
+  const rightArm = new THREE.Group();
+  rightArm.position.set(-0.24, 0.76, 0.0);
+  rig.add(rightArm);
+
+  const rUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.34, 8), uniformMat);
+  rUpper.position.set(-0.02, -0.16, 0);
+  rUpper.castShadow = true;
+  rightArm.add(rUpper);
+
+  const rHand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), skinMat);
+  rHand.position.set(-0.02, -0.34, 0);
+  rightArm.add(rHand);
+
+  // Pistol pointing down when arm is straight, forward when arm rotates -Math.PI/2 on X
+  const pistolSlide = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.2, 0.06), gunMetalMat);
+  pistolSlide.position.set(-0.02, -0.42, 0.045);
+  pistolSlide.castShadow = true;
+  rightArm.add(pistolSlide);
+
+  const pistolGrip = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.05, 0.1), gunMetalMat);
+  pistolGrip.position.set(-0.02, -0.35, -0.01);
+  pistolGrip.rotation.x = 0.25;
+  rightArm.add(pistolGrip);
+
+  // Muzzle flash (hidden until shooting animation triggers)
+  const muzzleFlash = new THREE.Mesh(
+    new THREE.ConeGeometry(0.07, 0.22, 6),
+    new THREE.MeshBasicMaterial({ color: '#ffae2b', transparent: true, opacity: 0.95 })
+  );
+  muzzleFlash.rotation.x = Math.PI;
+  muzzleFlash.position.set(-0.02, -0.6, 0.045);
+  muzzleFlash.visible = false;
+  rightArm.add(muzzleFlash);
+
+  // 6. Left Arm (Straight down at side holding Tactical Map)
+  const leftArm = new THREE.Group();
+  leftArm.position.set(0.24, 0.76, 0.0);
+  rig.add(leftArm);
+
+  const lUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.34, 8), uniformMat);
+  lUpper.position.set(0.02, -0.16, 0);
+  lUpper.castShadow = true;
+  leftArm.add(lUpper);
+
+  const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), skinMat);
+  lHand.position.set(0.02, -0.34, 0);
+  leftArm.add(lHand);
+
+  const tacMap = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.18, 0.14), mapMat);
+  tacMap.position.set(0.04, -0.35, 0.04);
+  tacMap.castShadow = true;
+  leftArm.add(tacMap);
+
+  group.userData.rig = rig;
+  group.userData.rightLeg = rightLeg;
+  group.userData.leftLeg = leftLeg;
+  group.userData.head = headGroup;
+  group.userData.rightArm = rightArm;
+  group.userData.leftArm = leftArm;
+  group.userData.muzzleFlash = muzzleFlash;
+  group.userData.shootTimer = 0;
+  return group;
+}
+
+/**
+ * Creates a 3D Rocket-Launcher Rook modeled after the user's reference image:
+ * - Combat helmet with Night-Vision Goggles (NVG) mounted on top
+ * - Heavy tactical vest, ammo belt & radio antenna
+ * - Shoulder-mounted Missile/Rocket Launcher
+ */
+export function createRocketRook(team = 'w') {
+  const isPlayer = team === 'w';
+  const group = new THREE.Group();
+  group.userData = { type: 'R', team };
+
+  const camoTex = createCamoTexture(isPlayer ? 21 : 37);
+  const uniformMat = new THREE.MeshStandardMaterial({
+    map: camoTex,
+    color: isPlayer ? '#ffffff' : '#555e66',
+    roughness: 0.78,
+    metalness: 0.08
+  });
+
+  const helmetMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#4e5d38' : '#2f353d',
+    roughness: 0.72
+  });
+
+  const launcherMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#4b5a36' : '#2c3138',
+    roughness: 0.5,
+    metalness: 0.45
+  });
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#d49b78', roughness: 0.72 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: '#1b1917', roughness: 0.55, metalness: 0.2 });
+  const gunMetalMat = new THREE.MeshStandardMaterial({ color: '#1e2227', roughness: 0.35, metalness: 0.85 });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#eab308' : '#e11d48',
+    roughness: 0.3,
+    metalness: 0.85
+  });
+
+  // 1. Chess Pedestal Base
+  addContactShadow(group, 0.48);
+  const baseRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.38, 0.42, 0.08, 24),
+    new THREE.MeshStandardMaterial({ color: isPlayer ? '#d6cba8' : '#23272e', roughness: 0.5, metalness: 0.3 })
+  );
+  baseRing.position.y = 0.04;
+  baseRing.castShadow = true;
+  baseRing.receiveShadow = true;
+  group.add(baseRing);
+
+  const baseAccent = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.02, 8, 24), goldMat);
+  baseAccent.rotation.x = Math.PI / 2;
+  baseAccent.position.y = 0.08;
+  group.add(baseAccent);
+
+  const rig = new THREE.Group();
+  rig.position.y = 0.08;
+  group.add(rig);
+
+  // 2. Boots & Legs (wide sturdy stance)
+  const { rightLeg, leftLeg } = buildWalkingLegs(rig, 0.13, uniformMat, bootMat);
+
+  // 3. Heavy Torso + Ammo Belt + Radio Antenna
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.42, 12), uniformMat);
+  torso.position.y = 0.6;
+  torso.scale.set(1.16, 1, 0.82);
+  torso.castShadow = true;
+  rig.add(torso);
+
+  const ammoBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.075, 12), bootMat);
+  ammoBelt.position.y = 0.45;
+  ammoBelt.scale.set(1.16, 1, 0.84);
+  rig.add(ammoBelt);
+
+  // Radio pack + antenna on back
+  const radioPack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.09), bootMat);
+  radioPack.position.set(0.04, 0.64, -0.17);
+  rig.add(radioPack);
+
+  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.3, 6), gunMetalMat);
+  antenna.position.set(0.09, 0.88, -0.18);
+  rig.add(antenna);
+
+  // 4. Head, Helmet & Night-Vision Goggles (NVG)
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.94, 0);
+  rig.add(headGroup);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), skinMat);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  const helmet = new THREE.Mesh(
+    new THREE.SphereGeometry(0.17, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    helmetMat
+  );
+  helmet.position.y = 0.025;
+  helmet.castShadow = true;
+  headGroup.add(helmet);
+
+  // Dual Night-Vision Goggles mounted on top of helmet
+  [-0.042, 0.042].forEach((nx) => {
+    const nvgTube = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.09, 8), gunMetalMat);
+    nvgTube.rotation.x = Math.PI / 2.4;
+    nvgTube.position.set(nx, 0.14, 0.11);
+    headGroup.add(nvgTube);
+  });
+
+  // 5. Shoulder-Mounted Rocket Launcher & Supporting Arms
+  const launcherGroup = new THREE.Group();
+  launcherGroup.position.set(-0.22, 0.86, 0.02);
+  rig.add(launcherGroup);
+
+  // Main Rocket Tube
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.78, 14), launcherMat);
+  tube.rotation.x = Math.PI / 2;
+  tube.position.set(0, 0, 0.08);
+  tube.castShadow = true;
+  launcherGroup.add(tube);
+
+  // Flared Front & Rear Rings
+  const frontFlare = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.078, 0.1, 14), gunMetalMat);
+  frontFlare.rotation.x = Math.PI / 2;
+  frontFlare.position.set(0, 0, 0.46);
+  launcherGroup.add(frontFlare);
+
+  const rearFlare = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.092, 0.09, 14), gunMetalMat);
+  rearFlare.rotation.x = Math.PI / 2;
+  rearFlare.position.set(0, 0, -0.32);
+  launcherGroup.add(rearFlare);
+
+  // Launcher Grip & Sight
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.055), gunMetalMat);
+  grip.position.set(0, -0.1, 0.22);
+  launcherGroup.add(grip);
+
+  const chevron = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.08, 0.08), goldMat);
+  chevron.position.set(-0.076, 0, 0.34);
+  launcherGroup.add(chevron);
+
+  // Right arm holding launcher grip
+  const rArm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.044, 0.24, 8), uniformMat);
+  rArm.rotation.x = Math.PI / 3;
+  rArm.position.set(-0.22, 0.7, 0.15);
+  rArm.castShadow = true;
+  rig.add(rArm);
+
+  // Left arm reaching across to support launcher
+  const lArm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.044, 0.34, 8), uniformMat);
+  lArm.rotation.z = 0.75;
+  lArm.rotation.x = Math.PI / 3;
+  lArm.position.set(0.08, 0.74, 0.2);
+  lArm.castShadow = true;
+  rig.add(lArm);
+
+  group.userData.rig = rig;
+  group.userData.rightLeg = rightLeg;
+  group.userData.leftLeg = leftLeg;
+  group.userData.head = headGroup;
+  group.userData.launcher = launcherGroup;
+  return group;
+}
+
+/**
+ * Creates a 3D Front-Line Soldier Pawn modeled after the user's reference image:
+ * - Compact soldier scale (~0.84x) with combat helmet & NVG goggles
+ * - Tactical vest, ammo pouches & back radio antenna
+ * - Carries a tactical pistol with underbarrel light (straight at idle; aims & fires on elimination)
+ */
+export function createSoldierPawn(team = 'w') {
+  const isPlayer = team === 'w';
+  if (cachedSoldierGLTF) {
+    const group = new THREE.Group();
+    group.userData = { type: 'P', team };
+
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: isPlayer ? '#eab308' : '#e11d48',
+      roughness: 0.3,
+      metalness: 0.85
+    });
+
+    addContactShadow(group, 0.44);
+    const baseRing = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.36, 0.06, 22),
+      new THREE.MeshStandardMaterial({ color: isPlayer ? '#d6cba8' : '#23272e', roughness: 0.5, metalness: 0.3 })
+    );
+    baseRing.position.y = 0.03;
+    baseRing.castShadow = true;
+    baseRing.receiveShadow = true;
+    group.add(baseRing);
+
+    const baseAccent = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.015, 8, 22), goldMat);
+    baseAccent.rotation.x = Math.PI / 2;
+    baseAccent.position.y = 0.06;
+    group.add(baseAccent);
+
+    const model = SkeletonUtils.clone(cachedSoldierGLTF.scene);
+    // Auto-normalize any GLB size and align feet cleanly onto the pedestal (y = 0.06)
+    const rawBox = new THREE.Box3().setFromObject(model);
+    const rawSize = new THREE.Vector3();
+    rawBox.getSize(rawSize);
+    const targetHeight = 1.05;
+    const scaleFactor = rawSize.y > 0.001 ? targetHeight / rawSize.y : 1.0;
+    model.scale.setScalar(scaleFactor);
+
+    const scaledBox = new THREE.Box3().setFromObject(model);
+    const center = new THREE.Vector3();
+    scaledBox.getCenter(center);
+    model.position.set(-center.x, 0.06 - scaledBox.min.y, -center.z);
+
+    let rightHandBone = null;
+    model.traverse((child) => {
+      if (child.isBone && /RightHand$/i.test(child.name)) {
+        rightHandBone = child;
+      }
+      if (child.isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+        if (!isPlayer && child.material) {
+          child.material = child.material.clone();
+          // Distinct dark tactical crimson-slate uniform for Opponent team
+          child.material.color.set('#4a2d32');
+          if (child.material.emissive) {
+            child.material.emissive.set('#2a080c');
+            child.material.emissiveIntensity = 0.35;
+          }
+        }
+      }
+    });
+
+    // Attach Tactical Handgun + Muzzle Flash if rigged with RightHand bone
+    if (rightHandBone) {
+      const gunMetal = new THREE.MeshStandardMaterial({ color: '#1b1f24', roughness: 0.3, metalness: 0.88 });
+      const pistol = new THREE.Group();
+      const slide = new THREE.Mesh(new THREE.BoxGeometry(5, 6, 22), gunMetal);
+      slide.position.set(0, 8, 8);
+      pistol.add(slide);
+
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(4, 12, 6), gunMetal);
+      grip.position.set(0, 2, 1);
+      grip.rotation.x = -0.25;
+      pistol.add(grip);
+
+      const muzzleFlash = new THREE.Mesh(
+        new THREE.ConeGeometry(7, 22, 6),
+        new THREE.MeshBasicMaterial({ color: '#ffae2b', transparent: true, opacity: 0.95 })
+      );
+      muzzleFlash.rotation.x = Math.PI / 2;
+      muzzleFlash.position.set(0, 8, 28);
+      muzzleFlash.visible = false;
+      pistol.add(muzzleFlash);
+
+      rightHandBone.add(pistol);
+      group.userData.muzzleFlash = muzzleFlash;
+    }
+
+    group.add(model);
+
+    // Skeletal Animations if embedded in GLB
+    const clips = cachedSoldierGLTF.animations || [];
+    if (clips.length > 0) {
+      const mixer = new THREE.AnimationMixer(model);
+      const idleClip = THREE.AnimationClip.findByName(clips, 'Idle') || clips[0];
+      const walkClip = THREE.AnimationClip.findByName(clips, 'Walk') || THREE.AnimationClip.findByName(clips, 'Run') || clips[1];
+      const idleAction = idleClip ? mixer.clipAction(idleClip) : null;
+      const walkAction = walkClip ? mixer.clipAction(walkClip) : null;
+      if (idleAction) idleAction.play();
+      group.userData.mixer = mixer;
+      group.userData.idleAction = idleAction;
+      group.userData.walkAction = walkAction;
+    }
+    return group;
+  }
+
+  const group = new THREE.Group();
+  group.userData = { type: 'P', team };
+
+  const camoTex = createCamoTexture(isPlayer ? 25 : 41);
+  const uniformMat = new THREE.MeshStandardMaterial({
+    map: camoTex,
+    color: isPlayer ? '#ffffff' : '#555e66',
+    roughness: 0.78,
+    metalness: 0.08
+  });
+
+  const helmetMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#4e5d38' : '#2f353d',
+    roughness: 0.72
+  });
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#d49b78', roughness: 0.72 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: '#1b1917', roughness: 0.55, metalness: 0.2 });
+  const gunMetalMat = new THREE.MeshStandardMaterial({ color: '#1e2227', roughness: 0.35, metalness: 0.85 });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#eab308' : '#e11d48',
+    roughness: 0.3,
+    metalness: 0.85
+  });
+
+  // 1. Chess Pedestal Base (slightly smaller for Pawn)
+  const baseRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.36, 0.075, 22),
+    new THREE.MeshStandardMaterial({ color: isPlayer ? '#d6cba8' : '#23272e', roughness: 0.5, metalness: 0.3 })
+  );
+  baseRing.position.y = 0.038;
+  baseRing.castShadow = true;
+  baseRing.receiveShadow = true;
+  group.add(baseRing);
+
+  const baseAccent = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.016, 8, 22), goldMat);
+  baseAccent.rotation.x = Math.PI / 2;
+  baseAccent.position.y = 0.075;
+  group.add(baseAccent);
+
+  const rig = new THREE.Group();
+  rig.position.y = 0.075;
+  rig.scale.setScalar(0.84);
+  group.add(rig);
+
+  // 2. Boots & Legs
+  const { rightLeg, leftLeg } = buildWalkingLegs(rig, 0.11, uniformMat, bootMat);
+
+  // 3. Torso + Ammo Belt + Back Radio
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.38, 12), uniformMat);
+  torso.position.y = 0.57;
+  torso.scale.set(1.12, 1, 0.78);
+  torso.castShadow = true;
+  rig.add(torso);
+
+  const ammoBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.195, 0.065, 12), bootMat);
+  ammoBelt.position.y = 0.43;
+  ammoBelt.scale.set(1.12, 1, 0.8);
+  rig.add(ammoBelt);
+
+  const radioPack = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.08), bootMat);
+  radioPack.position.set(0.03, 0.61, -0.155);
+  rig.add(radioPack);
+
+  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.009, 0.26, 6), gunMetalMat);
+  antenna.position.set(0.07, 0.82, -0.165);
+  rig.add(antenna);
+
+  // 4. Head, Helmet & NVG Goggles
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.89, 0);
+  rig.add(headGroup);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 12), skinMat);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  const helmet = new THREE.Mesh(
+    new THREE.SphereGeometry(0.165, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    helmetMat
+  );
+  helmet.position.y = 0.024;
+  helmet.castShadow = true;
+  headGroup.add(helmet);
+
+  [-0.04, 0.04].forEach((nx) => {
+    const nvgTube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.085, 8), gunMetalMat);
+    nvgTube.rotation.x = Math.PI / 2.4;
+    nvgTube.position.set(nx, 0.135, 0.105);
+    headGroup.add(nvgTube);
+  });
+
+  // 5. Right Arm Holding Tactical Pistol (straight at side in idle; aims & fires on elimination)
+  const rightArm = new THREE.Group();
+  rightArm.position.set(-0.22, 0.71, 0);
+  rig.add(rightArm);
+
+  const rUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.044, 0.31, 8), uniformMat);
+  rUpper.position.set(-0.02, -0.15, 0);
+  rUpper.castShadow = true;
+  rightArm.add(rUpper);
+
+  const rHand = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), skinMat);
+  rHand.position.set(-0.02, -0.31, 0);
+  rightArm.add(rHand);
+
+  const pistolSlide = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.2, 0.062), gunMetalMat);
+  pistolSlide.position.set(-0.02, -0.4, 0.045);
+  pistolSlide.castShadow = true;
+  rightArm.add(pistolSlide);
+
+  const pistolLight = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.08, 8), gunMetalMat);
+  pistolLight.position.set(-0.02, -0.44, 0.08);
+  rightArm.add(pistolLight);
+
+  const muzzleFlash = new THREE.Mesh(
+    new THREE.ConeGeometry(0.07, 0.22, 6),
+    new THREE.MeshBasicMaterial({ color: '#ffae2b', transparent: true, opacity: 0.95 })
+  );
+  muzzleFlash.rotation.x = Math.PI;
+  muzzleFlash.position.set(-0.02, -0.58, 0.045);
+  muzzleFlash.visible = false;
+  rightArm.add(muzzleFlash);
+
+  // 6. Left Arm (straight at side)
+  const leftArm = new THREE.Group();
+  leftArm.position.set(0.22, 0.71, 0);
+  rig.add(leftArm);
+
+  const lUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.044, 0.31, 8), uniformMat);
+  lUpper.position.set(0.02, -0.15, 0);
+  lUpper.castShadow = true;
+  leftArm.add(lUpper);
+
+  const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), skinMat);
+  lHand.position.set(0.02, -0.31, 0);
+  leftArm.add(lHand);
+
+  group.userData.rig = rig;
+  group.userData.rightLeg = rightLeg;
+  group.userData.leftLeg = leftLeg;
+  group.userData.head = headGroup;
+  group.userData.rightArm = rightArm;
+  group.userData.leftArm = leftArm;
+  group.userData.muzzleFlash = muzzleFlash;
+  group.userData.shootTimer = 0;
+  return group;
+}
+
+/**
+ * Creates a 3D Kneeling Sniper Bishop modeled after the user's reference image:
+ * - Kneeling sniper stance with knee pads & combat boots
+ * - Combat helmet with tactical goggles
+ * - Holding a scoped Sniper Rifle with bipod in aiming pose
+ */
+export function createSniperBishop(team = 'w') {
+  const isPlayer = team === 'w';
+  const group = new THREE.Group();
+  group.userData = { type: 'B', team, keepAimingPose: true };
+
+  const camoTex = createCamoTexture(isPlayer ? 13 : 29);
+  const uniformMat = new THREE.MeshStandardMaterial({
+    map: camoTex,
+    color: isPlayer ? '#ffffff' : '#555e66',
+    roughness: 0.78,
+    metalness: 0.08
+  });
+
+  const helmetMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#4e5d38' : '#2f353d',
+    roughness: 0.72
+  });
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#d49b78', roughness: 0.72 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: '#1b1917', roughness: 0.55, metalness: 0.2 });
+  const goggleMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#1e293b' : '#450a0a',
+    roughness: 0.2,
+    metalness: 0.6
+  });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#eab308' : '#e11d48',
+    roughness: 0.3,
+    metalness: 0.85
+  });
+  const rifleStockMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#4c5c36' : '#2d333b',
+    roughness: 0.65
+  });
+  const gunMetalMat = new THREE.MeshStandardMaterial({ color: '#1f2328', roughness: 0.3, metalness: 0.88 });
+
+  // 1. Chess Pedestal Base
+  addContactShadow(group, 0.48);
+  const baseRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.36, 0.4, 0.08, 24),
+    new THREE.MeshStandardMaterial({ color: isPlayer ? '#d6cba8' : '#23272e', roughness: 0.5, metalness: 0.3 })
+  );
+  baseRing.position.y = 0.04;
+  baseRing.castShadow = true;
+  baseRing.receiveShadow = true;
+  group.add(baseRing);
+
+  const baseAccent = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.018, 8, 24), goldMat);
+  baseAccent.rotation.x = Math.PI / 2;
+  baseAccent.position.y = 0.08;
+  group.add(baseAccent);
+
+  const rig = new THREE.Group();
+  rig.position.y = 0.08;
+  group.add(rig);
+
+  // 2. Kneeling Legs + Knee Pads
+  // Right leg kneeling down
+  const rThigh = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.062, 0.24, 10), uniformMat);
+  rThigh.position.set(-0.11, 0.14, -0.02);
+  rThigh.castShadow = true;
+  rig.add(rThigh);
+
+  const rKneePad = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), bootMat);
+  rKneePad.position.set(-0.11, 0.05, 0.04);
+  rig.add(rKneePad);
+
+  const rCalf = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.052, 0.24, 10), uniformMat);
+  rCalf.rotation.x = Math.PI / 2;
+  rCalf.position.set(-0.11, 0.05, -0.1);
+  rig.add(rCalf);
+
+  // Left leg bent forward
+  const lThigh = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.062, 0.24, 10), uniformMat);
+  lThigh.rotation.x = Math.PI / 2.2;
+  lThigh.position.set(0.11, 0.2, 0.08);
+  lThigh.castShadow = true;
+  rig.add(lThigh);
+
+  const lCalf = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.055, 0.22, 10), uniformMat);
+  lCalf.position.set(0.11, 0.12, 0.18);
+  lCalf.castShadow = true;
+  rig.add(lCalf);
+
+  const lBoot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.18), bootMat);
+  lBoot.position.set(0.11, 0.05, 0.21);
+  lBoot.castShadow = true;
+  rig.add(lBoot);
+
+  // 3. Torso (leaning slightly forward into sniper aim)
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.16, 0.36, 12), uniformMat);
+  torso.position.set(0, 0.38, 0.02);
+  torso.rotation.x = 0.14;
+  torso.scale.set(1.1, 1, 0.78);
+  torso.castShadow = true;
+  rig.add(torso);
+
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.05, 12), bootMat);
+  belt.position.set(0, 0.24, 0.01);
+  belt.scale.set(1.1, 1, 0.8);
+  rig.add(belt);
+
+  // 4. Head, Goggles & Combat Helmet
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.67, 0.06);
+  rig.add(headGroup);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 12), skinMat);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  // Tactical Goggles
+  const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.065, 0.07), goggleMat);
+  goggles.position.set(0, 0.02, 0.11);
+  headGroup.add(goggles);
+
+  // Combat Helmet
+  const helmet = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    helmetMat
+  );
+  helmet.position.y = 0.025;
+  helmet.castShadow = true;
+  headGroup.add(helmet);
+
+  const helmetMount = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.05, 0.03), bootMat);
+  helmetMount.position.set(0, 0.08, 0.15);
+  headGroup.add(helmetMount);
+
+  // 5. Aiming Arms + Long Scoped Sniper Rifle
+  const sniperGroup = new THREE.Group();
+  sniperGroup.position.set(-0.04, 0.5, 0.08);
+  rig.add(sniperGroup);
+
+  // Right arm gripping stock
+  const rArm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.042, 0.26, 8), uniformMat);
+  rArm.rotation.x = Math.PI / 2;
+  rArm.position.set(-0.14, -0.02, 0.06);
+  rArm.castShadow = true;
+  sniperGroup.add(rArm);
+
+  // Left arm supporting barrel
+  const lArm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.042, 0.28, 8), uniformMat);
+  lArm.rotation.x = Math.PI / 2.2;
+  lArm.rotation.z = 0.35;
+  lArm.position.set(0.14, -0.04, 0.16);
+  lArm.castShadow = true;
+  sniperGroup.add(lArm);
+
+  // Sniper Rifle Stock & Body
+  const rifleBody = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.44), rifleStockMat);
+  rifleBody.position.set(0, 0.02, 0.18);
+  rifleBody.castShadow = true;
+  sniperGroup.add(rifleBody);
+
+  // Magazine
+  const sniperMag = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.09, 0.07), gunMetalMat);
+  sniperMag.position.set(0, -0.055, 0.22);
+  sniperGroup.add(sniperMag);
+
+  // Long Barrel
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.48, 8), gunMetalMat);
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.set(0, 0.04, 0.56);
+  barrel.castShadow = true;
+  sniperGroup.add(barrel);
+
+  // Scope
+  const scopeTube = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 0.26, 10), gunMetalMat);
+  scopeTube.rotation.x = Math.PI / 2;
+  scopeTube.position.set(0, 0.095, 0.2);
+  sniperGroup.add(scopeTube);
+
+  // Bipod legs
+  [-0.05, 0.05].forEach((bx) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 6), gunMetalMat);
+    leg.position.set(bx, -0.05, 0.38);
+    leg.rotation.z = bx > 0 ? -0.35 : 0.35;
+    sniperGroup.add(leg);
+  });
+
+  // Muzzle Flash
+  const muzzleFlash = new THREE.Mesh(
+    new THREE.ConeGeometry(0.075, 0.26, 6),
+    new THREE.MeshBasicMaterial({ color: '#ffae2b', transparent: true, opacity: 0.95 })
+  );
+  muzzleFlash.rotation.x = Math.PI / 2;
+  muzzleFlash.position.set(0, 0.04, 0.88);
+  muzzleFlash.visible = false;
+  sniperGroup.add(muzzleFlash);
+
+  group.userData.rig = rig;
+  group.userData.head = headGroup;
+  group.userData.muzzleFlash = muzzleFlash;
+  group.userData.shootTimer = 0;
+  return group;
+}
+
+/**
+ * Creates a 3D Grenadier Knight modeled after the user's reference image:
+ * - Combat helmet with tactical goggles
+ * - Camo uniform with chest grenade strap & slung rifle
+ * - Right hand holding a hand grenade (idle at side; throws grenade during elimination)
+ */
+export function createGrenadeKnight(team = 'w') {
+  const isPlayer = team === 'w';
+  const group = new THREE.Group();
+  group.userData = { type: 'N', team };
+
+  const camoTex = createCamoTexture(isPlayer ? 17 : 31);
+  const uniformMat = new THREE.MeshStandardMaterial({
+    map: camoTex,
+    color: isPlayer ? '#ffffff' : '#555e66',
+    roughness: 0.78,
+    metalness: 0.08
+  });
+
+  const helmetMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#4e5d38' : '#2f353d',
+    roughness: 0.72
+  });
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#d49b78', roughness: 0.72 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: '#1b1917', roughness: 0.55, metalness: 0.2 });
+  const goggleMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#1e293b' : '#450a0a',
+    roughness: 0.2,
+    metalness: 0.6
+  });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#eab308' : '#e11d48',
+    roughness: 0.3,
+    metalness: 0.85
+  });
+  const gunMetalMat = new THREE.MeshStandardMaterial({ color: '#1f2328', roughness: 0.35, metalness: 0.85 });
+  const grenadeMat = new THREE.MeshStandardMaterial({ color: '#3f5a2e', roughness: 0.5, metalness: 0.25 });
+
+  // 1. Chess Pedestal Base
+  addContactShadow(group, 0.48);
+  const baseRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.36, 0.4, 0.08, 24),
+    new THREE.MeshStandardMaterial({ color: isPlayer ? '#d6cba8' : '#23272e', roughness: 0.5, metalness: 0.3 })
+  );
+  baseRing.position.y = 0.04;
+  baseRing.castShadow = true;
+  baseRing.receiveShadow = true;
+  group.add(baseRing);
+
+  const baseAccent = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.018, 8, 24), goldMat);
+  baseAccent.rotation.x = Math.PI / 2;
+  baseAccent.position.y = 0.08;
+  group.add(baseAccent);
+
+  const rig = new THREE.Group();
+  rig.position.y = 0.08;
+  group.add(rig);
+
+  // 2. Boots & Legs
+  const { rightLeg, leftLeg } = buildWalkingLegs(rig, 0.11, uniformMat, bootMat);
+
+  // 3. Torso + Chest Strap + Spare Grenade
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.165, 0.4, 12), uniformMat);
+  torso.position.y = 0.58;
+  torso.scale.set(1.12, 1, 0.78);
+  torso.castShadow = true;
+  rig.add(torso);
+
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.055, 12), bootMat);
+  belt.position.y = 0.43;
+  belt.scale.set(1.12, 1, 0.8);
+  rig.add(belt);
+
+  const chestStrap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.42, 0.26), bootMat);
+  chestStrap.position.set(0, 0.58, 0.01);
+  chestStrap.rotation.z = 0.48;
+  rig.add(chestStrap);
+
+  const spareGrenade = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), grenadeMat);
+  spareGrenade.scale.set(0.85, 1.25, 0.85);
+  spareGrenade.position.set(0.07, 0.58, 0.15);
+  rig.add(spareGrenade);
+
+  // Slung Rifle on Left Hip
+  const slungRifle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.07), gunMetalMat);
+  slungRifle.position.set(0.2, 0.42, -0.02);
+  slungRifle.rotation.x = 0.45;
+  slungRifle.rotation.z = -0.15;
+  slungRifle.castShadow = true;
+  rig.add(slungRifle);
+
+  // 4. Head, Goggles & Combat Helmet
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.92, 0);
+  rig.add(headGroup);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), skinMat);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.068, 0.075), goggleMat);
+  goggles.position.set(0, 0.02, 0.115);
+  headGroup.add(goggles);
+
+  const helmet = new THREE.Mesh(
+    new THREE.SphereGeometry(0.17, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    helmetMat
+  );
+  helmet.position.y = 0.028;
+  helmet.castShadow = true;
+  headGroup.add(helmet);
+
+  const helmetMount = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.05, 0.03), bootMat);
+  helmetMount.position.set(0, 0.085, 0.16);
+  headGroup.add(helmetMount);
+
+  // 5. Right Arm Holding Hand Grenade (straight at side in idle; winds up & throws on eliminate)
+  const rightArm = new THREE.Group();
+  rightArm.position.set(-0.23, 0.73, 0);
+  rig.add(rightArm);
+
+  const rUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.32, 8), uniformMat);
+  rUpper.position.set(-0.02, -0.15, 0);
+  rUpper.castShadow = true;
+  rightArm.add(rUpper);
+
+  const rHand = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), skinMat);
+  rHand.position.set(-0.02, -0.32, 0);
+  rightArm.add(rHand);
+
+  const handGrenade = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), grenadeMat);
+  handGrenade.scale.set(0.85, 1.25, 0.85);
+  handGrenade.position.set(-0.02, -0.37, 0.03);
+  handGrenade.castShadow = true;
+  rightArm.add(handGrenade);
+
+  // 6. Left Arm (straight at side)
+  const leftArm = new THREE.Group();
+  leftArm.position.set(0.23, 0.73, 0);
+  rig.add(leftArm);
+
+  const lUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.32, 8), uniformMat);
+  lUpper.position.set(0.02, -0.15, 0);
+  lUpper.castShadow = true;
+  leftArm.add(lUpper);
+
+  const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), skinMat);
+  lHand.position.set(0.02, -0.32, 0);
+  leftArm.add(lHand);
+
+  group.userData.rig = rig;
+  group.userData.rightLeg = rightLeg;
+  group.userData.leftLeg = leftLeg;
+  group.userData.head = headGroup;
+  group.userData.throwArm = rightArm;
+  group.userData.handGrenade = handGrenade;
+  return group;
+}
+
+/**
+ * Creates a 3D Female Commander Queen modeled after the user's reference image:
+ * - Tilted military beret with crest + hair bun at the back
+ * - Camo uniform with medals, belt & shoulder tabs
+ * - Carries an Assault Rifle (straight/lowered at idle; aims & fires during elimination)
+ */
+export function createGeneralQueen(team = 'w') {
+  const isPlayer = team === 'w';
+  const group = new THREE.Group();
+  group.userData = { type: 'Q', team };
+
+  const camoTex = createCamoTexture(isPlayer ? 11 : 23);
+  const uniformMat = new THREE.MeshStandardMaterial({
+    map: camoTex,
+    color: isPlayer ? '#ffffff' : '#555e66',
+    roughness: 0.78,
+    metalness: 0.08
+  });
+
+  const beretMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#4c5b34' : '#3a1f24',
+    roughness: 0.75
+  });
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#d8a07e', roughness: 0.72 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: '#332b26', roughness: 0.85 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: '#1b1917', roughness: 0.55, metalness: 0.2 });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#eab308' : '#e11d48',
+    roughness: 0.3,
+    metalness: 0.85
+  });
+  const gunMetalMat = new THREE.MeshStandardMaterial({ color: '#22262b', roughness: 0.35, metalness: 0.85 });
+
+  // 1. Chess Pedestal Base
+  addContactShadow(group, 0.48);
+  const baseRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.38, 0.42, 0.08, 24),
+    new THREE.MeshStandardMaterial({ color: isPlayer ? '#d6cba8' : '#23272e', roughness: 0.5, metalness: 0.3 })
+  );
+  baseRing.position.y = 0.04;
+  baseRing.castShadow = true;
+  baseRing.receiveShadow = true;
+  group.add(baseRing);
+
+  const baseAccent = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.02, 8, 24), goldMat);
+  baseAccent.rotation.x = Math.PI / 2;
+  baseAccent.position.y = 0.08;
+  group.add(baseAccent);
+
+  const rig = new THREE.Group();
+  rig.position.y = 0.08;
+  group.add(rig);
+
+  // 2. Boots & Legs
+  const { rightLeg, leftLeg } = buildWalkingLegs(rig, 0.11, uniformMat, bootMat);
+
+  // 3. Torso (slightly slimmer tactical commander silhouette)
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.4, 12), uniformMat);
+  torso.position.y = 0.6;
+  torso.scale.set(1.08, 1, 0.75);
+  torso.castShadow = true;
+  rig.add(torso);
+
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 0.055, 12), bootMat);
+  belt.position.y = 0.45;
+  belt.scale.set(1.08, 1, 0.78);
+  rig.add(belt);
+
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.04), goldMat);
+  buckle.position.set(0, 0.45, 0.145);
+  rig.add(buckle);
+
+  // Medals & Ribbon Bar
+  const ribbonBar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.036, 0.02), goldMat);
+  ribbonBar.position.set(0.08, 0.68, 0.135);
+  rig.add(ribbonBar);
+
+  [-0.02, 0.025].forEach((mx) => {
+    const medal = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.015, 10), goldMat);
+    medal.rotation.x = Math.PI / 2;
+    medal.position.set(0.08 + mx, 0.62, 0.14);
+    rig.add(medal);
+  });
+
+  [-0.2, 0.2].forEach((sx) => {
+    const tab = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.028, 0.08), goldMat);
+    tab.position.set(sx, 0.79, 0);
+    rig.add(tab);
+  });
+
+  // 4. Head, Hair Bun & Tilted Beret
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.94, 0);
+  rig.add(headGroup);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 14), skinMat);
+  head.scale.set(0.92, 1.06, 0.96);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  // Hair Bun at back of head
+  const hairBun = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 10), hairMat);
+  hairBun.position.set(0, 0.01, -0.145);
+  hairBun.castShadow = true;
+  headGroup.add(hairBun);
+
+  [-0.045, 0.045].forEach((ex) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), hairMat);
+    eye.position.set(ex, 0.02, 0.132);
+    headGroup.add(eye);
+  });
+
+  // Military Beret
+  const beret = new THREE.Mesh(new THREE.SphereGeometry(0.165, 16, 12), beretMat);
+  beret.scale.set(1.12, 0.55, 1.12);
+  beret.position.set(-0.02, 0.115, 0);
+  beret.rotation.z = 0.24;
+  beret.castShadow = true;
+  headGroup.add(beret);
+
+  const beretBand = new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.148, 0.032, 16), bootMat);
+  beretBand.position.set(0, 0.07, 0);
+  headGroup.add(beretBand);
+
+  const beretCrest = new THREE.Mesh(new THREE.OctahedronGeometry(0.03, 0), goldMat);
+  beretCrest.position.set(0.03, 0.125, 0.145);
+  headGroup.add(beretCrest);
+
+  // 5. Right Arm + Assault Rifle (straight down at idle; lifts to aim when shooting)
+  const rightArm = new THREE.Group();
+  rightArm.position.set(-0.22, 0.74, 0.0);
+  rig.add(rightArm);
+
+  const rUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.044, 0.32, 8), uniformMat);
+  rUpper.position.set(-0.02, -0.15, 0);
+  rUpper.castShadow = true;
+  rightArm.add(rUpper);
+
+  const rHand = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), skinMat);
+  rHand.position.set(-0.02, -0.32, 0);
+  rightArm.add(rHand);
+
+  // Assault Rifle (M4 style)
+  const rifleBody = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.28, 0.08), gunMetalMat);
+  rifleBody.position.set(-0.02, -0.38, 0.05);
+  rifleBody.castShadow = true;
+  rightArm.add(rifleBody);
+
+  const rifleBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.22, 8), gunMetalMat);
+  rifleBarrel.position.set(-0.02, -0.58, 0.055);
+  rightArm.add(rifleBarrel);
+
+  const rifleMag = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.06, 0.11), gunMetalMat);
+  rifleMag.position.set(-0.02, -0.42, 0.12);
+  rifleMag.rotation.x = 0.25;
+  rightArm.add(rifleMag);
+
+  const muzzleFlash = new THREE.Mesh(
+    new THREE.ConeGeometry(0.08, 0.26, 6),
+    new THREE.MeshBasicMaterial({ color: '#ffae2b', transparent: true, opacity: 0.95 })
+  );
+  muzzleFlash.rotation.x = Math.PI;
+  muzzleFlash.position.set(-0.02, -0.78, 0.055);
+  muzzleFlash.visible = false;
+  rightArm.add(muzzleFlash);
+
+  // 6. Left Arm (straight down at side)
+  const leftArm = new THREE.Group();
+  leftArm.position.set(0.22, 0.74, 0.0);
+  rig.add(leftArm);
+
+  const lUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.044, 0.32, 8), uniformMat);
+  lUpper.position.set(0.02, -0.15, 0);
+  lUpper.castShadow = true;
+  leftArm.add(lUpper);
+
+  const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), skinMat);
+  lHand.position.set(0.02, -0.32, 0);
+  leftArm.add(lHand);
+
+  group.userData.rig = rig;
+  group.userData.rightLeg = rightLeg;
+  group.userData.leftLeg = leftLeg;
+  group.userData.head = headGroup;
+  group.userData.rightArm = rightArm;
+  group.userData.leftArm = leftArm;
+  group.userData.muzzleFlash = muzzleFlash;
+  group.userData.shootTimer = 0;
+  return group;
+}
+
