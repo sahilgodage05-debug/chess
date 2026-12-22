@@ -18,20 +18,30 @@ const MODEL_PATHS = {
 /**
  * Preloads all 6 custom .glb 3D character models in parallel
  */
-export async function preloadModels() {
+export async function preloadModels(onProgress) {
+  const total = Object.keys(MODEL_PATHS).length;
+  let loaded = 0;
   const entries = Object.entries(MODEL_PATHS).map(
     ([type, path]) =>
       new Promise((resolve) => {
-        if (cachedModels[type]) return resolve();
+        if (cachedModels[type]) {
+          loaded++;
+          if (onProgress) onProgress(loaded, total);
+          return resolve();
+        }
         gltfLoader.load(
           path,
           (gltf) => {
             cachedModels[type] = gltf;
+            loaded++;
+            if (onProgress) onProgress(loaded, total);
             resolve();
           },
           undefined,
           (err) => {
             console.warn(`Could not load ${path}, using procedural fallback:`, err);
+            loaded++;
+            if (onProgress) onProgress(loaded, total);
             resolve();
           }
         );

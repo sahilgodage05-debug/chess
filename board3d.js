@@ -15,7 +15,7 @@ import {
   createGrenadeKnight,
   createRocketRook,
   createSoldierPawn
-} from './pieces3d.js?v=7';
+} from './pieces3d.js?v=9';
 import {
   createInitialState,
   cloneState,
@@ -59,6 +59,11 @@ const whiteCapIcons = document.getElementById('whiteCapIcons');
 const blackCapIcons = document.getElementById('blackCapIcons');
 const whiteMatDiff = document.getElementById('whiteMatDiff');
 const blackMatDiff = document.getElementById('blackMatDiff');
+const loadingOverlay = document.getElementById('loadingOverlay');
+const loadingText = document.getElementById('loadingText');
+const loadingBarFill = document.getElementById('loadingBarFill');
+const promoModal = document.getElementById('promoModal');
+const promoGrid = document.getElementById('promoGrid');
 
 const levelsModal = document.getElementById('levelsModal');
 const closeLevelsBtn = document.getElementById('closeLevelsBtn');
@@ -869,6 +874,18 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (selectedSq) {
     const match = legalMovesForSelected.find(m => m.toR === row && m.toC === col);
     if (match) {
+      if (match.promo) {
+        promoModal.classList.remove('hidden');
+        const onPick = (ev) => {
+          const btn = ev.target.closest('button[data-promo]');
+          if (!btn) return;
+          promoModal.classList.add('hidden');
+          promoGrid.removeEventListener('click', onPick);
+          executeMove({ ...match, promo: btn.dataset.promo });
+        };
+        promoGrid.addEventListener('click', onPick);
+        return;
+      }
       executeMove(match);
       return;
     }
@@ -1242,8 +1259,16 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-// Preload real .glb models then boot Level 1 (or saved level)
-preloadModels().then(() => {
+// Preload real .glb models with progress bar, then boot Level 1 (or saved level)
+preloadModels((loaded, total) => {
+  const pct = Math.round((loaded / total) * 100);
+  if (loadingText) loadingText.textContent = `Loading 3D Soldiers (${loaded} / ${total})`;
+  if (loadingBarFill) loadingBarFill.style.width = `${pct}%`;
+}).then(() => {
   startLevel(progress.currentLevel);
   animate();
+  if (loadingOverlay) {
+    loadingOverlay.classList.add('fade-out');
+    setTimeout(() => loadingOverlay.remove(), 400);
+  }
 });

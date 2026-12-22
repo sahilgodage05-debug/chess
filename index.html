@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=9" />
   <script type="importmap">
     {
       "imports": {
@@ -19,6 +19,20 @@
   </script>
 </head>
 <body>
+  <!-- Tactical Loading Overlay -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-card">
+      <div class="loading-emblem">
+        <img src="assets/general-king.jpg" alt="General King" />
+      </div>
+      <h2>Deploying Battlefield...</h2>
+      <p id="loadingText">Loading 3D Soldiers (0 / 6)</p>
+      <div class="loading-bar-track">
+        <div class="loading-bar-fill" id="loadingBarFill"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Fullscreen 3D Canvas Container -->
   <div id="sceneContainer" class="scene-container"></div>
 
@@ -114,6 +128,21 @@
     </div>
   </div>
 
+  <!-- Pawn Promotion Modal -->
+  <div class="modal-backdrop hidden" id="promoModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-icon">🎖️</div>
+      <h2>Promote Your Soldier!</h2>
+      <p class="modal-sub">Choose a rank for your promoted soldier:</p>
+      <div class="promo-grid" id="promoGrid">
+        <button class="hud-btn accent-btn" data-promo="Q">⭐ Queen</button>
+        <button class="hud-btn" data-promo="R">🚀 Rook</button>
+        <button class="hud-btn" data-promo="B">🎯 Bishop</button>
+        <button class="hud-btn" data-promo="N">💣 Knight</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     window.addEventListener('error', (e) => {
       const el = document.getElementById('hoverCoord');
@@ -123,6 +152,6 @@
       }
     });
   </script>
-  <script type="module" src="board3d.js?v=8"></script>
+  <script type="module" src="board3d.js?v=9"></script>
 </body>
 </html>
