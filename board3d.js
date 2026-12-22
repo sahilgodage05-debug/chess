@@ -15,7 +15,7 @@ import {
   createGrenadeKnight,
   createRocketRook,
   createSoldierPawn
-} from './pieces3d.js?v=6';
+} from './pieces3d.js?v=7';
 import {
   createInitialState,
   getLegalMoves,
@@ -934,6 +934,9 @@ function animate() {
   allPiecesGroup.children.forEach((piece, idx) => {
     if (piece.userData.mixer) {
       piece.userData.mixer.update(dt);
+    } else if (!piece.userData.rig) {
+      // Subtle alive breathing pulse for static GLB models
+      piece.scale.y = 1 + Math.sin(t * 2.4 + idx * 0.7) * 0.012;
     }
     if (piece.userData.rig) {
       piece.userData.rig.position.y = 0.08 + Math.sin(t * 2.2 + idx) * 0.008;
@@ -954,16 +957,22 @@ function animate() {
     if (Math.hypot(dx, dz) > 0.01) w.mesh.rotation.y = Math.atan2(dx, dz);
 
     w.mesh.position.lerpVectors(w.startPos, w.targetPos, p);
-    const swing = Math.sin(p * Math.PI * 6);
+    const swing = Math.sin(p * Math.PI * 5);
     if (w.mesh.userData.leftLeg) w.mesh.userData.leftLeg.rotation.x = swing * 0.55;
     if (w.mesh.userData.rightLeg) w.mesh.userData.rightLeg.rotation.x = -swing * 0.55;
     if (w.mesh.userData.leftArm) w.mesh.userData.leftArm.rotation.x = -swing * 0.35;
     if (w.mesh.userData.rightArm) w.mesh.userData.rightArm.rotation.x = swing * 0.35;
-    w.mesh.position.y = w.startPos.y + Math.abs(Math.sin(p * Math.PI * 6)) * 0.05;
+
+    // Tactical March Hop + Forward Lean + Left-Right Step Sway
+    w.mesh.position.y = w.startPos.y + Math.abs(swing) * (w.mesh.userData.walkAction ? 0.05 : 0.14);
+    if (!w.mesh.userData.walkAction) {
+      w.mesh.rotation.x = Math.sin(p * Math.PI) * 0.14;
+      w.mesh.rotation.z = swing * 0.09;
+    }
 
     if (p >= 1) {
       w.mesh.position.copy(w.targetPos);
-      w.mesh.rotation.y = w.mesh.userData.team === 'w' ? Math.PI : 0;
+      w.mesh.rotation.set(0, w.mesh.userData.team === 'w' ? Math.PI : 0, 0);
       if (w.mesh.userData.walkAction && w.mesh.userData.idleAction) {
         w.mesh.userData.walkAction.fadeOut(0.15);
         w.mesh.userData.idleAction.reset().fadeIn(0.15).play();
@@ -988,8 +997,10 @@ function animate() {
 
     if (a.kind === 'gun' || a.kind === 'sniper') {
       if (e < 0.28) {
+        const aimP = e / 0.28;
+        a.attacker.rotation.x = aimP * 0.08;
         if (a.attacker.userData.rightArm) {
-          a.attacker.userData.rightArm.rotation.x = (-Math.PI / 2) * (e / 0.28);
+          a.attacker.userData.rightArm.rotation.x = (-Math.PI / 2) * aimP;
         }
       } else if (e < 0.58) {
         if (!a.fired) {
@@ -1006,10 +1017,13 @@ function animate() {
         const endT = new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.65, a.targetPos.z);
         a.tracer.position.lerpVectors(startT, endT, tp);
         a.tracer.lookAt(endT);
+        // Body + Arm Recoil Kickback
+        a.attacker.rotation.x = -Math.sin(tp * Math.PI) * 0.22;
         if (a.attacker.userData.rightArm) {
           a.attacker.userData.rightArm.rotation.x = -Math.PI / 2 + Math.sin(tp * Math.PI) * 0.22;
         }
       } else {
+        a.attacker.rotation.x = 0;
         if (a.attacker.userData.muzzleFlash) a.attacker.userData.muzzleFlash.visible = false;
         if (a.attacker.userData.rightArm) a.attacker.userData.rightArm.rotation.x = 0;
         slabGroup.remove(a.tracer);
@@ -1018,9 +1032,12 @@ function animate() {
       }
     } else if (a.kind === 'grenade') {
       if (e < 0.3) {
-        if (a.attacker.userData.throwArm) a.attacker.userData.throwArm.rotation.x = 1.1 * (e / 0.3);
+        const wp = e / 0.3;
+        a.attacker.rotation.x = -0.22 * wp;
+        if (a.attacker.userData.throwArm) a.attacker.userData.throwArm.rotation.x = 1.1 * wp;
       } else if (e < 0.78) {
         const p = (e - 0.3) / 0.48;
+        a.attacker.rotation.x = -0.22 + Math.min(1, p * 2.5) * 0.42;
         if (a.attacker.userData.throwArm) a.attacker.userData.throwArm.rotation.x = 1.1 - 2.3 * Math.min(1, p * 2.5);
         if (a.attacker.userData.handGrenade) a.attacker.userData.handGrenade.visible = false;
         a.proj.visible = true;
@@ -1032,6 +1049,7 @@ function animate() {
         a.proj.position.y += Math.sin(p * Math.PI) * 1.4;
       } else if (e < 1.1) {
         const p = (e - 0.78) / 0.32;
+        a.attacker.rotation.x = 0;
         a.proj.visible = false;
         if (!a.exploded) {
           a.exploded = true;
@@ -1060,9 +1078,10 @@ function animate() {
       }
     } else if (a.kind === 'missile') {
       if (e < 0.22) {
-        // Aim launcher
+        a.attacker.rotation.x = -0.08 * (e / 0.22);
       } else if (e < 0.65) {
         const p = (e - 0.22) / 0.43;
+        a.attacker.rotation.x = -Math.sin(Math.min(1, p * 2) * Math.PI) * 0.22;
         a.proj.visible = true;
         const sPos = new THREE.Vector3(a.startPos.x, a.startPos.y + 0.94, a.startPos.z);
         const ePos = new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.4, a.targetPos.z);
