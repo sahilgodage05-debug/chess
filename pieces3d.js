@@ -4,20 +4,125 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { createCamoTexture } from './textures3d.js';
 
 const gltfLoader = new GLTFLoader();
-let cachedSoldierGLTF = null;
+const cachedModels = {};
+
+const MODEL_PATHS = {
+  K: './models/king.glb',
+  Q: './models/queen.glb',
+  B: './models/bishop.glb',
+  N: './models/knight.glb',
+  R: './models/rook.glb',
+  P: './models/pawn.glb'
+};
 
 /**
- * Preloads the real 3D Tactical Soldier Pawn model from ./models/tactical_soldier_ready.glb
+ * Preloads all 6 custom .glb 3D character models in parallel
  */
 export async function preloadModels() {
-  if (cachedSoldierGLTF) return;
-  try {
-    cachedSoldierGLTF = await new Promise((resolve, reject) => {
-      gltfLoader.load('./models/tactical_soldier_ready.glb', resolve, undefined, reject);
-    });
-  } catch (err) {
-    console.warn('Could not load tactical_soldier_ready.glb, using procedural fallback:', err);
+  const entries = Object.entries(MODEL_PATHS).map(
+    ([type, path]) =>
+      new Promise((resolve) => {
+        if (cachedModels[type]) return resolve();
+        gltfLoader.load(
+          path,
+          (gltf) => {
+            cachedModels[type] = gltf;
+            resolve();
+          },
+          undefined,
+          (err) => {
+            console.warn(`Could not load ${path}, using procedural fallback:`, err);
+            resolve();
+          }
+        );
+      })
+  );
+  await Promise.all(entries);
+}
+
+/**
+ * Shared helper to instantiate, normalize, team-tint & animate any loaded .glb piece
+ */
+function createGLBPiece(type, team, targetHeight = 1.18) {
+  const gltf = cachedModels[type];
+  if (!gltf) return null;
+
+  const isPlayer = team === 'w';
+  const group = new THREE.Group();
+  group.userData = { type, team };
+
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#eab308' : '#e11d48',
+    roughness: 0.3,
+    metalness: 0.85
+  });
+
+  const radius = type === 'P' ? 0.33 : 0.38;
+  addContactShadow(group, radius + 0.1);
+
+  const baseRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius + 0.04, 0.06, 24),
+    new THREE.MeshStandardMaterial({
+      color: isPlayer ? '#d6cba8' : '#23272e',
+      roughness: 0.5,
+      metalness: 0.3
+    })
+  );
+  baseRing.position.y = 0.03;
+  baseRing.castShadow = true;
+  baseRing.receiveShadow = true;
+  group.add(baseRing);
+
+  const baseAccent = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.016, 8, 24), goldMat);
+  baseAccent.rotation.x = Math.PI / 2;
+  baseAccent.position.y = 0.06;
+  group.add(baseAccent);
+
+  const model = SkeletonUtils.clone(gltf.scene);
+  const rawBox = new THREE.Box3().setFromObject(model);
+  const rawSize = new THREE.Vector3();
+  rawBox.getSize(rawSize);
+  const scaleFactor = rawSize.y > 0.001 ? targetHeight / rawSize.y : 1.0;
+  model.scale.setScalar(scaleFactor);
+
+  const scaledBox = new THREE.Box3().setFromObject(model);
+  const center = new THREE.Vector3();
+  scaledBox.getCenter(center);
+  model.position.set(-center.x, 0.06 - scaledBox.min.y, -center.z);
+
+  model.traverse((child) => {
+    if (child.isMesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+      if (!isPlayer && child.material) {
+        child.material = child.material.clone();
+        child.material.color.multiply(new THREE.Color('#6b3b42'));
+        if (child.material.emissive) {
+          child.material.emissive.set('#2a080c');
+          child.material.emissiveIntensity = 0.35;
+        }
+      }
+    }
+  });
+  group.add(model);
+
+  const clips = gltf.animations || [];
+  if (clips.length > 0) {
+    const mixer = new THREE.AnimationMixer(model);
+    const idleClip = THREE.AnimationClip.findByName(clips, 'Idle') || clips[0];
+    const walkClip =
+      THREE.AnimationClip.findByName(clips, 'Walk') ||
+      THREE.AnimationClip.findByName(clips, 'Run') ||
+      clips[1];
+    const idleAction = idleClip ? mixer.clipAction(idleClip) : null;
+    const walkAction = walkClip ? mixer.clipAction(walkClip) : null;
+    if (idleAction) idleAction.play();
+    group.userData.mixer = mixer;
+    group.userData.idleAction = idleAction;
+    group.userData.walkAction = walkAction;
   }
+
+  return group;
 }
 
 /**
@@ -87,6 +192,8 @@ function buildWalkingLegs(rig, xSpread, uniformMat, bootMat) {
  * team: 'w' (Player - Olive Forest Camo) | 'b' (Opponent - Dark Slate/Charcoal Camo + Crimson accents)
  */
 export function createGeneralKing(team = 'w') {
+  const glb = createGLBPiece('K', team, 1.32);
+  if (glb) return glb;
   const isPlayer = team === 'w';
   const group = new THREE.Group();
   group.userData = { type: 'K', team };
@@ -308,6 +415,8 @@ export function createGeneralKing(team = 'w') {
  * - Shoulder-mounted Missile/Rocket Launcher
  */
 export function createRocketRook(team = 'w') {
+  const glb = createGLBPiece('R', team, 1.2);
+  if (glb) return glb;
   const isPlayer = team === 'w';
   const group = new THREE.Group();
   group.userData = { type: 'R', team };
@@ -471,110 +580,9 @@ export function createRocketRook(team = 'w') {
  * - Carries a tactical pistol with underbarrel light (straight at idle; aims & fires on elimination)
  */
 export function createSoldierPawn(team = 'w') {
+  const glb = createGLBPiece('P', team, 1.02);
+  if (glb) return glb;
   const isPlayer = team === 'w';
-  if (cachedSoldierGLTF) {
-    const group = new THREE.Group();
-    group.userData = { type: 'P', team };
-
-    const goldMat = new THREE.MeshStandardMaterial({
-      color: isPlayer ? '#eab308' : '#e11d48',
-      roughness: 0.3,
-      metalness: 0.85
-    });
-
-    addContactShadow(group, 0.44);
-    const baseRing = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.32, 0.36, 0.06, 22),
-      new THREE.MeshStandardMaterial({ color: isPlayer ? '#d6cba8' : '#23272e', roughness: 0.5, metalness: 0.3 })
-    );
-    baseRing.position.y = 0.03;
-    baseRing.castShadow = true;
-    baseRing.receiveShadow = true;
-    group.add(baseRing);
-
-    const baseAccent = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.015, 8, 22), goldMat);
-    baseAccent.rotation.x = Math.PI / 2;
-    baseAccent.position.y = 0.06;
-    group.add(baseAccent);
-
-    const model = SkeletonUtils.clone(cachedSoldierGLTF.scene);
-    // Auto-normalize any GLB size and align feet cleanly onto the pedestal (y = 0.06)
-    const rawBox = new THREE.Box3().setFromObject(model);
-    const rawSize = new THREE.Vector3();
-    rawBox.getSize(rawSize);
-    const targetHeight = 1.05;
-    const scaleFactor = rawSize.y > 0.001 ? targetHeight / rawSize.y : 1.0;
-    model.scale.setScalar(scaleFactor);
-
-    const scaledBox = new THREE.Box3().setFromObject(model);
-    const center = new THREE.Vector3();
-    scaledBox.getCenter(center);
-    model.position.set(-center.x, 0.06 - scaledBox.min.y, -center.z);
-
-    let rightHandBone = null;
-    model.traverse((child) => {
-      if (child.isBone && /RightHand$/i.test(child.name)) {
-        rightHandBone = child;
-      }
-      if (child.isMesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
-        if (!isPlayer && child.material) {
-          child.material = child.material.clone();
-          // Distinct dark tactical crimson-slate uniform for Opponent team
-          child.material.color.set('#4a2d32');
-          if (child.material.emissive) {
-            child.material.emissive.set('#2a080c');
-            child.material.emissiveIntensity = 0.35;
-          }
-        }
-      }
-    });
-
-    // Attach Tactical Handgun + Muzzle Flash if rigged with RightHand bone
-    if (rightHandBone) {
-      const gunMetal = new THREE.MeshStandardMaterial({ color: '#1b1f24', roughness: 0.3, metalness: 0.88 });
-      const pistol = new THREE.Group();
-      const slide = new THREE.Mesh(new THREE.BoxGeometry(5, 6, 22), gunMetal);
-      slide.position.set(0, 8, 8);
-      pistol.add(slide);
-
-      const grip = new THREE.Mesh(new THREE.BoxGeometry(4, 12, 6), gunMetal);
-      grip.position.set(0, 2, 1);
-      grip.rotation.x = -0.25;
-      pistol.add(grip);
-
-      const muzzleFlash = new THREE.Mesh(
-        new THREE.ConeGeometry(7, 22, 6),
-        new THREE.MeshBasicMaterial({ color: '#ffae2b', transparent: true, opacity: 0.95 })
-      );
-      muzzleFlash.rotation.x = Math.PI / 2;
-      muzzleFlash.position.set(0, 8, 28);
-      muzzleFlash.visible = false;
-      pistol.add(muzzleFlash);
-
-      rightHandBone.add(pistol);
-      group.userData.muzzleFlash = muzzleFlash;
-    }
-
-    group.add(model);
-
-    // Skeletal Animations if embedded in GLB
-    const clips = cachedSoldierGLTF.animations || [];
-    if (clips.length > 0) {
-      const mixer = new THREE.AnimationMixer(model);
-      const idleClip = THREE.AnimationClip.findByName(clips, 'Idle') || clips[0];
-      const walkClip = THREE.AnimationClip.findByName(clips, 'Walk') || THREE.AnimationClip.findByName(clips, 'Run') || clips[1];
-      const idleAction = idleClip ? mixer.clipAction(idleClip) : null;
-      const walkAction = walkClip ? mixer.clipAction(walkClip) : null;
-      if (idleAction) idleAction.play();
-      group.userData.mixer = mixer;
-      group.userData.idleAction = idleAction;
-      group.userData.walkAction = walkAction;
-    }
-    return group;
-  }
-
   const group = new THREE.Group();
   group.userData = { type: 'P', team };
 
@@ -731,6 +739,8 @@ export function createSoldierPawn(team = 'w') {
  * - Holding a scoped Sniper Rifle with bipod in aiming pose
  */
 export function createSniperBishop(team = 'w') {
+  const glb = createGLBPiece('B', team, 1.16);
+  if (glb) return glb;
   const isPlayer = team === 'w';
   const group = new THREE.Group();
   group.userData = { type: 'B', team, keepAimingPose: true };
@@ -935,6 +945,8 @@ export function createSniperBishop(team = 'w') {
  * - Right hand holding a hand grenade (idle at side; throws grenade during elimination)
  */
 export function createGrenadeKnight(team = 'w') {
+  const glb = createGLBPiece('N', team, 1.16);
+  if (glb) return glb;
   const isPlayer = team === 'w';
   const group = new THREE.Group();
   group.userData = { type: 'N', team };
@@ -1095,6 +1107,8 @@ export function createGrenadeKnight(team = 'w') {
  * - Carries an Assault Rifle (straight/lowered at idle; aims & fires during elimination)
  */
 export function createGeneralQueen(team = 'w') {
+  const glb = createGLBPiece('Q', team, 1.26);
+  if (glb) return glb;
   const isPlayer = team === 'w';
   const group = new THREE.Group();
   group.userData = { type: 'Q', team };
