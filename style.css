@@ -171,6 +171,117 @@ body {
   text-overflow: ellipsis;
 }
 
+.hud-left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.captured-hud {
+  background: var(--hud-bg);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  pointer-events: auto;
+  max-width: 280px;
+}
+
+.cap-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+}
+
+.cap-tag {
+  font-weight: 700;
+  min-width: 42px;
+}
+
+.w-tag { color: #eab308; }
+.b-tag { color: #f87171; }
+
+.cap-icons {
+  color: var(--text-primary);
+  letter-spacing: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cap-diff {
+  margin-left: auto;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  color: #22c55e;
+}
+
+/* Move History Drawer */
+.move-drawer {
+  position: fixed;
+  right: 12px;
+  bottom: 62px;
+  width: 220px;
+  max-height: 240px;
+  z-index: 15;
+  background: var(--hud-bg);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.move-drawer.hidden {
+  display: none;
+}
+
+.move-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 5px;
+}
+
+.move-drawer-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+}
+
+.move-entry-row {
+  display: grid;
+  grid-template-columns: 28px 1fr 1fr;
+  gap: 4px;
+  padding: 3px 4px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.move-entry-num {
+  color: var(--text-secondary);
+}
+
+.empty-moves {
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  padding: 6px 2px;
+}
+
 /* Modals */
 .modal-backdrop {
   position: fixed;

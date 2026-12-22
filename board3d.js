@@ -18,6 +18,7 @@ import {
 } from './pieces3d.js?v=7';
 import {
   createInitialState,
+  cloneState,
   getLegalMoves,
   applyMove,
   isInCheck,
@@ -49,6 +50,15 @@ const soundBtn = document.getElementById('soundBtn');
 const restartBtn = document.getElementById('restartBtn');
 const modeToggleBtn = document.getElementById('modeToggleBtn');
 const levelsBtn = document.getElementById('levelsBtn');
+const undoBtn = document.getElementById('undoBtn');
+const movesToggleBtn = document.getElementById('movesToggleBtn');
+const moveDrawer = document.getElementById('moveDrawer');
+const moveDrawerList = document.getElementById('moveDrawerList');
+const moveCountBadge = document.getElementById('moveCountBadge');
+const whiteCapIcons = document.getElementById('whiteCapIcons');
+const blackCapIcons = document.getElementById('blackCapIcons');
+const whiteMatDiff = document.getElementById('whiteMatDiff');
+const blackMatDiff = document.getElementById('blackMatDiff');
 
 const levelsModal = document.getElementById('levelsModal');
 const closeLevelsBtn = document.getElementById('closeLevelsBtn');
@@ -591,6 +601,42 @@ let selectedSq = null;
 let legalMovesForSelected = [];
 let isAnimating = false;
 let aiThinking = false;
+let moveHistory = [];
+let capturedByWhite = [];
+let capturedByBlack = [];
+
+const CAP_ICONS = { P: '🪖', N: '💣', B: '🎯', R: '🚀', Q: '⭐', K: '👑' };
+const MAT_VALS = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
+
+function renderCapturedAndLog() {
+  whiteCapIcons.textContent = capturedByWhite.length
+    ? capturedByWhite.map(c => CAP_ICONS[c[1]] || c[1]).join('')
+    : '—';
+  blackCapIcons.textContent = capturedByBlack.length
+    ? capturedByBlack.map(c => CAP_ICONS[c[1]] || c[1]).join('')
+    : '—';
+
+  const wScore = capturedByWhite.reduce((s, c) => s + (MAT_VALS[c[1]] || 0), 0);
+  const bScore = capturedByBlack.reduce((s, c) => s + (MAT_VALS[c[1]] || 0), 0);
+  const diff = wScore - bScore;
+  whiteMatDiff.textContent = diff > 0 ? `+${diff}` : '';
+  blackMatDiff.textContent = diff < 0 ? `+${-diff}` : '';
+
+  moveCountBadge.textContent = String(moveHistory.length);
+  if (moveHistory.length === 0) {
+    moveDrawerList.innerHTML = '<div class="empty-moves">No moves yet.</div>';
+    return;
+  }
+  let html = '';
+  for (let i = 0; i < moveHistory.length; i += 2) {
+    const num = Math.floor(i / 2) + 1;
+    const wMove = moveHistory[i] ? moveHistory[i].label : '';
+    const bMove = moveHistory[i + 1] ? moveHistory[i + 1].label : '';
+    html += `<div class="move-entry-row"><span class="move-entry-num">${num}.</span><span>${wMove}</span><span>${bMove}</span></div>`;
+  }
+  moveDrawerList.innerHTML = html;
+  moveDrawerList.scrollTop = moveDrawerList.scrollHeight;
+}
 
 function syncBoardMeshesFromState() {
   while (allPiecesGroup.children.length > 0) {
@@ -647,8 +693,12 @@ function startLevel(levelNum) {
   legalMovesForSelected = [];
   isAnimating = false;
   aiThinking = false;
+  moveHistory = [];
+  capturedByWhite = [];
+  capturedByBlack = [];
   clearLegalMarkers();
   syncBoardMeshesFromState();
+  renderCapturedAndLog();
   resultModal.classList.add('hidden');
   updateHUD();
 }
@@ -720,7 +770,22 @@ function checkGameEnd() {
 
 function executeMove(move) {
   const pieceCode = gameState.board[move.fromR][move.fromC];
+  const snapshot = cloneState(gameState);
+  const capWBefore = capturedByWhite.slice();
+  const capBBefore = capturedByBlack.slice();
   const { next, captured, capCoords, rookMove } = applyMove(gameState, move);
+
+  const fromStr = FILES[move.fromC] + (8 - move.fromR);
+  const toStr = FILES[move.toC] + (8 - move.toR);
+  const pTag = pieceCode[1] === 'P' ? '' : pieceCode[1];
+  const label = move.castle === 'K' ? 'O-O' : move.castle === 'Q' ? 'O-O-O' : `${pTag}${fromStr}${captured ? 'x' : '→'}${toStr}`;
+
+  if (captured) {
+    if (pieceCode[0] === 'w') capturedByWhite.push(captured);
+    else capturedByBlack.push(captured);
+  }
+  moveHistory.push({ label, snapshot, capWBefore, capBBefore });
+  renderCapturedAndLog();
 
   const attackerMesh = pieceGrid[move.fromR][move.fromC];
   const victimMesh = capCoords ? pieceGrid[capCoords.r][capCoords.c] : null;
@@ -888,6 +953,32 @@ soundBtn.addEventListener('click', () => {
 });
 
 restartBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
+
+undoBtn.addEventListener('click', () => {
+  if (isAnimating || aiThinking || moveHistory.length === 0) return;
+  let steps = 1;
+  if (gameMode === 'ai' && gameState.turn === 'w' && moveHistory.length >= 2) {
+    steps = 2;
+  }
+  const idx = moveHistory.length - steps;
+  if (idx < 0) return;
+  const entry = moveHistory[idx];
+  gameState = cloneState(entry.snapshot);
+  capturedByWhite = entry.capWBefore.slice();
+  capturedByBlack = entry.capBBefore.slice();
+  moveHistory = moveHistory.slice(0, idx);
+  selectedSq = null;
+  legalMovesForSelected = [];
+  clearLegalMarkers();
+  syncBoardMeshesFromState();
+  renderCapturedAndLog();
+  resultModal.classList.add('hidden');
+  updateHUD();
+});
+
+movesToggleBtn.addEventListener('click', () => {
+  moveDrawer.classList.toggle('hidden');
+});
 retryLevelBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
 nextLevelBtn.addEventListener('click', () => startLevel(Math.min(500, currentLevelCfg.level + 1)));
 

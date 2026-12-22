@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=8" />
   <script type="importmap">
     {
       "imports": {
@@ -24,22 +24,40 @@
 
   <!-- Top Tactical HUD -->
   <header class="hud-top">
-    <div class="brand">
-      <div class="brand-badge">
-        <img src="assets/general-king.jpg" alt="General King" />
-      </div>
-      <div>
-        <div class="brand-title-row">
-          <h1>Soldier Chess 3D</h1>
-          <span class="rank-chip" id="rankChip">🔰 Recruit</span>
+    <div class="hud-left-col">
+      <div class="brand">
+        <div class="brand-badge">
+          <img src="assets/general-king.jpg" alt="General King" />
         </div>
-        <p class="subtitle" id="commanderGreeting">Level 1 • Desert Outpost</p>
+        <div>
+          <div class="brand-title-row">
+            <h1>Soldier Chess 3D</h1>
+            <span class="rank-chip" id="rankChip">🔰 Recruit</span>
+          </div>
+          <p class="subtitle" id="commanderGreeting">Level 1 • Desert Outpost</p>
+        </div>
+      </div>
+
+      <!-- Captured Pieces Counter -->
+      <div class="captured-hud" id="capturedHud">
+        <div class="cap-line">
+          <span class="cap-tag w-tag">You:</span>
+          <span class="cap-icons" id="whiteCapIcons">—</span>
+          <span class="cap-diff" id="whiteMatDiff"></span>
+        </div>
+        <div class="cap-line">
+          <span class="cap-tag b-tag">Enemy:</span>
+          <span class="cap-icons" id="blackCapIcons">—</span>
+          <span class="cap-diff" id="blackMatDiff"></span>
+        </div>
       </div>
     </div>
 
     <div class="hud-actions">
       <button id="levelsBtn" class="hud-btn accent-btn">🎖️ 500 Levels</button>
       <button id="modeToggleBtn" class="hud-btn" title="Switch AI / 2P">🤖 vs AI</button>
+      <button id="undoBtn" class="hud-btn" title="Undo Move">↩ Undo</button>
+      <button id="movesToggleBtn" class="hud-btn" title="Move Log">📜 Moves</button>
       <button id="resetCamBtn" class="hud-btn">🎯 3D</button>
       <button id="topViewBtn" class="hud-btn">🦅 Top</button>
       <button id="soundBtn" class="hud-btn">🔊</button>
@@ -52,6 +70,17 @@
   <div class="hud-bottom">
     <div class="coord-pill" id="hoverCoord">Your Turn (White) — Tap a piece to move</div>
   </div>
+
+  <!-- Collapsible Move History Drawer -->
+  <aside class="move-drawer hidden" id="moveDrawer" aria-label="Move History">
+    <div class="move-drawer-head">
+      <span>📜 Move Log</span>
+      <span id="moveCountBadge">0</span>
+    </div>
+    <div class="move-drawer-list" id="moveDrawerList">
+      <div class="empty-moves">No moves yet.</div>
+    </div>
+  </aside>
 
   <!-- 500 Levels & Rank Modal -->
   <div class="modal-backdrop hidden" id="levelsModal" role="dialog" aria-modal="true">
@@ -94,6 +123,6 @@
       }
     });
   </script>
-  <script type="module" src="board3d.js?v=7"></script>
+  <script type="module" src="board3d.js?v=8"></script>
 </body>
 </html>
