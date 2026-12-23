@@ -61,32 +61,9 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
   const group = new THREE.Group();
   group.userData = { type, team };
 
-  const goldMat = new THREE.MeshStandardMaterial({
-    color: isPlayer ? '#eab308' : '#e11d48',
-    roughness: 0.3,
-    metalness: 0.85
-  });
-
-  const radius = type === 'P' ? 0.33 : 0.38;
-  addContactShadow(group, radius + 0.1);
-
-  const baseRing = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius + 0.04, 0.06, 24),
-    new THREE.MeshStandardMaterial({
-      color: isPlayer ? '#d6cba8' : '#23272e',
-      roughness: 0.5,
-      metalness: 0.3
-    })
-  );
-  baseRing.position.y = 0.03;
-  baseRing.castShadow = true;
-  baseRing.receiveShadow = true;
-  group.add(baseRing);
-
-  const baseAccent = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.016, 8, 24), goldMat);
-  baseAccent.rotation.x = Math.PI / 2;
-  baseAccent.position.y = 0.06;
-  group.add(baseAccent);
+  // Keep soft contact shadow only — no circular pedestal base, boots stand directly on the board
+  const radius = type === 'P' ? 0.34 : 0.4;
+  addContactShadow(group, radius);
 
   const model = SkeletonUtils.clone(gltf.scene);
   const rawBox = new THREE.Box3().setFromObject(model);
@@ -98,7 +75,7 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
   const scaledBox = new THREE.Box3().setFromObject(model);
   const center = new THREE.Vector3();
   scaledBox.getCenter(center);
-  model.position.set(-center.x, 0.06 - scaledBox.min.y, -center.z);
+  model.position.set(-center.x, -scaledBox.min.y, -center.z);
 
   model.traverse((child) => {
     if (child.isMesh) {
