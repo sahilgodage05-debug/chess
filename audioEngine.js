@@ -126,15 +126,90 @@ class WarzoneAudioEngine {
     }
   }
 
+  _playBrassNote(freq, duration = 0.45, vol = 0.085) {
+    if (!this.ctx || !this.musicEnabled || !freq) return;
+    const now = this.ctx.currentTime;
+
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(650, now);
+    filt.frequency.exponentialRampToValueAtTime(1650, now + 0.14);
+    filt.frequency.exponentialRampToValueAtTime(750, now + duration);
+
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.001, now);
+    env.gain.linearRampToValueAtTime(vol, now + 0.06);
+    env.gain.setValueAtTime(vol * 0.85, now + duration * 0.7);
+    env.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    // Dual slightly detuned sawtooth + sub triangle for epic orchestral brass feel
+    [-4, 4].forEach((detune) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.detune.value = detune;
+      osc.connect(filt);
+      osc.start(now);
+      osc.stop(now + duration + 0.03);
+    });
+
+    const sub = this.ctx.createOscillator();
+    sub.type = 'triangle';
+    sub.frequency.setValueAtTime(freq * 0.5, now);
+    sub.connect(filt);
+    sub.start(now);
+    sub.stop(now + duration + 0.03);
+
+    filt.connect(env);
+    env.connect(this.musicGain);
+  }
+
+  _playSnare(accent = false) {
+    if (!this.ctx || !this.musicEnabled) return;
+    const now = this.ctx.currentTime;
+    const nSrc = this.ctx.createBufferSource();
+    nSrc.buffer = this.noiseBuffer;
+    const nFilt = this.ctx.createBiquadFilter();
+    nFilt.type = 'bandpass';
+    nFilt.frequency.value = 1900;
+    nFilt.Q.value = 0.8;
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(accent ? 0.11 : 0.055, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + (accent ? 0.12 : 0.07));
+    nSrc.connect(nFilt);
+    nFilt.connect(nGain);
+    nGain.connect(this.musicGain);
+    nSrc.start(now);
+    nSrc.stop(now + 0.13);
+  }
+
   _startWarDrumsLoop() {
-    const pattern = [1, 0, 0, 1, 0, 1, 2, 0];
+    // 16-step Epic Army Fight March (D-minor heroic brass + military snare + taiko drums)
+    // Frequencies: D3=146.83, F3=174.61, G3=196.00, A3=220.00, Bb3=233.08, C4=261.63, D4=293.66
+    const drumPat  = [2, 0, 1, 0,  2, 1, 1, 0,  2, 0, 1, 0,  2, 1, 2, 1];
+    const snarePat = [0, 1, 1, 0,  1, 0, 1, 1,  0, 1, 1, 0,  1, 1, 1, 1];
+    const brassMel = [
+      146.83, 0, 220.00, 0,  233.08, 0, 220.00, 0,
+      196.00, 0, 220.00, 0,  261.63, 0, 293.66, 0,
+      146.83, 0, 220.00, 0,  293.66, 0, 261.63, 0,
+      233.08, 0, 220.00, 0,  174.61, 0, 196.00, 0
+    ];
+
     this.drumTimer = setInterval(() => {
       if (!this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
-      const beat = pattern[this.stepIndex % pattern.length];
-      if (beat === 1) this._playWarDrum(false);
-      else if (beat === 2) this._playWarDrum(true);
+      const dStep = this.stepIndex % drumPat.length;
+      const mStep = this.stepIndex % brassMel.length;
+
+      if (drumPat[dStep] === 1) this._playWarDrum(false);
+      else if (drumPat[dStep] === 2) this._playWarDrum(true);
+
+      if (snarePat[dStep] === 1) this._playSnare(dStep % 4 === 0);
+
+      const note = brassMel[mStep];
+      if (note > 0) this._playBrassNote(note, 0.44, 0.08);
+
       this.stepIndex++;
-    }, 280);
+    }, 235);
   }
 
   play(kind) {
