@@ -15,7 +15,7 @@ import {
   createGrenadeKnight,
   createRocketRook,
   createSoldierPawn
-} from './pieces3d.js?v=10';
+} from './pieces3d.js?v=11';
 import {
   createInitialState,
   cloneState,
@@ -45,8 +45,11 @@ const greetingEl = document.getElementById('commanderGreeting');
 const authLinkEl = document.getElementById('authLink');
 
 const resetCamBtn = document.getElementById('resetCamBtn');
+const blackViewBtn = document.getElementById('blackViewBtn');
 const topViewBtn = document.getElementById('topViewBtn');
-const soundBtn = document.getElementById('soundBtn');
+const cineViewBtn = document.getElementById('cineViewBtn');
+const musicBtn = document.getElementById('musicBtn');
+const sfxBtn = document.getElementById('sfxBtn');
 const restartBtn = document.getElementById('restartBtn');
 const modeToggleBtn = document.getElementById('modeToggleBtn');
 const levelsBtn = document.getElementById('levelsBtn');
@@ -82,7 +85,8 @@ const retryLevelBtn = document.getElementById('retryLevelBtn');
 const nextLevelBtn = document.getElementById('nextLevelBtn');
 
 // ==================== WEB AUDIO SOUND EFFECTS ====================
-let soundEnabled = true;
+let musicEnabled = true;
+let sfxEnabled = true;
 
 function playSound(kind) {
   warzoneAudio.play(kind);
@@ -90,7 +94,7 @@ function playSound(kind) {
 
 // Start tactical war drums + desert wind ambience on first user interaction
 window.addEventListener('pointerdown', () => {
-  if (soundEnabled) warzoneAudio.startAmbienceAndMusic();
+  if (musicEnabled) warzoneAudio.startAmbienceAndMusic();
 }, { once: true });
 
 // ==================== THREE.JS SCENE & BATTLEFIELD ====================
@@ -126,9 +130,10 @@ container.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.maxPolarAngle = Math.PI / 2 - 0.08;
-controls.minDistance = 6.5;
-controls.maxDistance = 20;
+controls.maxPolarAngle = Math.PI / 2 - 0.06;
+controls.minDistance = 4.2;
+controls.maxDistance = 24;
+controls.zoomSpeed = 1.15;
 controls.target.set(0, 0.2, 0);
 
 // Lighting
@@ -592,14 +597,27 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
     barrelFlash.visible = false;
     slabGroup.add(barrelFlash);
 
+    let laserBeam = null;
+    if (isSniper) {
+      laserBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.012, 0.012, 1, 6),
+        new THREE.MeshBasicMaterial({ color: '#ff1e1e', transparent: true, opacity: 0.88 })
+      );
+      laserBeam.rotation.x = Math.PI / 2;
+      laserBeam.visible = false;
+      slabGroup.add(laserBeam);
+    }
+
     activeCombatAnims.push({
-      kind: isSniper ? 'sniper' : isBurst ? 'burst' : 'gun',
+      kind: isSniper ? 'sniper' : isBurst ? 'burst' : 'pistol',
       attacker: attackerMesh,
       victim: victimMesh,
       startPos: attackerMesh.position.clone(),
       targetPos: targetPos.clone(),
       tracer,
       barrelFlash,
+      laserBeam,
+      laserPlayed: false,
       burstCount: 0,
       elapsed: 0,
       fired: false,
@@ -973,11 +991,17 @@ modeToggleBtn.addEventListener('click', () => {
   startLevel(currentLevelCfg.level);
 });
 
-soundBtn.addEventListener('click', () => {
-  soundEnabled = !soundEnabled;
-  warzoneAudio.setEnabled(soundEnabled);
-  if (soundEnabled) warzoneAudio.startAmbienceAndMusic();
-  soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+musicBtn.addEventListener('click', () => {
+  musicEnabled = !musicEnabled;
+  warzoneAudio.setMusicEnabled(musicEnabled);
+  if (musicEnabled) warzoneAudio.startAmbienceAndMusic();
+  musicBtn.textContent = musicEnabled ? '🎵 Music' : '🎵 Off';
+});
+
+sfxBtn.addEventListener('click', () => {
+  sfxEnabled = !sfxEnabled;
+  warzoneAudio.setSfxEnabled(sfxEnabled);
+  sfxBtn.textContent = sfxEnabled ? '🔊 SFX' : '🔇 SFX';
 });
 
 restartBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
@@ -1017,8 +1041,20 @@ resetCamBtn.addEventListener('click', () => {
 });
 
 topViewBtn.addEventListener('click', () => {
-  camera.position.set(0, 12.5, 2.2);
+  camera.position.set(0, 12.8, 1.8);
   controls.target.set(0, 0, 0);
+  controls.update();
+});
+
+blackViewBtn.addEventListener('click', () => {
+  camera.position.set(0, 8.6, -10.2);
+  controls.target.set(0, 0.2, 0);
+  controls.update();
+});
+
+cineViewBtn.addEventListener('click', () => {
+  camera.position.set(8.2, 4.3, 8.4);
+  controls.target.set(0, 0.6, 0);
   controls.update();
 });
 
@@ -1114,7 +1150,7 @@ function animate() {
     const dz = a.targetPos.z - a.startPos.z;
     a.attacker.rotation.y = Math.atan2(dx, dz);
 
-    if (a.kind === 'gun' || a.kind === 'sniper' || a.kind === 'burst') {
+    if (a.kind === 'pistol' || a.kind === 'sniper' || a.kind === 'burst') {
       const dirVec = new THREE.Vector3().subVectors(a.targetPos, a.startPos).normalize();
       const muzzleOrigin = new THREE.Vector3(
         a.startPos.x + dirVec.x * 0.42,
@@ -1123,39 +1159,54 @@ function animate() {
       );
       const hitPoint = new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.62, a.targetPos.z);
 
-      if (e < 0.25) {
-        const aimP = e / 0.25;
+      const aimEnd = a.kind === 'sniper' ? 0.4 : 0.25;
+      if (e < aimEnd) {
+        const aimP = e / aimEnd;
         a.attacker.rotation.x = aimP * 0.08;
         if (a.attacker.userData.rightArm) {
           a.attacker.userData.rightArm.rotation.x = (-Math.PI / 2) * aimP;
         }
+        // Sniper Red Laser Sight locking onto target before shot
+        if (a.kind === 'sniper' && a.laserBeam) {
+          if (!a.laserPlayed) {
+            a.laserPlayed = true;
+            playSound('laser');
+          }
+          a.laserBeam.visible = true;
+          const dist = muzzleOrigin.distanceTo(hitPoint);
+          a.laserBeam.scale.set(1, dist, 1);
+          a.laserBeam.position.lerpVectors(muzzleOrigin, hitPoint, 0.5);
+          a.laserBeam.lookAt(hitPoint);
+          a.laserBeam.rotateX(Math.PI / 2);
+        }
       } else if (a.kind === 'burst' && e < 0.72) {
-        // Queen Assault Rifle: 3-round rapid burst
-        const burstIdx = Math.floor((e - 0.25) / 0.15);
+        // Queen AK-47: 3-round rapid burst
+        const burstIdx = Math.floor((e - aimEnd) / 0.15);
         if (burstIdx >= a.burstCount && a.burstCount < 3) {
           a.burstCount++;
-          playSound('gun');
-          cameraShake = 0.05;
+          playSound('ak47');
+          cameraShake = 0.06;
           spawnSmokeAndDebris(a.targetPos, 4, false);
           if (a.burstCount === 3) triggerDeathFall(a.victim);
         }
-        const subP = ((e - 0.25) % 0.15) / 0.15;
+        const subP = ((e - aimEnd) % 0.15) / 0.15;
         a.barrelFlash.visible = subP < 0.45;
         a.barrelFlash.position.copy(muzzleOrigin);
         a.tracer.visible = true;
         a.tracer.position.lerpVectors(muzzleOrigin, hitPoint, subP);
         a.tracer.lookAt(hitPoint);
         a.attacker.rotation.x = -Math.sin(subP * Math.PI) * 0.16;
-      } else if (a.kind !== 'burst' && e < 0.58) {
+      } else if (a.kind !== 'burst' && e < aimEnd + 0.34) {
+        if (a.laserBeam) a.laserBeam.visible = false;
         if (!a.fired) {
           a.fired = true;
           playSound(a.kind);
-          cameraShake = a.kind === 'sniper' ? 0.1 : 0.06;
+          cameraShake = a.kind === 'sniper' ? 0.11 : 0.06;
           if (a.attacker.userData.muzzleFlash) a.attacker.userData.muzzleFlash.visible = true;
           spawnSmokeAndDebris(a.targetPos, a.kind === 'sniper' ? 12 : 8, false);
           triggerDeathFall(a.victim);
         }
-        const tp = (e - 0.25) / 0.33;
+        const tp = (e - aimEnd) / 0.34;
         a.barrelFlash.visible = tp < 0.35;
         a.barrelFlash.position.copy(muzzleOrigin);
         a.tracer.visible = true;
@@ -1169,6 +1220,7 @@ function animate() {
         a.attacker.rotation.x = 0;
         if (a.attacker.userData.muzzleFlash) a.attacker.userData.muzzleFlash.visible = false;
         if (a.attacker.userData.rightArm) a.attacker.userData.rightArm.rotation.x = 0;
+        if (a.laserBeam) slabGroup.remove(a.laserBeam);
         slabGroup.remove(a.tracer);
         slabGroup.remove(a.barrelFlash);
         queueWalk(a.attacker, a.targetPos, a.onComplete);
@@ -1224,6 +1276,10 @@ function animate() {
       if (e < 0.22) {
         a.attacker.rotation.x = -0.08 * (e / 0.22);
       } else if (e < 0.65) {
+        if (!a.launched) {
+          a.launched = true;
+          playSound('launcher');
+        }
         const p = (e - 0.22) / 0.43;
         a.attacker.rotation.x = -Math.sin(Math.min(1, p * 2) * Math.PI) * 0.22;
         a.proj.visible = true;
