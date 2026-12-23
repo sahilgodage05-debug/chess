@@ -15,7 +15,7 @@ import {
   createGrenadeKnight,
   createRocketRook,
   createSoldierPawn
-} from './pieces3d.js?v=9';
+} from './pieces3d.js?v=10';
 import {
   createInitialState,
   cloneState,
@@ -574,22 +574,33 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
       onComplete
     });
   } else {
-    // King / Queen / Pawn / Sniper Bishop: Aim + Bullet Tracer + Recoil + Victim Fall + March
+    // King / Queen / Pawn / Sniper Bishop: Weapon-specific firing effects
+    const isSniper = type === 'B';
+    const isBurst = type === 'Q';
     const tracer = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.015, 0.015, 0.45, 6),
-      new THREE.MeshBasicMaterial({ color: '#ffd166' })
+      new THREE.CylinderGeometry(isSniper ? 0.024 : 0.015, isSniper ? 0.024 : 0.015, isSniper ? 0.95 : 0.42, 6),
+      new THREE.MeshBasicMaterial({ color: isSniper ? '#38bdf8' : '#ffd166' })
     );
     tracer.rotation.x = Math.PI / 2;
     tracer.visible = false;
     slabGroup.add(tracer);
 
+    const barrelFlash = new THREE.Mesh(
+      new THREE.SphereGeometry(isSniper ? 0.14 : 0.1, 8, 8),
+      new THREE.MeshBasicMaterial({ color: isSniper ? '#7dd3fc' : '#ffaa2b', transparent: true, opacity: 0.92 })
+    );
+    barrelFlash.visible = false;
+    slabGroup.add(barrelFlash);
+
     activeCombatAnims.push({
-      kind: type === 'B' ? 'sniper' : 'gun',
+      kind: isSniper ? 'sniper' : isBurst ? 'burst' : 'gun',
       attacker: attackerMesh,
       victim: victimMesh,
       startPos: attackerMesh.position.clone(),
       targetPos: targetPos.clone(),
       tracer,
+      barrelFlash,
+      burstCount: 0,
       elapsed: 0,
       fired: false,
       onComplete
@@ -1103,30 +1114,54 @@ function animate() {
     const dz = a.targetPos.z - a.startPos.z;
     a.attacker.rotation.y = Math.atan2(dx, dz);
 
-    if (a.kind === 'gun' || a.kind === 'sniper') {
-      if (e < 0.28) {
-        const aimP = e / 0.28;
+    if (a.kind === 'gun' || a.kind === 'sniper' || a.kind === 'burst') {
+      const dirVec = new THREE.Vector3().subVectors(a.targetPos, a.startPos).normalize();
+      const muzzleOrigin = new THREE.Vector3(
+        a.startPos.x + dirVec.x * 0.42,
+        a.startPos.y + 0.78,
+        a.startPos.z + dirVec.z * 0.42
+      );
+      const hitPoint = new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.62, a.targetPos.z);
+
+      if (e < 0.25) {
+        const aimP = e / 0.25;
         a.attacker.rotation.x = aimP * 0.08;
         if (a.attacker.userData.rightArm) {
           a.attacker.userData.rightArm.rotation.x = (-Math.PI / 2) * aimP;
         }
-      } else if (e < 0.58) {
+      } else if (a.kind === 'burst' && e < 0.72) {
+        // Queen Assault Rifle: 3-round rapid burst
+        const burstIdx = Math.floor((e - 0.25) / 0.15);
+        if (burstIdx >= a.burstCount && a.burstCount < 3) {
+          a.burstCount++;
+          playSound('gun');
+          cameraShake = 0.05;
+          spawnSmokeAndDebris(a.targetPos, 4, false);
+          if (a.burstCount === 3) triggerDeathFall(a.victim);
+        }
+        const subP = ((e - 0.25) % 0.15) / 0.15;
+        a.barrelFlash.visible = subP < 0.45;
+        a.barrelFlash.position.copy(muzzleOrigin);
+        a.tracer.visible = true;
+        a.tracer.position.lerpVectors(muzzleOrigin, hitPoint, subP);
+        a.tracer.lookAt(hitPoint);
+        a.attacker.rotation.x = -Math.sin(subP * Math.PI) * 0.16;
+      } else if (a.kind !== 'burst' && e < 0.58) {
         if (!a.fired) {
           a.fired = true;
           playSound(a.kind);
-          cameraShake = 0.06;
+          cameraShake = a.kind === 'sniper' ? 0.1 : 0.06;
           if (a.attacker.userData.muzzleFlash) a.attacker.userData.muzzleFlash.visible = true;
-          spawnSmokeAndDebris(a.targetPos, 8, false);
+          spawnSmokeAndDebris(a.targetPos, a.kind === 'sniper' ? 12 : 8, false);
           triggerDeathFall(a.victim);
         }
-        const tp = (e - 0.28) / 0.3;
+        const tp = (e - 0.25) / 0.33;
+        a.barrelFlash.visible = tp < 0.35;
+        a.barrelFlash.position.copy(muzzleOrigin);
         a.tracer.visible = true;
-        const startT = new THREE.Vector3(a.startPos.x, a.startPos.y + 0.85, a.startPos.z);
-        const endT = new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.65, a.targetPos.z);
-        a.tracer.position.lerpVectors(startT, endT, tp);
-        a.tracer.lookAt(endT);
-        // Body + Arm Recoil Kickback
-        a.attacker.rotation.x = -Math.sin(tp * Math.PI) * 0.22;
+        a.tracer.position.lerpVectors(muzzleOrigin, hitPoint, tp);
+        a.tracer.lookAt(hitPoint);
+        a.attacker.rotation.x = -Math.sin(tp * Math.PI) * (a.kind === 'sniper' ? 0.26 : 0.2);
         if (a.attacker.userData.rightArm) {
           a.attacker.userData.rightArm.rotation.x = -Math.PI / 2 + Math.sin(tp * Math.PI) * 0.22;
         }
@@ -1135,6 +1170,7 @@ function animate() {
         if (a.attacker.userData.muzzleFlash) a.attacker.userData.muzzleFlash.visible = false;
         if (a.attacker.userData.rightArm) a.attacker.userData.rightArm.rotation.x = 0;
         slabGroup.remove(a.tracer);
+        slabGroup.remove(a.barrelFlash);
         queueWalk(a.attacker, a.targetPos, a.onComplete);
         activeCombatAnims.splice(i, 1);
       }
