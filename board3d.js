@@ -31,7 +31,7 @@ import {
   loadProgress,
   unlockNextLevel
 } from './progression.js?v=12';
-import { warzoneAudio } from './audioEngine.js?v=13';
+import { warzoneAudio } from './audioEngine.js?v=15';
 
 const TILE_SIZE = 1.05;
 const BOARD_SPAN = TILE_SIZE * 8;
