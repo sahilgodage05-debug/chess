@@ -6,7 +6,7 @@ import {
   createEarthSlabTexture,
   createPBRDetailMap,
   createSunsetSkyTexture
-} from './textures3d.js';
+} from './textures3d.js?v=12';
 import {
   preloadModels,
   createGeneralKing,
@@ -15,7 +15,7 @@ import {
   createGrenadeKnight,
   createRocketRook,
   createSoldierPawn
-} from './pieces3d.js?v=11';
+} from './pieces3d.js?v=12';
 import {
   createInitialState,
   cloneState,
@@ -24,14 +24,14 @@ import {
   isInCheck,
   isInsufficientMaterial,
   chooseAIMove
-} from './chessEngine.js';
+} from './chessEngine.js?v=12';
 import {
   getLevelConfig,
   getRankForLevel,
   loadProgress,
   unlockNextLevel
-} from './progression.js';
-import { warzoneAudio } from './audioEngine.js';
+} from './progression.js?v=12';
+import { warzoneAudio } from './audioEngine.js?v=12';
 
 const TILE_SIZE = 1.05;
 const BOARD_SPAN = TILE_SIZE * 8;
