@@ -31,7 +31,7 @@ import {
   loadProgress,
   unlockNextLevel
 } from './progression.js?v=12';
-import { warzoneAudio } from './audioEngine.js?v=15';
+import { warzoneAudio } from './audioEngine.js?v=16';
 
 const TILE_SIZE = 1.05;
 const BOARD_SPAN = TILE_SIZE * 8;
@@ -1179,23 +1179,29 @@ function animate() {
           a.laserBeam.lookAt(hitPoint);
           a.laserBeam.rotateX(Math.PI / 2);
         }
-      } else if (a.kind === 'burst' && e < 0.72) {
-        // Queen AK-47: 3-round rapid burst
-        const burstIdx = Math.floor((e - aimEnd) / 0.15);
-        if (burstIdx >= a.burstCount && a.burstCount < 3) {
+      } else if (a.kind === 'burst' && e < aimEnd + 0.85) {
+        // Queen AK-47: Full-auto spray of 10 rapid bullets!
+        const burstIdx = Math.floor((e - aimEnd) / 0.085);
+        if (burstIdx >= a.burstCount && a.burstCount < 10) {
           a.burstCount++;
           playSound('ak47');
-          cameraShake = 0.06;
-          spawnSmokeAndDebris(a.targetPos, 4, false);
-          if (a.burstCount === 3) triggerDeathFall(a.victim);
+          cameraShake = 0.065;
+          spawnSmokeAndDebris(a.targetPos, 3, false);
+          if (a.burstCount === 8) triggerDeathFall(a.victim);
         }
-        const subP = ((e - aimEnd) % 0.15) / 0.15;
-        a.barrelFlash.visible = subP < 0.45;
+        const subP = ((e - aimEnd) % 0.085) / 0.085;
+        a.barrelFlash.visible = subP < 0.5;
         a.barrelFlash.position.copy(muzzleOrigin);
         a.tracer.visible = true;
-        a.tracer.position.lerpVectors(muzzleOrigin, hitPoint, subP);
-        a.tracer.lookAt(hitPoint);
-        a.attacker.rotation.x = -Math.sin(subP * Math.PI) * 0.16;
+        // Slight random bullet spread for realistic full-auto AK-47 spray
+        const spreadHit = new THREE.Vector3(
+          hitPoint.x + (Math.random() - 0.5) * 0.18,
+          hitPoint.y + (Math.random() - 0.5) * 0.15,
+          hitPoint.z + (Math.random() - 0.5) * 0.18
+        );
+        a.tracer.position.lerpVectors(muzzleOrigin, spreadHit, subP);
+        a.tracer.lookAt(spreadHit);
+        a.attacker.rotation.x = -Math.sin(subP * Math.PI) * 0.18;
       } else if (a.kind !== 'burst' && e < aimEnd + 0.34) {
         if (a.laserBeam) a.laserBeam.visible = false;
         if (!a.fired) {

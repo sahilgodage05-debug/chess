@@ -15,8 +15,18 @@ class WarzoneAudioEngine {
     this.started = false;
     this.drumTimer = null;
     this.stepIndex = 0;
+    this.sfxBuffers = {};
     this.bgmAudio = null;
     this.usingMp3 = false;
+  }
+
+  async _loadSfxBuffer(name, url) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const arr = await res.arrayBuffer();
+      this.sfxBuffers[name] = await this.ctx.decodeAudioData(arr);
+    } catch (_) {}
   }
 
   init() {
@@ -43,6 +53,12 @@ class WarzoneAudioEngine {
     for (let i = 0; i < length; i++) {
       data[i] = Math.random() * 2 - 1;
     }
+
+    // Preload real weapon & explosion MP3s into AudioBuffers for zero-lag rapid fire
+    this._loadSfxBuffer('pistol', './audio/pistol.mp3');
+    this._loadSfxBuffer('ak47', './audio/ak47.mp3');
+    this._loadSfxBuffer('sniper', './audio/sniper.mp3');
+    this._loadSfxBuffer('boom', './audio/boom.mp3');
   }
 
   startAmbienceAndMusic() {
@@ -201,6 +217,21 @@ class WarzoneAudioEngine {
     this.init();
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
+
+    // Play real decoded MP3 buffer if loaded
+    const bufKey = kind === 'gun' ? 'pistol' : kind;
+    if (this.sfxBuffers[bufKey]) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.sfxBuffers[bufKey];
+      const g = this.ctx.createGain();
+      g.gain.value = bufKey === 'boom' ? 0.9 : 0.7;
+      src.connect(g);
+      g.connect(this.sfxGain);
+      // Trim long preview clips cleanly so rapid shots stay punchy
+      const maxDur = bufKey === 'ak47' ? 0.22 : bufKey === 'sniper' ? 0.9 : 1.4;
+      src.start(now, 0, Math.min(src.buffer.duration, maxDur));
+      return;
+    }
 
     if (kind === 'step') {
       const src = this.ctx.createBufferSource();
