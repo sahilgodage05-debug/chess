@@ -96,16 +96,15 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
             `
             #include <map_fragment>
             float relY = (vWorldY - 0.08) / max(0.5, uTargetH);
-            bool inFaceZone = (relY >= 0.74 && relY <= 0.89);
-            bool isSkin = inFaceZone && (diffuseColor.r > 0.10 && diffuseColor.r > diffuseColor.g * 1.08 && diffuseColor.r > diffuseColor.b * 1.22);
-            if (!isSkin) {
+            // Black uniform from boots up to neck (just above chest); keep face, helmet & beret original
+            if (relY < 0.74) {
               float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
               diffuseColor.rgb = vec3(0.02, 0.022, 0.026) + vec3(luma * 0.18);
             }
             `
           );
         };
-        child.material.customProgramCacheKey = () => 'enemy-black-uniform-v3-' + targetHeight;
+        child.material.customProgramCacheKey = () => 'enemy-black-uniform-v4-' + targetHeight;
       }
     }
   });
