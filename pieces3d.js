@@ -12,7 +12,7 @@ const MODEL_PATHS = {
   B: './models/bishop.glb',
   N: './models/knight.glb',
   R: './models/rook.glb',
-  P: './models/pawn.glb'
+  P: './models/pawn.glb?v=2'
 };
 
 /**
