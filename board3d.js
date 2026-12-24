@@ -47,9 +47,6 @@ const authLinkEl = document.getElementById('authLink');
 const resetCamBtn = document.getElementById('resetCamBtn');
 const blackViewBtn = document.getElementById('blackViewBtn');
 const topViewBtn = document.getElementById('topViewBtn');
-const cineViewBtn = document.getElementById('cineViewBtn');
-const musicBtn = document.getElementById('musicBtn');
-const sfxBtn = document.getElementById('sfxBtn');
 const pauseBtn = document.getElementById('pauseBtn');
 const settingsBtn = document.getElementById('settingsBtn');
 const restartBtn = document.getElementById('restartBtn');
@@ -1090,19 +1087,6 @@ modeToggleBtn.addEventListener('click', () => {
   startLevel(currentLevelCfg.level);
 });
 
-musicBtn.addEventListener('click', () => {
-  musicEnabled = !musicEnabled;
-  warzoneAudio.setMusicEnabled(musicEnabled);
-  if (musicEnabled) warzoneAudio.startAmbienceAndMusic();
-  musicBtn.textContent = musicEnabled ? '🎵 Music' : '🎵 Off';
-});
-
-sfxBtn.addEventListener('click', () => {
-  sfxEnabled = !sfxEnabled;
-  warzoneAudio.setSfxEnabled(sfxEnabled);
-  sfxBtn.textContent = sfxEnabled ? '🔊 SFX' : '🔇 SFX';
-});
-
 restartBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
 
 undoBtn.addEventListener('click', () => {
@@ -1194,12 +1178,6 @@ topViewBtn.addEventListener('click', () => {
 blackViewBtn.addEventListener('click', () => {
   camera.position.set(0, 8.6, -10.2);
   controls.target.set(0, 0.2, 0);
-  controls.update();
-});
-
-cineViewBtn.addEventListener('click', () => {
-  camera.position.set(8.2, 4.3, 8.4);
-  controls.target.set(0, 0.6, 0);
   controls.update();
 });
 
