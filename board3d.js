@@ -348,25 +348,57 @@ function addMountainRing(count, minR, maxR, minH, maxH, minW, maxW) {
     const radius = minR + Math.random() * (maxR - minR);
     const height = minH + Math.random() * (maxH - minH);
     const width = minW + Math.random() * (maxW - minW);
-    const sides = 5 + (i % 3);
+    const sides = 14 + (i % 5);
 
-    const mMesh = new THREE.Mesh(
-      new THREE.ConeGeometry(width, height, sides),
-      mountainMats[i % mountainMats.length]
-    );
+    const mGeo = new THREE.ConeGeometry(width, height, sides, 4);
+    // Add organic rocky ridges to mountain slopes
+    const mPos = mGeo.attributes.position;
+    for (let v = 0; v < mPos.count; v++) {
+      const vx = mPos.getX(v);
+      const vy = mPos.getY(v);
+      const vz = mPos.getZ(v);
+      if (vy < height * 0.45) {
+        const a = Math.atan2(vz, vx);
+        const ridge = 1 + Math.sin(a * 3 + i) * 0.12 + Math.cos(a * 5 - i) * 0.07;
+        mPos.setX(v, vx * ridge);
+        mPos.setZ(v, vz * ridge);
+      }
+    }
+    mGeo.computeVertexNormals();
+
+    const mMesh = new THREE.Mesh(mGeo, mountainMats[i % mountainMats.length]);
     mMesh.position.set(Math.cos(angle) * radius, -0.82 + height / 2 - 0.3, Math.sin(angle) * radius);
     mMesh.rotation.y = Math.random() * Math.PI;
     mMesh.castShadow = true;
     mMesh.receiveShadow = true;
 
-    // Snow cap on mountain peaks (Siachen / Himalaya warzone style)
+    // Wavy irregular snow cap curving around mountain ridges
     if (height >= 4.6) {
       const snowRatio = 0.42 + Math.random() * 0.08;
-      const snowCap = new THREE.Mesh(
-        new THREE.ConeGeometry(width * snowRatio + 0.03, height * snowRatio, sides),
-        snowMat
-      );
-      snowCap.position.y = height * (0.5 - snowRatio * 0.5) + 0.02;
+      const snowH = height * snowRatio;
+      const snowGeo = new THREE.ConeGeometry(width * snowRatio + 0.06, snowH, sides, 4);
+      const sPos = snowGeo.attributes.position;
+      for (let v = 0; v < sPos.count; v++) {
+        const vx = sPos.getX(v);
+        const vy = sPos.getY(v);
+        const vz = sPos.getZ(v);
+        const a = Math.atan2(vz, vx);
+        // Match mountain ridge radial variation
+        if (vy < snowH * 0.45) {
+          const ridge = 1 + Math.sin(a * 3 + i) * 0.13 + Math.cos(a * 5 - i) * 0.07;
+          sPos.setX(v, vx * ridge);
+          sPos.setZ(v, vz * ridge);
+        }
+        // Wave the bottom snowline up & down organically
+        if (vy < -snowH * 0.2) {
+          const wave = Math.sin(a * 3 + i * 1.7) * (snowH * 0.22) + Math.cos(a * 5 - i) * (snowH * 0.12);
+          sPos.setY(v, vy + wave);
+        }
+      }
+      snowGeo.computeVertexNormals();
+
+      const snowCap = new THREE.Mesh(snowGeo, snowMat);
+      snowCap.position.y = height * (0.5 - snowRatio * 0.5) + 0.03;
       snowCap.castShadow = true;
       snowCap.receiveShadow = true;
       mMesh.add(snowCap);
