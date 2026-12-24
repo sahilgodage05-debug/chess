@@ -89,16 +89,16 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
             '#include <map_fragment>',
             `
             #include <map_fragment>
-            // Detect warm skin tones (R > G > B) vs camo/olive/gear pixels
-            bool isSkin = (diffuseColor.r > 0.34 && diffuseColor.g > 0.20 && diffuseColor.r > diffuseColor.b * 1.22 && (diffuseColor.r - diffuseColor.g) > 0.04);
+            // Linear-space skin detection: skin has Red clearly higher than Green & Blue (unlike olive/tan camo)
+            bool isSkin = (diffuseColor.r > 0.11 && diffuseColor.r > diffuseColor.g * 1.12 && diffuseColor.r > diffuseColor.b * 1.35);
             if (!isSkin) {
               float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-              diffuseColor.rgb = vec3(0.05, 0.055, 0.065) + vec3(luma * 0.14);
+              diffuseColor.rgb = vec3(0.03, 0.032, 0.038) + vec3(luma * 0.26);
             }
             `
           );
         };
-        child.material.customProgramCacheKey = () => 'enemy-black-uniform-v1';
+        child.material.customProgramCacheKey = () => 'enemy-black-uniform-v2';
       }
     }
   });
