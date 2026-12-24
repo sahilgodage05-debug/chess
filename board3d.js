@@ -366,7 +366,6 @@ function addMountainRing(count, minR, maxR, minH, maxH, minW, maxW) {
     const sides = 14 + (i % 5);
 
     const mGeo = new THREE.ConeGeometry(width, height, sides, 4);
-    // Add organic rocky ridges to mountain slopes
     const mPos = mGeo.attributes.position;
     for (let v = 0; v < mPos.count; v++) {
       const vx = mPos.getX(v);
@@ -387,7 +386,6 @@ function addMountainRing(count, minR, maxR, minH, maxH, minW, maxW) {
     mMesh.castShadow = true;
     mMesh.receiveShadow = true;
 
-    // Wavy irregular snow cap curving around mountain ridges
     if (height >= 4.6) {
       const snowRatio = 0.42 + Math.random() * 0.08;
       const snowH = height * snowRatio;
@@ -398,13 +396,11 @@ function addMountainRing(count, minR, maxR, minH, maxH, minW, maxW) {
         const vy = sPos.getY(v);
         const vz = sPos.getZ(v);
         const a = Math.atan2(vz, vx);
-        // Match mountain ridge radial variation
         if (vy < snowH * 0.45) {
           const ridge = 1 + Math.sin(a * 3 + i) * 0.13 + Math.cos(a * 5 - i) * 0.07;
           sPos.setX(v, vx * ridge);
           sPos.setZ(v, vz * ridge);
         }
-        // Wave the bottom snowline up & down organically
         if (vy < -snowH * 0.2) {
           const wave = Math.sin(a * 3 + i * 1.7) * (snowH * 0.22) + Math.cos(a * 5 - i) * (snowH * 0.12);
           sPos.setY(v, vy + wave);
@@ -512,7 +508,7 @@ const embers = new THREE.Points(
 );
 scene.add(embers);
 
-// ==================== PIECE MANAGEMENT & REALISTIC ANIMATIONS ====================
+// ==================== PIECE MANAGEMENT, MUZZLE SPARKS & ANIMATIONS ====================
 function squareToWorld(row, col) {
   return new THREE.Vector3((col - 3.5) * TILE_SIZE, 0.08, (row - 3.5) * TILE_SIZE);
 }
@@ -539,7 +535,152 @@ const activeWalkAnims = [];
 const activeCombatAnims = [];
 const activeDeathAnims = [];
 const activeDebris = [];
+const activeFlashes = [];
+const activeSparks = [];
 let cameraShake = 0;
+
+// Shared radial muzzle-flash texture + single dynamic flash light
+function createFlashTexture() {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
+  grad.addColorStop(0.0, 'rgba(255, 255, 235, 1.0)');
+  grad.addColorStop(0.22, 'rgba(255, 205, 75, 0.95)');
+  grad.addColorStop(0.55, 'rgba(255, 95, 12, 0.45)');
+  grad.addColorStop(1.0, 'rgba(255, 40, 0, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  return new THREE.CanvasTexture(canvas);
+}
+
+const MUZZLE_FLASH_TEX = createFlashTexture();
+const gunFlashLight = new THREE.PointLight('#ffaa33', 0, 6);
+scene.add(gunFlashLight);
+let gunFlashTimer = 0;
+let gunFlashDuration = 0.09;
+let gunFlashPeak = 5.5;
+
+function disposeObject(obj) {
+  if (!obj) return;
+  obj.parent?.remove(obj);
+  obj.traverse?.((child) => {
+    if (child.isMesh || child.isPoints || child.isLine) {
+      child.geometry?.dispose();
+      if (Array.isArray(child.material)) {
+        child.material.forEach((m) => m?.dispose());
+      } else {
+        child.material?.dispose();
+      }
+    }
+  });
+}
+
+function clearActiveAnims() {
+  activeWalkAnims.length = 0;
+  for (const a of activeCombatAnims) {
+    disposeObject(a.proj);
+    disposeObject(a.explosion);
+    disposeObject(a.tracer);
+    disposeObject(a.barrelFlash);
+    disposeObject(a.laserBeam);
+  }
+  activeCombatAnims.length = 0;
+  activeDeathAnims.length = 0;
+
+  for (const db of activeDebris) disposeObject(db.mesh);
+  activeDebris.length = 0;
+
+  for (const f of activeFlashes) {
+    scene.remove(f.sprite);
+    f.sprite.material.dispose();
+  }
+  activeFlashes.length = 0;
+
+  for (const s of activeSparks) {
+    scene.remove(s.points);
+    s.points.geometry.dispose();
+    s.points.material.dispose();
+  }
+  activeSparks.length = 0;
+
+  gunFlashLight.intensity = 0;
+  gunFlashTimer = 0;
+  cameraShake = 0;
+}
+
+function getMuzzleWorldPos(attacker, fallbackPos) {
+  attacker.updateMatrixWorld(true);
+  const muzzle = attacker.userData.muzzleNode || attacker.getObjectByName('MuzzlePoint');
+  if (muzzle) {
+    attacker.userData.muzzleNode = muzzle;
+    const wp = new THREE.Vector3();
+    muzzle.getWorldPosition(wp);
+    return wp;
+  }
+  return fallbackPos.clone();
+}
+
+function spawnMuzzleSpark(origin, targetPoint, isSniper = false) {
+  // 1. Bright radial muzzle flash sprite right at the barrel tip
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: MUZZLE_FLASH_TEX,
+      color: isSniper ? '#bae6fd' : '#ffd27d',
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+      opacity: 1
+    })
+  );
+  sprite.position.copy(origin);
+  sprite.scale.setScalar(isSniper ? 0.5 + Math.random() * 0.16 : 0.36 + Math.random() * 0.14);
+  sprite.material.rotation = Math.random() * Math.PI * 2;
+  scene.add(sprite);
+  activeFlashes.push({ sprite, life: 0.09, maxLife: 0.09 });
+
+  // 2. Shared dynamic light illuminating nearby tiles & soldiers
+  gunFlashLight.position.copy(origin);
+  gunFlashLight.color.set(isSniper ? '#7dd3fc' : '#ffaa33');
+  gunFlashPeak = isSniper ? 7.5 : 5.5;
+  gunFlashDuration = 0.09;
+  gunFlashTimer = gunFlashDuration;
+  gunFlashLight.intensity = gunFlashPeak;
+
+  // 3. Directional flying spark burst
+  const forward = new THREE.Vector3().subVectors(targetPoint, origin).normalize();
+  const count = isSniper ? 20 : 14;
+  const positions = new Float32Array(count * 3);
+  const velocities = [];
+  for (let i = 0; i < count; i++) {
+    positions[i * 3] = origin.x;
+    positions[i * 3 + 1] = origin.y;
+    positions[i * 3 + 2] = origin.z;
+    velocities.push(
+      forward.clone()
+        .multiplyScalar((isSniper ? 4.2 : 3.0) + Math.random() * 3.5)
+        .add(new THREE.Vector3(
+          (Math.random() - 0.5) * 0.9,
+          (Math.random() - 0.35) * 0.7,
+          (Math.random() - 0.5) * 0.9
+        ))
+    );
+  }
+  const sparkGeo = new THREE.BufferGeometry();
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const sparkMat = new THREE.PointsMaterial({
+    color: isSniper ? '#bae6fd' : '#ffdf7e',
+    size: 0.075,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    opacity: 1
+  });
+  const points = new THREE.Points(sparkGeo, sparkMat);
+  scene.add(points);
+  activeSparks.push({ points, velocities, life: 0.19, maxLife: 0.19 });
+}
 
 function spawnSmokeAndDebris(pos, count = 12, isBig = false) {
   for (let i = 0; i < count; i++) {
@@ -562,19 +703,46 @@ function spawnSmokeAndDebris(pos, count = 12, isBig = false) {
 }
 
 function triggerDeathFall(targetMesh) {
-  if (!targetMesh) return;
+  if (!targetMesh || targetMesh.userData.isDying) return;
+  targetMesh.userData.isDying = true;
+  targetMesh.userData.isWalking = false;
+
+  const { idleAction, walkAction, shootAction, deathAction } = targetMesh.userData;
+  if (idleAction) idleAction.fadeOut(0.1);
+  if (walkAction) walkAction.fadeOut(0.1);
+  if (shootAction) shootAction.fadeOut(0.1);
+
+  let hasClip = false;
+  let removeAt = 0.85;
+  if (deathAction) {
+    hasClip = true;
+    deathAction.setLoop(THREE.LoopOnce, 1);
+    deathAction.clampWhenFinished = true;
+    deathAction.reset().fadeIn(0.1).play();
+    const dur = deathAction.getClip ? deathAction.getClip().duration : 1.15;
+    removeAt = Math.max(1.25, dur + 0.25);
+  }
+
   activeDeathAnims.push({
     mesh: targetMesh,
     elapsed: 0,
+    removeAt,
+    hasClip,
     fallDir: (Math.random() > 0.5 ? 1 : -1) * 0.2
   });
 }
 
 function queueWalk(pieceMesh, targetPos, onDone) {
   playSound('step');
+  pieceMesh.userData.isWalking = true;
+  if (pieceMesh.userData.shootAction) {
+    pieceMesh.userData.shootAction.fadeOut(0.1);
+  }
   if (pieceMesh.userData.walkAction && pieceMesh.userData.idleAction) {
     pieceMesh.userData.idleAction.fadeOut(0.12);
     pieceMesh.userData.walkAction.reset().fadeIn(0.12).play();
+  } else if (pieceMesh.userData.idleAction && pieceMesh.userData.shootAction) {
+    pieceMesh.userData.idleAction.reset().fadeIn(0.12).play();
   }
   activeWalkAnims.push({
     mesh: pieceMesh,
@@ -582,6 +750,7 @@ function queueWalk(pieceMesh, targetPos, onDone) {
     targetPos: targetPos.clone(),
     elapsed: 0,
     duration: 0.55,
+    midStepPlayed: false,
     onDone
   });
 }
@@ -616,6 +785,7 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
       explosion,
       elapsed: 0,
       exploded: false,
+      shootStarted: false,
       onComplete
     });
   } else if (type === 'R') {
@@ -654,37 +824,39 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
       proj: missile,
       explosion,
       elapsed: 0,
+      launched: false,
       exploded: false,
+      shootStarted: false,
       onComplete
     });
   } else {
     // King / Queen / Pawn / Sniper Bishop: Weapon-specific firing effects
     const isSniper = type === 'B';
     const isBurst = type === 'Q';
+    const tracerGeo = new THREE.CylinderGeometry(
+      isSniper ? 0.022 : 0.014,
+      isSniper ? 0.022 : 0.014,
+      isSniper ? 0.95 : 0.42,
+      6
+    );
+    tracerGeo.rotateX(Math.PI / 2); // Align lengthwise along +Z for lookAt()
     const tracer = new THREE.Mesh(
-      new THREE.CylinderGeometry(isSniper ? 0.024 : 0.015, isSniper ? 0.024 : 0.015, isSniper ? 0.95 : 0.42, 6),
+      tracerGeo,
       new THREE.MeshBasicMaterial({ color: isSniper ? '#38bdf8' : '#ffd166' })
     );
-    tracer.rotation.x = Math.PI / 2;
     tracer.visible = false;
-    slabGroup.add(tracer);
-
-    const barrelFlash = new THREE.Mesh(
-      new THREE.SphereGeometry(isSniper ? 0.14 : 0.1, 8, 8),
-      new THREE.MeshBasicMaterial({ color: isSniper ? '#7dd3fc' : '#ffaa2b', transparent: true, opacity: 0.92 })
-    );
-    barrelFlash.visible = false;
-    slabGroup.add(barrelFlash);
+    scene.add(tracer);
 
     let laserBeam = null;
     if (isSniper) {
+      const laserGeo = new THREE.CylinderGeometry(0.012, 0.012, 1, 6);
+      laserGeo.rotateX(Math.PI / 2);
       laserBeam = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.012, 0.012, 1, 6),
+        laserGeo,
         new THREE.MeshBasicMaterial({ color: '#ff1e1e', transparent: true, opacity: 0.88 })
       );
-      laserBeam.rotation.x = Math.PI / 2;
       laserBeam.visible = false;
-      slabGroup.add(laserBeam);
+      scene.add(laserBeam);
     }
 
     activeCombatAnims.push({
@@ -694,9 +866,11 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
       startPos: attackerMesh.position.clone(),
       targetPos: targetPos.clone(),
       tracer,
-      barrelFlash,
+      barrelFlash: null,
       laserBeam,
       laserPlayed: false,
+      shootStarted: false,
+      lastMuzzle: null,
       burstCount: 0,
       elapsed: 0,
       fired: false,
@@ -787,6 +961,8 @@ function syncBoardMeshesFromState() {
       const pos = squareToWorld(r, c);
       mesh.position.copy(pos);
       mesh.rotation.y = code[0] === 'w' ? Math.PI : 0;
+      mesh.userData.team = code[0];
+      mesh.userData.baseScaleY = mesh.scale.y || 1;
       allPiecesGroup.add(mesh);
       pieceGrid[r][c] = mesh;
     }
@@ -860,10 +1036,10 @@ function startLevel(levelNum) {
   capturedByWhite = [];
   capturedByBlack = [];
   clearLegalMarkers();
+  clearActiveAnims();
   syncBoardMeshesFromState();
   renderCapturedAndLog();
   resultModal.classList.add('hidden');
-  // Position camera on player's chosen side
   camera.position.set(0, 8.6, playerSide === 'w' ? 10.2 : -10.2);
   controls.target.set(0, 0.2, 0);
   controls.update();
@@ -969,6 +1145,8 @@ function executeMove(move) {
     finalMesh = buildPieceMesh(pieceCode[0] + move.promo);
     finalMesh.position.copy(attackerMesh.position);
     finalMesh.rotation.y = attackerMesh.rotation.y;
+    finalMesh.userData.team = pieceCode[0];
+    finalMesh.userData.baseScaleY = finalMesh.scale.y || 1;
     allPiecesGroup.add(finalMesh);
   }
   pieceGrid[move.toR][move.toC] = finalMesh;
@@ -1016,7 +1194,6 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 });
 
 renderer.domElement.addEventListener('pointerup', (e) => {
-  // Ignore camera orbit drags
   if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) return;
   if (isPaused || gameState.gameOver || isAnimating || aiThinking) return;
   if (gameMode === 'ai' && gameState.turn !== playerSide) return;
@@ -1026,7 +1203,6 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
 
-  // Check tile hits
   const tileHits = raycaster.intersectObjects(tileMeshes, false);
   if (tileHits.length === 0) return;
   const { row, col } = tileHits[0].object.userData;
@@ -1150,6 +1326,7 @@ undoBtn.addEventListener('click', () => {
   selectedSq = null;
   legalMovesForSelected = [];
   clearLegalMarkers();
+  clearActiveAnims();
   syncBoardMeshesFromState();
   renderCapturedAndLog();
   resultModal.classList.add('hidden');
@@ -1258,7 +1435,6 @@ function animate() {
     updateTimersUI();
   }
 
-  // Smooth auto-rotate camera when switching turns in 2-Player mode
   if (desiredCamPos) {
     camera.position.lerp(desiredCamPos, 0.08);
     if (camera.position.distanceTo(desiredCamPos) < 0.08) {
@@ -1282,10 +1458,11 @@ function animate() {
   allPiecesGroup.children.forEach((piece, idx) => {
     if (piece.userData.mixer) {
       piece.userData.mixer.update(dt);
-    } else if (!piece.userData.rig) {
-      // Subtle alive breathing pulse for static GLB models
-      piece.scale.y = 1 + Math.sin(t * 2.4 + idx * 0.7) * 0.012;
+    } else if (!piece.userData.rig && !piece.userData.isDying) {
+      const baseY = piece.userData.baseScaleY || 1;
+      piece.scale.y = baseY * (1 + Math.sin(t * 2.4 + idx * 0.7) * 0.012);
     }
+    if (piece.userData.isDying) return;
     if (piece.userData.rig) {
       piece.userData.rig.position.y = 0.08 + Math.sin(t * 2.2 + idx) * 0.008;
     }
@@ -1294,11 +1471,16 @@ function animate() {
     }
   });
 
-  // Walking / Marching Animation (leg & arm swing)
+  // Walking / Marching Animation (embedded Walk clip or procedural leg/arm swing)
   for (let i = activeWalkAnims.length - 1; i >= 0; i--) {
     const w = activeWalkAnims[i];
     w.elapsed += dt;
     const p = Math.min(1, w.elapsed / w.duration);
+
+    if (!w.midStepPlayed && p >= 0.5) {
+      w.midStepPlayed = true;
+      playSound('step');
+    }
 
     const dx = w.targetPos.x - w.startPos.x;
     const dz = w.targetPos.z - w.startPos.z;
@@ -1311,8 +1493,7 @@ function animate() {
     if (w.mesh.userData.leftArm) w.mesh.userData.leftArm.rotation.x = -swing * 0.35;
     if (w.mesh.userData.rightArm) w.mesh.userData.rightArm.rotation.x = swing * 0.35;
 
-    // Tactical March Hop + Forward Lean + Left-Right Step Sway
-    w.mesh.position.y = w.startPos.y + Math.abs(swing) * (w.mesh.userData.walkAction ? 0.05 : 0.14);
+    w.mesh.position.y = w.startPos.y + Math.abs(swing) * (w.mesh.userData.walkAction ? 0.03 : 0.14);
     if (!w.mesh.userData.walkAction) {
       w.mesh.rotation.x = Math.sin(p * Math.PI) * 0.14;
       w.mesh.rotation.z = swing * 0.09;
@@ -1321,6 +1502,7 @@ function animate() {
     if (p >= 1) {
       w.mesh.position.copy(w.targetPos);
       w.mesh.rotation.set(0, w.mesh.userData.team === 'w' ? Math.PI : 0, 0);
+      w.mesh.userData.isWalking = false;
       if (w.mesh.userData.walkAction && w.mesh.userData.idleAction) {
         w.mesh.userData.walkAction.fadeOut(0.15);
         w.mesh.userData.idleAction.reset().fadeIn(0.15).play();
@@ -1345,7 +1527,7 @@ function animate() {
 
     if (a.kind === 'pistol' || a.kind === 'sniper' || a.kind === 'burst') {
       const dirVec = new THREE.Vector3().subVectors(a.targetPos, a.startPos).normalize();
-      const muzzleOrigin = new THREE.Vector3(
+      const fallbackMuzzle = new THREE.Vector3(
         a.startPos.x + dirVec.x * 0.42,
         a.startPos.y + 0.78,
         a.startPos.z + dirVec.z * 0.42
@@ -1353,11 +1535,26 @@ function animate() {
       const hitPoint = new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.62, a.targetPos.z);
 
       const aimEnd = a.kind === 'sniper' ? 0.4 : 0.25;
+      const shootClip = a.attacker.userData.shootAction;
+      const rawClipDur = shootClip && shootClip.getClip ? shootClip.getClip().duration : 0.48;
+      const shotHold = shootClip ? Math.min(0.9, Math.max(0.46, rawClipDur)) : 0.34;
+
+      // Start embedded Shoot animation slightly before aimEnd so recoil hits right on shot frame
+      if (!a.shootStarted && shootClip && e >= Math.max(0, aimEnd - 0.04)) {
+        a.shootStarted = true;
+        if (a.attacker.userData.idleAction) a.attacker.userData.idleAction.fadeOut(0.06);
+        shootClip.setLoop(THREE.LoopOnce, 1);
+        shootClip.clampWhenFinished = false;
+        shootClip.reset().fadeIn(0.05).play();
+      }
+
       if (e < aimEnd) {
         const aimP = e / aimEnd;
-        a.attacker.rotation.x = aimP * 0.08;
-        if (a.attacker.userData.rightArm) {
-          a.attacker.userData.rightArm.rotation.x = (-Math.PI / 2) * aimP;
+        if (!shootClip) {
+          a.attacker.rotation.x = aimP * 0.08;
+          if (a.attacker.userData.rightArm) {
+            a.attacker.userData.rightArm.rotation.x = (-Math.PI / 2) * aimP;
+          }
         }
         // Sniper Red Laser Sight locking onto target before shot
         if (a.kind === 'sniper' && a.laserBeam) {
@@ -1365,28 +1562,27 @@ function animate() {
             a.laserPlayed = true;
             playSound('laser');
           }
+          const muzzleOrigin = getMuzzleWorldPos(a.attacker, fallbackMuzzle);
           a.laserBeam.visible = true;
           const dist = muzzleOrigin.distanceTo(hitPoint);
-          a.laserBeam.scale.set(1, dist, 1);
+          a.laserBeam.scale.set(1, 1, dist);
           a.laserBeam.position.lerpVectors(muzzleOrigin, hitPoint, 0.5);
           a.laserBeam.lookAt(hitPoint);
-          a.laserBeam.rotateX(Math.PI / 2);
         }
       } else if (a.kind === 'burst' && e < aimEnd + 0.85) {
-        // Queen AK-47: Full-auto spray of 10 rapid bullets!
+        // Queen AK-47: Full-auto spray of 10 rapid bullets with barrel-tip sparks!
+        const muzzleOrigin = getMuzzleWorldPos(a.attacker, fallbackMuzzle);
         const burstIdx = Math.floor((e - aimEnd) / 0.085);
         if (burstIdx >= a.burstCount && a.burstCount < 10) {
           a.burstCount++;
           playSound('ak47');
+          spawnMuzzleSpark(muzzleOrigin, hitPoint, false);
           cameraShake = 0.065;
           spawnSmokeAndDebris(a.targetPos, 3, false);
           if (a.burstCount === 8) triggerDeathFall(a.victim);
         }
         const subP = ((e - aimEnd) % 0.085) / 0.085;
-        a.barrelFlash.visible = subP < 0.5;
-        a.barrelFlash.position.copy(muzzleOrigin);
         a.tracer.visible = true;
-        // Slight random bullet spread for realistic full-auto AK-47 spray
         const spreadHit = new THREE.Vector3(
           hitPoint.x + (Math.random() - 0.5) * 0.18,
           hitPoint.y + (Math.random() - 0.5) * 0.15,
@@ -1394,45 +1590,66 @@ function animate() {
         );
         a.tracer.position.lerpVectors(muzzleOrigin, spreadHit, subP);
         a.tracer.lookAt(spreadHit);
-        a.attacker.rotation.x = -Math.sin(subP * Math.PI) * 0.18;
-      } else if (a.kind !== 'burst' && e < aimEnd + 0.34) {
+        if (!shootClip) {
+          a.attacker.rotation.x = -Math.sin(subP * Math.PI) * 0.18;
+        }
+      } else if (a.kind !== 'burst' && e < aimEnd + shotHold) {
         if (a.laserBeam) a.laserBeam.visible = false;
         if (!a.fired) {
           a.fired = true;
+          a.lastMuzzle = getMuzzleWorldPos(a.attacker, fallbackMuzzle);
           playSound(a.kind);
+          spawnMuzzleSpark(a.lastMuzzle, hitPoint, a.kind === 'sniper');
           cameraShake = a.kind === 'sniper' ? 0.11 : 0.06;
           if (a.attacker.userData.muzzleFlash) a.attacker.userData.muzzleFlash.visible = true;
           spawnSmokeAndDebris(a.targetPos, a.kind === 'sniper' ? 12 : 8, false);
           triggerDeathFall(a.victim);
         }
-        const tp = (e - aimEnd) / 0.34;
-        a.barrelFlash.visible = tp < 0.35;
-        a.barrelFlash.position.copy(muzzleOrigin);
-        a.tracer.visible = true;
-        a.tracer.position.lerpVectors(muzzleOrigin, hitPoint, tp);
-        a.tracer.lookAt(hitPoint);
-        a.attacker.rotation.x = -Math.sin(tp * Math.PI) * (a.kind === 'sniper' ? 0.26 : 0.2);
-        if (a.attacker.userData.rightArm) {
-          a.attacker.userData.rightArm.rotation.x = -Math.PI / 2 + Math.sin(tp * Math.PI) * 0.22;
+        const muzzleOrigin = a.lastMuzzle || fallbackMuzzle;
+        const tp = (e - aimEnd) / shotHold;
+        if (tp >= 0.25 && a.attacker.userData.muzzleFlash) {
+          a.attacker.userData.muzzleFlash.visible = false;
+        }
+        const travelP = tp * 1.8;
+        if (travelP < 1) {
+          a.tracer.visible = true;
+          a.tracer.position.lerpVectors(muzzleOrigin, hitPoint, travelP);
+          a.tracer.lookAt(hitPoint);
+        } else {
+          a.tracer.visible = false;
+        }
+        if (!shootClip) {
+          a.attacker.rotation.x = -Math.sin(Math.min(1, tp * 1.4) * Math.PI) * (a.kind === 'sniper' ? 0.26 : 0.2);
+          if (a.attacker.userData.rightArm) {
+            a.attacker.userData.rightArm.rotation.x = -Math.PI / 2 + Math.sin(Math.min(1, tp * 1.4) * Math.PI) * 0.22;
+          }
         }
       } else {
         a.attacker.rotation.x = 0;
         if (a.attacker.userData.muzzleFlash) a.attacker.userData.muzzleFlash.visible = false;
         if (a.attacker.userData.rightArm) a.attacker.userData.rightArm.rotation.x = 0;
-        if (a.laserBeam) slabGroup.remove(a.laserBeam);
-        slabGroup.remove(a.tracer);
-        slabGroup.remove(a.barrelFlash);
+        disposeObject(a.laserBeam);
+        disposeObject(a.tracer);
+        disposeObject(a.barrelFlash);
         queueWalk(a.attacker, a.targetPos, a.onComplete);
         activeCombatAnims.splice(i, 1);
       }
     } else if (a.kind === 'grenade') {
+      const shootClip = a.attacker.userData.shootAction;
+      if (!a.shootStarted && shootClip) {
+        a.shootStarted = true;
+        if (a.attacker.userData.idleAction) a.attacker.userData.idleAction.fadeOut(0.08);
+        shootClip.setLoop(THREE.LoopOnce, 1);
+        shootClip.clampWhenFinished = false;
+        shootClip.reset().fadeIn(0.06).play();
+      }
       if (e < 0.3) {
         const wp = e / 0.3;
-        a.attacker.rotation.x = -0.22 * wp;
+        if (!shootClip) a.attacker.rotation.x = -0.22 * wp;
         if (a.attacker.userData.throwArm) a.attacker.userData.throwArm.rotation.x = 1.1 * wp;
       } else if (e < 0.78) {
         const p = (e - 0.3) / 0.48;
-        a.attacker.rotation.x = -0.22 + Math.min(1, p * 2.5) * 0.42;
+        if (!shootClip) a.attacker.rotation.x = -0.22 + Math.min(1, p * 2.5) * 0.42;
         if (a.attacker.userData.throwArm) a.attacker.userData.throwArm.rotation.x = 1.1 - 2.3 * Math.min(1, p * 2.5);
         if (a.attacker.userData.handGrenade) a.attacker.userData.handGrenade.visible = false;
         a.proj.visible = true;
@@ -1466,21 +1683,32 @@ function animate() {
         a.attacker.position.copy(a.targetPos);
         a.attacker.rotation.y = a.attacker.userData.team === 'w' ? Math.PI : 0;
         if (a.attacker.userData.handGrenade) a.attacker.userData.handGrenade.visible = true;
-        slabGroup.remove(a.proj);
-        slabGroup.remove(a.explosion);
+        if (shootClip && a.attacker.userData.idleAction) {
+          shootClip.fadeOut(0.15);
+          a.attacker.userData.idleAction.reset().fadeIn(0.15).play();
+        }
+        disposeObject(a.proj);
+        disposeObject(a.explosion);
         if (a.onComplete) a.onComplete();
         activeCombatAnims.splice(i, 1);
       }
     } else if (a.kind === 'missile') {
+      const shootClip = a.attacker.userData.shootAction;
       if (e < 0.22) {
-        a.attacker.rotation.x = -0.08 * (e / 0.22);
+        if (!shootClip) a.attacker.rotation.x = -0.08 * (e / 0.22);
       } else if (e < 0.65) {
         if (!a.launched) {
           a.launched = true;
           playSound('launcher');
+          if (shootClip) {
+            if (a.attacker.userData.idleAction) a.attacker.userData.idleAction.fadeOut(0.06);
+            shootClip.setLoop(THREE.LoopOnce, 1);
+            shootClip.clampWhenFinished = false;
+            shootClip.reset().fadeIn(0.05).play();
+          }
         }
         const p = (e - 0.22) / 0.43;
-        a.attacker.rotation.x = -Math.sin(Math.min(1, p * 2) * Math.PI) * 0.22;
+        if (!shootClip) a.attacker.rotation.x = -Math.sin(Math.min(1, p * 2) * Math.PI) * 0.22;
         a.proj.visible = true;
         const sPos = new THREE.Vector3(a.startPos.x, a.startPos.y + 0.94, a.startPos.z);
         const ePos = new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.4, a.targetPos.z);
@@ -1500,23 +1728,25 @@ function animate() {
         a.explosion.scale.setScalar(1 + p * 4.8);
         a.explosion.material.opacity = 1 - p;
       } else {
-        slabGroup.remove(a.proj);
-        slabGroup.remove(a.explosion);
+        disposeObject(a.proj);
+        disposeObject(a.explosion);
         queueWalk(a.attacker, a.targetPos, a.onComplete);
         activeCombatAnims.splice(i, 1);
       }
     }
   }
 
-  // Victim Death Fall Animation
+  // Victim Death Fall Animation (uses embedded Death clip if present, else procedural fall)
   for (let i = activeDeathAnims.length - 1; i >= 0; i--) {
     const d = activeDeathAnims[i];
     d.elapsed += dt;
-    const p = Math.min(1, d.elapsed / 0.55);
-    d.mesh.rotation.x = -p * (Math.PI / 2);
-    d.mesh.rotation.z = p * d.fallDir;
-    d.mesh.position.y = 0.08 - p * 0.04;
-    if (d.elapsed > 0.85) {
+    if (!d.hasClip) {
+      const p = Math.min(1, d.elapsed / 0.55);
+      d.mesh.rotation.x = -p * (Math.PI / 2);
+      d.mesh.rotation.z = p * d.fallDir;
+      d.mesh.position.y = 0.08 - p * 0.04;
+    }
+    if (d.elapsed > d.removeAt) {
       allPiecesGroup.remove(d.mesh);
       activeDeathAnims.splice(i, 1);
     }
@@ -1529,9 +1759,50 @@ function animate() {
     db.vel.y -= 9.8 * dt;
     db.mesh.position.addScaledVector(db.vel, dt);
     if (db.life <= 0) {
-      slabGroup.remove(db.mesh);
+      disposeObject(db.mesh);
       activeDebris.splice(i, 1);
     }
+  }
+
+  // Muzzle Flash Sprites
+  for (let i = activeFlashes.length - 1; i >= 0; i--) {
+    const f = activeFlashes[i];
+    f.life -= dt;
+    f.sprite.material.opacity = Math.max(0, f.life / f.maxLife);
+    if (f.life <= 0) {
+      scene.remove(f.sprite);
+      f.sprite.material.dispose();
+      activeFlashes.splice(i, 1);
+    }
+  }
+
+  // Flying Gun-Tip Sparks
+  for (let i = activeSparks.length - 1; i >= 0; i--) {
+    const s = activeSparks[i];
+    s.life -= dt;
+    const attr = s.points.geometry.attributes.position;
+    for (let p = 0; p < s.velocities.length; p++) {
+      const v = s.velocities[p];
+      v.y -= 6.5 * dt;
+      attr.array[p * 3] += v.x * dt;
+      attr.array[p * 3 + 1] += v.y * dt;
+      attr.array[p * 3 + 2] += v.z * dt;
+    }
+    attr.needsUpdate = true;
+    s.points.material.opacity = Math.max(0, s.life / s.maxLife);
+    if (s.life <= 0) {
+      scene.remove(s.points);
+      s.points.geometry.dispose();
+      s.points.material.dispose();
+      activeSparks.splice(i, 1);
+    }
+  }
+
+  // Shared Muzzle Flash Light Decay
+  if (gunFlashTimer > 0) {
+    gunFlashTimer -= dt;
+    gunFlashLight.intensity = gunFlashPeak * Math.max(0, gunFlashTimer / gunFlashDuration);
+    if (gunFlashTimer <= 0) gunFlashLight.intensity = 0;
   }
 
   // Camera Shake on explosions/shots
