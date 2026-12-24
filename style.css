@@ -284,11 +284,13 @@ body {
 
 .move-drawer-list {
   overflow-y: auto;
+  max-height: 55vh;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.74rem;
+  font-size: 0.84rem;
+  margin-top: 8px;
 }
 
 .move-entry-row {

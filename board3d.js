@@ -67,6 +67,7 @@ const levelsBtn = document.getElementById('levelsBtn');
 const undoBtn = document.getElementById('undoBtn');
 const movesToggleBtn = document.getElementById('movesToggleBtn');
 const moveDrawer = document.getElementById('moveDrawer');
+const closeMovesBtn = document.getElementById('closeMovesBtn');
 const moveDrawerList = document.getElementById('moveDrawerList');
 const moveCountBadge = document.getElementById('moveCountBadge');
 const whiteCapIcons = document.getElementById('whiteCapIcons');
@@ -1159,7 +1160,26 @@ undoBtn.addEventListener('click', () => {
 });
 
 movesToggleBtn.addEventListener('click', () => {
-  moveDrawer.classList.toggle('hidden');
+  if (!isPaused) {
+    isPaused = true;
+    warzoneAudio.setPaused(true);
+    pauseBtn.textContent = '▶️ Resume';
+    modalPauseBtn.textContent = '▶️ Resume Game';
+    updateHUD();
+  }
+  moveDrawer.classList.remove('hidden');
+});
+
+closeMovesBtn.addEventListener('click', () => {
+  moveDrawer.classList.add('hidden');
+  if (isPaused) {
+    isPaused = false;
+    warzoneAudio.setPaused(false);
+    pauseBtn.textContent = '⏸️ Pause';
+    modalPauseBtn.textContent = '⏸️ Pause Game';
+    updateHUD();
+    triggerAIIfNeeded();
+  }
 });
 
 function togglePause() {
