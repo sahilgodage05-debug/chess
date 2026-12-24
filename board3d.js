@@ -733,24 +733,41 @@ function triggerDeathFall(targetMesh) {
 }
 
 function queueWalk(pieceMesh, targetPos, onDone) {
-  playSound('step');
+  const startPos = pieceMesh.position.clone();
+  const dist = startPos.distanceTo(targetPos);
+
+  // Scale duration to distance (~0.36 s per tile, clamped cleanly between 0.50 s and 1.65 s)
+  const tiles = Math.max(1, dist / TILE_SIZE);
+  const duration = Math.min(1.65, Math.max(0.50, 0.24 + tiles * 0.30));
+
+  // Match Walk clip playback speed to actual travel speed so feet don't skate
+  const walkAction = pieceMesh.userData.walkAction;
+  const idleAction = pieceMesh.userData.idleAction;
+  const shootAction = pieceMesh.userData.shootAction;
+
   pieceMesh.userData.isWalking = true;
-  if (pieceMesh.userData.shootAction) {
-    pieceMesh.userData.shootAction.fadeOut(0.1);
+  if (shootAction) shootAction.fadeOut(0.12);
+
+  if (walkAction) {
+    // 1.0x–1.35x natural brisk stride, looping smoothly across long diagonals/ranks
+    walkAction.setLoop(THREE.LoopRepeat, Infinity);
+    walkAction.timeScale = Math.min(1.35, Math.max(0.95, 0.85 + tiles * 0.1));
+    if (idleAction) idleAction.fadeOut(0.12);
+    walkAction.reset().fadeIn(0.12).play();
+  } else if (idleAction && shootAction) {
+    idleAction.reset().fadeIn(0.12).play();
   }
-  if (pieceMesh.userData.walkAction && pieceMesh.userData.idleAction) {
-    pieceMesh.userData.idleAction.fadeOut(0.12);
-    pieceMesh.userData.walkAction.reset().fadeIn(0.12).play();
-  } else if (pieceMesh.userData.idleAction && pieceMesh.userData.shootAction) {
-    pieceMesh.userData.idleAction.reset().fadeIn(0.12).play();
-  }
+
+  playSound('step');
+
   activeWalkAnims.push({
     mesh: pieceMesh,
-    startPos: pieceMesh.position.clone(),
+    startPos,
     targetPos: targetPos.clone(),
     elapsed: 0,
-    duration: 0.55,
-    midStepPlayed: false,
+    duration,
+    tiles,
+    lastStepIdx: 0,
     onDone
   });
 }
@@ -1472,28 +1489,41 @@ function animate() {
   });
 
   // Walking / Marching Animation (embedded Walk clip or procedural leg/arm swing)
+// Walking / Marching Animation (distance-scaled stride + synced footsteps)
   for (let i = activeWalkAnims.length - 1; i >= 0; i--) {
     const w = activeWalkAnims[i];
     w.elapsed += dt;
     const p = Math.min(1, w.elapsed / w.duration);
 
-    if (!w.midStepPlayed && p >= 0.5) {
-      w.midStepPlayed = true;
+    // Fire a footstep sound every ~0.36 s / half-stride instead of just twice total
+    const totalSteps = Math.max(2, Math.round(w.tiles * 2));
+    const stepIdx = Math.floor(p * totalSteps);
+    if (stepIdx > w.lastStepIdx && p < 0.96) {
+      w.lastStepIdx = stepIdx;
       playSound('step');
     }
 
     const dx = w.targetPos.x - w.startPos.x;
     const dz = w.targetPos.z - w.startPos.z;
-    if (Math.hypot(dx, dz) > 0.01) w.mesh.rotation.y = Math.atan2(dx, dz);
+    if (Math.hypot(dx, dz) > 0.01) {
+      w.mesh.rotation.y = Math.atan2(dx, dz);
+    }
 
-    w.mesh.position.lerpVectors(w.startPos, w.targetPos, p);
-    const swing = Math.sin(p * Math.PI * 5);
+    // Ease slightly in and out so long runs don't stop abruptly
+    const eased = p < 0.5
+      ? 2 * p * p
+      : 1 - Math.pow(-2 * p + 2, 2) / 2;
+
+    w.mesh.position.lerpVectors(w.startPos, w.targetPos, eased);
+
+    const swing = Math.sin(p * Math.PI * totalSteps);
     if (w.mesh.userData.leftLeg) w.mesh.userData.leftLeg.rotation.x = swing * 0.55;
     if (w.mesh.userData.rightLeg) w.mesh.userData.rightLeg.rotation.x = -swing * 0.55;
     if (w.mesh.userData.leftArm) w.mesh.userData.leftArm.rotation.x = -swing * 0.35;
     if (w.mesh.userData.rightArm) w.mesh.userData.rightArm.rotation.x = swing * 0.35;
 
-    w.mesh.position.y = w.startPos.y + Math.abs(swing) * (w.mesh.userData.walkAction ? 0.03 : 0.14);
+    // Gentle bounce for embedded Walk clips, stronger hop for static fallback pieces
+    w.mesh.position.y = w.startPos.y + Math.abs(swing) * (w.mesh.userData.walkAction ? 0.025 : 0.14);
     if (!w.mesh.userData.walkAction) {
       w.mesh.rotation.x = Math.sin(p * Math.PI) * 0.14;
       w.mesh.rotation.z = swing * 0.09;
@@ -1504,8 +1534,9 @@ function animate() {
       w.mesh.rotation.set(0, w.mesh.userData.team === 'w' ? Math.PI : 0, 0);
       w.mesh.userData.isWalking = false;
       if (w.mesh.userData.walkAction && w.mesh.userData.idleAction) {
-        w.mesh.userData.walkAction.fadeOut(0.15);
-        w.mesh.userData.idleAction.reset().fadeIn(0.15).play();
+        w.mesh.userData.walkAction.timeScale = 1.0;
+        w.mesh.userData.walkAction.fadeOut(0.18);
+        w.mesh.userData.idleAction.reset().fadeIn(0.18).play();
       }
       if (w.mesh.userData.leftLeg) w.mesh.userData.leftLeg.rotation.x = 0;
       if (w.mesh.userData.rightLeg) w.mesh.userData.rightLeg.rotation.x = 0;
@@ -1515,7 +1546,6 @@ function animate() {
       activeWalkAnims.splice(i, 1);
     }
   }
-
   // Combat Elimination Animations
   for (let i = activeCombatAnims.length - 1; i >= 0; i--) {
     const a = activeCombatAnims[i];
