@@ -15,7 +15,7 @@ import {
   createGrenadeKnight,
   createRocketRook,
   createSoldierPawn
-} from './pieces3d.js?v=24';
+} from './pieces3d.js?v=25';
 import {
   createInitialState,
   cloneState,
