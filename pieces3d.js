@@ -85,20 +85,27 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
         child.material = child.material.clone();
         // Keep natural face/hand skin tone, turn uniform/helmet/vest/boots pure tactical black!
         child.material.onBeforeCompile = (shader) => {
-          shader.fragmentShader = shader.fragmentShader.replace(
+          shader.uniforms.uTargetH = { value: targetHeight };
+          shader.vertexShader = 'varying float vWorldY;\n' + shader.vertexShader.replace(
+            '#include <worldpos_vertex>',
+            `#include <worldpos_vertex>
+            vWorldY = (modelMatrix * vec4(transformed, 1.0)).y;`
+          );
+          shader.fragmentShader = 'uniform float uTargetH;\nvarying float vWorldY;\n' + shader.fragmentShader.replace(
             '#include <map_fragment>',
             `
             #include <map_fragment>
-            // Linear-space skin detection: skin has Red clearly higher than Green & Blue (unlike olive/tan camo)
-            bool isSkin = (diffuseColor.r > 0.11 && diffuseColor.r > diffuseColor.g * 1.12 && diffuseColor.r > diffuseColor.b * 1.35);
+            float relY = (vWorldY - 0.08) / max(0.5, uTargetH);
+            bool inFaceZone = (relY >= 0.74 && relY <= 0.89);
+            bool isSkin = inFaceZone && (diffuseColor.r > 0.10 && diffuseColor.r > diffuseColor.g * 1.08 && diffuseColor.r > diffuseColor.b * 1.22);
             if (!isSkin) {
               float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-              diffuseColor.rgb = vec3(0.03, 0.032, 0.038) + vec3(luma * 0.26);
+              diffuseColor.rgb = vec3(0.02, 0.022, 0.026) + vec3(luma * 0.18);
             }
             `
           );
         };
-        child.material.customProgramCacheKey = () => 'enemy-black-uniform-v2';
+        child.material.customProgramCacheKey = () => 'enemy-black-uniform-v3-' + targetHeight;
       }
     }
   });
