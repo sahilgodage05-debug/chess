@@ -16,6 +16,25 @@ const MODEL_PATHS = {
 };
 
 /**
+ * Finds an animation clip by exact case-insensitive name first,
+ * then by partial keyword match while skipping excluded clip types.
+ */
+function findClipByKeywords(clips, keywords, excludeKeywords = []) {
+  const lowerNames = clips.map((c) => (c.name || '').toLowerCase());
+  for (const kw of keywords) {
+    const idx = lowerNames.indexOf(kw);
+    if (idx !== -1) return clips[idx];
+  }
+  for (const kw of keywords) {
+    const idx = lowerNames.findIndex(
+      (n) => n.includes(kw) && !excludeKeywords.some((ex) => n.includes(ex))
+    );
+    if (idx !== -1) return clips[idx];
+  }
+  return null;
+}
+
+/**
  * Preloads all 6 custom .glb 3D character models in parallel
  */
 export async function preloadModels(onProgress) {
@@ -82,48 +101,79 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
       child.castShadow = true;
       child.receiveShadow = true;
       if (!isPlayer && child.material) {
-        child.material = child.material.clone();
-        // Keep natural face/hand skin tone, turn uniform/helmet/vest/boots pure tactical black!
-        child.material.onBeforeCompile = (shader) => {
-          shader.uniforms.uTargetH = { value: targetHeight };
-          shader.vertexShader = 'varying float vWorldY;\n' + shader.vertexShader.replace(
-            '#include <worldpos_vertex>',
-            `#include <worldpos_vertex>
-            vWorldY = (modelMatrix * vec4(transformed, 1.0)).y;`
-          );
-          shader.fragmentShader = 'uniform float uTargetH;\nvarying float vWorldY;\n' + shader.fragmentShader.replace(
-            '#include <map_fragment>',
-            `
-            #include <map_fragment>
-            float relY = (vWorldY - 0.08) / max(0.5, uTargetH);
-            // Black uniform from boots up to neck/collar; keep face, helmet & beret original
-            if (relY < 0.835) {
-              float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-              diffuseColor.rgb = vec3(0.02, 0.022, 0.026) + vec3(luma * 0.18);
-            }
-            `
-          );
-        };
-        child.material.customProgramCacheKey = () => 'enemy-black-uniform-v6-' + targetHeight;
+        const isGlowing =
+          child.material.emissive &&
+          child.material.emissive.getHex() !== 0 &&
+          (child.material.emissiveIntensity || 0) > 0.1;
+
+        if (!isGlowing) {
+          child.material = child.material.clone();
+          // Keep natural face/hand skin tone, turn uniform/helmet/vest/boots pure tactical black!
+          child.material.onBeforeCompile = (shader) => {
+            shader.uniforms.uTargetH = { value: targetHeight };
+            shader.vertexShader = 'varying float vWorldY;\n' + shader.vertexShader.replace(
+              '#include <worldpos_vertex>',
+              `#include <worldpos_vertex>
+              vWorldY = (modelMatrix * vec4(transformed, 1.0)).y;`
+            );
+            shader.fragmentShader = 'uniform float uTargetH;\nvarying float vWorldY;\n' + shader.fragmentShader.replace(
+              '#include <map_fragment>',
+              `
+              #include <map_fragment>
+              float relY = (vWorldY - 0.08) / max(0.5, uTargetH);
+              // Black uniform from boots up to neck/collar; keep face, helmet & beret original
+              if (relY < 0.835) {
+                float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+                diffuseColor.rgb = vec3(0.02, 0.022, 0.026) + vec3(luma * 0.18);
+              }
+              `
+            );
+          };
+          child.material.customProgramCacheKey = () => 'enemy-black-uniform-v6-' + targetHeight;
+        }
       }
     }
   });
   group.add(model);
 
+  // Store weapon barrel-tip marker if present inside the .glb (e.g. pawn.glb)
+  const muzzleNode = model.getObjectByName('MuzzlePoint') || null;
+  if (muzzleNode) {
+    group.userData.muzzleNode = muzzleNode;
+  }
+
   const clips = gltf.animations || [];
   if (clips.length > 0) {
     const mixer = new THREE.AnimationMixer(model);
-    const idleClip = THREE.AnimationClip.findByName(clips, 'Idle') || clips[0];
+
+    const idleClip =
+      findClipByKeywords(clips, ['idle', 'stand', 'breath']) || clips[0];
     const walkClip =
-      THREE.AnimationClip.findByName(clips, 'Walk') ||
-      THREE.AnimationClip.findByName(clips, 'Run') ||
-      clips[1];
+      findClipByKeywords(clips, ['walk', 'run', 'march', 'move'], ['shoot', 'fire', 'death', 'die']) ||
+      (clips[1] && !/shoot|fire|attack|throw|death|die|dead/i.test(clips[1].name || '') ? clips[1] : null);
+    const shootClip = findClipByKeywords(clips, ['shoot', 'fire', 'attack', 'launch', 'throw']);
+    const deathClip = findClipByKeywords(clips, ['death', 'die', 'dead', 'fall']);
+
     const idleAction = idleClip ? mixer.clipAction(idleClip) : null;
     const walkAction = walkClip ? mixer.clipAction(walkClip) : null;
+    const shootAction = shootClip ? mixer.clipAction(shootClip) : null;
+    const deathAction = deathClip ? mixer.clipAction(deathClip) : null;
+
     if (idleAction) idleAction.play();
+    if (shootAction) {
+      shootAction.setLoop(THREE.LoopOnce, 1);
+      shootAction.clampWhenFinished = false;
+    }
+    if (deathAction) {
+      deathAction.setLoop(THREE.LoopOnce, 1);
+      deathAction.clampWhenFinished = true;
+    }
+
     group.userData.mixer = mixer;
     group.userData.idleAction = idleAction;
     group.userData.walkAction = walkAction;
+    group.userData.shootAction = shootAction;
+    group.userData.deathAction = deathAction;
   }
 
   return group;
@@ -1297,4 +1347,3 @@ export function createGeneralQueen(team = 'w') {
   group.userData.shootTimer = 0;
   return group;
 }
-
