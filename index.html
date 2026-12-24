@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20" />
+  <link rel="stylesheet" href="style.css?v=27" />
   <script type="importmap">
     {
       "imports": {
@@ -64,6 +64,10 @@
           <span class="cap-icons" id="blackCapIcons">—</span>
           <span class="cap-diff" id="blackMatDiff"></span>
         </div>
+        <div class="timers-row">
+          <span class="timer-pill active" id="whiteTimerPill">🪖 White: <strong id="whiteTimeText">00:00</strong></span>
+          <span class="timer-pill" id="blackTimerPill">🖤 Black: <strong id="blackTimeText">00:00</strong></span>
+        </div>
       </div>
     </div>
 
@@ -72,8 +76,6 @@
       <button id="modeToggleBtn" class="hud-btn" title="Switch AI / 2P">🤖 vs AI</button>
       <button id="undoBtn" class="hud-btn" title="Undo Move">↩ Undo</button>
       <button id="movesToggleBtn" class="hud-btn" title="Move Log">📜 Moves</button>
-      <button id="resetCamBtn" class="hud-btn" title="White View">🎯 White</button>
-      <button id="blackViewBtn" class="hud-btn" title="Black View">🔄 Black</button>
       <button id="topViewBtn" class="hud-btn" title="Top View">🦅 Top</button>
       <button id="pauseBtn" class="hud-btn" title="Pause / Resume">⏸️ Pause</button>
       <button id="settingsBtn" class="hud-btn" title="Game Settings">⚙️ Settings</button>
@@ -193,6 +195,6 @@
       }
     });
   </script>
-  <script type="module" src="board3d.js?v=26"></script>
+  <script type="module" src="board3d.js?v=27"></script>
 </body>
 </html>

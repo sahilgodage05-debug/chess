@@ -44,10 +44,12 @@ const rankChipEl = document.getElementById('rankChip');
 const greetingEl = document.getElementById('commanderGreeting');
 const authLinkEl = document.getElementById('authLink');
 
-const resetCamBtn = document.getElementById('resetCamBtn');
-const blackViewBtn = document.getElementById('blackViewBtn');
 const topViewBtn = document.getElementById('topViewBtn');
 const pauseBtn = document.getElementById('pauseBtn');
+const whiteTimeText = document.getElementById('whiteTimeText');
+const blackTimeText = document.getElementById('blackTimeText');
+const whiteTimerPill = document.getElementById('whiteTimerPill');
+const blackTimerPill = document.getElementById('blackTimerPill');
 const settingsBtn = document.getElementById('settingsBtn');
 const restartBtn = document.getElementById('restartBtn');
 const settingsModal = document.getElementById('settingsModal');
@@ -704,7 +706,23 @@ let gameState = createInitialState();
 let gameMode = 'ai'; // 'ai' (500-Level Campaign) | 'pvp' (2 Players)
 let playerSide = 'w'; // 'w' or 'b'
 let isPaused = false;
+let whiteSeconds = 0;
+let blackSeconds = 0;
 let progress = loadProgress();
+
+function formatTime(totalSec) {
+  const s = Math.floor(totalSec);
+  const mins = String(Math.floor(s / 60)).padStart(2, '0');
+  const secs = String(s % 60).padStart(2, '0');
+  return `${mins}:${secs}`;
+}
+
+function updateTimersUI() {
+  if (whiteTimeText) whiteTimeText.textContent = formatTime(whiteSeconds);
+  if (blackTimeText) blackTimeText.textContent = formatTime(blackSeconds);
+  if (whiteTimerPill) whiteTimerPill.classList.toggle('active', !gameState.gameOver && gameState.turn === 'w');
+  if (blackTimerPill) blackTimerPill.classList.toggle('active', !gameState.gameOver && gameState.turn === 'b');
+}
 let currentLevelCfg = getLevelConfig(progress.currentLevel);
 let selectedSq = null;
 let legalMovesForSelected = [];
@@ -799,6 +817,7 @@ function updateHUD() {
     : `${gameState.turn === 'w' ? 'Player 1' : 'Player 2'} (${sideLabel})`;
   const chk = isInCheck(gameState.board, gameState.turn) ? ' — CHECK!' : '';
   statusEl.textContent = `${who}${chk}`;
+  updateTimersUI();
 }
 
 function triggerAIIfNeeded() {
@@ -822,6 +841,9 @@ function startLevel(levelNum) {
   isAnimating = false;
   aiThinking = false;
   isPaused = false;
+  whiteSeconds = 0;
+  blackSeconds = 0;
+  updateTimersUI();
   warzoneAudio.setPaused(false);
   pauseBtn.textContent = '⏸️ Pause';
   modalPauseBtn.textContent = '⏸️ Pause Game';
@@ -1163,21 +1185,9 @@ sfxVolSlider.addEventListener('input', () => {
 retryLevelBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
 nextLevelBtn.addEventListener('click', () => startLevel(Math.min(500, currentLevelCfg.level + 1)));
 
-resetCamBtn.addEventListener('click', () => {
-  camera.position.copy(DEFAULT_CAM_POS);
-  controls.target.set(0, 0.2, 0);
-  controls.update();
-});
-
 topViewBtn.addEventListener('click', () => {
   camera.position.set(0, 12.8, 1.8);
   controls.target.set(0, 0, 0);
-  controls.update();
-});
-
-blackViewBtn.addEventListener('click', () => {
-  camera.position.set(0, 8.6, -10.2);
-  controls.target.set(0, 0.2, 0);
   controls.update();
 });
 
@@ -1196,6 +1206,12 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = isPaused ? 0 : Math.min(0.05, clock.getDelta());
   const t = clock.elapsedTime;
+
+  if (!isPaused && !gameState.gameOver && dt > 0) {
+    if (gameState.turn === 'w') whiteSeconds += dt;
+    else blackSeconds += dt;
+    updateTimersUI();
+  }
 
   fireLightLeft.intensity = 3.2 + Math.sin(t * 9) * 0.6;
   fireLightRight.intensity = 2.6 + Math.cos(t * 8) * 0.5;
