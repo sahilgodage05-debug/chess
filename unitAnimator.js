@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { SkeletonUtils } from 'three/addons/utils/SkeletonUtils.js';
 import { warzoneAudio } from './audioEngine.js';
 
 const UNIT_PRESETS = {
@@ -10,6 +9,37 @@ const UNIT_PRESETS = {
   knight: { sound: null,       preSound: null,    spark: false, explosive: true,  shotTime: 0.20, useTimer: true,  impactDelay: 0.55 },
   rook:   { sound: 'launcher', preSound: null,    spark: true,  explosive: true,  shotTime: 0.06, useTimer: false, impactDelay: 0.55 },
 };
+
+/**
+ * Self-contained SkeletonUtils.clone() equivalent.
+ * Avoids 404s if vendor/three/addons/utils/SkeletonUtils.js is absent,
+ * and works for both hierarchical meshes (pawn.glb) and SkinnedMesh rigs.
+ */
+function cloneWithSkeleton(source) {
+  const sourceLookup = new Map();
+  const cloneLookup = new Map();
+  const clone = source.clone(true);
+
+  const parallelTraverse = (a, b) => {
+    sourceLookup.set(b, a);
+    cloneLookup.set(a, b);
+    for (let i = 0; i < a.children.length; i++) {
+      parallelTraverse(a.children[i], b.children[i]);
+    }
+  };
+  parallelTraverse(source, clone);
+
+  clone.traverse((node) => {
+    if (!node.isSkinnedMesh) return;
+    const sourceMesh = sourceLookup.get(node);
+    const sourceSkeleton = sourceMesh.skeleton;
+    const clonedBones = sourceSkeleton.bones.map((bone) => cloneLookup.get(bone) || bone);
+    const clonedInverses = sourceSkeleton.boneInverses.map((m) => m.clone());
+    node.bind(new THREE.Skeleton(clonedBones, clonedInverses), node.bindMatrix.clone());
+  });
+
+  return clone;
+}
 
 function createFlashTexture() {
   const size = 128;
@@ -33,8 +63,8 @@ function createFlashTexture() {
 
 const SHARED_FLASH_TEX = createFlashTexture();
 
-// One shared dynamic flash light per scene, timed with performance.now()
-// so multiple units calling update() in the same frame never double-decay it.
+// One shared flash PointLight per scene timed via performance.now()
+// so multiple units calling update() in the same frame don't double-decay it.
 const SCENE_FLASH_LIGHTS = new WeakMap();
 function triggerSharedFlashLight(scene, pos, intensity = 6.0, durationMs = 80) {
   let state = SCENE_FLASH_LIGHTS.get(scene);
@@ -82,13 +112,12 @@ export class TacticalUnitController {
     this.unitType = (options.unitType || 'pawn').toLowerCase();
     this.preset = UNIT_PRESETS[this.unitType] || UNIT_PRESETS.pawn;
 
-    // Works for both hierarchical export_pawn.glb and skinned Mixamo/AccuRIG .glb
-    this.root = SkeletonUtils.clone(gltf.scene);
+    this.root = cloneWithSkeleton(gltf.scene);
     this.mixer = new THREE.AnimationMixer(this.root);
     this.actions = {};
     this.currentAction = null;
 
-    // Finds MuzzlePoint embedded in pawn.glb automatically
+    // Auto-detects MuzzlePoint exported inside pawn.glb
     this.muzzleNode = this.root.getObjectByName('MuzzlePoint') || null;
     this.fallbackMuzzleOffset =
       options.muzzleOffset || new THREE.Vector3(-0.24, 1.42, 0.80);
@@ -163,7 +192,7 @@ export class TacticalUnitController {
   }
 
   /**
-   * Triggers Shoot animation + muzzle spark + matched warzoneAudio sound.
+   * Plays Shoot animation + muzzle spark + matched warzoneAudio sound.
    * Options: { shotTime, impactDelay, burstCount, burstInterval, onImpact }
    */
   fireAt(targetWorldPos = null, opts = {}) {
@@ -186,7 +215,7 @@ export class TacticalUnitController {
       spark: opts.spark ?? p.spark,
       explosive: opts.explosive ?? p.explosive,
       impactDelay: opts.impactDelay ?? p.impactDelay,
-      burstCount: opts.burstCount ?? (this.unitType === 'queen' ? 1 : 1),
+      burstCount: opts.burstCount ?? 1,
       burstInterval: opts.burstInterval ?? 0.11,
       onImpact: opts.onImpact || null,
     };
@@ -208,7 +237,6 @@ export class TacticalUnitController {
     if (shot.spark) this.spawnMuzzleSpark(shot.target);
     this.playSound(shot.sound);
 
-    // Optional AK-47 burst support for Queen (pass { burstCount: 3 } to fireAt)
     for (let i = 1; i < shot.burstCount; i++) {
       this.pendingTimers.push({
         isShot: true,
@@ -327,7 +355,7 @@ export class TacticalUnitController {
   update(delta) {
     this.mixer.update(delta);
 
-    // Footstep SFX synced to Walk boot strikes (0.0 and 0.5 of loop)
+    // Footstep SFX synced to Walk boot strikes (0.0 wrap and 0.5 phase)
     if (this.currentAction === this.actions.walk) {
       const dur = this.currentAction.getClip().duration || 1.0;
       const phase = (this.currentAction.time % dur) / dur;
