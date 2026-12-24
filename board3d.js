@@ -471,7 +471,7 @@ function buildChowki(x, z, rotY, flagColor) {
   scene.add(chowki);
 }
 buildChowki(0, 7.3, Math.PI, '#eab308');
-buildChowki(0, -7.3, 0, '#ef4444');
+buildChowki(0, -7.3, 0, '#111827');
 
 // Green Grass Patches
 const grassMatDark = new THREE.MeshStandardMaterial({ color: '#3b6e28', roughness: 0.9 });
