@@ -331,10 +331,16 @@ groundMesh.receiveShadow = true;
 scene.add(groundMesh);
 
 const mountainMats = [
-  new THREE.MeshStandardMaterial({ color: '#473e34', roughness: 0.95, flatShading: true }),
-  new THREE.MeshStandardMaterial({ color: '#5c5042', roughness: 0.92, flatShading: true }),
-  new THREE.MeshStandardMaterial({ color: '#4b523b', roughness: 0.94, flatShading: true })
+  new THREE.MeshStandardMaterial({ color: '#473e34', normalMap: soilNor, roughness: 0.95, flatShading: true }),
+  new THREE.MeshStandardMaterial({ color: '#5c5042', normalMap: soilNor, roughness: 0.92, flatShading: true }),
+  new THREE.MeshStandardMaterial({ color: '#4b523b', normalMap: soilNor, roughness: 0.94, flatShading: true })
 ];
+const snowMat = new THREE.MeshStandardMaterial({
+  color: '#f1f5f9',
+  roughness: 0.62,
+  metalness: 0.05,
+  flatShading: true
+});
 
 function addMountainRing(count, minR, maxR, minH, maxH, minW, maxW) {
   for (let i = 0; i < count; i++) {
@@ -342,14 +348,30 @@ function addMountainRing(count, minR, maxR, minH, maxH, minW, maxW) {
     const radius = minR + Math.random() * (maxR - minR);
     const height = minH + Math.random() * (maxH - minH);
     const width = minW + Math.random() * (maxW - minW);
+    const sides = 5 + (i % 3);
+
     const mMesh = new THREE.Mesh(
-      new THREE.ConeGeometry(width, height, 5 + (i % 3)),
+      new THREE.ConeGeometry(width, height, sides),
       mountainMats[i % mountainMats.length]
     );
     mMesh.position.set(Math.cos(angle) * radius, -0.82 + height / 2 - 0.3, Math.sin(angle) * radius);
     mMesh.rotation.y = Math.random() * Math.PI;
     mMesh.castShadow = true;
     mMesh.receiveShadow = true;
+
+    // Snow cap on mountain peaks (Siachen / Himalaya warzone style)
+    if (height >= 4.6) {
+      const snowRatio = 0.42 + Math.random() * 0.08;
+      const snowCap = new THREE.Mesh(
+        new THREE.ConeGeometry(width * snowRatio + 0.03, height * snowRatio, sides),
+        snowMat
+      );
+      snowCap.position.y = height * (0.5 - snowRatio * 0.5) + 0.02;
+      snowCap.castShadow = true;
+      snowCap.receiveShadow = true;
+      mMesh.add(snowCap);
+    }
+
     scene.add(mMesh);
   }
 }
