@@ -5,8 +5,8 @@ import {
   createSandTexture,
   createEarthSlabTexture,
   createPBRDetailMap,
-  createSunsetSkyTexture
-} from './textures3d.js?v=12';
+  loadPolyHavenTexture
+} from './textures3d.js?v=17';
 import {
   preloadModels,
   createGeneralKing,
@@ -99,14 +99,13 @@ window.addEventListener('pointerdown', () => {
 
 // ==================== THREE.JS SCENE & BATTLEFIELD ====================
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2('#5a4332', 0.014);
+scene.fog = new THREE.FogExp2('#6e553f', 0.011);
 
-// Sunset Warzone Sky Dome
-const skyDome = new THREE.Mesh(
-  new THREE.SphereGeometry(95, 32, 24),
-  new THREE.MeshBasicMaterial({ map: createSunsetSkyTexture(), side: THREE.BackSide, fog: false })
-);
-scene.add(skyDome);
+// Real Poly Haven Sunset Equirectangular Skybox + Environment Reflections
+const polySkyTex = loadPolyHavenTexture('./assets/pbr/sunset_sky.jpg', true);
+polySkyTex.mapping = THREE.EquirectangularReflectionMapping;
+scene.background = polySkyTex;
+scene.environment = polySkyTex;
 
 const width = container.clientWidth || window.innerWidth;
 const height = container.clientHeight || window.innerHeight;
@@ -167,15 +166,18 @@ scene.add(fireLightRight);
 const slabGroup = new THREE.Group();
 scene.add(slabGroup);
 
-const earthTex = createEarthSlabTexture();
+const soilDiff = loadPolyHavenTexture('./assets/pbr/soil_diff.jpg', true, 2, 2);
+const soilNor = loadPolyHavenTexture('./assets/pbr/soil_nor.jpg', false, 2, 2);
+const concreteDiff = loadPolyHavenTexture('./assets/pbr/concrete_diff.jpg', true, 1, 1);
+const concreteNor = loadPolyHavenTexture('./assets/pbr/concrete_nor.jpg', false, 1, 1);
 const pbrDetailMap = createPBRDetailMap();
+
 const slabMat = new THREE.MeshStandardMaterial({
-  map: earthTex,
-  bumpMap: pbrDetailMap,
-  bumpScale: 0.04,
-  roughnessMap: pbrDetailMap,
-  roughness: 0.92,
-  metalness: 0.06
+  map: soilDiff,
+  normalMap: soilNor,
+  normalScale: new THREE.Vector2(1.2, 1.2),
+  roughness: 0.9,
+  metalness: 0.05
 });
 const slabWidth = BOARD_SPAN + 1.5;
 const slabMesh = new THREE.Mesh(new THREE.BoxGeometry(slabWidth, 0.72, slabWidth), slabMat);
@@ -208,12 +210,13 @@ for (let r = 0; r < 8; r++) {
     const tile = new THREE.Mesh(
       tileGeo,
       new THREE.MeshStandardMaterial({
-        map: tex,
-        bumpMap: pbrDetailMap,
-        bumpScale: 0.025,
+        map: isLight ? concreteDiff : tex,
+        color: isLight ? '#eadfc4' : '#ffffff',
+        normalMap: isLight ? concreteNor : soilNor,
+        normalScale: new THREE.Vector2(0.85, 0.85),
         roughnessMap: pbrDetailMap,
-        roughness: 0.78,
-        metalness: isLight ? 0.05 : 0.16
+        roughness: isLight ? 0.82 : 0.72,
+        metalness: isLight ? 0.05 : 0.14
       })
     );
     tile.position.set((c - 3.5) * TILE_SIZE, 0.02, (r - 3.5) * TILE_SIZE);
@@ -311,9 +314,16 @@ tower.position.set(edge - 0.1, 0, -edge + 0.1);
 slabGroup.add(tower);
 
 // Valley Ground & 360° Mountains (Pahad)
+const groundSoilDiff = loadPolyHavenTexture('./assets/pbr/soil_diff.jpg', true, 16, 16);
+const groundSoilNor = loadPolyHavenTexture('./assets/pbr/soil_nor.jpg', false, 16, 16);
 const groundMesh = new THREE.Mesh(
   new THREE.CircleGeometry(65, 48),
-  new THREE.MeshStandardMaterial({ map: earthTex, color: '#6b5a45', roughness: 0.96 })
+  new THREE.MeshStandardMaterial({
+    map: groundSoilDiff,
+    normalMap: groundSoilNor,
+    color: '#9c866e',
+    roughness: 0.94
+  })
 );
 groundMesh.rotation.x = -Math.PI / 2;
 groundMesh.position.y = -0.82;

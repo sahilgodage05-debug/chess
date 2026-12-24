@@ -132,6 +132,22 @@ export function createPBRDetailMap(seed = 1) {
 }
 
 /**
+ * Real Poly Haven PBR Texture Loader + Skybox helper
+ */
+const texLoader = new THREE.TextureLoader();
+
+export function loadPolyHavenTexture(path, isColor = true, repeatX = 1, repeatY = 1) {
+  const tex = texLoader.load(path);
+  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  if (repeatX > 1 || repeatY > 1) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+  }
+  return tex;
+}
+
+/**
  * Sunset Desert Warzone Sky Dome Texture (HDRI-style atmosphere)
  */
 export function createSunsetSkyTexture() {
