@@ -1,7 +1,16 @@
 import * as THREE from 'three';
 import { SkeletonUtils } from 'three/addons/utils/SkeletonUtils.js';
+import { warzoneAudio } from './audioEngine.js';
 
-// Shared radial muzzle-flash texture (zero external image files needed)
+const UNIT_PRESETS = {
+  pawn:   { sound: 'pistol',   preSound: null,    spark: true,  explosive: false, shotTime: 0.04, useTimer: false, impactDelay: 0.08 },
+  king:   { sound: 'pistol',   preSound: null,    spark: true,  explosive: false, shotTime: 0.04, useTimer: false, impactDelay: 0.08 },
+  queen:  { sound: 'ak47',     preSound: null,    spark: true,  explosive: false, shotTime: 0.04, useTimer: false, impactDelay: 0.12 },
+  bishop: { sound: 'sniper',   preSound: 'laser', spark: true,  explosive: false, shotTime: 0.28, useTimer: true,  impactDelay: 0.06 },
+  knight: { sound: null,       preSound: null,    spark: false, explosive: true,  shotTime: 0.20, useTimer: true,  impactDelay: 0.55 },
+  rook:   { sound: 'launcher', preSound: null,    spark: true,  explosive: true,  shotTime: 0.06, useTimer: false, impactDelay: 0.55 },
+};
+
 function createFlashTexture() {
   const size = 128;
   const canvas = document.createElement('canvas');
@@ -12,7 +21,7 @@ function createFlashTexture() {
     size / 2, size / 2, 2,
     size / 2, size / 2, size / 2
   );
-  grad.addColorStop(0.0, 'rgba(255, 255, 230, 1.0)');
+  grad.addColorStop(0.0, 'rgba(255, 255, 235, 1.0)');
   grad.addColorStop(0.22, 'rgba(255, 200, 70, 0.95)');
   grad.addColorStop(0.55, 'rgba(255, 95, 10, 0.45)');
   grad.addColorStop(1.0, 'rgba(255, 40, 0, 0.0)');
@@ -24,59 +33,66 @@ function createFlashTexture() {
 
 const SHARED_FLASH_TEX = createFlashTexture();
 
-// One shared dynamic flash light per scene keeps WebGL fast across 32 units
+// One shared dynamic flash light per scene, timed with performance.now()
+// so multiple units calling update() in the same frame never double-decay it.
 const SCENE_FLASH_LIGHTS = new WeakMap();
-function getSharedFlashLight(scene) {
+function triggerSharedFlashLight(scene, pos, intensity = 6.0, durationMs = 80) {
   let state = SCENE_FLASH_LIGHTS.get(scene);
   if (!state) {
     const light = new THREE.PointLight(0xffaa33, 0, 6);
     scene.add(light);
-    state = { light, timer: 0, maxTime: 0.08 };
+    state = { light, endAt: 0, durationMs, peakIntensity: intensity };
     SCENE_FLASH_LIGHTS.set(scene, state);
   }
-  return state;
+  state.light.position.copy(pos);
+  state.light.intensity = intensity;
+  state.peakIntensity = intensity;
+  state.durationMs = durationMs;
+  state.endAt = performance.now() + durationMs;
 }
 
-/**
- * Unlocks/starts looping ambience (wind + war drums) safely on the first click.
- * Pass your mapped audioEngine callbacks object.
- */
-export function startBattleAmbience(sfx = {}) {
-  try {
-    sfx.unlock?.();
-    sfx.desertWind?.();
-    sfx.warDrums?.();
-  } catch (err) {
-    console.warn('Ambience start skipped:', err);
+function updateSharedFlashLight(scene) {
+  const state = SCENE_FLASH_LIGHTS.get(scene);
+  if (!state || state.endAt <= 0) return;
+  const remaining = state.endAt - performance.now();
+  if (remaining <= 0) {
+    state.light.intensity = 0;
+    state.endAt = 0;
+  } else {
+    state.light.intensity = state.peakIntensity * (remaining / state.durationMs);
   }
 }
 
+export function startBattleAmbience() {
+  warzoneAudio.startAmbienceAndMusic();
+}
+
+export function playVictorySound() {
+  warzoneAudio.play('win');
+}
+
 /**
- * Wraps one animated tactical chess piece (.glb or procedural Group) and syncs:
- *   - Idle / Walk / Shoot / Death animations
- *   - Footstep audio synced to Walk boot-plant frames
- *   - Gunshot / sniper crack synced to Shoot recoil + gun-tip muzzle spark
- *   - Delayed explosion callback for Knight grenade / Rook missile impacts
+ * Wraps one animated tactical chess piece (.glb) and pairs Idle / Walk / Shoot / Death
+ * with WarzoneAudioEngine SFX + gun-tip muzzle spark & tracer.
  */
 export class TacticalUnitController {
   constructor(gltf, scene, options = {}) {
     this.scene = scene;
+    this.audio = options.audio || warzoneAudio;
     this.unitType = (options.unitType || 'pawn').toLowerCase();
-    this.sfx = options.sfx || {};
-    this.muzzleNode = null;
+    this.preset = UNIT_PRESETS[this.unitType] || UNIT_PRESETS.pawn;
 
-    // Works for both skinned Mixamo/AccuRIG .glb and hierarchical export_pawn.glb
+    // Works for both hierarchical export_pawn.glb and skinned Mixamo/AccuRIG .glb
     this.root = SkeletonUtils.clone(gltf.scene);
     this.mixer = new THREE.AnimationMixer(this.root);
     this.actions = {};
     this.currentAction = null;
 
-    // Auto-find MuzzlePoint marker exported inside pawn.glb
+    // Finds MuzzlePoint embedded in pawn.glb automatically
     this.muzzleNode = this.root.getObjectByName('MuzzlePoint') || null;
     this.fallbackMuzzleOffset =
-      options.muzzleOffset || new THREE.Vector3(-0.23, 1.24, 0.56);
+      options.muzzleOffset || new THREE.Vector3(-0.24, 1.42, 0.80);
 
-    // Clip registration (case-insensitive)
     for (const clip of gltf.animations || []) {
       const key = clip.name.toLowerCase();
       const action = this.mixer.clipAction(clip);
@@ -95,7 +111,6 @@ export class TacticalUnitController {
       }
     }
 
-    // Muzzle flash sprite (light is shared per scene)
     this.flashSprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: SHARED_FLASH_TEX,
@@ -114,9 +129,12 @@ export class TacticalUnitController {
     this.pendingShot = null;
     this.pendingTimers = [];
 
-    // Return smoothly from Shoot back to Idle
     this.mixer.addEventListener('finished', (e) => {
-      if (e.action === this.actions.shoot && this.actions.idle) {
+      if (
+        e.action === this.actions.shoot &&
+        this.currentAction === this.actions.shoot &&
+        this.actions.idle
+      ) {
         this.play('idle', 0.16);
       }
     });
@@ -124,28 +142,19 @@ export class TacticalUnitController {
     if (this.actions.idle) this.play('idle', 0);
   }
 
-  playSfx(key, arg) {
-    const fn = this.sfx[key];
-    if (typeof fn === 'function') {
-      try {
-        fn(arg);
-      } catch (err) {
-        console.warn(`SFX "${key}" error:`, err);
-      }
-    }
+  playSound(kind) {
+    if (!kind) return;
+    this.audio.play(kind);
   }
 
-  play(name, fadeDuration = 0.18) {
+  play(name, fadeDuration = 0.18, restart = false) {
     const next = this.actions[name];
-    if (!next || next === this.currentAction) return;
+    if (!next || (!restart && next === this.currentAction)) return;
 
-    next.reset();
-    next.fadeIn(fadeDuration);
-    next.play();
-
-    if (this.currentAction) {
+    if (this.currentAction && this.currentAction !== next) {
       this.currentAction.fadeOut(fadeDuration);
     }
+    next.reset().fadeIn(fadeDuration).play();
     this.currentAction = next;
 
     if (name === 'walk') {
@@ -154,55 +163,69 @@ export class TacticalUnitController {
   }
 
   /**
-   * Plays Shoot animation and triggers muzzle spark + matched audioEngine sound
-   * right on the recoil frame (zero setTimeout drift).
-   *
-   * @param {THREE.Vector3|null} targetWorldPos Target chest position for tracer
-   * @param {object} opts
-   *   - shotTime: seconds into Shoot clip when flash fires (default 0.04)
-   *   - impactDelay: optional seconds after firing to play 'explosion' + callback
-   *   - onImpact: optional callback when projectile hits (e.g., trigger defender.die())
+   * Triggers Shoot animation + muzzle spark + matched warzoneAudio sound.
+   * Options: { shotTime, impactDelay, burstCount, burstInterval, onImpact }
    */
   fireAt(targetWorldPos = null, opts = {}) {
-    const shotTime = opts.shotTime ?? 0.04;
-    const isSniper = this.unitType === 'bishop';
-    const isExplosive = this.unitType === 'knight' || this.unitType === 'rook';
-    const fireSound = opts.soundKey || (isSniper ? 'sniper' : 'gunshot');
+    const p = this.preset;
+    const shotTime = opts.shotTime ?? p.shotTime;
+    const target = targetWorldPos ? targetWorldPos.clone() : null;
 
-    if (this.actions.shoot) {
-      this.play('shoot', 0.06);
+    if (p.preSound) {
+      this.playSound(p.preSound); // Bishop 'laser' lock-on plays immediately
     }
 
-    this.pendingShot = {
+    if (this.actions.shoot) {
+      this.play('shoot', 0.06, true);
+    }
+
+    const shot = {
       triggerTime: shotTime,
-      target: targetWorldPos ? targetWorldPos.clone() : null,
-      soundKey: fireSound,
-      skipSpark: opts.skipSpark ?? this.unitType === 'knight',
-      isExplosive,
-      impactDelay: opts.impactDelay ?? (isExplosive ? 0.45 : 0.08),
+      target,
+      sound: opts.sound ?? p.sound,
+      spark: opts.spark ?? p.spark,
+      explosive: opts.explosive ?? p.explosive,
+      impactDelay: opts.impactDelay ?? p.impactDelay,
+      burstCount: opts.burstCount ?? (this.unitType === 'queen' ? 1 : 1),
+      burstInterval: opts.burstInterval ?? 0.11,
       onImpact: opts.onImpact || null,
     };
 
-    // Fallback if this unit's .glb has no Shoot animation clip
-    if (!this.actions.shoot) {
-      this._executeShot(this.pendingShot);
-      this.pendingShot = null;
+    if (p.useTimer || !this.actions.shoot) {
+      this.pendingTimers.push({
+        isShot: true,
+        remaining: shotTime,
+        fn: () => this._executeShot(shot),
+      });
+    } else {
+      this.pendingShot = shot;
     }
   }
 
   _executeShot(shot) {
     if (this.currentAction === this.actions.death) return;
-    if (!shot.skipSpark) {
-      this.spawnMuzzleSpark(shot.target);
+
+    if (shot.spark) this.spawnMuzzleSpark(shot.target);
+    this.playSound(shot.sound);
+
+    // Optional AK-47 burst support for Queen (pass { burstCount: 3 } to fireAt)
+    for (let i = 1; i < shot.burstCount; i++) {
+      this.pendingTimers.push({
+        isShot: true,
+        remaining: i * shot.burstInterval,
+        fn: () => {
+          if (this.currentAction === this.actions.death) return;
+          if (shot.spark) this.spawnMuzzleSpark(shot.target);
+          this.playSound(shot.sound);
+        },
+      });
     }
-    this.playSfx(shot.soundKey, { unitType: this.unitType });
 
     this.pendingTimers.push({
+      isShot: false,
       remaining: shot.impactDelay,
       fn: () => {
-        if (shot.isExplosive) {
-          this.playSfx('explosion', { unitType: this.unitType });
-        }
+        if (shot.explosive) this.playSound('boom');
         shot.onImpact?.();
       },
     });
@@ -210,11 +233,15 @@ export class TacticalUnitController {
 
   die(opts = {}) {
     this.pendingShot = null;
-    this.play('death', 0.12);
-    this.playSfx('death', { unitType: this.unitType });
+    this.pendingTimers = this.pendingTimers.filter((t) => !t.isShot);
+    this.play('death', 0.12, true);
     if (opts.onDone) {
       const dur = this.actions.death?.getClip().duration ?? 1.15;
-      this.pendingTimers.push({ remaining: dur + 0.15, fn: opts.onDone });
+      this.pendingTimers.push({
+        isShot: false,
+        remaining: dur + 0.15,
+        fn: opts.onDone,
+      });
     }
   }
 
@@ -237,7 +264,6 @@ export class TacticalUnitController {
       ).normalize();
     }
 
-    // 1. Muzzle flash glow sprite
     this.flashSprite.position.copy(origin);
     this.flashSprite.scale.setScalar(0.32 + Math.random() * 0.14);
     this.flashSprite.material.rotation = Math.random() * Math.PI * 2;
@@ -245,13 +271,8 @@ export class TacticalUnitController {
     this.flashSprite.visible = true;
     this.flashTimer = 0.08;
 
-    // Shared scene flash light illuminates sand tiles + nearby barricades
-    const lightState = getSharedFlashLight(this.scene);
-    lightState.light.position.copy(origin);
-    lightState.light.intensity = 6.0;
-    lightState.timer = lightState.maxTime;
+    triggerSharedFlashLight(this.scene, origin, 6.0, 80);
 
-    // 2. Flying directional spark particles
     const count = 16;
     const positions = new Float32Array(count * 3);
     const velocities = [];
@@ -283,7 +304,6 @@ export class TacticalUnitController {
     const sparks = new THREE.Points(sparkGeo, sparkMat);
     this.scene.add(sparks);
 
-    // 3. Fast glowing tracer streak
     let tracer = null;
     if (targetWorldPos) {
       const tracerGeo = new THREE.BufferGeometry().setFromPoints([
@@ -304,21 +324,20 @@ export class TacticalUnitController {
     });
   }
 
-  /** Call once per frame inside requestAnimationFrame. */
   update(delta) {
     this.mixer.update(delta);
 
-    // Frame-synced footsteps on Walk boot strikes (phase 0.0 and 0.5)
+    // Footstep SFX synced to Walk boot strikes (0.0 and 0.5 of loop)
     if (this.currentAction === this.actions.walk) {
       const dur = this.currentAction.getClip().duration || 1.0;
       const phase = (this.currentAction.time % dur) / dur;
       if (phase < this.lastWalkPhase || (this.lastWalkPhase < 0.5 && phase >= 0.5)) {
-        this.playSfx('footstep', { unitType: this.unitType });
+        this.playSound('step');
       }
       this.lastWalkPhase = phase;
     }
 
-    // Frame-synced Shoot trigger (spark + gunshot/sniper sound together)
+    // Recoil-frame Shoot trigger
     if (this.pendingShot && this.currentAction === this.actions.shoot) {
       if (this.currentAction.time >= this.pendingShot.triggerTime) {
         const shot = this.pendingShot;
@@ -327,7 +346,7 @@ export class TacticalUnitController {
       }
     }
 
-    // Impact / cleanup timers
+    // Delayed shots, explosions, impact & cleanup callbacks
     for (let i = this.pendingTimers.length - 1; i >= 0; i--) {
       const t = this.pendingTimers[i];
       t.remaining -= delta;
@@ -337,23 +356,14 @@ export class TacticalUnitController {
       }
     }
 
-    // Decay muzzle flash sprite
     if (this.flashTimer > 0) {
       this.flashTimer -= delta;
-      const alpha = Math.max(0, this.flashTimer / 0.08);
-      this.flashSprite.material.opacity = alpha;
+      this.flashSprite.material.opacity = Math.max(0, this.flashTimer / 0.08);
       if (this.flashTimer <= 0) this.flashSprite.visible = false;
     }
 
-    // Decay shared scene flash light
-    const lightState = SCENE_FLASH_LIGHTS.get(this.scene);
-    if (lightState && lightState.timer > 0) {
-      lightState.timer -= delta;
-      lightState.light.intensity =
-        6.0 * Math.max(0, lightState.timer / lightState.maxTime);
-    }
+    updateSharedFlashLight(this.scene);
 
-    // Update flying sparks and tracer streaks
     for (let i = this.activeBursts.length - 1; i >= 0; i--) {
       const b = this.activeBursts[i];
       b.life -= delta;
@@ -391,6 +401,7 @@ export class TacticalUnitController {
     this.pendingTimers.length = 0;
     this.root.parent?.remove(this.root);
     this.scene.remove(this.flashSprite);
+    this.flashSprite.material.dispose();
     for (const b of this.activeBursts) {
       this.scene.remove(b.sparks);
       b.sparks.geometry.dispose();
