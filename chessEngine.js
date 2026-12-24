@@ -364,20 +364,26 @@ function minimax(s, depth, alpha, beta, maxWhite) {
 }
 
 export function chooseAIMove(s, levelConfig) {
-  const moves = orderMoves(s, getLegalMoves(s, 'b'));
+  const aiColor = s.turn;
+  const isMaxWhite = aiColor === 'w';
+  const moves = orderMoves(s, getLegalMoves(s, aiColor));
   if (moves.length === 0) return null;
 
   if (levelConfig.blunderChance > 0 && Math.random() < levelConfig.blunderChance) {
     return moves[Math.floor(Math.random() * Math.min(moves.length, 5))];
   }
 
-  let bestScore = Infinity;
+  let bestScore = isMaxWhite ? -Infinity : Infinity;
   let bestMoves = [];
   for (const m of moves) {
     const { next } = applyMove(s, m);
-    const sc = minimax(next, levelConfig.aiDepth - 1, -Infinity, Infinity, true);
-    if (sc < bestScore) { bestScore = sc; bestMoves = [m]; }
-    else if (sc === bestScore) bestMoves.push(m);
+    const sc = minimax(next, levelConfig.aiDepth - 1, -Infinity, Infinity, !isMaxWhite);
+    if (isMaxWhite ? sc > bestScore : sc < bestScore) {
+      bestScore = sc;
+      bestMoves = [m];
+    } else if (sc === bestScore) {
+      bestMoves.push(m);
+    }
   }
   return bestMoves[Math.floor(Math.random() * bestMoves.length)];
 }

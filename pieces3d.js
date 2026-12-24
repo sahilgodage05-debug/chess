@@ -83,11 +83,22 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
       child.receiveShadow = true;
       if (!isPlayer && child.material) {
         child.material = child.material.clone();
-        child.material.color.multiply(new THREE.Color('#6b3b42'));
-        if (child.material.emissive) {
-          child.material.emissive.set('#2a080c');
-          child.material.emissiveIntensity = 0.35;
-        }
+        // Keep natural face/hand skin tone, turn uniform/helmet/vest/boots pure tactical black!
+        child.material.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <map_fragment>',
+            `
+            #include <map_fragment>
+            // Detect warm skin tones (R > G > B) vs camo/olive/gear pixels
+            bool isSkin = (diffuseColor.r > 0.34 && diffuseColor.g > 0.20 && diffuseColor.r > diffuseColor.b * 1.22 && (diffuseColor.r - diffuseColor.g) > 0.04);
+            if (!isSkin) {
+              float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+              diffuseColor.rgb = vec3(0.05, 0.055, 0.065) + vec3(luma * 0.14);
+            }
+            `
+          );
+        };
+        child.material.customProgramCacheKey = () => 'enemy-black-uniform-v1';
       }
     }
   });

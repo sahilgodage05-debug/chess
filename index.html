@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=9" />
+  <link rel="stylesheet" href="style.css?v=20" />
   <script type="importmap">
     {
       "imports": {
@@ -78,6 +78,8 @@
       <button id="cineViewBtn" class="hud-btn" title="Cinematic View">🎬 Cine</button>
       <button id="musicBtn" class="hud-btn" title="Toggle Background Music">🎵 Music</button>
       <button id="sfxBtn" class="hud-btn" title="Toggle Weapon SFX">🔊 SFX</button>
+      <button id="pauseBtn" class="hud-btn" title="Pause / Resume">⏸️ Pause</button>
+      <button id="settingsBtn" class="hud-btn" title="Game Settings">⚙️ Settings</button>
       <button id="restartBtn" class="hud-btn" title="Restart Level">🔄</button>
       <a href="login.html" class="hud-btn link-btn" id="authLink">Login</a>
     </div>
@@ -131,6 +133,45 @@
     </div>
   </div>
 
+  <!-- Settings Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head-row">
+        <h2>⚙️ Game Settings</h2>
+        <button id="closeSettingsBtn" class="hud-btn">✕</button>
+      </div>
+
+      <div class="setting-group">
+        <label>Play As (Side)</label>
+        <div class="side-toggle-row">
+          <button id="pickWhiteBtn" class="hud-btn accent-btn">🪖 White (First)</button>
+          <button id="pickBlackBtn" class="hud-btn">🖤 Black (Second)</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="slider-head">
+          <label for="musicVolSlider">🎵 Music Volume</label>
+          <span id="musicVolVal">50%</span>
+        </div>
+        <input type="range" id="musicVolSlider" min="0" max="100" value="50" />
+      </div>
+
+      <div class="setting-group">
+        <div class="slider-head">
+          <label for="sfxVolSlider">🔊 Weapon &amp; SFX Volume</label>
+          <span id="sfxVolVal">85%</span>
+        </div>
+        <input type="range" id="sfxVolSlider" min="0" max="100" value="85" />
+      </div>
+
+      <div class="modal-btn-row">
+        <button id="modalPauseBtn" class="hud-btn">⏸️ Pause Game</button>
+        <button id="saveSettingsBtn" class="hud-btn accent-btn">Done</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Pawn Promotion Modal -->
   <div class="modal-backdrop hidden" id="promoModal" role="dialog" aria-modal="true">
     <div class="modal-card">
@@ -155,6 +196,6 @@
       }
     });
   </script>
-  <script type="module" src="board3d.js?v=19"></script>
+  <script type="module" src="board3d.js?v=20"></script>
 </body>
 </html>

@@ -12,6 +12,9 @@ class WarzoneAudioEngine {
     this.noiseBuffer = null;
     this.musicEnabled = true;
     this.sfxEnabled = true;
+    this.musicVolume = 0.5;
+    this.sfxVolume = 0.85;
+    this.paused = false;
     this.started = false;
     this.drumTimer = null;
     this.stepIndex = 0;
@@ -39,11 +42,11 @@ class WarzoneAudioEngine {
 
     this.ctx = new AC();
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = this.musicEnabled ? 0.65 : 0;
+    this.musicGain.gain.value = (this.musicEnabled && !this.paused) ? this.musicVolume : 0;
     this.musicGain.connect(this.ctx.destination);
 
     this.sfxGain = this.ctx.createGain();
-    this.sfxGain.gain.value = this.sfxEnabled ? 0.85 : 0;
+    this.sfxGain.gain.value = (this.sfxEnabled && !this.paused) ? this.sfxVolume : 0;
     this.sfxGain.connect(this.ctx.destination);
 
     const sampleRate = this.ctx.sampleRate;
@@ -70,30 +73,57 @@ class WarzoneAudioEngine {
     // Try playing real ./audio/bgm.mp3 if user placed it; otherwise use warm cinematic ostinato
     const audio = new Audio('./audio/bgm.mp3');
     audio.loop = true;
-    audio.volume = 0.45;
+    audio.volume = this.musicVolume;
     audio.play().then(() => {
       this.bgmAudio = audio;
       this.usingMp3 = true;
+      if (!this.musicEnabled || this.paused) audio.pause();
     }).catch(() => {
       this._startWarDrumsLoop();
     });
   }
 
-  setMusicEnabled(val) {
-    this.musicEnabled = val;
+  _syncMusicOutput() {
+    const active = this.musicEnabled && !this.paused;
     if (this.bgmAudio) {
-      if (val) this.bgmAudio.play().catch(() => {});
+      this.bgmAudio.volume = this.musicVolume;
+      if (active) this.bgmAudio.play().catch(() => {});
       else this.bgmAudio.pause();
     }
     if (this.musicGain && this.ctx) {
-      this.musicGain.gain.setTargetAtTime(val ? 0.65 : 0, this.ctx.currentTime, 0.05);
+      this.musicGain.gain.setTargetAtTime(active ? this.musicVolume : 0, this.ctx.currentTime, 0.05);
     }
+  }
+
+  setMusicEnabled(val) {
+    this.musicEnabled = val;
+    this._syncMusicOutput();
   }
 
   setSfxEnabled(val) {
     this.sfxEnabled = val;
     if (this.sfxGain && this.ctx) {
-      this.sfxGain.gain.setTargetAtTime(val ? 0.85 : 0, this.ctx.currentTime, 0.05);
+      this.sfxGain.gain.setTargetAtTime((val && !this.paused) ? this.sfxVolume : 0, this.ctx.currentTime, 0.05);
+    }
+  }
+
+  setMusicVolume(v) {
+    this.musicVolume = Math.max(0, Math.min(1, v));
+    this._syncMusicOutput();
+  }
+
+  setSfxVolume(v) {
+    this.sfxVolume = Math.max(0, Math.min(1, v));
+    if (this.sfxGain && this.ctx) {
+      this.sfxGain.gain.setTargetAtTime((this.sfxEnabled && !this.paused) ? this.sfxVolume : 0, this.ctx.currentTime, 0.05);
+    }
+  }
+
+  setPaused(p) {
+    this.paused = p;
+    this._syncMusicOutput();
+    if (this.sfxGain && this.ctx) {
+      this.sfxGain.gain.setTargetAtTime((this.sfxEnabled && !p) ? this.sfxVolume : 0, this.ctx.currentTime, 0.05);
     }
   }
 

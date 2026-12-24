@@ -6,7 +6,7 @@ import {
   createEarthSlabTexture,
   createPBRDetailMap,
   loadPolyHavenTexture
-} from './textures3d.js?v=17';
+} from './textures3d.js?v=20';
 import {
   preloadModels,
   createGeneralKing,
@@ -15,7 +15,7 @@ import {
   createGrenadeKnight,
   createRocketRook,
   createSoldierPawn
-} from './pieces3d.js?v=14';
+} from './pieces3d.js?v=20';
 import {
   createInitialState,
   cloneState,
@@ -24,14 +24,14 @@ import {
   isInCheck,
   isInsufficientMaterial,
   chooseAIMove
-} from './chessEngine.js?v=12';
+} from './chessEngine.js?v=20';
 import {
   getLevelConfig,
   getRankForLevel,
   loadProgress,
   unlockNextLevel
-} from './progression.js?v=12';
-import { warzoneAudio } from './audioEngine.js?v=16';
+} from './progression.js?v=20';
+import { warzoneAudio } from './audioEngine.js?v=20';
 
 const TILE_SIZE = 1.05;
 const BOARD_SPAN = TILE_SIZE * 8;
@@ -50,7 +50,19 @@ const topViewBtn = document.getElementById('topViewBtn');
 const cineViewBtn = document.getElementById('cineViewBtn');
 const musicBtn = document.getElementById('musicBtn');
 const sfxBtn = document.getElementById('sfxBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const settingsBtn = document.getElementById('settingsBtn');
 const restartBtn = document.getElementById('restartBtn');
+const settingsModal = document.getElementById('settingsModal');
+const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+const pickWhiteBtn = document.getElementById('pickWhiteBtn');
+const pickBlackBtn = document.getElementById('pickBlackBtn');
+const musicVolSlider = document.getElementById('musicVolSlider');
+const musicVolVal = document.getElementById('musicVolVal');
+const sfxVolSlider = document.getElementById('sfxVolSlider');
+const sfxVolVal = document.getElementById('sfxVolVal');
+const modalPauseBtn = document.getElementById('modalPauseBtn');
 const modeToggleBtn = document.getElementById('modeToggleBtn');
 const levelsBtn = document.getElementById('levelsBtn');
 const undoBtn = document.getElementById('undoBtn');
@@ -693,6 +705,8 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
 // ==================== GAMEPLAY & 500-LEVEL PROGRESSION ====================
 let gameState = createInitialState();
 let gameMode = 'ai'; // 'ai' (500-Level Campaign) | 'pvp' (2 Players)
+let playerSide = 'w'; // 'w' or 'b'
+let isPaused = false;
 let progress = loadProgress();
 let currentLevelCfg = getLevelConfig(progress.currentLevel);
 let selectedSq = null;
@@ -774,13 +788,32 @@ function updateHUD() {
   }
 
   if (gameState.gameOver) return;
+  if (isPaused) {
+    statusEl.textContent = '⏸️ Game Paused — Click Resume to continue';
+    return;
+  }
   if (aiThinking) {
     statusEl.textContent = `Level ${currentLevelCfg.level} AI is thinking...`;
     return;
   }
-  const who = gameState.turn === 'w' ? 'Your Turn (White)' : (gameMode === 'ai' ? 'AI Turn (Black)' : 'Player 2 (Black)');
+  const sideLabel = gameState.turn === 'w' ? 'White' : 'Black';
+  const who = gameMode === 'ai'
+    ? (gameState.turn === playerSide ? `Your Turn (${sideLabel})` : `AI Turn (${sideLabel})`)
+    : `${gameState.turn === 'w' ? 'Player 1' : 'Player 2'} (${sideLabel})`;
   const chk = isInCheck(gameState.board, gameState.turn) ? ' — CHECK!' : '';
   statusEl.textContent = `${who}${chk}`;
+}
+
+function triggerAIIfNeeded() {
+  if (isPaused || gameState.gameOver || gameMode !== 'ai' || gameState.turn === playerSide) return;
+  aiThinking = true;
+  updateHUD();
+  setTimeout(() => {
+    aiThinking = false;
+    if (isPaused || gameState.gameOver || gameState.turn === playerSide) return;
+    const aiMove = chooseAIMove(gameState, currentLevelCfg);
+    if (aiMove) executeMove(aiMove);
+  }, 280);
 }
 
 function startLevel(levelNum) {
@@ -791,6 +824,10 @@ function startLevel(levelNum) {
   legalMovesForSelected = [];
   isAnimating = false;
   aiThinking = false;
+  isPaused = false;
+  warzoneAudio.setPaused(false);
+  pauseBtn.textContent = '⏸️ Pause';
+  modalPauseBtn.textContent = '⏸️ Pause Game';
   moveHistory = [];
   capturedByWhite = [];
   capturedByBlack = [];
@@ -798,7 +835,12 @@ function startLevel(levelNum) {
   syncBoardMeshesFromState();
   renderCapturedAndLog();
   resultModal.classList.add('hidden');
+  // Position camera on player's chosen side
+  camera.position.set(0, 8.6, playerSide === 'w' ? 10.2 : -10.2);
+  controls.target.set(0, 0.2, 0);
+  controls.update();
   updateHUD();
+  triggerAIIfNeeded();
 }
 
 function checkGameEnd() {
@@ -809,7 +851,7 @@ function checkGameEnd() {
     gameState.gameOver = true;
     if (inCheck) {
       const whiteWon = gameState.turn === 'b';
-      if (gameMode === 'ai' && whiteWon) {
+      if (gameMode === 'ai' && whiteWon === (playerSide === 'w')) {
         const oldRank = getRankForLevel(progress.unlockedLevel);
         progress = unlockNextLevel(currentLevelCfg.level);
         const newRank = getRankForLevel(progress.unlockedLevel);
@@ -920,15 +962,8 @@ function executeMove(move) {
   const finishTurn = () => {
     isAnimating = false;
     updateHUD();
-    if (!checkGameEnd() && gameMode === 'ai' && gameState.turn === 'b') {
-      aiThinking = true;
-      updateHUD();
-      setTimeout(() => {
-        aiThinking = false;
-        if (gameState.gameOver || gameState.turn !== 'b') return;
-        const aiMove = chooseAIMove(gameState, currentLevelCfg);
-        if (aiMove) executeMove(aiMove);
-      }, 280);
+    if (!checkGameEnd()) {
+      triggerAIIfNeeded();
     }
   };
 
@@ -951,8 +986,8 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 renderer.domElement.addEventListener('pointerup', (e) => {
   // Ignore camera orbit drags
   if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) return;
-  if (gameState.gameOver || isAnimating || aiThinking) return;
-  if (gameMode === 'ai' && gameState.turn === 'b') return;
+  if (isPaused || gameState.gameOver || isAnimating || aiThinking) return;
+  if (gameMode === 'ai' && gameState.turn !== playerSide) return;
 
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1071,9 +1106,9 @@ sfxBtn.addEventListener('click', () => {
 restartBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
 
 undoBtn.addEventListener('click', () => {
-  if (isAnimating || aiThinking || moveHistory.length === 0) return;
+  if (isPaused || isAnimating || aiThinking || moveHistory.length === 0) return;
   let steps = 1;
-  if (gameMode === 'ai' && gameState.turn === 'w' && moveHistory.length >= 2) {
+  if (gameMode === 'ai' && gameState.turn === playerSide && moveHistory.length >= 2) {
     steps = 2;
   }
   const idx = moveHistory.length - steps;
@@ -1094,6 +1129,52 @@ undoBtn.addEventListener('click', () => {
 
 movesToggleBtn.addEventListener('click', () => {
   moveDrawer.classList.toggle('hidden');
+});
+
+function togglePause() {
+  isPaused = !isPaused;
+  warzoneAudio.setPaused(isPaused);
+  pauseBtn.textContent = isPaused ? '▶️ Resume' : '⏸️ Pause';
+  modalPauseBtn.textContent = isPaused ? '▶️ Resume Game' : '⏸️ Pause Game';
+  updateHUD();
+  if (!isPaused) triggerAIIfNeeded();
+}
+
+pauseBtn.addEventListener('click', togglePause);
+modalPauseBtn.addEventListener('click', togglePause);
+
+settingsBtn.addEventListener('click', () => settingsModal.classList.remove('hidden'));
+closeSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
+saveSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
+
+pickWhiteBtn.addEventListener('click', () => {
+  if (playerSide === 'w') return;
+  playerSide = 'w';
+  pickWhiteBtn.classList.add('accent-btn');
+  pickBlackBtn.classList.remove('accent-btn');
+  settingsModal.classList.add('hidden');
+  startLevel(currentLevelCfg.level);
+});
+
+pickBlackBtn.addEventListener('click', () => {
+  if (playerSide === 'b') return;
+  playerSide = 'b';
+  pickBlackBtn.classList.add('accent-btn');
+  pickWhiteBtn.classList.remove('accent-btn');
+  settingsModal.classList.add('hidden');
+  startLevel(currentLevelCfg.level);
+});
+
+musicVolSlider.addEventListener('input', () => {
+  const pct = parseInt(musicVolSlider.value, 10);
+  musicVolVal.textContent = `${pct}%`;
+  warzoneAudio.setMusicVolume(pct / 100);
+});
+
+sfxVolSlider.addEventListener('input', () => {
+  const pct = parseInt(sfxVolSlider.value, 10);
+  sfxVolVal.textContent = `${pct}%`;
+  warzoneAudio.setSfxVolume(pct / 100);
 });
 retryLevelBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
 nextLevelBtn.addEventListener('click', () => startLevel(Math.min(500, currentLevelCfg.level + 1)));
@@ -1135,7 +1216,7 @@ const clock = new THREE.Clock();
 
 function animate() {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, clock.getDelta());
+  const dt = isPaused ? 0 : Math.min(0.05, clock.getDelta());
   const t = clock.elapsedTime;
 
   fireLightLeft.intensity = 3.2 + Math.sin(t * 9) * 0.6;
