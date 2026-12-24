@@ -145,6 +145,9 @@ controls.minDistance = 4.2;
 controls.maxDistance = 24;
 controls.zoomSpeed = 1.15;
 controls.target.set(0, 0.2, 0);
+controls.addEventListener('start', () => {
+  desiredCamPos = null;
+});
 
 // Lighting
 const hemiLight = new THREE.HemisphereLight('#d6cbb8', '#33291e', 0.9);
@@ -708,7 +711,12 @@ let playerSide = 'w'; // 'w' or 'b'
 let isPaused = false;
 let whiteSeconds = 0;
 let blackSeconds = 0;
+let desiredCamPos = null;
 let progress = loadProgress();
+
+function aimCameraAtSide(side) {
+  desiredCamPos = new THREE.Vector3(0, 8.6, side === 'w' ? 10.2 : -10.2);
+}
 
 function formatTime(totalSec) {
   const s = Math.floor(totalSec);
@@ -982,7 +990,11 @@ function executeMove(move) {
     isAnimating = false;
     updateHUD();
     if (!checkGameEnd()) {
-      triggerAIIfNeeded();
+      if (gameMode === 'pvp') {
+        aimCameraAtSide(gameState.turn);
+      } else {
+        triggerAIIfNeeded();
+      }
     }
   };
 
@@ -1104,9 +1116,19 @@ levelsBtn.addEventListener('click', () => {
 closeLevelsBtn.addEventListener('click', () => levelsModal.classList.add('hidden'));
 
 modeToggleBtn.addEventListener('click', () => {
+  if (isAnimating || aiThinking) return;
   gameMode = gameMode === 'ai' ? 'pvp' : 'ai';
   modeToggleBtn.textContent = gameMode === 'ai' ? '🤖 vs AI' : '👥 2 Players';
-  startLevel(currentLevelCfg.level);
+  selectedSq = null;
+  legalMovesForSelected = [];
+  clearLegalMarkers();
+  updateHUD();
+  if (gameMode === 'pvp') {
+    aimCameraAtSide(gameState.turn);
+  } else {
+    aimCameraAtSide(playerSide);
+    triggerAIIfNeeded();
+  }
 });
 
 restartBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
@@ -1130,6 +1152,9 @@ undoBtn.addEventListener('click', () => {
   syncBoardMeshesFromState();
   renderCapturedAndLog();
   resultModal.classList.add('hidden');
+  if (gameMode === 'pvp') {
+    aimCameraAtSide(gameState.turn);
+  }
   updateHUD();
 });
 
@@ -1211,6 +1236,15 @@ function animate() {
     if (gameState.turn === 'w') whiteSeconds += dt;
     else blackSeconds += dt;
     updateTimersUI();
+  }
+
+  // Smooth auto-rotate camera when switching turns in 2-Player mode
+  if (desiredCamPos) {
+    camera.position.lerp(desiredCamPos, 0.08);
+    if (camera.position.distanceTo(desiredCamPos) < 0.08) {
+      camera.position.copy(desiredCamPos);
+      desiredCamPos = null;
+    }
   }
 
   fireLightLeft.intensity = 3.2 + Math.sin(t * 9) * 0.6;
