@@ -96,6 +96,8 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
   scaledBox.getCenter(center);
   model.position.set(-center.x, -scaledBox.min.y, -center.z);
 
+  const baseYUniform = { value: 0.08 };
+
   model.traverse((child) => {
     if (child.isMesh) {
       child.castShadow = true;
@@ -111,16 +113,17 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
           // Keep natural face/hand skin tone, turn uniform/helmet/vest/boots pure tactical black!
           child.material.onBeforeCompile = (shader) => {
             shader.uniforms.uTargetH = { value: targetHeight };
+            shader.uniforms.uBaseY = baseYUniform;
             shader.vertexShader = 'varying float vWorldY;\n' + shader.vertexShader.replace(
               '#include <worldpos_vertex>',
               `#include <worldpos_vertex>
               vWorldY = (modelMatrix * vec4(transformed, 1.0)).y;`
             );
-            shader.fragmentShader = 'uniform float uTargetH;\nvarying float vWorldY;\n' + shader.fragmentShader.replace(
+            shader.fragmentShader = 'uniform float uTargetH;\nuniform float uBaseY;\nvarying float vWorldY;\n' + shader.fragmentShader.replace(
               '#include <map_fragment>',
               `
               #include <map_fragment>
-              float relY = (vWorldY - 0.08) / max(0.5, uTargetH);
+              float relY = (vWorldY - uBaseY) / max(0.5, uTargetH);
               // Black uniform from boots up to neck/collar; keep face, helmet & beret original
               if (relY < 0.835) {
                 float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
@@ -129,7 +132,10 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
               `
             );
           };
-          child.material.customProgramCacheKey = () => 'enemy-black-uniform-v6-' + targetHeight;
+          child.material.customProgramCacheKey = () => 'enemy-black-uniform-v7-' + targetHeight;
+          child.onBeforeRender = () => {
+            baseYUniform.value = group.matrixWorld.elements[13];
+          };
         }
       }
     }
@@ -998,9 +1004,106 @@ export function createSniperBishop(team = 'w') {
  * - Camo uniform with chest grenade strap & slung rifle
  * - Right hand holding a hand grenade (idle at side; throws grenade during elimination)
  */
+/**
+ * Attaches visible tactical bomb/grenade racks onto the Knight's back (-Z) and stomach (+Z)
+ */
+function addKnightBackBombs(group, isPlayer) {
+  const strapMat = new THREE.MeshStandardMaterial({
+    color: isPlayer ? '#3b4228' : '#1b1e24',
+    roughness: 0.75,
+    metalness: 0.15
+  });
+  const bombBodyMat = new THREE.MeshStandardMaterial({
+    color: '#3f5a2e',
+    roughness: 0.45,
+    metalness: 0.28
+  });
+  const metalFuseMat = new THREE.MeshStandardMaterial({
+    color: '#d4af37',
+    roughness: 0.3,
+    metalness: 0.85
+  });
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: '#e2e8f0',
+    roughness: 0.25,
+    metalness: 0.9
+  });
+  const dangerBandMat = new THREE.MeshStandardMaterial({
+    color: '#dc2626',
+    emissive: '#7f1d1d',
+    emissiveIntensity: 0.35,
+    roughness: 0.4
+  });
+
+  const makeGrenade = () => {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 10), bombBodyMat);
+    body.scale.set(0.9, 1.25, 0.9);
+    body.castShadow = true;
+    g.add(body);
+
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.041, 0.016, 12), dangerBandMat);
+    g.add(band);
+
+    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.028, 10), metalFuseMat);
+    fuse.position.y = 0.062;
+    g.add(fuse);
+
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.004, 6, 12), ringMat);
+    ring.position.set(0.018, 0.068, 0);
+    g.add(ring);
+    return g;
+  };
+
+  // 1. Back grenade pack (-Z)
+  const backPack = new THREE.Group();
+  backPack.name = 'KnightBombPack';
+  backPack.position.set(0, 0.71, -0.14);
+
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.08), strapMat);
+  plate.castShadow = true;
+  backPack.add(plate);
+
+  [
+    { x: -0.075, y: 0.01, z: -0.055, rz: 0.14 },
+    { x: 0.0,    y: 0.03, z: -0.065, rz: 0.0 },
+    { x: 0.075,  y: 0.01, z: -0.055, rz: -0.14 }
+  ].forEach((o) => {
+    const g = makeGrenade();
+    g.position.set(o.x, o.y, o.z);
+    g.rotation.z = o.rz;
+    backPack.add(g);
+  });
+  group.add(backPack);
+
+  // 2. Stomach / waist grenade belt (+Z)
+  const frontPack = new THREE.Group();
+  frontPack.name = 'KnightFrontBombs';
+  frontPack.position.set(0, 0.62, 0.135);
+
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.045), strapMat);
+  belt.castShadow = true;
+  frontPack.add(belt);
+
+  [
+    { x: -0.075, y: 0.005, z: 0.04, rz: -0.12 },
+    { x: 0.0,    y: 0.015, z: 0.048, rz: 0.0 },
+    { x: 0.075,  y: 0.005, z: 0.04, rz: 0.12 }
+  ].forEach((o) => {
+    const g = makeGrenade();
+    g.position.set(o.x, o.y, o.z);
+    g.rotation.z = o.rz;
+    frontPack.add(g);
+  });
+  group.add(frontPack);
+}
+
 export function createGrenadeKnight(team = 'w') {
   const glb = createGLBPiece('N', team, 1.16);
-  if (glb) return glb;
+  if (glb) {
+    addKnightBackBombs(glb, team === 'w');
+    return glb;
+  }
   const isPlayer = team === 'w';
   const group = new THREE.Group();
   group.userData = { type: 'N', team };

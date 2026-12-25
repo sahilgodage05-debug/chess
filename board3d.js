@@ -15,7 +15,7 @@ import {
   createGrenadeKnight,
   createRocketRook,
   createSoldierPawn
-} from './pieces3d.js?v=25';
+} from './pieces3d.js?v=28';
 import {
   createInitialState,
   cloneState,
@@ -128,7 +128,7 @@ camera.position.copy(DEFAULT_CAM_POS);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(width, height);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -157,7 +157,7 @@ scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight('#ffe4b5', 2.6);
 sunLight.position.set(10, 14, 6);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.mapSize.set(1024, 1024);
 sunLight.shadow.radius = 1.3;
 sunLight.shadow.camera.near = 2;
 sunLight.shadow.camera.far = 35;
@@ -535,6 +535,7 @@ const activeWalkAnims = [];
 const activeCombatAnims = [];
 const activeDeathAnims = [];
 const activeDebris = [];
+const activeBloodPools = [];
 const activeFlashes = [];
 const activeSparks = [];
 let cameraShake = 0;
@@ -591,6 +592,9 @@ function clearActiveAnims() {
 
   for (const db of activeDebris) disposeObject(db.mesh);
   activeDebris.length = 0;
+
+  for (const bp of activeBloodPools) disposeObject(bp.mesh);
+  activeBloodPools.length = 0;
 
   for (const f of activeFlashes) {
     scene.remove(f.sprite);
@@ -702,10 +706,52 @@ function spawnSmokeAndDebris(pos, count = 12, isBig = false) {
   }
 }
 
+function spawnBloodSplatter(pos) {
+  // 1. Crimson blood droplet burst from chest height
+  for (let i = 0; i < 16; i++) {
+    const size = 0.024 + Math.random() * 0.026;
+    const drop = new THREE.Mesh(
+      new THREE.SphereGeometry(size, 6, 6),
+      new THREE.MeshStandardMaterial({
+        color: i % 3 === 0 ? '#7f1d1d' : '#b91c1c',
+        roughness: 0.25,
+        metalness: 0.1
+      })
+    );
+    drop.position.set(pos.x, pos.y + 0.62, pos.z);
+    slabGroup.add(drop);
+    activeDebris.push({
+      mesh: drop,
+      vel: new THREE.Vector3(
+        (Math.random() - 0.5) * 3.0,
+        0.8 + Math.random() * 2.2,
+        (Math.random() - 0.5) * 3.0
+      ),
+      life: 0.42 + Math.random() * 0.18
+    });
+  }
+
+  // 2. Expanding & fading crimson blood pool on the tile
+  const poolMat = new THREE.MeshBasicMaterial({
+    color: '#7f1d1d',
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false
+  });
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(0.32, 18), poolMat);
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(pos.x, 0.088, pos.z);
+  pool.scale.setScalar(0.15);
+  slabGroup.add(pool);
+  activeBloodPools.push({ mesh: pool, elapsed: 0, maxLife: 1.5 });
+}
+
 function triggerDeathFall(targetMesh) {
   if (!targetMesh || targetMesh.userData.isDying) return;
   targetMesh.userData.isDying = true;
   targetMesh.userData.isWalking = false;
+
+  spawnBloodSplatter(targetMesh.position);
 
   const { idleAction, walkAction, shootAction, deathAction } = targetMesh.userData;
   if (idleAction) idleAction.fadeOut(0.1);
@@ -719,8 +765,8 @@ function triggerDeathFall(targetMesh) {
     deathAction.setLoop(THREE.LoopOnce, 1);
     deathAction.clampWhenFinished = true;
     deathAction.reset().fadeIn(0.1).play();
-    const dur = deathAction.getClip ? deathAction.getClip().duration : 1.15;
-    removeAt = Math.max(1.25, dur + 0.25);
+    const dur = deathAction.getClip ? deathAction.getClip().duration : 1.0;
+    removeAt = Math.max(0.9, dur * 0.85);
   }
 
   activeDeathAnims.push({
@@ -736,9 +782,9 @@ function queueWalk(pieceMesh, targetPos, onDone) {
   const startPos = pieceMesh.position.clone();
   const dist = startPos.distanceTo(targetPos);
 
-  // Scale duration to distance (~0.36 s per tile, clamped cleanly between 0.50 s and 1.65 s)
+  // Scale duration to distance (~0.20 s per tile, clamped cleanly between 0.32 s and 1.05 s)
   const tiles = Math.max(1, dist / TILE_SIZE);
-  const duration = Math.min(1.65, Math.max(0.50, 0.24 + tiles * 0.30));
+  const duration = Math.min(1.05, Math.max(0.32, 0.18 + tiles * 0.18));
 
   // Match Walk clip playback speed to actual travel speed so feet don't skate
   const walkAction = pieceMesh.userData.walkAction;
@@ -749,9 +795,9 @@ function queueWalk(pieceMesh, targetPos, onDone) {
   if (shootAction) shootAction.fadeOut(0.12);
 
   if (walkAction) {
-    // 1.0x–1.35x natural brisk stride, looping smoothly across long diagonals/ranks
+    // 1.15x–1.65x brisk tactical stride, looping smoothly across long diagonals/ranks
     walkAction.setLoop(THREE.LoopRepeat, Infinity);
-    walkAction.timeScale = Math.min(1.35, Math.max(0.95, 0.85 + tiles * 0.1));
+    walkAction.timeScale = Math.min(1.65, Math.max(1.15, 1.05 + tiles * 0.12));
     if (idleAction) idleAction.fadeOut(0.12);
     walkAction.reset().fadeIn(0.12).play();
   } else if (idleAction && shootAction) {
@@ -1471,10 +1517,29 @@ function animate() {
   }
   posAttr.needsUpdate = true;
 
-  // Idle breathing, skeletal mixer & head scan
+  // Idle breathing, skeletal mixer (60fps for active pieces, staggered 15fps for idle) & head scan
+  const activeCombatSet = new Set();
+  for (let i = 0; i < activeCombatAnims.length; i++) {
+    const a = activeCombatAnims[i];
+    if (a.attacker) activeCombatSet.add(a.attacker);
+    if (a.victim) activeCombatSet.add(a.victim);
+  }
+  const animFrameTick = Math.floor(t * 60);
+
   allPiecesGroup.children.forEach((piece, idx) => {
     if (piece.userData.mixer) {
-      piece.userData.mixer.update(dt);
+      const isBusy = piece.userData.isWalking || piece.userData.isDying || activeCombatSet.has(piece);
+      if (isBusy) {
+        const acc = piece.userData.idleDtAccum || 0;
+        piece.userData.idleDtAccum = 0;
+        piece.userData.mixer.update(dt + acc);
+      } else {
+        piece.userData.idleDtAccum = (piece.userData.idleDtAccum || 0) + dt;
+        if ((animFrameTick + idx) % 4 === 0) {
+          piece.userData.mixer.update(piece.userData.idleDtAccum);
+          piece.userData.idleDtAccum = 0;
+        }
+      }
     } else if (!piece.userData.rig && !piece.userData.isDying) {
       const baseY = piece.userData.baseScaleY || 1;
       piece.scale.y = baseY * (1 + Math.sin(t * 2.4 + idx * 0.7) * 0.012);
@@ -1791,6 +1856,22 @@ function animate() {
     if (db.life <= 0) {
       disposeObject(db.mesh);
       activeDebris.splice(i, 1);
+    }
+  }
+
+  // Blood Pools (expand quickly, then fade out cleanly)
+  for (let i = activeBloodPools.length - 1; i >= 0; i--) {
+    const bp = activeBloodPools[i];
+    bp.elapsed += dt;
+    const expandP = Math.min(1, bp.elapsed / 0.25);
+    bp.mesh.scale.setScalar(0.15 + expandP * 0.85);
+    if (bp.elapsed > 0.5) {
+      const fadeP = (bp.elapsed - 0.5) / (bp.maxLife - 0.5);
+      bp.mesh.material.opacity = Math.max(0, 0.85 * (1 - fadeP));
+    }
+    if (bp.elapsed >= bp.maxLife) {
+      disposeObject(bp.mesh);
+      activeBloodPools.splice(i, 1);
     }
   }
 
