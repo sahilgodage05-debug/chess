@@ -3,9 +3,11 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f14" />
   <title>Login — Soldier Chess 3D</title>
   <link rel="icon" type="image/jpeg" href="assets/general-king.jpg" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -27,13 +29,13 @@
       <form id="loginForm" class="login-form" novalidate>
         <div class="field-group">
           <label for="playerName">Commander Name</label>
-          <input type="text" id="playerName" name="name" placeholder="e.g. Aarav" autocomplete="name" required />
+          <input type="text" id="playerName" name="name" placeholder="e.g. Aarav" autocomplete="name" autocapitalize="words" enterkeyhint="next" required />
           <span class="field-error" id="nameError"></span>
         </div>
 
         <div class="field-group">
           <label for="playerEmail">Email Address</label>
-          <input type="email" id="playerEmail" name="email" placeholder="e.g. aarav@example.com" autocomplete="email"
+          <input type="email" id="playerEmail" name="email" placeholder="e.g. aarav@example.com" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"
             required />
           <span class="field-error" id="emailError"></span>
         </div>
@@ -85,8 +87,8 @@
       </p>
 
       <form id="googleDemoForm" class="google-demo-form">
-        <input type="text" id="gDemoName" placeholder="Google Display Name" required />
-        <input type="email" id="gDemoEmail" placeholder="yourname@gmail.com" required />
+        <input type="text" id="gDemoName" placeholder="Google Display Name" autocomplete="name" autocapitalize="words" enterkeyhint="next" required />
+        <input type="email" id="gDemoEmail" placeholder="yourname@gmail.com" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required />
         <div class="modal-actions">
           <button type="button" id="closeGoogleModal" class="btn-secondary">Cancel</button>
           <button type="submit" class="btn-primary">Continue</button>
