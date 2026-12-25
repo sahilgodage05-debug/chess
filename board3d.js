@@ -72,6 +72,7 @@ const levelsBtn = document.getElementById('levelsBtn');
 const undoBtn = document.getElementById('undoBtn');
 const hintBtn = document.getElementById('hintBtn');
 const killBannerEl = document.getElementById('killBanner');
+const firstBloodStickerEl = document.getElementById('firstBloodSticker');
 const movesToggleBtn = document.getElementById('movesToggleBtn');
 const moveDrawer = document.getElementById('moveDrawer');
 const closeMovesBtn = document.getElementById('closeMovesBtn');
@@ -911,6 +912,16 @@ function queueWalk(pieceMesh, targetPos, onDone) {
 
 let killStreakCount = 0;
 let killBannerTimer = null;
+let firstBloodTimer = null;
+
+function showFirstBloodSticker() {
+  if (!firstBloodStickerEl) return;
+  firstBloodStickerEl.classList.remove('hidden');
+  clearTimeout(firstBloodTimer);
+  firstBloodTimer = setTimeout(() => {
+    firstBloodStickerEl.classList.add('hidden');
+  }, 2100);
+}
 
 function showKillBanner(text) {
   if (!killBannerEl) return;
@@ -926,13 +937,16 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
   const type = pieceCode[1];
   if (pieceCode[0] === playerSide) {
     killStreakCount++;
-    const label =
-      type === 'B' ? '🎯 SNIPER ELIMINATION!' :
-      type === 'N' ? '💥 GRENADE BLAST!' :
-      type === 'R' ? '🚀 ROCKET STRIKE!' :
-      killStreakCount === 1 ? '⚔️ FIRST BLOOD!' :
-      `🔥 ${killStreakCount}X KILL STREAK!`;
-    showKillBanner(label);
+    if (killStreakCount === 1) {
+      showFirstBloodSticker();
+    } else {
+      const label =
+        type === 'B' ? '🎯 SNIPER ELIMINATION!' :
+        type === 'N' ? '💥 GRENADE BLAST!' :
+        type === 'R' ? '🚀 ROCKET STRIKE!' :
+        `🔥 ${killStreakCount}X KILL STREAK!`;
+      showKillBanner(label);
+    }
   }
 
   if (type === 'N') {
@@ -1218,6 +1232,7 @@ function startLevel(levelNum) {
   isAnimating = false;
   aiThinking = false;
   isPaused = false;
+  killStreakCount = 0;
   whiteSeconds = 0;
   blackSeconds = 0;
   const equipped = progress.equippedItems || [];
@@ -1269,7 +1284,7 @@ function checkGameEnd() {
         const newRank = getRankForLevel(progress.unlockedLevel);
         playSound('win');
 
-        resultIconEl.textContent = '🏆';
+        resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-victory.png" alt="Victory" />';
         resultTitleEl.textContent = `Level ${currentLevelCfg.level} Cleared!`;
         resultDescEl.textContent = currentLevelCfg.level < 500
           ? `Checkmate! Level ${currentLevelCfg.level + 1} is now unlocked!`
@@ -1290,7 +1305,10 @@ function checkGameEnd() {
         resultModal.classList.remove('hidden');
       } else {
         const winner = whiteWon ? 'White' : 'Black';
-        resultIconEl.textContent = whiteWon ? '🏆' : '💥';
+        const isVictory = gameMode === 'pvp' || whiteWon === (playerSide === 'w');
+        resultIconEl.innerHTML = isVictory
+          ? '<img class="result-sticker-img" src="assets/sticker-victory.png" alt="Victory" />'
+          : '<img class="result-sticker-img" src="assets/sticker-defeat.png" alt="Defeat" />';
         resultTitleEl.textContent = whiteWon ? 'Victory!' : 'Mission Failed';
         resultDescEl.textContent = `Checkmate! ${winner} wins.`;
         rankUnlockBox.classList.add('hidden');
