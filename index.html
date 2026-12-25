@@ -47,6 +47,10 @@
           <div class="brand-title-row">
             <h1>Soldier Chess 3D</h1>
             <span class="rank-chip" id="rankChip">🔰 Recruit</span>
+            <span class="coin-chip" id="coinChip" title="Military Score Coins">
+              <img src="assets/coin-icon.png" alt="Coin" />
+              <span id="coinCount">0</span>
+            </span>
           </div>
           <p class="subtitle" id="commanderGreeting">Level 1 • Desert Outpost</p>
         </div>
@@ -65,8 +69,8 @@
           <span class="cap-diff" id="blackMatDiff"></span>
         </div>
         <div class="timers-row">
-          <span class="timer-pill active" id="whiteTimerPill">🪖 White: <strong id="whiteTimeText">00:00</strong></span>
-          <span class="timer-pill" id="blackTimerPill">🖤 Black: <strong id="blackTimeText">00:00</strong></span>
+          <span class="timer-pill active" id="whiteTimerPill">White: <strong id="whiteTimeText">00:00</strong></span>
+          <span class="timer-pill" id="blackTimerPill">Black: <strong id="blackTimeText">00:00</strong></span>
         </div>
       </div>
     </div>
@@ -80,7 +84,7 @@
       <button id="pauseBtn" class="hud-btn" title="Pause / Resume">⏸️ Pause</button>
       <button id="settingsBtn" class="hud-btn" title="Game Settings">⚙️ Settings</button>
       <button id="restartBtn" class="hud-btn" title="Restart Level">🔄</button>
-      <a href="login.html" class="hud-btn link-btn" id="authLink">Login</a>
+      <a href="lobby.html" class="hud-btn link-btn" id="authLink">🏠 Lobby</a>
     </div>
   </header>
 
@@ -130,6 +134,10 @@
         <span id="newRankBadge">🪖</span>
         <span id="newRankText">Promoted to Private!</span>
       </div>
+      <div class="coin-reward-box hidden" id="coinRewardBox">
+        <img src="assets/coin-icon.png" alt="Coin" />
+        <span id="coinRewardText">+10 Coins Earned!</span>
+      </div>
       <div class="modal-btn-row">
         <button id="retryLevelBtn" class="hud-btn">Replay</button>
         <button id="nextLevelBtn" class="hud-btn accent-btn">Next Level →</button>
@@ -148,25 +156,25 @@
       <div class="setting-group">
         <label>Play As (Side)</label>
         <div class="side-toggle-row">
-          <button id="pickWhiteBtn" class="hud-btn accent-btn">🪖 White (First)</button>
-          <button id="pickBlackBtn" class="hud-btn">🖤 Black (Second)</button>
+          <button id="pickWhiteBtn" class="hud-btn accent-btn">White (First)</button>
+          <button id="pickBlackBtn" class="hud-btn">Black (Second)</button>
         </div>
       </div>
 
       <div class="setting-group">
         <div class="slider-head">
           <label for="musicVolSlider">🎵 Music Volume</label>
-          <span id="musicVolVal">50%</span>
+          <span id="musicVolVal">4%</span>
         </div>
-        <input type="range" id="musicVolSlider" min="0" max="100" value="50" />
+        <input type="range" id="musicVolSlider" min="0" max="100" value="4" />
       </div>
 
       <div class="setting-group">
         <div class="slider-head">
           <label for="sfxVolSlider">🔊 Weapon &amp; SFX Volume</label>
-          <span id="sfxVolVal">85%</span>
+          <span id="sfxVolVal">100%</span>
         </div>
-        <input type="range" id="sfxVolSlider" min="0" max="100" value="85" />
+        <input type="range" id="sfxVolSlider" min="0" max="100" value="100" />
       </div>
 
       <div class="modal-btn-row">
@@ -200,6 +208,6 @@
       }
     });
   </script>
-  <script type="module" src="board3d.js?v=36"></script>
+  <script type="module" src="board3d.js?v=45"></script>
 </body>
 </html>

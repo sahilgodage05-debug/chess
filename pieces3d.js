@@ -101,7 +101,10 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
   model.traverse((child) => {
     if (child.isMesh) {
       child.castShadow = true;
-      child.receiveShadow = true;
+      child.receiveShadow = false;
+      if (child.material && child.material.map) {
+        child.material.map.anisotropy = 4;
+      }
       if (!isPlayer && child.material) {
         const isGlowing =
           child.material.emissive &&

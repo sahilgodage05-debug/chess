@@ -65,11 +65,12 @@ export function loadProgress() {
       return {
         unlockedLevel: Math.max(1, Math.min(500, raw.unlockedLevel)),
         currentLevel: Math.max(1, Math.min(500, raw.currentLevel || 1)),
-        wins: raw.wins || 0
+        wins: raw.wins || 0,
+        coins: raw.coins || 0
       };
     }
   } catch (_) {}
-  return { unlockedLevel: 1, currentLevel: 1, wins: 0 };
+  return { unlockedLevel: 1, currentLevel: 1, wins: 0, coins: 0 };
 }
 
 export function saveProgress(prog) {
@@ -85,4 +86,36 @@ export function unlockNextLevel(wonLevel) {
   prog.currentLevel = Math.min(500, wonLevel + 1);
   saveProgress(prog);
   return prog;
+}
+
+export function addCoins(amount) {
+  const prog = loadProgress();
+  prog.coins = Math.max(0, (prog.coins || 0) + amount);
+  saveProgress(prog);
+  return prog;
+}
+
+const HISTORY_KEY = 'soldierChessHistory_v1';
+
+export function loadMatchHistory() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+export function recordMatchHistory(entry) {
+  const list = loadMatchHistory();
+  list.unshift({
+    id: Date.now(),
+    mode: entry.mode || 'ai',
+    result: entry.result || 'win',
+    detail: entry.detail || '',
+    coinsEarned: entry.coinsEarned || 0,
+    date: new Date().toISOString()
+  });
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 40)));
+  return list;
 }

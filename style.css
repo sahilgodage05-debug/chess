@@ -100,6 +100,28 @@ body {
   border-radius: 999px;
 }
 
+.coin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, rgba(161, 98, 7, 0.35), rgba(234, 179, 8, 0.2));
+  color: #fde047;
+  border: 1px solid rgba(234, 179, 8, 0.55);
+  padding: 2px 9px 2px 4px;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.coin-chip img {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
 .subtitle {
   font-size: 0.74rem;
   color: var(--text-secondary);
@@ -570,8 +592,30 @@ body {
   gap: 8px;
 }
 
-.rank-unlock-box.hidden {
+.rank-unlock-box.hidden,
+.coin-reward-box.hidden {
   display: none;
+}
+
+.coin-reward-box {
+  margin: 10px 0;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(161, 98, 7, 0.28), rgba(234, 179, 8, 0.16));
+  border: 1px solid rgba(234, 179, 8, 0.55);
+  color: #fde047;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.coin-reward-box img {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .modal-btn-row {

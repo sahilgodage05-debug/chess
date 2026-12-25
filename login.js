@@ -20,13 +20,19 @@
   const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   function saveUserAndProceed(user) {
+    let prevAvatar = 'assets/general-king.jpg';
+    try {
+      const old = JSON.parse(localStorage.getItem('soldierChessUser') || 'null');
+      if (old && old.avatar) prevAvatar = old.avatar;
+    } catch (_) {}
     localStorage.setItem('soldierChessUser', JSON.stringify({
       name: user.name.trim(),
       email: user.email.trim(),
       authMethod: user.authMethod,
+      avatar: prevAvatar,
       loggedInAt: new Date().toISOString()
     }));
-    window.location.href = 'index.html';
+    window.location.href = 'lobby.html';
   }
 
   // Pre-fill if returning user

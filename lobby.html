@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Soldier Chess 3D — Command Lobby</title>
+  <link rel="icon" type="image/jpeg" href="assets/general-king.jpg" />
+  <link rel="stylesheet" href="lobby.css?v=2" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Fullscreen 3D King Stage -->
+  <div id="lobby3d" class="lobby-3d-stage"></div>
+
+  <!-- Free-Fire Style Floating HUD -->
+  <div class="ff-hud">
+    <!-- Top Row -->
+    <header class="ff-top">
+      <div class="ff-top-left">
+        <button class="ff-profile-card" id="openProfileBtn" title="Account, Avatar & History">
+          <img id="lobbyAvatarImg" src="assets/general-king.jpg" alt="Avatar" />
+          <div class="ff-profile-info">
+            <div class="ff-name-row">
+              <span id="lobbyPlayerName">Commander</span>
+              <span class="ff-lvl-tag" id="lobbyLvlTag">Lv.1</span>
+            </div>
+            <div class="ff-rank-sub" id="lobbyRankSub">🔰 Recruit • Tap for Profile</div>
+          </div>
+        </button>
+
+        <button class="ff-coin-bar" id="openShopBtn" title="Military Score Coins & Armory">
+          <img src="assets/coin-icon.png" alt="Coins" />
+          <span id="lobbyCoinCount">0</span>
+        </button>
+      </div>
+
+      <div class="ff-top-right">
+        <div class="ff-brand-badge">SOLDIER CHESS <span>3D</span></div>
+        <a href="login.html" class="ff-mini-btn" title="Switch Account">👤 Account</a>
+      </div>
+    </header>
+
+    <!-- Left Vertical Icon Rail -->
+    <aside class="ff-left-rail">
+      <button class="rail-btn" id="railShopBtn" title="Armory Store">🛒<span>Store</span></button>
+      <button class="rail-btn" id="railHistoryBtn" title="Match History">📜<span>History</span></button>
+      <button class="rail-btn" id="railProfileBtn" title="Avatars & Rank">🎖️<span>Rank</span></button>
+      <button class="rail-btn" id="railInviteBtn" title="Invite by Email">✉️<span>Invite</span></button>
+    </aside>
+
+    <!-- Right Vertical Friends Strip -->
+    <aside class="ff-right-friends">
+      <div class="friends-strip-head">
+        <span>SQUAD</span>
+        <span class="online-dot-pill" id="friendsOnlineCount">2</span>
+      </div>
+      <div class="friends-strip-list" id="friendsList"></div>
+      <button class="add-friend-mini" id="toggleAddFriendBtn" title="Add Friend by Email">+ Add</button>
+    </aside>
+
+    <!-- Center-Bottom Squad Nameplates (under King & Holograms) -->
+    <div class="ff-center-tag">
+      <span class="king-plate" id="kingNamePlate">👑 Commander • King</span>
+    </div>
+
+    <!-- Bottom-Left Recruit / Online Invite Bar -->
+    <div class="ff-bottom-left">
+      <div class="recruit-ticker" id="recruitTicker">
+        🎖️ Tip: Drag to rotate 3D King • Invite friends by email for +20 Coins!
+      </div>
+      <div class="quick-invite-bar">
+        <input type="email" id="quickEmailInput" placeholder="Enter friend's email to invite..." />
+        <button id="quickInviteBtn">Send Invite</button>
+      </div>
+    </div>
+
+    <!-- Bottom-Right Iconic Mode Pill + START Button -->
+    <div class="ff-bottom-right">
+      <button class="ff-mode-pill" id="openModeModalBtn" title="Change Battle Mode">
+        <div class="mode-pill-badge" id="modePillIcon">🤖</div>
+        <div class="mode-pill-text">
+          <strong id="modePillTitle">VS AI CAMPAIGN</strong>
+          <span id="modePillSub">Level 1 • +10 Coins/Win</span>
+        </div>
+        <span class="mode-pill-arrow">▲</span>
+      </button>
+      <button class="ff-start-btn" id="deployPlayBtn">START</button>
+    </div>
+  </div>
+
+  <!-- Mode Selector Modal -->
+  <div class="modal-backdrop hidden" id="modeModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>⚔️ Select Battle Mode</h2>
+        <button class="close-btn" id="closeModeModalBtn">✕</button>
+      </div>
+      <div class="mode-grid">
+        <button class="mode-opt active" data-mode="ai">
+          <span class="m-ico">🤖</span>
+          <div>
+            <h3>VS AI CAMPAIGN</h3>
+            <p>500 Levels • Switch to 2P anytime mid-game</p>
+            <small>+10 Military Score Coins / Win</small>
+          </div>
+        </button>
+        <button class="mode-opt" data-mode="pvp">
+          <span class="m-ico">👥</span>
+          <div>
+            <h3>2 PLAYERS (LOCAL)</h3>
+            <p>Pass &amp; Play on one device with auto-turn camera</p>
+            <small>+1 Military Score Coin / Match</small>
+          </div>
+        </button>
+        <button class="mode-opt" data-mode="online">
+          <span class="m-ico">🌐</span>
+          <div>
+            <h3>ONLINE MULTIPLAYER</h3>
+            <p>Random Matchmaking or Challenge Friend by Email</p>
+            <small>+20 Military Score Coins / Win</small>
+          </div>
+        </button>
+      </div>
+
+      <div class="online-box hidden" id="onlineBox">
+        <h4>🌐 Online Match Options</h4>
+        <div class="online-actions">
+          <button class="lobby-btn" id="randomMatchBtn">🎲 Find Random Opponent</button>
+          <div class="invite-row">
+            <input type="email" id="modalEmailInput" placeholder="friend@email.com" />
+            <button class="lobby-btn" id="modalSendInviteBtn">✉️ Send Invite</button>
+          </div>
+        </div>
+        <p class="online-msg hidden" id="onlineStatusMsg"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account, Avatar Picker & Match History Modal -->
+  <div class="modal-backdrop hidden" id="profileModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🎖️ Commander Account &amp; History</h2>
+        <button class="close-btn" id="closeProfileBtn">✕</button>
+      </div>
+      <div class="account-summary">
+        <img id="modalAvatarPreview" src="assets/general-king.jpg" alt="Avatar" />
+        <div>
+          <h3 id="modalPlayerName">Commander</h3>
+          <p id="modalPlayerEmail">commander@warzone.com</p>
+          <p id="modalRankStats">Rank: 🔰 Recruit • Level 1 / 500 • Coins: 0</p>
+        </div>
+      </div>
+      <div class="avatar-picker-section">
+        <h4>Choose Commander Avatar</h4>
+        <div class="avatar-grid" id="avatarGrid"></div>
+      </div>
+      <div class="history-section">
+        <h4>Match History</h4>
+        <div class="history-list" id="historyList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Armory / Rewards Shop Modal -->
+  <div class="modal-backdrop hidden" id="shopModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🛒 Tactical Armory &amp; Rewards</h2>
+        <button class="close-btn" id="closeShopBtn">✕</button>
+      </div>
+      <p class="shop-balance">Balance: <strong id="shopCoinBalance">0</strong> Military Score Coins</p>
+      <div class="shop-grid" id="shopGrid"></div>
+    </div>
+  </div>
+
+  <!-- Add Friend Modal -->
+  <div class="modal-backdrop hidden" id="addFriendModal" role="dialog" aria-modal="true">
+    <div class="modal-card small-modal">
+      <div class="modal-head">
+        <h2>👥 Add Friend by Email</h2>
+        <button class="close-btn" id="closeAddFriendBtn">✕</button>
+      </div>
+      <div class="invite-row">
+        <input type="email" id="addFriendEmail" placeholder="friend@email.com" />
+        <button class="lobby-btn" id="addFriendBtn">+ Add</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="lobby.js?v=7"></script>
+</body>
+</html>

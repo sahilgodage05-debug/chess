@@ -1,0 +1,555 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import {
+  createCamoTexture,
+  createSandTexture,
+  loadPolyHavenTexture
+} from './textures3d.js?v=20';
+import {
+  loadProgress,
+  getRankForLevel,
+  loadMatchHistory
+} from './progression.js?v=22';
+
+// ==================== 1. FULLSCREEN 3D KING STAGE ====================
+const stageEl = document.getElementById('lobby3d');
+const scene = new THREE.Scene();
+
+const texLoader = new THREE.TextureLoader();
+texLoader.load('./assets/pbr/sunset_sky.jpg', (tex) => {
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  scene.background = tex;
+  scene.environment = tex;
+});
+scene.fog = new THREE.FogExp2('#151a24', 0.016);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(0, 1.85, 4.6);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+stageEl.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.minDistance = 2.6;
+controls.maxDistance = 7.2;
+controls.minPolarAngle = 0.7;
+controls.maxPolarAngle = Math.PI / 2 - 0.05;
+controls.target.set(0, 1.05, 0);
+
+// Warzone Stage Lighting (with soft front portrait fill so King's face is clear & natural)
+scene.add(new THREE.HemisphereLight('#fff3e0', '#1e293b', 1.25));
+const keyLight = new THREE.DirectionalLight('#fff5e4', 1.85);
+keyLight.position.set(2.2, 4.2, 4.8);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+scene.add(keyLight);
+
+const faceFillLight = new THREE.PointLight('#fff2dc', 2.4, 7);
+faceFillLight.position.set(-0.6, 1.75, 2.4);
+scene.add(faceFillLight);
+
+const rimLight = new THREE.PointLight('#38bdf8', 3.5, 10);
+rimLight.position.set(-2.5, 2.5, -2.5);
+scene.add(rimLight);
+
+const goldLight = new THREE.PointLight('#f59e0b', 3.0, 10);
+goldLight.position.set(2.5, 2.2, -2.0);
+scene.add(goldLight);
+
+// Tactical Warzone Chessboard, Chowkis & 360° Mountains in Background
+const soilDiff = loadPolyHavenTexture('./assets/pbr/soil_diff.jpg', true, 14, 14);
+const soilNor = loadPolyHavenTexture('./assets/pbr/soil_nor.jpg', false, 14, 14);
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(65, 48),
+  new THREE.MeshStandardMaterial({ map: soilDiff, normalMap: soilNor, color: '#9c866e', roughness: 0.94 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.65;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const boardGroup = new THREE.Group();
+scene.add(boardGroup);
+
+const TILE_SIZE = 1.05;
+const BOARD_SPAN = TILE_SIZE * 8;
+const slabMat = new THREE.MeshStandardMaterial({ color: '#2b251e', roughness: 0.9 });
+const slabMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(BOARD_SPAN + 1.1, 0.56, BOARD_SPAN + 1.1),
+  slabMat
+);
+slabMesh.position.y = -0.28;
+slabMesh.receiveShadow = true;
+boardGroup.add(slabMesh);
+
+const darkTileMat = new THREE.MeshStandardMaterial({ map: createCamoTexture(11), roughness: 0.85 });
+const lightTileMat = new THREE.MeshStandardMaterial({ map: createSandTexture(19), roughness: 0.85 });
+const tileGeo = new THREE.BoxGeometry(TILE_SIZE * 0.98, 0.08, TILE_SIZE * 0.98);
+
+for (let r = 0; r < 8; r++) {
+  for (let c = 0; c < 8; c++) {
+    const tile = new THREE.Mesh(tileGeo, (r + c) % 2 === 0 ? lightTileMat : darkTileMat);
+    tile.position.set((c - 3.5) * TILE_SIZE, 0.02, (r - 3.5) * TILE_SIZE);
+    tile.receiveShadow = true;
+    boardGroup.add(tile);
+  }
+}
+
+// Sandbags, Barrels & Radio Tower on Board Corners
+const sandbagMat = new THREE.MeshStandardMaterial({ color: '#9c8964', roughness: 0.95 });
+const barrelMat = new THREE.MeshStandardMaterial({ color: '#465434', roughness: 0.55, metalness: 0.3 });
+const metalMat = new THREE.MeshStandardMaterial({ color: '#3b3f44', roughness: 0.5, metalness: 0.7 });
+
+function addSandbagStack(x, z, rotY, rows = 3) {
+  const g = new THREE.Group();
+  const bagGeo = new THREE.CapsuleGeometry(0.14, 0.34, 4, 8);
+  for (let row = 0; row < rows; row++) {
+    const count = 3 - (row % 2);
+    for (let i = 0; i < count; i++) {
+      const bag = new THREE.Mesh(bagGeo, sandbagMat);
+      bag.rotation.z = Math.PI / 2;
+      bag.scale.set(0.75, 1, 1.1);
+      bag.position.set((i - (count - 1) / 2) * 0.44, 0.08 + row * 0.14, 0);
+      g.add(bag);
+    }
+  }
+  g.position.set(x, 0.02, z);
+  g.rotation.y = rotY;
+  boardGroup.add(g);
+}
+
+const edge = BOARD_SPAN / 2 + 0.35;
+addSandbagStack(-edge + 0.6, -edge, 0, 3);
+addSandbagStack(edge - 0.6, -edge, 0, 3);
+addSandbagStack(-edge + 0.6, edge, 0, 2);
+addSandbagStack(edge - 0.6, edge, 0, 2);
+
+[[-edge + 0.15, edge - 1.1], [-edge + 0.15, edge - 1.5]].forEach(([bx, bz]) => {
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.44, 12), barrelMat);
+  barrel.position.set(bx, 0.22, bz);
+  boardGroup.add(barrel);
+});
+
+const tower = new THREE.Group();
+const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 1.45, 6), metalMat);
+mast.position.y = 0.72;
+tower.add(mast);
+const dish = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 8, 0, Math.PI), metalMat);
+dish.position.set(0, 1.45, 0.05);
+dish.rotation.x = -0.5;
+tower.add(dish);
+tower.position.set(edge - 0.15, 0, -edge + 0.15);
+boardGroup.add(tower);
+
+// 2 Opposing Chowkis (Outposts)
+function buildChowki(x, z, rotY, flagColor) {
+  const chowki = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.36, 2.6), slabMat);
+  base.position.y = -0.48;
+  chowki.add(base);
+
+  const wallMat = new THREE.MeshStandardMaterial({ color: '#786b56', roughness: 0.9 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#455038', roughness: 0.85 });
+
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 0.14), wallMat);
+  backWall.position.set(0, 0.22, -0.65);
+  chowki.add(backWall);
+
+  [-0.68, 0.68].forEach((wx) => {
+    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.15, 1.3), wallMat);
+    sideWall.position.set(wx, 0.22, 0);
+    chowki.add(sideWall);
+  });
+
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.12, 1.72), roofMat);
+  roof.position.set(0, 0.84, 0);
+  roof.rotation.x = 0.12;
+  chowki.add(roof);
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.3, 6), metalMat);
+  pole.position.set(0.75, 1.45, -0.55);
+  chowki.add(pole);
+
+  const flag = new THREE.Mesh(
+    new THREE.BoxGeometry(0.45, 0.25, 0.02),
+    new THREE.MeshStandardMaterial({ color: flagColor, roughness: 0.7 })
+  );
+  flag.position.set(0.98, 1.95, -0.55);
+  chowki.add(flag);
+
+  const lantern = new THREE.PointLight('#ffb347', 2.0, 6);
+  lantern.position.set(0, 0.55, 0.1);
+  chowki.add(lantern);
+
+  chowki.position.set(x, 0, z);
+  chowki.rotation.y = rotY;
+  scene.add(chowki);
+}
+buildChowki(0, 7.2, Math.PI, '#eab308');
+buildChowki(0, -7.2, 0, '#111827');
+
+// 360° Rocky Snow-Capped Mountains (Pahad)
+const mountainMats = [
+  new THREE.MeshStandardMaterial({ color: '#473e34', normalMap: soilNor, roughness: 0.95, flatShading: true }),
+  new THREE.MeshStandardMaterial({ color: '#5c5042', normalMap: soilNor, roughness: 0.92, flatShading: true }),
+  new THREE.MeshStandardMaterial({ color: '#4b523b', normalMap: soilNor, roughness: 0.94, flatShading: true })
+];
+const snowMat = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.62, flatShading: true });
+
+function addLobbyMountains(count, minR, maxR, minH, maxH, minW, maxW) {
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
+    const radius = minR + Math.random() * (maxR - minR);
+    const height = minH + Math.random() * (maxH - minH);
+    const width = minW + Math.random() * (maxW - minW);
+    const mGeo = new THREE.ConeGeometry(width, height, 12, 3);
+    const mMesh = new THREE.Mesh(mGeo, mountainMats[i % mountainMats.length]);
+    mMesh.position.set(Math.cos(angle) * radius, -0.65 + height / 2 - 0.25, Math.sin(angle) * radius);
+    mMesh.rotation.y = Math.random() * Math.PI;
+    if (height >= 4.6) {
+      const snowCap = new THREE.Mesh(
+        new THREE.ConeGeometry(width * 0.44, height * 0.44, 12, 2),
+        snowMat
+      );
+      snowCap.position.y = height * 0.28 + 0.02;
+      mMesh.add(snowCap);
+    }
+    scene.add(mMesh);
+  }
+}
+addLobbyMountains(22, 13.5, 18.5, 3.2, 6.2, 2.8, 4.8);
+addLobbyMountains(26, 20.5, 30.0, 6.8, 13.5, 4.8, 8.2);
+
+const podiumRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.68, 0.78, 48),
+  new THREE.MeshBasicMaterial({ color: '#eab308', side: THREE.DoubleSide })
+);
+podiumRing.rotation.x = -Math.PI / 2;
+podiumRing.position.y = 0.07;
+scene.add(podiumRing);
+
+// Load rigged King model (models/king.glb) with Idle animation
+let kingMixer = null;
+let kingRoot = null;
+let kingBaseScaleY = 1;
+const gltfLoader = new GLTFLoader();
+gltfLoader.load('./models/king.glb', (gltf) => {
+  const model = gltf.scene;
+  const box = new THREE.Box3().setFromObject(model);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const scale = size.y > 0.01 ? 1.85 / size.y : 1;
+  model.scale.setScalar(scale);
+  kingBaseScaleY = scale;
+
+  const sBox = new THREE.Box3().setFromObject(model);
+  const center = new THREE.Vector3();
+  sBox.getCenter(center);
+  model.position.set(-center.x, 0.06 - sBox.min.y, -center.z);
+
+  model.traverse((c) => {
+    if (c.isMesh) {
+      c.castShadow = true;
+      if (c.material) {
+        c.material.envMapIntensity = 0.5;
+        if (c.material.map) c.material.map.anisotropy = 8;
+      }
+    }
+  });
+
+  scene.add(model);
+  kingRoot = model;
+
+  const clips = gltf.animations || [];
+  if (clips.length > 0) {
+    kingMixer = new THREE.AnimationMixer(model);
+    const idle = clips.find((c) => /idle|stand|breath/i.test(c.name)) || clips[0];
+    kingMixer.clipAction(idle).play();
+  }
+});
+
+const clock = new THREE.Clock();
+function animate3D() {
+  requestAnimationFrame(animate3D);
+  const dt = Math.min(0.05, clock.getDelta());
+  const t = clock.elapsedTime;
+  if (kingMixer) {
+    kingMixer.update(dt);
+  } else if (kingRoot) {
+    kingRoot.scale.y = kingBaseScaleY * (1 + Math.sin(t * 2.2) * 0.012);
+  }
+  podiumRing.scale.setScalar(1 + Math.sin(t * 3.0) * 0.02);
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate3D();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ==================== 2. FREE-FIRE LOBBY HUD & MODALS ====================
+const AVATARS = [
+  { id: 'general', label: 'General King', src: 'assets/general-king.jpg' },
+  { id: 'coin',    label: 'Warzone Gold', src: 'assets/coin-icon.png' },
+  { id: 'banner',  label: 'Tactical Ops', src: 'assets/coins-banner.jpg' },
+  { id: 'sunset',  label: 'Desert Ridge', src: 'assets/pbr/sunset_sky.jpg' }
+];
+
+const DEFAULT_FRIENDS = [
+  { name: 'Sarvesh', email: 'sarvesh@warzone.com', rank: '🎖️ Corporal', online: true },
+  { name: 'Rohan',   email: 'rohan@warzone.com',   rank: '🪖 Private',  online: true },
+  { name: 'Aarav',   email: 'aarav@warzone.com',   rank: '⚔️ Sergeant', online: false }
+];
+
+const SHOP_ITEMS = [
+  { title: '👑 Golden King Aura',   desc: 'Gold command ring under your King', cost: 50 },
+  { title: '🔵 Neon Sniper Laser',  desc: 'Ice-blue sniper lock-on beam',      cost: 80 },
+  { title: '🔥 Tracer Ammo Pack',   desc: 'Bright red/gold AK-47 tracers',     cost: 100 },
+  { title: '💎 Elite Squad Border', desc: 'Golden lobby profile frame',        cost: 150 }
+];
+
+let selectedMode = 'ai';
+
+const lobbyAvatarImg = document.getElementById('lobbyAvatarImg');
+const lobbyPlayerName = document.getElementById('lobbyPlayerName');
+const lobbyLvlTag = document.getElementById('lobbyLvlTag');
+const lobbyRankSub = document.getElementById('lobbyRankSub');
+const lobbyCoinCount = document.getElementById('lobbyCoinCount');
+const kingNamePlate = document.getElementById('kingNamePlate');
+const recruitTicker = document.getElementById('recruitTicker');
+
+const modePillIcon = document.getElementById('modePillIcon');
+const modePillTitle = document.getElementById('modePillTitle');
+const modePillSub = document.getElementById('modePillSub');
+const deployPlayBtn = document.getElementById('deployPlayBtn');
+
+const modeModal = document.getElementById('modeModal');
+const onlineBox = document.getElementById('onlineBox');
+const onlineStatusMsg = document.getElementById('onlineStatusMsg');
+
+const profileModal = document.getElementById('profileModal');
+const shopModal = document.getElementById('shopModal');
+const addFriendModal = document.getElementById('addFriendModal');
+
+function getUser() {
+  try {
+    const u = JSON.parse(localStorage.getItem('soldierChessUser') || 'null');
+    if (u && u.name) return u;
+  } catch (_) {}
+  return { name: 'Commander', email: 'guest@soldierchess.local', avatar: 'assets/general-king.jpg' };
+}
+
+function saveUser(u) {
+  localStorage.setItem('soldierChessUser', JSON.stringify(u));
+}
+
+function loadFriends() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('soldierChessFriends_v1') || 'null');
+    if (Array.isArray(raw) && raw.length) return raw;
+  } catch (_) {}
+  return DEFAULT_FRIENDS;
+}
+
+function renderHUD() {
+  const user = getUser();
+  const prog = loadProgress();
+  const rank = getRankForLevel(prog.unlockedLevel);
+
+  lobbyAvatarImg.src = user.avatar || 'assets/general-king.jpg';
+  lobbyPlayerName.textContent = user.name;
+  lobbyLvlTag.textContent = `Lv.${prog.currentLevel}`;
+  lobbyRankSub.textContent = `${rank.badge} ${rank.title} • ${prog.wins} Wins`;
+  lobbyCoinCount.textContent = String(prog.coins ?? 0);
+  kingNamePlate.textContent = `👑 ${user.name} • ${rank.title}`;
+  updateModePill();
+}
+
+function updateModePill() {
+  const prog = loadProgress();
+  if (selectedMode === 'ai') {
+    modePillIcon.textContent = '🤖';
+    modePillTitle.textContent = 'VS AI CAMPAIGN';
+    modePillSub.textContent = `Level ${prog.currentLevel} • +10 Coins/Win`;
+  } else if (selectedMode === 'pvp') {
+    modePillIcon.textContent = '👥';
+    modePillTitle.textContent = '2 PLAYERS (LOCAL)';
+    modePillSub.textContent = 'Pass & Play • +1 Coin/Match';
+  } else {
+    modePillIcon.textContent = '🌐';
+    modePillTitle.textContent = 'ONLINE MATCH';
+    modePillSub.textContent = 'Random / Friend • +20 Coins/Win';
+  }
+}
+
+function renderFriends() {
+  const friends = loadFriends();
+  const listEl = document.getElementById('friendsList');
+  document.getElementById('friendsOnlineCount').textContent = String(friends.filter((f) => f.online).length);
+
+  listEl.innerHTML = friends.map((f) => `
+    <div class="f-item">
+      <div class="f-left">
+        <span class="f-dot ${f.online ? 'on' : ''}"></span>
+        <div>
+          <div class="f-name">${f.name}</div>
+          <div class="f-rank">${f.rank}</div>
+        </div>
+      </div>
+      <button class="f-inv-btn" data-email="${f.email}">+</button>
+    </div>
+  `).join('');
+
+  listEl.querySelectorAll('.f-inv-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const email = btn.getAttribute('data-email');
+      recruitTicker.textContent = `✉️ Invite sent to ${email} (Part 4 backend hook ready!)`;
+      document.getElementById('quickEmailInput').value = email;
+    });
+  });
+}
+
+function openProfile() {
+  const user = getUser();
+  const prog = loadProgress();
+  const rank = getRankForLevel(prog.unlockedLevel);
+
+  document.getElementById('modalAvatarPreview').src = user.avatar || 'assets/general-king.jpg';
+  document.getElementById('modalPlayerName').textContent = user.name;
+  document.getElementById('modalPlayerEmail').textContent = user.email || 'guest@soldierchess.local';
+  document.getElementById('modalRankStats').textContent = `Rank: ${rank.badge} ${rank.title} • Level ${prog.unlockedLevel} / 500 • Coins: ${prog.coins ?? 0}`;
+
+  const grid = document.getElementById('avatarGrid');
+  grid.innerHTML = AVATARS.map((a) => `
+    <button class="avatar-opt ${(user.avatar || 'assets/general-king.jpg') === a.src ? 'selected' : ''}" data-src="${a.src}">
+      <img src="${a.src}" alt="${a.label}" />
+      <span>${a.label}</span>
+    </button>
+  `).join('');
+
+  grid.querySelectorAll('.avatar-opt').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const u = getUser();
+      u.avatar = btn.getAttribute('data-src');
+      saveUser(u);
+      renderHUD();
+      openProfile();
+    });
+  });
+
+  const hist = loadMatchHistory();
+  document.getElementById('historyList').innerHTML = hist.length
+    ? hist.map((h) => `
+        <div class="history-item">
+          <span>${h.mode.toUpperCase()} • ${h.detail || h.result}</span>
+          <strong>+${h.coinsEarned} Coins</strong>
+        </div>
+      `).join('')
+    : '<div class="history-item"><span>No matches yet. Tap START to play!</span></div>';
+
+  profileModal.classList.remove('hidden');
+}
+
+function openShop() {
+  const prog = loadProgress();
+  document.getElementById('shopCoinBalance').textContent = String(prog.coins ?? 0);
+  document.getElementById('shopGrid').innerHTML = SHOP_ITEMS.map((item) => `
+    <div class="shop-item">
+      <h4>${item.title}</h4>
+      <p>${item.desc}</p>
+      <button class="lobby-btn" disabled>🪙 ${item.cost} Coins (Part 1 Store)</button>
+    </div>
+  `).join('');
+  shopModal.classList.remove('hidden');
+}
+
+document.getElementById('openProfileBtn').addEventListener('click', openProfile);
+document.getElementById('railProfileBtn').addEventListener('click', openProfile);
+document.getElementById('railHistoryBtn').addEventListener('click', openProfile);
+document.getElementById('closeProfileBtn').addEventListener('click', () => profileModal.classList.add('hidden'));
+
+document.getElementById('openShopBtn').addEventListener('click', openShop);
+document.getElementById('railShopBtn').addEventListener('click', openShop);
+document.getElementById('closeShopBtn').addEventListener('click', () => shopModal.classList.add('hidden'));
+
+document.getElementById('openModeModalBtn').addEventListener('click', () => modeModal.classList.remove('hidden'));
+document.getElementById('closeModeModalBtn').addEventListener('click', () => modeModal.classList.add('hidden'));
+
+document.getElementById('railInviteBtn').addEventListener('click', () => {
+  selectedMode = 'online';
+  updateModePill();
+  onlineBox.classList.remove('hidden');
+  modeModal.classList.remove('hidden');
+});
+
+document.querySelectorAll('.mode-opt').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedMode = btn.dataset.mode;
+    document.querySelectorAll('.mode-opt').forEach((b) => b.classList.toggle('active', b === btn));
+    onlineBox.classList.toggle('hidden', selectedMode !== 'online');
+    updateModePill();
+    if (selectedMode !== 'online') modeModal.classList.add('hidden');
+  });
+});
+
+document.getElementById('quickInviteBtn').addEventListener('click', () => {
+  const email = document.getElementById('quickEmailInput').value.trim();
+  if (!email || !email.includes('@')) {
+    recruitTicker.textContent = '⚠️ Enter a valid friend email to send invite.';
+    return;
+  }
+  recruitTicker.textContent = `✉️ Invite queued for ${email} (Part 4 multiplayer backend will notify them!)`;
+});
+
+document.getElementById('randomMatchBtn').addEventListener('click', () => {
+  onlineStatusMsg.textContent = '🎲 Searching for random player... (Hook ready for Part 4 Realtime backend)';
+  onlineStatusMsg.classList.remove('hidden');
+});
+
+document.getElementById('modalSendInviteBtn').addEventListener('click', () => {
+  const email = document.getElementById('modalEmailInput').value.trim();
+  if (!email || !email.includes('@')) {
+    onlineStatusMsg.textContent = '⚠️ Please enter a valid friend email.';
+    onlineStatusMsg.classList.remove('hidden');
+    return;
+  }
+  onlineStatusMsg.textContent = `✉️ Invite queued for ${email}!`;
+  onlineStatusMsg.classList.remove('hidden');
+});
+
+document.getElementById('toggleAddFriendBtn').addEventListener('click', () => addFriendModal.classList.remove('hidden'));
+document.getElementById('closeAddFriendBtn').addEventListener('click', () => addFriendModal.classList.add('hidden'));
+document.getElementById('addFriendBtn').addEventListener('click', () => {
+  const email = document.getElementById('addFriendEmail').value.trim();
+  if (!email || !email.includes('@')) return;
+  const friends = loadFriends();
+  friends.unshift({ name: email.split('@')[0], email, rank: '🔰 Recruit', online: true });
+  localStorage.setItem('soldierChessFriends_v1', JSON.stringify(friends));
+  document.getElementById('addFriendEmail').value = '';
+  addFriendModal.classList.add('hidden');
+  renderFriends();
+});
+
+deployPlayBtn.addEventListener('click', () => {
+  if (selectedMode === 'online') {
+    onlineBox.classList.remove('hidden');
+    modeModal.classList.remove('hidden');
+    return;
+  }
+  window.location.href = `index.html?mode=${selectedMode}`;
+});
+
+renderHUD();
+renderFriends();

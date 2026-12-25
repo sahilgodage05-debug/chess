@@ -15,7 +15,7 @@ import {
   createGrenadeKnight,
   createRocketRook,
   createSoldierPawn
-} from './pieces3d.js?v=28';
+} from './pieces3d.js?v=30';
 import {
   createInitialState,
   cloneState,
@@ -29,9 +29,11 @@ import {
   getLevelConfig,
   getRankForLevel,
   loadProgress,
-  unlockNextLevel
-} from './progression.js?v=20';
-import { warzoneAudio } from './audioEngine.js?v=20';
+  unlockNextLevel,
+  addCoins,
+  recordMatchHistory
+} from './progression.js?v=22';
+import { warzoneAudio } from './audioEngine.js?v=25';
 
 const TILE_SIZE = 1.05;
 const BOARD_SPAN = TILE_SIZE * 8;
@@ -41,6 +43,7 @@ const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const container = document.getElementById('sceneContainer');
 const statusEl = document.getElementById('hoverCoord');
 const rankChipEl = document.getElementById('rankChip');
+const coinCountEl = document.getElementById('coinCount');
 const greetingEl = document.getElementById('commanderGreeting');
 const authLinkEl = document.getElementById('authLink');
 
@@ -93,6 +96,8 @@ const resultDescEl = document.getElementById('resultDesc');
 const rankUnlockBox = document.getElementById('rankUnlockBox');
 const newRankBadgeEl = document.getElementById('newRankBadge');
 const newRankTextEl = document.getElementById('newRankText');
+const coinRewardBox = document.getElementById('coinRewardBox');
+const coinRewardText = document.getElementById('coinRewardText');
 const retryLevelBtn = document.getElementById('retryLevelBtn');
 const nextLevelBtn = document.getElementById('nextLevelBtn');
 
@@ -128,9 +133,9 @@ camera.position.copy(DEFAULT_CAM_POS);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(width, height);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.85));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 renderer.domElement.style.display = 'block';
@@ -247,6 +252,46 @@ for (let r = 0; r < 8; r++) {
 // Legal Move Ring Markers
 const legalMarkersGroup = new THREE.Group();
 slabGroup.add(legalMarkersGroup);
+
+// Red Check Warning Ring under the checked King
+const checkRingMat = new THREE.MeshBasicMaterial({
+  color: '#ff1e1e',
+  side: THREE.DoubleSide,
+  transparent: true,
+  opacity: 0.92,
+  depthWrite: false
+});
+const checkRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.30, 0.46, 32),
+  checkRingMat
+);
+checkRing.rotation.x = -Math.PI / 2;
+checkRing.position.y = 0.097;
+checkRing.visible = false;
+slabGroup.add(checkRing);
+
+function updateCheckIndicator(playCheckSound = false) {
+  const inCheck = isInCheck(gameState.board, gameState.turn);
+  if (!inCheck) {
+    checkRing.visible = false;
+    return;
+  }
+  const kingCode = gameState.turn + 'K';
+  let found = false;
+  for (let r = 0; r < 8 && !found; r++) {
+    for (let c = 0; c < 8; c++) {
+      if (gameState.board[r][c] === kingCode) {
+        checkRing.position.set((c - 3.5) * TILE_SIZE, 0.097, (r - 3.5) * TILE_SIZE);
+        checkRing.visible = true;
+        found = true;
+        break;
+      }
+    }
+  }
+  if (found && playCheckSound) {
+    playSound('check');
+  }
+}
 
 function clearLegalMarkers() {
   while (legalMarkersGroup.children.length > 0) {
@@ -782,9 +827,9 @@ function queueWalk(pieceMesh, targetPos, onDone) {
   const startPos = pieceMesh.position.clone();
   const dist = startPos.distanceTo(targetPos);
 
-  // Scale duration to distance (~0.20 s per tile, clamped cleanly between 0.32 s and 1.05 s)
+  // Scale duration to distance (~0.16 s per tile, clamped cleanly between 0.26 s and 0.85 s)
   const tiles = Math.max(1, dist / TILE_SIZE);
-  const duration = Math.min(1.05, Math.max(0.32, 0.18 + tiles * 0.18));
+  const duration = Math.min(0.85, Math.max(0.26, 0.14 + tiles * 0.14));
 
   // Match Walk clip playback speed to actual travel speed so feet don't skate
   const walkAction = pieceMesh.userData.walkAction;
@@ -800,11 +845,10 @@ function queueWalk(pieceMesh, targetPos, onDone) {
     walkAction.timeScale = Math.min(1.65, Math.max(1.15, 1.05 + tiles * 0.12));
     if (idleAction) idleAction.fadeOut(0.12);
     walkAction.reset().fadeIn(0.12).play();
-  } else if (idleAction && shootAction) {
-    idleAction.reset().fadeIn(0.12).play();
+  } else {
+    if (idleAction && shootAction) idleAction.reset().fadeIn(0.12).play();
+    playSound('step');
   }
-
-  playSound('step');
 
   activeWalkAnims.push({
     mesh: pieceMesh,
@@ -814,6 +858,7 @@ function queueWalk(pieceMesh, targetPos, onDone) {
     duration,
     tiles,
     lastStepIdx: 0,
+    lastWalkPhase: 0,
     onDone
   });
 }
@@ -944,7 +989,11 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
 
 // ==================== GAMEPLAY & 500-LEVEL PROGRESSION ====================
 let gameState = createInitialState();
-let gameMode = 'ai'; // 'ai' (500-Level Campaign) | 'pvp' (2 Players)
+const urlParams = new URLSearchParams(window.location.search);
+let gameMode = urlParams.get('mode') === 'pvp' ? 'pvp' : 'ai'; // 'ai' (500-Level Campaign) | 'pvp' (2 Players)
+if (modeToggleBtn) {
+  modeToggleBtn.textContent = gameMode === 'ai' ? '🤖 vs AI' : '👥 2 Players';
+}
 let playerSide = 'w'; // 'w' or 'b'
 let isPaused = false;
 let whiteSeconds = 0;
@@ -1035,6 +1084,7 @@ function syncBoardMeshesFromState() {
 function updateHUD() {
   const rank = getRankForLevel(progress.unlockedLevel);
   rankChipEl.textContent = `${rank.badge} ${rank.title}`;
+  if (coinCountEl) coinCountEl.textContent = String(progress.coins ?? 0);
   let userLabel = '';
   try {
     const u = JSON.parse(localStorage.getItem('soldierChessUser') || 'null');
@@ -1101,6 +1151,7 @@ function startLevel(levelNum) {
   clearLegalMarkers();
   clearActiveAnims();
   syncBoardMeshesFromState();
+  updateCheckIndicator(false);
   renderCapturedAndLog();
   resultModal.classList.add('hidden');
   camera.position.set(0, 8.6, playerSide === 'w' ? 10.2 : -10.2);
@@ -1121,6 +1172,13 @@ function checkGameEnd() {
       if (gameMode === 'ai' && whiteWon === (playerSide === 'w')) {
         const oldRank = getRankForLevel(progress.unlockedLevel);
         progress = unlockNextLevel(currentLevelCfg.level);
+        progress = addCoins(10);
+        recordMatchHistory({
+          mode: 'ai',
+          result: 'win',
+          detail: `Cleared Level ${currentLevelCfg.level}`,
+          coinsEarned: 10
+        });
         const newRank = getRankForLevel(progress.unlockedLevel);
         playSound('win');
 
@@ -1137,6 +1195,10 @@ function checkGameEnd() {
         } else {
           rankUnlockBox.classList.add('hidden');
         }
+        if (coinRewardBox && coinRewardText) {
+          coinRewardBox.classList.remove('hidden');
+          coinRewardText.textContent = '+10 Military Score Coins Earned!';
+        }
         nextLevelBtn.style.display = currentLevelCfg.level < 500 ? 'inline-block' : 'none';
         resultModal.classList.remove('hidden');
       } else {
@@ -1145,6 +1207,21 @@ function checkGameEnd() {
         resultTitleEl.textContent = whiteWon ? 'Victory!' : 'Mission Failed';
         resultDescEl.textContent = `Checkmate! ${winner} wins.`;
         rankUnlockBox.classList.add('hidden');
+        if (gameMode === 'pvp') {
+          progress = addCoins(1);
+          recordMatchHistory({
+            mode: 'pvp',
+            result: 'win',
+            detail: `${winner} won 2-Player match`,
+            coinsEarned: 1
+          });
+          if (coinRewardBox && coinRewardText) {
+            coinRewardBox.classList.remove('hidden');
+            coinRewardText.textContent = '+1 Military Score Coin Earned!';
+          }
+        } else if (coinRewardBox) {
+          coinRewardBox.classList.add('hidden');
+        }
         nextLevelBtn.style.display = 'none';
         resultModal.classList.remove('hidden');
       }
@@ -1155,6 +1232,7 @@ function checkGameEnd() {
       resultTitleEl.textContent = 'Stalemate';
       resultDescEl.textContent = 'Draw — No legal moves remaining.';
       rankUnlockBox.classList.add('hidden');
+      if (coinRewardBox) coinRewardBox.classList.add('hidden');
       nextLevelBtn.style.display = 'none';
       resultModal.classList.remove('hidden');
     }
@@ -1230,6 +1308,7 @@ function executeMove(move) {
 
   const finishTurn = () => {
     isAnimating = false;
+    updateCheckIndicator(true);
     updateHUD();
     if (!checkGameEnd()) {
       if (gameMode === 'pvp') {
@@ -1311,7 +1390,7 @@ let activeTierStart = 1;
 
 function renderLevelsModal() {
   const rank = getRankForLevel(progress.unlockedLevel);
-  campaignSummaryEl.textContent = `Unlocked: ${progress.unlockedLevel} / 500 • Current Rank: ${rank.badge} ${rank.title}`;
+  campaignSummaryEl.textContent = `Unlocked: ${progress.unlockedLevel} / 500 • Rank: ${rank.badge} ${rank.title} • Coins: ${progress.coins ?? 0}`;
 
   tierTabsEl.innerHTML = '';
   for (let s = 1; s <= 500; s += 50) {
@@ -1391,6 +1470,7 @@ undoBtn.addEventListener('click', () => {
   clearLegalMarkers();
   clearActiveAnims();
   syncBoardMeshesFromState();
+  updateCheckIndicator(false);
   renderCapturedAndLog();
   resultModal.classList.add('hidden');
   if (gameMode === 'pvp') {
@@ -1486,16 +1566,26 @@ window.addEventListener('resize', () => {
 
 // ==================== MAIN ANIMATION LOOP ====================
 const clock = new THREE.Clock();
+let renderFrame = 0;
+let lastShownWhiteSec = -1;
+let lastShownBlackSec = -1;
 
 function animate() {
   requestAnimationFrame(animate);
+  renderFrame++;
   const dt = isPaused ? 0 : Math.min(0.05, clock.getDelta());
   const t = clock.elapsedTime;
 
   if (!isPaused && !gameState.gameOver && dt > 0) {
     if (gameState.turn === 'w') whiteSeconds += dt;
     else blackSeconds += dt;
-    updateTimersUI();
+    const wSec = Math.floor(whiteSeconds);
+    const bSec = Math.floor(blackSeconds);
+    if (wSec !== lastShownWhiteSec || bSec !== lastShownBlackSec) {
+      lastShownWhiteSec = wSec;
+      lastShownBlackSec = bSec;
+      updateTimersUI();
+    }
   }
 
   if (desiredCamPos) {
@@ -1517,14 +1607,13 @@ function animate() {
   }
   posAttr.needsUpdate = true;
 
-  // Idle breathing, skeletal mixer (60fps for active pieces, staggered 15fps for idle) & head scan
+  // Idle breathing, skeletal mixer (60fps for active pieces, staggered 20fps for idle) & head scan
   const activeCombatSet = new Set();
   for (let i = 0; i < activeCombatAnims.length; i++) {
     const a = activeCombatAnims[i];
     if (a.attacker) activeCombatSet.add(a.attacker);
     if (a.victim) activeCombatSet.add(a.victim);
   }
-  const animFrameTick = Math.floor(t * 60);
 
   allPiecesGroup.children.forEach((piece, idx) => {
     if (piece.userData.mixer) {
@@ -1535,7 +1624,7 @@ function animate() {
         piece.userData.mixer.update(dt + acc);
       } else {
         piece.userData.idleDtAccum = (piece.userData.idleDtAccum || 0) + dt;
-        if ((animFrameTick + idx) % 4 === 0) {
+        if ((renderFrame + idx) % 3 === 0) {
           piece.userData.mixer.update(piece.userData.idleDtAccum);
           piece.userData.idleDtAccum = 0;
         }
@@ -1553,19 +1642,32 @@ function animate() {
     }
   });
 
-  // Walking / Marching Animation (embedded Walk clip or procedural leg/arm swing)
-// Walking / Marching Animation (distance-scaled stride + synced footsteps)
+  // Walking / Marching Animation (distance-scaled stride + clip-synced footsteps)
   for (let i = activeWalkAnims.length - 1; i >= 0; i--) {
     const w = activeWalkAnims[i];
     w.elapsed += dt;
     const p = Math.min(1, w.elapsed / w.duration);
 
-    // Fire a footstep sound every ~0.36 s / half-stride instead of just twice total
     const totalSteps = Math.max(2, Math.round(w.tiles * 2));
-    const stepIdx = Math.floor(p * totalSteps);
-    if (stepIdx > w.lastStepIdx && p < 0.96) {
-      w.lastStepIdx = stepIdx;
-      playSound('step');
+    const walkAction = w.mesh.userData.walkAction;
+    if (walkAction) {
+      // Sync footstep SFX directly to the Walk clip's 2 boot-strike phases (0.15 & 0.65)
+      const clipDur = walkAction.getClip ? walkAction.getClip().duration || 1.0 : 1.0;
+      const phase = (walkAction.time % clipDur) / clipDur;
+      const prev = w.lastWalkPhase ?? 0;
+      const wrapped = phase < prev;
+      const hit1 = (!wrapped && prev < 0.15 && phase >= 0.15) || (wrapped && (prev < 0.15 || phase >= 0.15));
+      const hit2 = (!wrapped && prev < 0.65 && phase >= 0.65) || (wrapped && (prev < 0.65 || phase >= 0.65));
+      if ((hit1 || hit2) && p < 0.96) {
+        playSound('step');
+      }
+      w.lastWalkPhase = phase;
+    } else {
+      const stepIdx = Math.floor(p * totalSteps);
+      if (stepIdx > w.lastStepIdx && p < 0.96) {
+        w.lastStepIdx = stepIdx;
+        playSound('step');
+      }
     }
 
     const dx = w.targetPos.x - w.startPos.x;
@@ -1917,6 +2019,13 @@ function animate() {
   }
 
   // Camera Shake on explosions/shots
+  // Pulse red Check ring under the threatened King
+  if (checkRing.visible) {
+    const pulse = Math.sin(t * 7.5);
+    checkRing.scale.setScalar(1 + pulse * 0.09);
+    checkRingMat.opacity = 0.68 + 0.28 * (0.5 + 0.5 * pulse);
+  }
+
   if (cameraShake > 0.002) {
     controls.target.set(
       (Math.random() - 0.5) * cameraShake,

@@ -12,8 +12,8 @@ class WarzoneAudioEngine {
     this.noiseBuffer = null;
     this.musicEnabled = true;
     this.sfxEnabled = true;
-    this.musicVolume = 0.5;
-    this.sfxVolume = 0.85;
+    this.musicVolume = 0.04;
+    this.sfxVolume = 1.0;
     this.paused = false;
     this.started = false;
     this.drumTimer = null;
@@ -46,7 +46,7 @@ class WarzoneAudioEngine {
     this.musicGain.connect(this.ctx.destination);
 
     this.sfxGain = this.ctx.createGain();
-    this.sfxGain.gain.value = (this.sfxEnabled && !this.paused) ? this.sfxVolume : 0;
+    this.sfxGain.gain.value = (this.sfxEnabled && !this.paused) ? this.sfxVolume * 1.65 : 0;
     this.sfxGain.connect(this.ctx.destination);
 
     const sampleRate = this.ctx.sampleRate;
@@ -100,11 +100,16 @@ class WarzoneAudioEngine {
     this._syncMusicOutput();
   }
 
+  _syncSfxOutput() {
+    if (this.sfxGain && this.ctx) {
+      const target = (this.sfxEnabled && !this.paused) ? this.sfxVolume * 1.65 : 0;
+      this.sfxGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.05);
+    }
+  }
+
   setSfxEnabled(val) {
     this.sfxEnabled = val;
-    if (this.sfxGain && this.ctx) {
-      this.sfxGain.gain.setTargetAtTime((val && !this.paused) ? this.sfxVolume : 0, this.ctx.currentTime, 0.05);
-    }
+    this._syncSfxOutput();
   }
 
   setMusicVolume(v) {
@@ -114,17 +119,13 @@ class WarzoneAudioEngine {
 
   setSfxVolume(v) {
     this.sfxVolume = Math.max(0, Math.min(1, v));
-    if (this.sfxGain && this.ctx) {
-      this.sfxGain.gain.setTargetAtTime((this.sfxEnabled && !this.paused) ? this.sfxVolume : 0, this.ctx.currentTime, 0.05);
-    }
+    this._syncSfxOutput();
   }
 
   setPaused(p) {
     this.paused = p;
     this._syncMusicOutput();
-    if (this.sfxGain && this.ctx) {
-      this.sfxGain.gain.setTargetAtTime((this.sfxEnabled && !p) ? this.sfxVolume : 0, this.ctx.currentTime, 0.05);
-    }
+    this._syncSfxOutput();
   }
 
   _startDesertWind() {
@@ -254,7 +255,7 @@ class WarzoneAudioEngine {
       const src = this.ctx.createBufferSource();
       src.buffer = this.sfxBuffers[bufKey];
       const g = this.ctx.createGain();
-      g.gain.value = bufKey === 'boom' ? 0.9 : 0.7;
+      g.gain.value = bufKey === 'boom' ? 1.15 : 1.0;
       src.connect(g);
       g.connect(this.sfxGain);
       // Trim long preview clips cleanly so rapid shots stay punchy
@@ -264,20 +265,71 @@ class WarzoneAudioEngine {
     }
 
     if (kind === 'step') {
-      const src = this.ctx.createBufferSource();
-      src.buffer = this.noiseBuffer;
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 900;
-      filter.Q.value = 1.2;
-      const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(0.16, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
-      src.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.sfxGain);
-      src.start(now);
-      src.stop(now + 0.09);
+      // Realistic 3-layer tactical boot footstep on dirt/concrete with left/right variation
+      const pitchVar = 0.9 + Math.random() * 0.2;
+
+      // 1. Heavy boot heel thump (low-end body)
+      const osc = this.ctx.createOscillator();
+      const thumpGain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(115 * pitchVar, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.065);
+      thumpGain.gain.setValueAtTime(0.42, now);
+      thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      osc.connect(thumpGain);
+      thumpGain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.075);
+
+      // 2. Rubber sole impact (low-mid crunch)
+      const soleSrc = this.ctx.createBufferSource();
+      soleSrc.buffer = this.noiseBuffer;
+      const soleFilter = this.ctx.createBiquadFilter();
+      soleFilter.type = 'lowpass';
+      soleFilter.frequency.setValueAtTime(520 * pitchVar, now);
+      soleFilter.frequency.exponentialRampToValueAtTime(180, now + 0.06);
+      const soleGain = this.ctx.createGain();
+      soleGain.gain.setValueAtTime(0.36, now);
+      soleGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      soleSrc.connect(soleFilter);
+      soleFilter.connect(soleGain);
+      soleGain.connect(this.sfxGain);
+      soleSrc.start(now, Math.random() * 0.5);
+      soleSrc.stop(now + 0.07);
+
+      // 3. Gravel / dirt scuff (short high-mid grit right after heel strike)
+      const gritSrc = this.ctx.createBufferSource();
+      gritSrc.buffer = this.noiseBuffer;
+      const gritFilter = this.ctx.createBiquadFilter();
+      gritFilter.type = 'bandpass';
+      gritFilter.frequency.value = 1950 * pitchVar;
+      gritFilter.Q.value = 1.4;
+      const gritGain = this.ctx.createGain();
+      gritGain.gain.setValueAtTime(0.001, now);
+      gritGain.gain.linearRampToValueAtTime(0.20, now + 0.015);
+      gritGain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      gritSrc.connect(gritFilter);
+      gritFilter.connect(gritGain);
+      gritGain.connect(this.sfxGain);
+      gritSrc.start(now, Math.random() * 0.5);
+      gritSrc.stop(now + 0.08);
+    } else if (kind === 'check') {
+      // Crisp metallic "tring!" alert bell for King Check
+      const freqs = [1568, 2349, 3136];
+      freqs.forEach((f, idx) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.setValueAtTime(f * 1.03, now + 0.06);
+        const peak = idx === 0 ? 0.24 : idx === 1 ? 0.14 : 0.08;
+        g.gain.setValueAtTime(peak, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.46);
+      });
     } else if (kind === 'pistol' || kind === 'gun') {
       // Crisp 9mm Pistol crack + metallic click
       const nSrc = this.ctx.createBufferSource();
