@@ -1337,7 +1337,7 @@ function checkGameEnd() {
       statusEl.textContent = `Checkmate! ${gameState.turn === 'b' ? 'White' : 'Black'} wins!`;
     } else {
       gameState.gameOver = true;
-      resultIconEl.textContent = '🤝';
+      resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-draw.png" alt="Match Draw" />';
       resultTitleEl.textContent = 'Stalemate';
       resultDescEl.textContent = 'Draw — No legal moves remaining.';
       rankUnlockBox.classList.add('hidden');
@@ -1351,7 +1351,7 @@ function checkGameEnd() {
 
   if (gameState.halfMoveClock >= 100 || isInsufficientMaterial(gameState.board)) {
     gameState.gameOver = true;
-    resultIconEl.textContent = '🤝';
+    resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-draw.png" alt="Match Draw" />';
     resultTitleEl.textContent = 'Draw';
     resultDescEl.textContent = 'Insufficient material or 50-move draw.';
     rankUnlockBox.classList.add('hidden');
