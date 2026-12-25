@@ -1088,9 +1088,11 @@ let isPaused = false;
 let whiteSeconds = 0;
 let blackSeconds = 0;
 let desiredCamPos = null;
+let isTopView = false;
 let progress = loadProgress();
 
 function aimCameraAtSide(side) {
+  if (isTopView) return;
   desiredCamPos = new THREE.Vector3(0, 8.6, side === 'w' ? 10.2 : -10.2);
 }
 
@@ -1179,7 +1181,6 @@ function updateHUD() {
     const u = JSON.parse(localStorage.getItem('soldierChessUser') || 'null');
     if (u && u.name) {
       userLabel = `${u.name} • `;
-      authLinkEl.textContent = 'Account';
     }
   } catch (_) {}
 
@@ -1208,9 +1209,13 @@ function updateHUD() {
   if (playerChowkiFlag) {
     playerChowkiFlag.material.color.set(equipped.includes('chowki-flag') ? '#dc2626' : '#eab308');
   }
-  const nightOps = equipped.includes('night-ops');
-  renderer.toneMappingExposure = nightOps ? 0.82 : 1.15;
-  if (scene.fog) scene.fog.color.set(nightOps ? '#090e1a' : '#261d17');
+  const nightOps = equipped.includes('night-ops') || urlParams.get('night') === '1';
+  renderer.toneMappingExposure = nightOps ? 0.65 : 1.15;
+  sunLight.color.set(nightOps ? '#93c5fd' : '#ffe4b5');
+  sunLight.intensity = nightOps ? 1.05 : 2.6;
+  hemiLight.color.set(nightOps ? '#475569' : '#d6cbb8');
+  hemiLight.intensity = nightOps ? 0.55 : 0.9;
+  if (scene.fog) scene.fog.color.set(nightOps ? '#070d1a' : '#261d17');
   updateTimersUI();
 }
 
@@ -1242,9 +1247,13 @@ function startLevel(levelNum) {
   if (playerChowkiFlag) {
     playerChowkiFlag.material.color.set(equipped.includes('chowki-flag') ? '#dc2626' : '#eab308');
   }
-  const nightOps = equipped.includes('night-ops');
-  renderer.toneMappingExposure = nightOps ? 0.82 : 1.15;
-  if (scene.fog) scene.fog.color.set(nightOps ? '#090e1a' : '#261d17');
+  const nightOps = equipped.includes('night-ops') || urlParams.get('night') === '1';
+  renderer.toneMappingExposure = nightOps ? 0.65 : 1.15;
+  sunLight.color.set(nightOps ? '#93c5fd' : '#ffe4b5');
+  sunLight.intensity = nightOps ? 1.05 : 2.6;
+  hemiLight.color.set(nightOps ? '#475569' : '#d6cbb8');
+  hemiLight.intensity = nightOps ? 0.55 : 0.9;
+  if (scene.fog) scene.fog.color.set(nightOps ? '#070d1a' : '#261d17');
   updateTimersUI();
   warzoneAudio.setPaused(false);
   pauseBtn.textContent = '⏸️ Pause';
@@ -1546,12 +1555,14 @@ function renderLevelsModal() {
 }
 
 // HUD Button Events
-levelsBtn.addEventListener('click', () => {
-  activeTierStart = Math.floor((currentLevelCfg.level - 1) / 50) * 50 + 1;
-  renderLevelsModal();
-  levelsModal.classList.remove('hidden');
-});
-closeLevelsBtn.addEventListener('click', () => levelsModal.classList.add('hidden'));
+if (levelsBtn) {
+  levelsBtn.addEventListener('click', () => {
+    activeTierStart = Math.floor((currentLevelCfg.level - 1) / 50) * 50 + 1;
+    renderLevelsModal();
+    levelsModal.classList.remove('hidden');
+  });
+}
+if (closeLevelsBtn) closeLevelsBtn.addEventListener('click', () => levelsModal.classList.add('hidden'));
 
 modeToggleBtn.addEventListener('click', () => {
   if (isAnimating || aiThinking) return;
@@ -1692,9 +1703,21 @@ retryLevelBtn.addEventListener('click', () => startLevel(currentLevelCfg.level))
 nextLevelBtn.addEventListener('click', () => startLevel(Math.min(500, currentLevelCfg.level + 1)));
 
 topViewBtn.addEventListener('click', () => {
-  camera.position.set(0, 12.8, 1.8);
-  controls.target.set(0, 0, 0);
-  controls.update();
+  isTopView = !isTopView;
+  desiredCamPos = null;
+  cameraShake = 0;
+  if (isTopView) {
+    camera.position.set(0, 12.8, 0.01);
+    controls.target.set(0, 0, 0);
+    controls.update();
+    topViewBtn.textContent = '🎥 3D View';
+    topViewBtn.classList.add('accent-btn');
+  } else {
+    topViewBtn.textContent = '🦅 Top';
+    topViewBtn.classList.remove('accent-btn');
+    controls.target.set(0, 0.2, 0);
+    aimCameraAtSide(gameMode === 'pvp' ? gameState.turn : playerSide);
+  }
 });
 
 window.addEventListener('resize', () => {
@@ -1729,9 +1752,13 @@ function animate() {
   if (playerChowkiFlag) {
     playerChowkiFlag.material.color.set(equipped.includes('chowki-flag') ? '#dc2626' : '#eab308');
   }
-  const nightOps = equipped.includes('night-ops');
-  renderer.toneMappingExposure = nightOps ? 0.82 : 1.15;
-  if (scene.fog) scene.fog.color.set(nightOps ? '#090e1a' : '#261d17');
+  const nightOps = equipped.includes('night-ops') || urlParams.get('night') === '1';
+  renderer.toneMappingExposure = nightOps ? 0.65 : 1.15;
+  sunLight.color.set(nightOps ? '#93c5fd' : '#ffe4b5');
+  sunLight.intensity = nightOps ? 1.05 : 2.6;
+  hemiLight.color.set(nightOps ? '#475569' : '#d6cbb8');
+  hemiLight.intensity = nightOps ? 0.55 : 0.9;
+  if (scene.fog) scene.fog.color.set(nightOps ? '#070d1a' : '#261d17');
   updateTimersUI();
     }
   }
@@ -2193,16 +2220,7 @@ function animate() {
     checkRingMat.opacity = 0.68 + 0.28 * (0.5 + 0.5 * pulse);
   }
 
-  if (cameraShake > 0.002) {
-    controls.target.set(
-      (Math.random() - 0.5) * cameraShake,
-      0.2 + (Math.random() - 0.5) * cameraShake,
-      (Math.random() - 0.5) * cameraShake
-    );
-    cameraShake *= 0.86;
-  } else {
-    controls.target.set(0, 0.2, 0);
-  }
+  cameraShake = 0;
 
   controls.update();
   renderer.render(scene, camera);
