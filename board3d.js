@@ -73,6 +73,7 @@ const undoBtn = document.getElementById('undoBtn');
 const hintBtn = document.getElementById('hintBtn');
 const killBannerEl = document.getElementById('killBanner');
 const firstBloodStickerEl = document.getElementById('firstBloodSticker');
+const eventStickerImgEl = document.getElementById('eventStickerImg');
 const movesToggleBtn = document.getElementById('movesToggleBtn');
 const moveDrawer = document.getElementById('moveDrawer');
 const closeMovesBtn = document.getElementById('closeMovesBtn');
@@ -336,6 +337,7 @@ function updateCheckIndicator(playCheckSound = false) {
   }
   if (found && playCheckSound) {
     playSound('check');
+    showEventSticker('assets/sticker-check.png', 1800);
   }
 }
 
@@ -914,13 +916,14 @@ let killStreakCount = 0;
 let killBannerTimer = null;
 let firstBloodTimer = null;
 
-function showFirstBloodSticker() {
-  if (!firstBloodStickerEl) return;
+function showEventSticker(src = 'assets/sticker-first-blood.png', durationMs = 2000) {
+  if (!firstBloodStickerEl || !eventStickerImgEl) return;
+  eventStickerImgEl.src = src;
   firstBloodStickerEl.classList.remove('hidden');
   clearTimeout(firstBloodTimer);
   firstBloodTimer = setTimeout(() => {
     firstBloodStickerEl.classList.add('hidden');
-  }, 2100);
+  }, durationMs);
 }
 
 function showKillBanner(text) {
@@ -938,7 +941,7 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
   if (pieceCode[0] === playerSide) {
     killStreakCount++;
     if (killStreakCount === 1) {
-      showFirstBloodSticker();
+      showEventSticker('assets/sticker-first-blood.png', 2100);
     } else {
       const label =
         type === 'B' ? '🎯 SNIPER ELIMINATION!' :
@@ -1404,6 +1407,9 @@ function executeMove(move) {
     pieceGrid[rookMove.fromR][rookMove.fromC] = null;
     pieceGrid[rookMove.toR][rookMove.toC] = rookMesh;
     if (rookMesh) queueWalk(rookMesh, squareToWorld(rookMove.toR, rookMove.toC));
+    showEventSticker('assets/sticker-castling.png', 2000);
+  } else if (move.enPassant) {
+    showEventSticker('assets/sticker-en-passant.png', 2000);
   }
 
   gameState = next;
