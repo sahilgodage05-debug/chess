@@ -668,18 +668,64 @@ html, body {
   color: var(--muted);
 }
 
-@media (max-width: 720px) {
-  .ff-right-friends {
-    width: 145px;
-    top: 62px;
+.rotate-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: radial-gradient(circle at center, #111827, #05080f);
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.rotate-card {
+  max-width: 320px;
+  padding: 24px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+}
+
+.rotate-icon {
+  font-size: 3rem;
+  margin-bottom: 10px;
+}
+
+.rotate-card h2 {
+  font-size: 1.25rem;
+  color: var(--accent-bright);
+  margin-bottom: 8px;
+}
+
+.rotate-card p {
+  font-size: 0.88rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .rotate-overlay {
+    display: flex;
   }
-  .ff-bottom-left {
-    display: none;
-  }
-  .ff-bottom-right {
-    width: 205px;
-  }
-  .ff-center-tag {
-    bottom: 120px;
-  }
+}
+
+/* Compact Free-Fire HUD on Android Mobile Landscape (e.g. 844x390) */
+@media (max-height: 520px) {
+  .ff-top { top: 6px; left: 10px; right: 10px; }
+  .ff-profile-card img { width: 32px; height: 32px; }
+  .ff-name-row { font-size: 0.8rem; }
+  .ff-rank-sub { font-size: 0.64rem; }
+  .ff-left-rail { top: 56px; left: 10px; gap: 5px; }
+  .rail-btn { width: 48px; padding: 5px 2px; font-size: 0.95rem; }
+  .ff-right-friends { top: 48px; right: 10px; width: 150px; padding: 6px; }
+  .friends-strip-list { max-height: 120px; }
+  .ff-bottom-left { left: 10px; bottom: 8px; width: 255px; }
+  .recruit-ticker { font-size: 0.66rem; padding: 4px 8px; }
+  .ff-bottom-right { right: 10px; bottom: 8px; width: 195px; gap: 5px; }
+  .ff-mode-pill { padding: 5px 9px; }
+  .ff-start-btn { padding: 8px 14px; font-size: 1.05rem; }
+  .ff-center-tag { bottom: 68px; }
 }

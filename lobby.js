@@ -678,6 +678,13 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
   window.location.href = 'login.html';
 });
 
+function tryLockLandscape() {
+  if (window.innerWidth <= 950 && screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock('landscape').catch(() => {});
+  }
+}
+window.addEventListener('pointerdown', tryLockLandscape, { once: true });
+
 renderHUD();
 renderFriends();
 updateInviteBadge();

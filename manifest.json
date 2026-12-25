@@ -1,0 +1,16 @@
+{
+  "name": "Soldier Chess 3D",
+  "short_name": "SoldierChess3D",
+  "start_url": "./login.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#070b12",
+  "theme_color": "#0b0f14",
+  "icons": [
+    {
+      "src": "assets/general-king.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

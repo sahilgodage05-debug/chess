@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Soldier Chess 3D — 500-Level Campaign</title>
   <link rel="icon" type="image/jpeg" href="assets/general-king.jpg" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
@@ -208,6 +209,14 @@
       }
     });
   </script>
-  <script type="module" src="board3d.js?v=46"></script>
+  <div id="rotateOverlay" class="rotate-overlay" aria-hidden="true">
+    <div class="rotate-card">
+      <div class="rotate-icon">📱↻</div>
+      <h2>Rotate Your Phone</h2>
+      <p>Hold your phone horizontally (Landscape Mode) for the 3D Battlefield.</p>
+    </div>
+  </div>
+
+  <script type="module" src="board3d.js?v=47"></script>
 </body>
 </html>

@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Soldier Chess 3D — Command Lobby</title>
   <link rel="icon" type="image/jpeg" href="assets/general-king.jpg" />
-  <link rel="stylesheet" href="lobby.css?v=2" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="lobby.css?v=3" />
   <script type="importmap">
     {
       "imports": {
@@ -208,6 +209,14 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=13"></script>
+  <div id="rotateOverlay" class="rotate-overlay" aria-hidden="true">
+    <div class="rotate-card">
+      <div class="rotate-icon">📱↻</div>
+      <h2>Rotate Your Phone</h2>
+      <p>Soldier Chess 3D plays in Landscape Mode (Horizontal) like Free Fire.</p>
+    </div>
+  </div>
+
+  <script type="module" src="lobby.js?v=14"></script>
 </body>
 </html>

@@ -644,3 +644,58 @@ body {
     grid-template-columns: repeat(4, 1fr);
   }
 }
+
+.rotate-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: radial-gradient(circle at center, #111827, #05080f);
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.rotate-card {
+  max-width: 320px;
+  padding: 24px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+}
+
+.rotate-icon {
+  font-size: 3rem;
+  margin-bottom: 10px;
+}
+
+.rotate-card h2 {
+  font-size: 1.25rem;
+  color: #fde047;
+  margin-bottom: 8px;
+}
+
+.rotate-card p {
+  font-size: 0.88rem;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .rotate-overlay {
+    display: flex;
+  }
+}
+
+/* Compact 3D Battlefield HUD on Mobile Landscape */
+@media (max-height: 520px) {
+  .hud-top { padding: 6px 10px; gap: 6px; }
+  .brand-badge { width: 32px; height: 32px; }
+  .brand-title-row h1 { font-size: 0.9rem; }
+  .captured-hud { display: none; }
+  .hud-btn { padding: 5px 8px; font-size: 0.72rem; }
+  .hud-bottom { bottom: 6px; }
+  .coord-pill { font-size: 0.74rem; padding: 4px 10px; }
+}
