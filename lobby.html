@@ -48,6 +48,7 @@
 
       <div class="ff-top-right">
         <div class="ff-brand-badge">SOLDIER CHESS <span>3D</span></div>
+        <button id="toggleFriendsDrawerBtn" class="ff-mini-btn ff-friends-toggle" type="button" aria-expanded="false" title="Friends List">👥 <span id="friendsToggleCount">2</span></button>
         <button id="logoutBtn" class="ff-mini-btn" title="Log Out">Log Out</button>
       </div>
     </header>
@@ -60,10 +61,13 @@
     </aside>
 
     <!-- Right Vertical Friends Strip -->
-    <aside class="ff-right-friends">
+    <aside class="ff-right-friends" id="friendsDrawer">
       <div class="friends-strip-head">
         <span>FRIENDS</span>
-        <span class="online-dot-pill" id="friendsOnlineCount">2</span>
+        <div class="friends-head-actions">
+          <span class="online-dot-pill" id="friendsOnlineCount">2</span>
+          <button type="button" id="closeFriendsDrawerBtn" class="friends-close-btn" aria-label="Close Friends">✕</button>
+        </div>
       </div>
       <div class="friends-strip-list" id="friendsList"></div>
       <button class="add-friend-mini" id="toggleAddFriendBtn" title="Add Friend by Email">+ Add</button>
@@ -80,7 +84,7 @@
         🎖️ Tip: Drag to rotate 3D King • Invite friends by email for +20 Coins!
       </div>
       <div class="quick-invite-bar">
-        <input type="email" id="quickEmailInput" placeholder="Enter friend's email to invite..." />
+        <input type="email" id="quickEmailInput" placeholder="Enter friend's email to invite..." autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" />
         <button id="quickInviteBtn">Send Invite</button>
       </div>
     </div>
@@ -138,7 +142,7 @@
         <div class="online-actions">
           <button class="lobby-btn" id="randomMatchBtn">🎲 Find Random Opponent</button>
           <div class="invite-row">
-            <input type="email" id="modalEmailInput" placeholder="friend@email.com" />
+            <input type="email" id="modalEmailInput" placeholder="friend@email.com" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" />
             <button class="lobby-btn" id="modalSendInviteBtn">✉️ Send Invite</button>
           </div>
         </div>
@@ -190,7 +194,7 @@
         <button class="close-btn" id="closeAddFriendBtn">✕</button>
       </div>
       <div class="invite-row">
-        <input type="email" id="addFriendEmail" placeholder="friend@email.com" />
+        <input type="email" id="addFriendEmail" placeholder="friend@email.com" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" />
         <button class="lobby-btn" id="addFriendBtn">+ Add</button>
       </div>
     </div>
