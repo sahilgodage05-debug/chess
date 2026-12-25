@@ -50,15 +50,14 @@
     <!-- Left Vertical Icon Rail -->
     <aside class="ff-left-rail">
       <button class="rail-btn" id="railShopBtn" title="Armory Store">🛒<span>Store</span></button>
-      <button class="rail-btn" id="railHistoryBtn" title="Match History">📜<span>History</span></button>
-      <button class="rail-btn" id="railProfileBtn" title="Avatars & Rank">🎖️<span>Rank</span></button>
       <button class="rail-btn" id="railInviteBtn" title="Invite by Email">✉️<span>Invite</span></button>
+      <button class="rail-btn" id="railInvitationsBtn" title="Friend Invitations">🔔<span id="inviteRailLabel">Requests</span></button>
     </aside>
 
     <!-- Right Vertical Friends Strip -->
     <aside class="ff-right-friends">
       <div class="friends-strip-head">
-        <span>SQUAD</span>
+        <span>FRIENDS</span>
         <span class="online-dot-pill" id="friendsOnlineCount">2</span>
       </div>
       <div class="friends-strip-list" id="friendsList"></div>
@@ -191,6 +190,24 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=9"></script>
+  <!-- Friend Invitations Modal -->
+  <div class="modal-backdrop hidden" id="invitationsModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🔔 Friend &amp; Match Invitations</h2>
+        <button class="close-btn" id="closeInvitationsBtn">✕</button>
+      </div>
+      <div class="history-section">
+        <h4>Incoming Invitations</h4>
+        <div class="history-list" id="incomingInvitesList"></div>
+      </div>
+      <div class="history-section" style="margin-top:12px;">
+        <h4>Sent Invitations</h4>
+        <div class="history-list" id="sentInvitesList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="lobby.js?v=13"></script>
 </body>
 </html>

@@ -9,8 +9,10 @@ import {
 import {
   loadProgress,
   getRankForLevel,
-  loadMatchHistory
-} from './progression.js?v=22';
+  loadMatchHistory,
+  buyStoreItem,
+  toggleEquipItem
+} from './progression.js?v=23';
 
 // ==================== 1. FULLSCREEN 3D KING STAGE ====================
 const stageEl = document.getElementById('lobby3d');
@@ -307,10 +309,10 @@ const DEFAULT_FRIENDS = [
 ];
 
 const SHOP_ITEMS = [
-  { title: '👑 Golden King Aura',   desc: 'Gold command ring under your King', cost: 50 },
-  { title: '🔵 Neon Sniper Laser',  desc: 'Ice-blue sniper lock-on beam',      cost: 80 },
-  { title: '🔥 Tracer Ammo Pack',   desc: 'Bright red/gold AK-47 tracers',     cost: 100 },
-  { title: '💎 Elite Squad Border', desc: 'Golden lobby profile frame',        cost: 150 }
+  { id: 'gold-king',   title: '👑 Golden King Aura',   desc: 'Gold command ring under your King', cost: 50 },
+  { id: 'sniper-cyan', title: '🔵 Neon Sniper Laser',  desc: 'Ice-blue sniper lock-on beam',      cost: 80 },
+  { id: 'ak-tracer',   title: '🔥 Tracer Ammo Pack',   desc: 'Bright fiery orange AK-47 tracers', cost: 100 },
+  { id: 'badge-elite', title: '💎 Elite Squad Border', desc: 'Golden lobby profile frame',        cost: 150 }
 ];
 
 let selectedMode = 'ai';
@@ -335,6 +337,94 @@ const onlineStatusMsg = document.getElementById('onlineStatusMsg');
 const profileModal = document.getElementById('profileModal');
 const shopModal = document.getElementById('shopModal');
 const addFriendModal = document.getElementById('addFriendModal');
+const invitationsModal = document.getElementById('invitationsModal');
+
+const DEFAULT_INVITES = {
+  incoming: [
+    { id: 1, name: 'Sarvesh', email: 'sarvesh@warzone.com', type: 'Match Invite (+20 Coins)' }
+  ],
+  sent: []
+};
+
+function loadInvites() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('soldierChessInvites_v1') || 'null');
+    if (raw && Array.isArray(raw.incoming) && Array.isArray(raw.sent)) return raw;
+  } catch (_) {}
+  return JSON.parse(JSON.stringify(DEFAULT_INVITES));
+}
+
+function saveInvites(inv) {
+  localStorage.setItem('soldierChessInvites_v1', JSON.stringify(inv));
+}
+
+function updateInviteBadge() {
+  const inv = loadInvites();
+  const lbl = document.getElementById('inviteRailLabel');
+  if (lbl) lbl.textContent = inv.incoming.length ? `Req (${inv.incoming.length})` : 'Requests';
+}
+
+function renderInvitationsModal() {
+  const inv = loadInvites();
+  const inEl = document.getElementById('incomingInvitesList');
+  const sentEl = document.getElementById('sentInvitesList');
+
+  inEl.innerHTML = inv.incoming.length
+    ? inv.incoming.map((item) => `
+        <div class="history-item" style="align-items:center; gap:8px;">
+          <div>
+            <strong>${item.name}</strong> (${item.email})<br/>
+            <small style="color:#94a3b8;">${item.type}</small>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="lobby-btn" data-accept="${item.id}">Accept</button>
+            <button class="close-btn" data-decline="${item.id}">✕</button>
+          </div>
+        </div>
+      `).join('')
+    : '<div class="history-item"><span>No incoming invitations.</span></div>';
+
+  sentEl.innerHTML = inv.sent.length
+    ? inv.sent.map((item) => `
+        <div class="history-item">
+          <span>✉️ ${item.email}</span>
+          <strong style="color:#fde047;">Pending</strong>
+        </div>
+      `).join('')
+    : '<div class="history-item"><span>No sent invitations yet.</span></div>';
+
+  inEl.querySelectorAll('[data-accept]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.getAttribute('data-accept'));
+      const data = loadInvites();
+      const target = data.incoming.find((x) => x.id === id);
+      data.incoming = data.incoming.filter((x) => x.id !== id);
+      saveInvites(data);
+      updateInviteBadge();
+      invitationsModal.classList.add('hidden');
+      recruitTicker.textContent = `✅ Accepted invite from ${target ? target.name : 'Friend'}! (Part 4 online sync will launch match)`;
+    });
+  });
+
+  inEl.querySelectorAll('[data-decline]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.getAttribute('data-decline'));
+      const data = loadInvites();
+      data.incoming = data.incoming.filter((x) => x.id !== id);
+      saveInvites(data);
+      updateInviteBadge();
+      renderInvitationsModal();
+    });
+  });
+}
+
+function recordSentInvite(email) {
+  const data = loadInvites();
+  if (!data.sent.some((s) => s.email === email)) {
+    data.sent.unshift({ email, at: new Date().toISOString() });
+    saveInvites(data);
+  }
+}
 
 function getUser() {
   try {
@@ -367,6 +457,14 @@ function renderHUD() {
   lobbyRankSub.textContent = `${rank.badge} ${rank.title} • ${prog.wins} Wins`;
   lobbyCoinCount.textContent = String(prog.coins ?? 0);
   kingNamePlate.textContent = `👑 ${user.name} • ${rank.title}`;
+  const equipped = prog.equippedItems || [];
+  const profileBtn = document.getElementById('openProfileBtn');
+  if (profileBtn) {
+    profileBtn.style.boxShadow = equipped.includes('badge-elite')
+      ? '0 0 18px rgba(234, 179, 8, 0.75)'
+      : 'none';
+  }
+  podiumRing.material.color.set(equipped.includes('gold-king') ? '#fde047' : '#eab308');
   updateModePill();
 }
 
@@ -408,6 +506,7 @@ function renderFriends() {
   listEl.querySelectorAll('.f-inv-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const email = btn.getAttribute('data-email');
+      recordSentInvite(email);
       recruitTicker.textContent = `✉️ Invite sent to ${email} (Part 4 backend hook ready!)`;
       document.getElementById('quickEmailInput').value = email;
     });
@@ -418,11 +517,12 @@ function openProfile() {
   const user = getUser();
   const prog = loadProgress();
   const rank = getRankForLevel(prog.unlockedLevel);
+  const friends = loadFriends();
 
   document.getElementById('modalAvatarPreview').src = user.avatar || 'assets/general-king.jpg';
   document.getElementById('modalPlayerName').textContent = user.name;
   document.getElementById('modalPlayerEmail').textContent = user.email || 'guest@soldierchess.local';
-  document.getElementById('modalRankStats').textContent = `Rank: ${rank.badge} ${rank.title} • Level ${prog.unlockedLevel} / 500 • Coins: ${prog.coins ?? 0}`;
+  document.getElementById('modalRankStats').textContent = `Rank: ${rank.badge} ${rank.title} • Level ${prog.unlockedLevel} / 500 • Coins: ${prog.coins ?? 0} • Friends: ${friends.length}`;
 
   const hist = loadMatchHistory();
   document.getElementById('historyList').innerHTML = hist.length
@@ -439,20 +539,59 @@ function openProfile() {
 
 function openShop() {
   const prog = loadProgress();
-  document.getElementById('shopCoinBalance').textContent = String(prog.coins ?? 0);
-  document.getElementById('shopGrid').innerHTML = SHOP_ITEMS.map((item) => `
-    <div class="shop-item">
-      <h4>${item.title}</h4>
-      <p>${item.desc}</p>
-      <button class="lobby-btn" disabled>🪙 ${item.cost} Coins (Part 1 Store)</button>
-    </div>
-  `).join('');
+  const coins = prog.coins ?? 0;
+  const unlocked = prog.unlockedItems || [];
+  const equipped = prog.equippedItems || [];
+
+  document.getElementById('shopCoinBalance').textContent = String(coins);
+  const grid = document.getElementById('shopGrid');
+  grid.innerHTML = SHOP_ITEMS.map((item) => {
+    const isOwned = unlocked.includes(item.id);
+    const isEquipped = equipped.includes(item.id);
+    let btnHtml = '';
+    if (isEquipped) {
+      btnHtml = `<button class="lobby-btn" style="background:rgba(34,197,94,0.22);border-color:#22c55e;color:#86efac;" data-equip="${item.id}">✅ Equipped (Tap to Unequip)</button>`;
+    } else if (isOwned) {
+      btnHtml = `<button class="lobby-btn" data-equip="${item.id}">⚔️ Equip</button>`;
+    } else if (coins >= item.cost) {
+      btnHtml = `<button class="lobby-btn" data-buy="${item.id}" data-cost="${item.cost}">🪙 Buy (${item.cost} Coins)</button>`;
+    } else {
+      btnHtml = `<button class="lobby-btn" disabled style="opacity:0.55;">🔒 Need ${item.cost} Coins</button>`;
+    }
+    return `
+      <div class="shop-item">
+        <h4>${item.title}</h4>
+        <p>${item.desc}</p>
+        ${btnHtml}
+      </div>
+    `;
+  }).join('');
+
+  grid.querySelectorAll('[data-buy]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-buy');
+      const cost = Number(btn.getAttribute('data-cost'));
+      const res = buyStoreItem(id, cost);
+      if (res.ok) {
+        renderHUD();
+        openShop();
+        recruitTicker.textContent = `🛒 Unlocked & Equipped new Armory reward!`;
+      }
+    });
+  });
+
+  grid.querySelectorAll('[data-equip]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      toggleEquipItem(btn.getAttribute('data-equip'));
+      renderHUD();
+      openShop();
+    });
+  });
+
   shopModal.classList.remove('hidden');
 }
 
 document.getElementById('openProfileBtn').addEventListener('click', openProfile);
-document.getElementById('railProfileBtn').addEventListener('click', openProfile);
-document.getElementById('railHistoryBtn').addEventListener('click', openProfile);
 document.getElementById('closeProfileBtn').addEventListener('click', () => profileModal.classList.add('hidden'));
 
 document.getElementById('openShopBtn').addEventListener('click', openShop);
@@ -479,12 +618,19 @@ document.querySelectorAll('.mode-opt').forEach((btn) => {
   });
 });
 
+document.getElementById('railInvitationsBtn').addEventListener('click', () => {
+  renderInvitationsModal();
+  invitationsModal.classList.remove('hidden');
+});
+document.getElementById('closeInvitationsBtn').addEventListener('click', () => invitationsModal.classList.add('hidden'));
+
 document.getElementById('quickInviteBtn').addEventListener('click', () => {
   const email = document.getElementById('quickEmailInput').value.trim();
   if (!email || !email.includes('@')) {
     recruitTicker.textContent = '⚠️ Enter a valid friend email to send invite.';
     return;
   }
+  recordSentInvite(email);
   recruitTicker.textContent = `✉️ Invite queued for ${email} (Part 4 multiplayer backend will notify them!)`;
 });
 
@@ -500,6 +646,7 @@ document.getElementById('modalSendInviteBtn').addEventListener('click', () => {
     onlineStatusMsg.classList.remove('hidden');
     return;
   }
+  recordSentInvite(email);
   onlineStatusMsg.textContent = `✉️ Invite queued for ${email}!`;
   onlineStatusMsg.classList.remove('hidden');
 });
@@ -533,3 +680,4 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
 
 renderHUD();
 renderFriends();
+updateInviteBadge();

@@ -66,11 +66,13 @@ export function loadProgress() {
         unlockedLevel: Math.max(1, Math.min(500, raw.unlockedLevel)),
         currentLevel: Math.max(1, Math.min(500, raw.currentLevel || 1)),
         wins: raw.wins || 0,
-        coins: raw.coins || 0
+        coins: raw.coins || 0,
+        unlockedItems: Array.isArray(raw.unlockedItems) ? raw.unlockedItems : [],
+        equippedItems: Array.isArray(raw.equippedItems) ? raw.equippedItems : []
       };
     }
   } catch (_) {}
-  return { unlockedLevel: 1, currentLevel: 1, wins: 0, coins: 0 };
+  return { unlockedLevel: 1, currentLevel: 1, wins: 0, coins: 0, unlockedItems: [], equippedItems: [] };
 }
 
 export function saveProgress(prog) {
@@ -91,6 +93,35 @@ export function unlockNextLevel(wonLevel) {
 export function addCoins(amount) {
   const prog = loadProgress();
   prog.coins = Math.max(0, (prog.coins || 0) + amount);
+  saveProgress(prog);
+  return prog;
+}
+
+export function buyStoreItem(itemId, cost) {
+  const prog = loadProgress();
+  if (prog.unlockedItems.includes(itemId)) {
+    return { ok: true, prog };
+  }
+  if ((prog.coins || 0) < cost) {
+    return { ok: false, prog };
+  }
+  prog.coins -= cost;
+  prog.unlockedItems.push(itemId);
+  if (!prog.equippedItems.includes(itemId)) {
+    prog.equippedItems.push(itemId);
+  }
+  saveProgress(prog);
+  return { ok: true, prog };
+}
+
+export function toggleEquipItem(itemId) {
+  const prog = loadProgress();
+  if (!prog.unlockedItems.includes(itemId)) return prog;
+  if (prog.equippedItems.includes(itemId)) {
+    prog.equippedItems = prog.equippedItems.filter((id) => id !== itemId);
+  } else {
+    prog.equippedItems.push(itemId);
+  }
   saveProgress(prog);
   return prog;
 }

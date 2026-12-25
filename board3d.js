@@ -32,7 +32,7 @@ import {
   unlockNextLevel,
   addCoins,
   recordMatchHistory
-} from './progression.js?v=22';
+} from './progression.js?v=23';
 import { warzoneAudio } from './audioEngine.js?v=25';
 
 const TILE_SIZE = 1.05;
@@ -269,6 +269,22 @@ checkRing.rotation.x = -Math.PI / 2;
 checkRing.position.y = 0.097;
 checkRing.visible = false;
 slabGroup.add(checkRing);
+
+// Golden King Aura (Armory Reward)
+const goldKingRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.34, 0.44, 32),
+  new THREE.MeshBasicMaterial({
+    color: '#fde047',
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false
+  })
+);
+goldKingRing.rotation.x = -Math.PI / 2;
+goldKingRing.position.y = 0.093;
+goldKingRing.visible = false;
+slabGroup.add(goldKingRing);
 
 function updateCheckIndicator(playCheckSound = false) {
   const inCheck = isInCheck(gameState.board, gameState.turn);
@@ -941,16 +957,19 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
     // King / Queen / Pawn / Sniper Bishop: Weapon-specific firing effects
     const isSniper = type === 'B';
     const isBurst = type === 'Q';
+    const equipped = progress.equippedItems || [];
+    const hasAkTracer = equipped.includes('ak-tracer');
+    const hasCyanSniper = equipped.includes('sniper-cyan');
     const tracerGeo = new THREE.CylinderGeometry(
-      isSniper ? 0.022 : 0.014,
-      isSniper ? 0.022 : 0.014,
+      isSniper ? 0.022 : (hasAkTracer ? 0.024 : 0.014),
+      isSniper ? 0.022 : (hasAkTracer ? 0.024 : 0.014),
       isSniper ? 0.95 : 0.42,
       6
     );
     tracerGeo.rotateX(Math.PI / 2); // Align lengthwise along +Z for lookAt()
     const tracer = new THREE.Mesh(
       tracerGeo,
-      new THREE.MeshBasicMaterial({ color: isSniper ? '#38bdf8' : '#ffd166' })
+      new THREE.MeshBasicMaterial({ color: isSniper ? '#38bdf8' : (hasAkTracer ? '#ff4d00' : '#ffd166') })
     );
     tracer.visible = false;
     scene.add(tracer);
@@ -961,7 +980,7 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
       laserGeo.rotateX(Math.PI / 2);
       laserBeam = new THREE.Mesh(
         laserGeo,
-        new THREE.MeshBasicMaterial({ color: '#ff1e1e', transparent: true, opacity: 0.88 })
+        new THREE.MeshBasicMaterial({ color: hasCyanSniper ? '#38bdf8' : '#ff1e1e', transparent: true, opacity: 0.88 })
       );
       laserBeam.visible = false;
       scene.add(laserBeam);
@@ -2019,7 +2038,26 @@ function animate() {
   }
 
   // Camera Shake on explosions/shots
-  // Pulse red Check ring under the threatened King
+  // Pulse red Check ring & Golden King Aura
+  const hasGoldKing = (progress.equippedItems || []).includes('gold-king');
+  if (hasGoldKing) {
+    let foundKing = false;
+    for (let r = 0; r < 8 && !foundKing; r++) {
+      for (let c = 0; c < 8; c++) {
+        if (gameState.board[r][c] === playerSide + 'K') {
+          goldKingRing.position.set((c - 3.5) * TILE_SIZE, 0.093, (r - 3.5) * TILE_SIZE);
+          goldKingRing.rotation.z = t * 0.8;
+          goldKingRing.visible = true;
+          foundKing = true;
+          break;
+        }
+      }
+    }
+    if (!foundKing) goldKingRing.visible = false;
+  } else {
+    goldKingRing.visible = false;
+  }
+
   if (checkRing.visible) {
     const pulse = Math.sin(t * 7.5);
     checkRing.scale.setScalar(1 + pulse * 0.09);

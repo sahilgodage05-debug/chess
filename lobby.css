@@ -232,7 +232,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  max-height: 210px;
+  max-height: 290px;
   overflow-y: auto;
 }
 
