@@ -9,10 +9,11 @@ import {
 import {
   loadProgress,
   getRankForLevel,
+  getRankProgress,
   loadMatchHistory,
   buyStoreItem,
   toggleEquipItem
-} from './progression.js?v=23';
+} from './progression.js?v=24';
 
 // ==================== 1. FULLSCREEN 3D KING STAGE ====================
 const stageEl = document.getElementById('lobby3d');
@@ -312,7 +313,9 @@ const SHOP_ITEMS = [
   { id: 'gold-king',   title: '👑 Golden King Aura',   desc: 'Gold command ring under your King', cost: 50 },
   { id: 'sniper-cyan', title: '🔵 Neon Sniper Laser',  desc: 'Ice-blue sniper lock-on beam',      cost: 80 },
   { id: 'ak-tracer',   title: '🔥 Tracer Ammo Pack',   desc: 'Bright fiery orange AK-47 tracers', cost: 100 },
-  { id: 'badge-elite', title: '💎 Elite Squad Border', desc: 'Golden lobby profile frame',        cost: 150 }
+  { id: 'badge-elite', title: '💎 Elite Squad Border', desc: 'Golden lobby profile frame',        cost: 150 },
+  { id: 'chowki-flag', title: '🚩 Crimson Royal Flag', desc: 'Crimson royal flag on your Chowki', cost: 60 },
+  { id: 'night-ops',   title: '🌙 Night Ops Theme',    desc: 'Stealth night battlefield lighting',cost: 120 }
 ];
 
 let selectedMode = 'ai';
@@ -449,7 +452,8 @@ function loadFriends() {
 function renderHUD() {
   const user = getUser();
   const prog = loadProgress();
-  const rank = getRankForLevel(prog.unlockedLevel);
+  const rp = getRankProgress(prog.scorePoints || 0, prog.unlockedLevel);
+  const rank = rp.currentRank;
 
   lobbyAvatarImg.src = user.avatar || 'assets/general-king.jpg';
   lobbyPlayerName.textContent = user.name;
@@ -457,6 +461,12 @@ function renderHUD() {
   lobbyRankSub.textContent = `${rank.badge} ${rank.title} • ${prog.wins} Wins`;
   lobbyCoinCount.textContent = String(prog.coins ?? 0);
   kingNamePlate.textContent = `👑 ${user.name} • ${rank.title}`;
+
+  const xpFill = document.getElementById('lobbyXpFill');
+  const xpText = document.getElementById('lobbyXpText');
+  if (xpFill) xpFill.style.width = `${rp.progressPct}%`;
+  if (xpText) xpText.textContent = rp.nextRank ? `${rp.currentPts}/${rp.nextPts} XP` : 'MAX RANK';
+
   const equipped = prog.equippedItems || [];
   const profileBtn = document.getElementById('openProfileBtn');
   if (profileBtn) {
@@ -523,6 +533,21 @@ function openProfile() {
   document.getElementById('modalPlayerName').textContent = user.name;
   document.getElementById('modalPlayerEmail').textContent = user.email || 'guest@soldierchess.local';
   document.getElementById('modalRankStats').textContent = `Rank: ${rank.badge} ${rank.title} • Level ${prog.unlockedLevel} / 500 • Coins: ${prog.coins ?? 0} • Friends: ${friends.length}`;
+
+  const total = prog.totalMatches || prog.wins || 0;
+  const totalWins = (prog.aiWins || 0) + (prog.onlineWins || 0) || prog.wins || 0;
+  const winRate = total > 0 ? Math.min(100, Math.round((totalWins / total) * 100)) : 0;
+  const statsGrid = document.getElementById('careerStatsGrid');
+  if (statsGrid) {
+    statsGrid.innerHTML = `
+      <div class="stat-box"><strong>${total}</strong><span>Matches</span></div>
+      <div class="stat-box"><strong>${prog.aiWins || prog.wins || 0}</strong><span>AI Wins</span></div>
+      <div class="stat-box"><strong>${prog.pvpMatches || 0}</strong><span>2P Matches</span></div>
+      <div class="stat-box"><strong>${prog.onlineWins || 0}</strong><span>Online Wins</span></div>
+      <div class="stat-box"><strong>${winRate}%</strong><span>Win Rate</span></div>
+      <div class="stat-box"><strong>${prog.scorePoints || 0}</strong><span>Score XP</span></div>
+    `;
+  }
 
   const hist = loadMatchHistory();
   document.getElementById('historyList').innerHTML = hist.length
@@ -634,10 +659,54 @@ document.getElementById('quickInviteBtn').addEventListener('click', () => {
   recruitTicker.textContent = `✉️ Invite queued for ${email} (Part 4 multiplayer backend will notify them!)`;
 });
 
-document.getElementById('randomMatchBtn').addEventListener('click', () => {
-  onlineStatusMsg.textContent = '🎲 Searching for random player... (Hook ready for Part 4 Realtime backend)';
-  onlineStatusMsg.classList.remove('hidden');
+let searchTimerId = null;
+let searchSecs = 0;
+
+function startMatchmakingUI() {
+  const modal = document.getElementById('matchmakingModal');
+  const timerEl = document.getElementById('matchSearchTimer');
+  searchSecs = 0;
+  timerEl.textContent = '00:00';
+  modal.classList.remove('hidden');
+  clearInterval(searchTimerId);
+  searchTimerId = setInterval(() => {
+    searchSecs++;
+    const m = String(Math.floor(searchSecs / 60)).padStart(2, '0');
+    const s = String(searchSecs % 60).padStart(2, '0');
+    timerEl.textContent = `${m}:${s}`;
+  }, 1000);
+}
+
+document.getElementById('cancelMatchSearchBtn').addEventListener('click', () => {
+  clearInterval(searchTimerId);
+  document.getElementById('matchmakingModal').classList.add('hidden');
 });
+
+document.getElementById('randomMatchBtn').addEventListener('click', () => {
+  modeModal.classList.add('hidden');
+  startMatchmakingUI();
+});
+
+function showInviteToastIfAny() {
+  const inv = loadInvites();
+  const toast = document.getElementById('inviteToast');
+  if (!inv.incoming.length || !toast) return;
+  const first = inv.incoming[0];
+  document.getElementById('inviteToastText').textContent = `✉️ ${first.name} invited you! (${first.type})`;
+  toast.classList.remove('hidden');
+
+  document.getElementById('toastAcceptBtn').onclick = () => {
+    const data = loadInvites();
+    data.incoming = data.incoming.filter((x) => x.id !== first.id);
+    saveInvites(data);
+    updateInviteBadge();
+    toast.classList.add('hidden');
+    recruitTicker.textContent = `✅ Accepted invite from ${first.name}! (Part 4 online sync ready)`;
+  };
+  document.getElementById('toastDeclineBtn').onclick = () => {
+    toast.classList.add('hidden');
+  };
+}
 
 document.getElementById('modalSendInviteBtn').addEventListener('click', () => {
   const email = document.getElementById('modalEmailInput').value.trim();
@@ -688,3 +757,4 @@ window.addEventListener('pointerdown', tryLockLandscape, { once: true });
 renderHUD();
 renderFriends();
 updateInviteBadge();
+setTimeout(showInviteToastIfAny, 900);

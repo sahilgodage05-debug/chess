@@ -699,3 +699,31 @@ body {
   .hud-bottom { bottom: 6px; }
   .coord-pill { font-size: 0.74rem; padding: 4px 10px; }
 }
+
+.kill-banner {
+  position: fixed;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  padding: 8px 20px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(185, 28, 28, 0.92), rgba(234, 88, 12, 0.9));
+  border: 1.5px solid #fde047;
+  color: #fff;
+  font-weight: 900;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  box-shadow: 0 6px 24px rgba(220, 38, 38, 0.55);
+  pointer-events: none;
+  animation: bannerPop 0.25s ease-out;
+}
+
+.kill-banner.hidden {
+  display: none;
+}
+
+@keyframes bannerPop {
+  from { opacity: 0; transform: translate(-50%, -10px) scale(0.9); }
+  to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}

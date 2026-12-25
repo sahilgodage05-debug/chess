@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=30" />
+  <link rel="stylesheet" href="style.css?v=31" />
   <script type="importmap">
     {
       "imports": {
@@ -80,6 +80,7 @@
       <button id="levelsBtn" class="hud-btn accent-btn">🎖️ 500 Levels</button>
       <button id="modeToggleBtn" class="hud-btn" title="Switch AI / 2P">🤖 vs AI</button>
       <button id="undoBtn" class="hud-btn" title="Undo Move">↩ Undo</button>
+      <button id="hintBtn" class="hud-btn" title="Best Move Hint (5 Coins)">💡 Hint (5🪙)</button>
       <button id="movesToggleBtn" class="hud-btn" title="Move Log">📜 Moves</button>
       <button id="topViewBtn" class="hud-btn" title="Top View">🦅 Top</button>
       <button id="pauseBtn" class="hud-btn" title="Pause / Resume">⏸️ Pause</button>
@@ -88,6 +89,9 @@
       <a href="lobby.html" class="hud-btn link-btn" id="authLink">🏠 Lobby</a>
     </div>
   </header>
+
+  <!-- Tactical Kill Streak Callout Banner -->
+  <div id="killBanner" class="kill-banner hidden">⚔️ FIRST BLOOD!</div>
 
   <!-- Bottom Tactical Status Pill -->
   <div class="hud-bottom">
@@ -217,6 +221,6 @@
     </div>
   </div>
 
-  <script type="module" src="board3d.js?v=47"></script>
+  <script type="module" src="board3d.js?v=48"></script>
 </body>
 </html>

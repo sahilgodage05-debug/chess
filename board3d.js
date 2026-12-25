@@ -31,8 +31,10 @@ import {
   loadProgress,
   unlockNextLevel,
   addCoins,
+  spendCoins,
+  recordMatchStats,
   recordMatchHistory
-} from './progression.js?v=23';
+} from './progression.js?v=24';
 import { warzoneAudio } from './audioEngine.js?v=25';
 
 const TILE_SIZE = 1.05;
@@ -68,6 +70,8 @@ const modalPauseBtn = document.getElementById('modalPauseBtn');
 const modeToggleBtn = document.getElementById('modeToggleBtn');
 const levelsBtn = document.getElementById('levelsBtn');
 const undoBtn = document.getElementById('undoBtn');
+const hintBtn = document.getElementById('hintBtn');
+const killBannerEl = document.getElementById('killBanner');
 const movesToggleBtn = document.getElementById('movesToggleBtn');
 const moveDrawer = document.getElementById('moveDrawer');
 const closeMovesBtn = document.getElementById('closeMovesBtn');
@@ -285,6 +289,31 @@ goldKingRing.rotation.x = -Math.PI / 2;
 goldKingRing.position.y = 0.093;
 goldKingRing.visible = false;
 slabGroup.add(goldKingRing);
+
+// Hint Move Highlight Rings
+const hintRingMat = new THREE.MeshBasicMaterial({
+  color: '#38bdf8',
+  side: THREE.DoubleSide,
+  transparent: true,
+  opacity: 0.95,
+  depthWrite: false
+});
+const hintRingFrom = new THREE.Mesh(new THREE.RingGeometry(0.30, 0.43, 28), hintRingMat);
+hintRingFrom.rotation.x = -Math.PI / 2;
+hintRingFrom.position.y = 0.098;
+hintRingFrom.visible = false;
+slabGroup.add(hintRingFrom);
+
+const hintRingTo = new THREE.Mesh(new THREE.RingGeometry(0.30, 0.43, 28), hintRingMat);
+hintRingTo.rotation.x = -Math.PI / 2;
+hintRingTo.position.y = 0.098;
+hintRingTo.visible = false;
+slabGroup.add(hintRingTo);
+
+function clearHintRings() {
+  hintRingFrom.visible = false;
+  hintRingTo.visible = false;
+}
 
 function updateCheckIndicator(playCheckSound = false) {
   const inCheck = isInCheck(gameState.board, gameState.turn);
@@ -527,8 +556,9 @@ function buildChowki(x, z, rotY, flagColor) {
   chowki.position.set(x, 0, z);
   chowki.rotation.y = rotY;
   scene.add(chowki);
+  return flag;
 }
-buildChowki(0, 7.3, Math.PI, '#eab308');
+const playerChowkiFlag = buildChowki(0, 7.3, Math.PI, '#eab308');
 buildChowki(0, -7.3, 0, '#111827');
 
 // Green Grass Patches
@@ -879,8 +909,31 @@ function queueWalk(pieceMesh, targetPos, onDone) {
   });
 }
 
+let killStreakCount = 0;
+let killBannerTimer = null;
+
+function showKillBanner(text) {
+  if (!killBannerEl) return;
+  killBannerEl.textContent = text;
+  killBannerEl.classList.remove('hidden');
+  clearTimeout(killBannerTimer);
+  killBannerTimer = setTimeout(() => {
+    killBannerEl.classList.add('hidden');
+  }, 1900);
+}
+
 function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, onComplete) {
   const type = pieceCode[1];
+  if (pieceCode[0] === playerSide) {
+    killStreakCount++;
+    const label =
+      type === 'B' ? '🎯 SNIPER ELIMINATION!' :
+      type === 'N' ? '💥 GRENADE BLAST!' :
+      type === 'R' ? '🚀 ROCKET STRIKE!' :
+      killStreakCount === 1 ? '⚔️ FIRST BLOOD!' :
+      `🔥 ${killStreakCount}X KILL STREAK!`;
+    showKillBanner(label);
+  }
 
   if (type === 'N') {
     // Knight Grenade Throw + Explosion + Hop
@@ -1134,6 +1187,13 @@ function updateHUD() {
     : `${gameState.turn === 'w' ? 'Player 1' : 'Player 2'} (${sideLabel})`;
   const chk = isInCheck(gameState.board, gameState.turn) ? ' — CHECK!' : '';
   statusEl.textContent = `${who}${chk}`;
+  const equipped = progress.equippedItems || [];
+  if (playerChowkiFlag) {
+    playerChowkiFlag.material.color.set(equipped.includes('chowki-flag') ? '#dc2626' : '#eab308');
+  }
+  const nightOps = equipped.includes('night-ops');
+  renderer.toneMappingExposure = nightOps ? 0.82 : 1.15;
+  if (scene.fog) scene.fog.color.set(nightOps ? '#090e1a' : '#261d17');
   updateTimersUI();
 }
 
@@ -1160,6 +1220,13 @@ function startLevel(levelNum) {
   isPaused = false;
   whiteSeconds = 0;
   blackSeconds = 0;
+  const equipped = progress.equippedItems || [];
+  if (playerChowkiFlag) {
+    playerChowkiFlag.material.color.set(equipped.includes('chowki-flag') ? '#dc2626' : '#eab308');
+  }
+  const nightOps = equipped.includes('night-ops');
+  renderer.toneMappingExposure = nightOps ? 0.82 : 1.15;
+  if (scene.fog) scene.fog.color.set(nightOps ? '#090e1a' : '#261d17');
   updateTimersUI();
   warzoneAudio.setPaused(false);
   pauseBtn.textContent = '⏸️ Pause';
@@ -1192,6 +1259,7 @@ function checkGameEnd() {
         const oldRank = getRankForLevel(progress.unlockedLevel);
         progress = unlockNextLevel(currentLevelCfg.level);
         progress = addCoins(10);
+        progress = recordMatchStats('ai', true, 20);
         recordMatchHistory({
           mode: 'ai',
           result: 'win',
@@ -1228,6 +1296,7 @@ function checkGameEnd() {
         rankUnlockBox.classList.add('hidden');
         if (gameMode === 'pvp') {
           progress = addCoins(1);
+          progress = recordMatchStats('pvp', true, 5);
           recordMatchHistory({
             mode: 'pvp',
             result: 'win',
@@ -1323,6 +1392,7 @@ function executeMove(move) {
   selectedSq = null;
   legalMovesForSelected = [];
   clearLegalMarkers();
+  clearHintRings();
   isAnimating = true;
 
   const finishTurn = () => {
@@ -1504,6 +1574,28 @@ undoBtn.addEventListener('click', () => {
   updateHUD();
 });
 
+if (hintBtn) {
+  hintBtn.addEventListener('click', () => {
+    if (isPaused || isAnimating || aiThinking || gameState.gameOver) return;
+    if (gameMode === 'ai' && gameState.turn !== playerSide) return;
+    const res = spendCoins(5);
+    if (!res.ok) {
+      statusEl.textContent = '⚠️ Need 5 Coins for Hint! Win matches to earn Coins.';
+      return;
+    }
+    progress = res.prog;
+    updateHUD();
+    const best = chooseAIMove(gameState, { aiDepth: 2, blunderChance: 0 });
+    if (best) {
+      hintRingFrom.position.set((best.fromC - 3.5) * TILE_SIZE, 0.098, (best.fromR - 3.5) * TILE_SIZE);
+      hintRingTo.position.set((best.toC - 3.5) * TILE_SIZE, 0.098, (best.toR - 3.5) * TILE_SIZE);
+      hintRingFrom.visible = true;
+      hintRingTo.visible = true;
+      statusEl.textContent = '💡 Hint active (Blue Rings) — -5 Coins';
+    }
+  });
+}
+
 movesToggleBtn.addEventListener('click', () => {
   if (!isPaused) {
     isPaused = true;
@@ -1609,7 +1701,14 @@ function animate() {
     if (wSec !== lastShownWhiteSec || bSec !== lastShownBlackSec) {
       lastShownWhiteSec = wSec;
       lastShownBlackSec = bSec;
-      updateTimersUI();
+      const equipped = progress.equippedItems || [];
+  if (playerChowkiFlag) {
+    playerChowkiFlag.material.color.set(equipped.includes('chowki-flag') ? '#dc2626' : '#eab308');
+  }
+  const nightOps = equipped.includes('night-ops');
+  renderer.toneMappingExposure = nightOps ? 0.82 : 1.15;
+  if (scene.fog) scene.fog.color.set(nightOps ? '#090e1a' : '#261d17');
+  updateTimersUI();
     }
   }
 

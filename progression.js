@@ -58,6 +58,19 @@ export function getLevelConfig(level) {
   };
 }
 
+export function getRankProgress(scorePoints = 0, unlockedLevel = 1) {
+  const effectiveLevel = Math.min(500, Math.max(unlockedLevel, 1 + Math.floor(scorePoints / 15)));
+  const currentRank = getRankForLevel(effectiveLevel);
+  const nextTier = RANK_TIERS.find((t) => t.minLevel > effectiveLevel) || null;
+  if (!nextTier) {
+    return { currentRank, nextRank: null, progressPct: 100, currentPts: scorePoints, nextPts: scorePoints };
+  }
+  const prevMin = currentRank.minLevel;
+  const pct = Math.max(4, Math.min(100, Math.round(((effectiveLevel - prevMin) / Math.max(1, nextTier.minLevel - prevMin)) * 100)));
+  const nextPts = (nextTier.minLevel - 1) * 15;
+  return { currentRank, nextRank: nextTier, progressPct: pct, currentPts: scorePoints, nextPts };
+}
+
 export function loadProgress() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
@@ -67,12 +80,21 @@ export function loadProgress() {
         currentLevel: Math.max(1, Math.min(500, raw.currentLevel || 1)),
         wins: raw.wins || 0,
         coins: raw.coins || 0,
+        scorePoints: raw.scorePoints || 0,
+        aiWins: raw.aiWins || 0,
+        pvpMatches: raw.pvpMatches || 0,
+        onlineWins: raw.onlineWins || 0,
+        totalMatches: raw.totalMatches || (raw.wins || 0),
         unlockedItems: Array.isArray(raw.unlockedItems) ? raw.unlockedItems : [],
         equippedItems: Array.isArray(raw.equippedItems) ? raw.equippedItems : []
       };
     }
   } catch (_) {}
-  return { unlockedLevel: 1, currentLevel: 1, wins: 0, coins: 0, unlockedItems: [], equippedItems: [] };
+  return {
+    unlockedLevel: 1, currentLevel: 1, wins: 0, coins: 0,
+    scorePoints: 0, aiWins: 0, pvpMatches: 0, onlineWins: 0, totalMatches: 0,
+    unlockedItems: [], equippedItems: []
+  };
 }
 
 export function saveProgress(prog) {
@@ -93,6 +115,25 @@ export function unlockNextLevel(wonLevel) {
 export function addCoins(amount) {
   const prog = loadProgress();
   prog.coins = Math.max(0, (prog.coins || 0) + amount);
+  saveProgress(prog);
+  return prog;
+}
+
+export function spendCoins(amount) {
+  const prog = loadProgress();
+  if ((prog.coins || 0) < amount) return { ok: false, prog };
+  prog.coins -= amount;
+  saveProgress(prog);
+  return { ok: true, prog };
+}
+
+export function recordMatchStats(mode, won = true, pointsEarned = 0) {
+  const prog = loadProgress();
+  prog.totalMatches = (prog.totalMatches || 0) + 1;
+  prog.scorePoints = (prog.scorePoints || 0) + pointsEarned;
+  if (mode === 'ai' && won) prog.aiWins = (prog.aiWins || 0) + 1;
+  else if (mode === 'pvp') prog.pvpMatches = (prog.pvpMatches || 0) + 1;
+  else if (mode === 'online' && won) prog.onlineWins = (prog.onlineWins || 0) + 1;
   saveProgress(prog);
   return prog;
 }

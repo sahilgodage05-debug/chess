@@ -6,7 +6,7 @@
   <title>Soldier Chess 3D — Command Lobby</title>
   <link rel="icon" type="image/jpeg" href="assets/general-king.jpg" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="lobby.css?v=3" />
+  <link rel="stylesheet" href="lobby.css?v=4" />
   <script type="importmap">
     {
       "imports": {
@@ -33,6 +33,10 @@
               <span class="ff-lvl-tag" id="lobbyLvlTag">Lv.1</span>
             </div>
             <div class="ff-rank-sub" id="lobbyRankSub">🔰 Recruit • Tap for Profile</div>
+            <div class="ff-xp-row">
+              <div class="ff-xp-track"><div class="ff-xp-fill" id="lobbyXpFill"></div></div>
+              <span class="ff-xp-text" id="lobbyXpText">0/150 XP</span>
+            </div>
           </div>
         </button>
 
@@ -158,6 +162,7 @@
           <p id="modalRankStats">Rank: 🔰 Recruit • Level 1 / 500 • Coins: 0</p>
         </div>
       </div>
+      <div class="career-stats-grid" id="careerStatsGrid"></div>
       <div class="history-section">
         <h4>Match History</h4>
         <div class="history-list" id="historyList"></div>
@@ -217,6 +222,25 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=14"></script>
+  <!-- Matchmaking Searching Modal (Part 4 UI) -->
+  <div class="modal-backdrop hidden" id="matchmakingModal" role="dialog" aria-modal="true">
+    <div class="modal-card small-modal" style="text-align:center;">
+      <div class="radar-spinner">🌐</div>
+      <h2>Searching for Opponent...</h2>
+      <p class="shop-balance" style="margin:8px 0 14px;">Elapsed: <strong id="matchSearchTimer">00:00</strong> • Ranked Online (+20 Coins)</p>
+      <button class="lobby-btn" id="cancelMatchSearchBtn" style="width:100%;">✕ Cancel Search</button>
+    </div>
+  </div>
+
+  <!-- Live Invite Toast Notification (Part 4 UI) -->
+  <div class="invite-toast hidden" id="inviteToast">
+    <div class="invite-toast-text" id="inviteToastText">✉️ Sarvesh invited you to a Match!</div>
+    <div class="invite-toast-actions">
+      <button class="lobby-btn" id="toastAcceptBtn">Accept</button>
+      <button class="close-btn" id="toastDeclineBtn">✕</button>
+    </div>
+  </div>
+
+  <script type="module" src="lobby.js?v=15"></script>
 </body>
 </html>
