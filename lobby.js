@@ -300,13 +300,6 @@ window.addEventListener('resize', () => {
 });
 
 // ==================== 2. FREE-FIRE LOBBY HUD & MODALS ====================
-const AVATARS = [
-  { id: 'general', label: 'General King', src: 'assets/general-king.jpg' },
-  { id: 'coin',    label: 'Warzone Gold', src: 'assets/coin-icon.png' },
-  { id: 'banner',  label: 'Tactical Ops', src: 'assets/coins-banner.jpg' },
-  { id: 'sunset',  label: 'Desert Ridge', src: 'assets/pbr/sunset_sky.jpg' }
-];
-
 const DEFAULT_FRIENDS = [
   { name: 'Sarvesh', email: 'sarvesh@warzone.com', rank: '🎖️ Corporal', online: true },
   { name: 'Rohan',   email: 'rohan@warzone.com',   rank: '🪖 Private',  online: true },
@@ -431,24 +424,6 @@ function openProfile() {
   document.getElementById('modalPlayerEmail').textContent = user.email || 'guest@soldierchess.local';
   document.getElementById('modalRankStats').textContent = `Rank: ${rank.badge} ${rank.title} • Level ${prog.unlockedLevel} / 500 • Coins: ${prog.coins ?? 0}`;
 
-  const grid = document.getElementById('avatarGrid');
-  grid.innerHTML = AVATARS.map((a) => `
-    <button class="avatar-opt ${(user.avatar || 'assets/general-king.jpg') === a.src ? 'selected' : ''}" data-src="${a.src}">
-      <img src="${a.src}" alt="${a.label}" />
-      <span>${a.label}</span>
-    </button>
-  `).join('');
-
-  grid.querySelectorAll('.avatar-opt').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const u = getUser();
-      u.avatar = btn.getAttribute('data-src');
-      saveUser(u);
-      renderHUD();
-      openProfile();
-    });
-  });
-
   const hist = loadMatchHistory();
   document.getElementById('historyList').innerHTML = hist.length
     ? hist.map((h) => `
@@ -549,6 +524,11 @@ deployPlayBtn.addEventListener('click', () => {
     return;
   }
   window.location.href = `index.html?mode=${selectedMode}`;
+});
+
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  localStorage.removeItem('soldierChessUser');
+  window.location.href = 'login.html';
 });
 
 renderHUD();
