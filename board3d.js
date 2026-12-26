@@ -71,6 +71,10 @@ const modeToggleBtn = document.getElementById('modeToggleBtn');
 const levelsBtn = document.getElementById('levelsBtn');
 const undoBtn = document.getElementById('undoBtn');
 const hintBtn = document.getElementById('hintBtn');
+const hudActionsDrawer = document.getElementById('hudActionsDrawer');
+const hudMenuToggleBtn = document.getElementById('hudMenuToggleBtn');
+const mobileUndoBtn = document.getElementById('mobileUndoBtn');
+const mobileHintBtn = document.getElementById('mobileHintBtn');
 const killBannerEl = document.getElementById('killBanner');
 const firstBloodStickerEl = document.getElementById('firstBloodSticker');
 const eventStickerImgEl = document.getElementById('eventStickerImg');
@@ -132,14 +136,65 @@ scene.environment = polySkyTex;
 
 const width = container.clientWidth || window.innerWidth;
 const height = container.clientHeight || window.innerHeight;
+const isCoarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 
-const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 160);
-const DEFAULT_CAM_POS = new THREE.Vector3(0, 8.6, 10.2);
-camera.position.copy(DEFAULT_CAM_POS);
+function getViewportLayoutMode(w = container.clientWidth || window.innerWidth, h = container.clientHeight || window.innerHeight) {
+  const aspect = w / Math.max(1, h);
+  if (h <= 520 && w > h) return 'mobile-landscape';
+  if (w <= 820 && aspect < 1) return 'tablet-portrait';
+  return 'desktop';
+}
+
+function getBoardCameraPreset(side = 'w', w = container.clientWidth || window.innerWidth, h = container.clientHeight || window.innerHeight) {
+  const mode = getViewportLayoutMode(w, h);
+  const aspect = w / Math.max(1, h);
+  const dirZ = side === 'w' ? 1 : -1;
+
+  if (mode === 'mobile-landscape') {
+    return {
+      mode,
+      fov: 40,
+      pos: new THREE.Vector3(0, 7.6, dirZ * 8.3),
+      topPos: new THREE.Vector3(0, 10.6, dirZ * 1.5),
+      target: new THREE.Vector3(0, 0.55, 0),
+      minDistance: 4.0,
+      maxDistance: 22
+    };
+  }
+
+  if (mode === 'tablet-portrait') {
+    const fitScale = Math.max(1, 0.92 / Math.max(0.45, aspect));
+    return {
+      mode,
+      fov: 46,
+      pos: new THREE.Vector3(0, 8.6 * fitScale, dirZ * 10.2 * fitScale),
+      topPos: new THREE.Vector3(0, 12.8 * fitScale, dirZ * 1.8),
+      target: new THREE.Vector3(0, 0.35, 0),
+      minDistance: 4.8,
+      maxDistance: 28
+    };
+  }
+
+  // Exact desktop camera defaults
+  return {
+    mode,
+    fov: 45,
+    pos: new THREE.Vector3(0, 8.6, dirZ * 10.2),
+    topPos: new THREE.Vector3(0, 12.8, 1.8),
+    target: new THREE.Vector3(0, 0.2, 0),
+    minDistance: 4.2,
+    maxDistance: 24
+  };
+}
+
+let currentCamPreset = getBoardCameraPreset('w', width, height);
+let defaultCamTarget = currentCamPreset.target.clone();
+const camera = new THREE.PerspectiveCamera(currentCamPreset.fov, width / height, 0.1, 160);
+camera.position.copy(currentCamPreset.pos);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(width, height);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.85));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, (isCoarsePointer || currentCamPreset.mode !== 'desktop') ? 1.5 : 1.85));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -153,10 +208,10 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.maxPolarAngle = Math.PI / 2 - 0.06;
-controls.minDistance = 4.2;
-controls.maxDistance = 24;
+controls.minDistance = currentCamPreset.minDistance;
+controls.maxDistance = currentCamPreset.maxDistance;
 controls.zoomSpeed = 1.15;
-controls.target.set(0, 0.2, 0);
+controls.target.copy(defaultCamTarget);
 controls.addEventListener('start', () => {
   desiredCamPos = null;
 });
@@ -259,6 +314,22 @@ for (let r = 0; r < 8; r++) {
 const legalMarkersGroup = new THREE.Group();
 slabGroup.add(legalMarkersGroup);
 
+// Selected Square Highlight Ring
+const selectedRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.32, 0.46, 28),
+  new THREE.MeshBasicMaterial({
+    color: '#facc15',
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false
+  })
+);
+selectedRing.rotation.x = -Math.PI / 2;
+selectedRing.position.y = 0.096;
+selectedRing.visible = false;
+slabGroup.add(selectedRing);
+
 // Red Check Warning Ring under the checked King
 const checkRingMat = new THREE.MeshBasicMaterial({
   color: '#ff1e1e',
@@ -343,12 +414,20 @@ function updateCheckIndicator(playCheckSound = false) {
 
 function clearLegalMarkers() {
   while (legalMarkersGroup.children.length > 0) {
-    legalMarkersGroup.remove(legalMarkersGroup.children[0]);
+    const marker = legalMarkersGroup.children[0];
+    legalMarkersGroup.remove(marker);
+    marker.geometry?.dispose();
+    marker.material?.dispose();
   }
+  selectedRing.visible = false;
 }
 
-function showLegalMarkers(moves, board) {
+function showLegalMarkers(moves, board, selSq = null) {
   clearLegalMarkers();
+  if (selSq) {
+    selectedRing.position.set((selSq.c - 3.5) * TILE_SIZE, 0.096, (selSq.r - 3.5) * TILE_SIZE);
+    selectedRing.visible = true;
+  }
   for (const m of moves) {
     const isCap = Boolean(board[m.toR][m.toC]) || m.enPassant;
     const ring = new THREE.Mesh(
@@ -1091,7 +1170,9 @@ let desiredCamPos = null;
 let progress = loadProgress();
 
 function aimCameraAtSide(side) {
-  desiredCamPos = new THREE.Vector3(0, 8.6, side === 'w' ? 10.2 : -10.2);
+  const preset = getBoardCameraPreset(side);
+  desiredCamPos = preset.pos.clone();
+  defaultCamTarget.copy(preset.target);
 }
 
 function formatTime(totalSec) {
@@ -1258,8 +1339,14 @@ function startLevel(levelNum) {
   updateCheckIndicator(false);
   renderCapturedAndLog();
   resultModal.classList.add('hidden');
-  camera.position.set(0, 8.6, playerSide === 'w' ? 10.2 : -10.2);
-  controls.target.set(0, 0.2, 0);
+  const startPreset = getBoardCameraPreset(playerSide);
+  camera.fov = startPreset.fov;
+  camera.updateProjectionMatrix();
+  camera.position.copy(startPreset.pos);
+  defaultCamTarget.copy(startPreset.target);
+  controls.minDistance = startPreset.minDistance;
+  controls.maxDistance = startPreset.maxDistance;
+  controls.target.copy(defaultCamTarget);
   controls.update();
   updateHUD();
   triggerAIIfNeeded();
@@ -1442,31 +1529,110 @@ function executeMove(move) {
 // ==================== RAYCASTING (CLICK / TAP PIECE OR SQUARE) ====================
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
-let downPos = { x: 0, y: 0 };
+const activePointers = new Map();
+let primaryPointerId = null;
+let multiTouchGesture = false;
+
+function setHudMenuOpen(open) {
+  if (!hudActionsDrawer || !hudMenuToggleBtn) return;
+  hudActionsDrawer.classList.toggle('open', open);
+  hudMenuToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+if (hudMenuToggleBtn && hudActionsDrawer) {
+  hudMenuToggleBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setHudMenuOpen(!hudActionsDrawer.classList.contains('open'));
+  });
+  hudActionsDrawer.addEventListener('click', (e) => {
+    if (e.target.closest('button, a')) {
+      setHudMenuOpen(false);
+    }
+  });
+}
+if (mobileUndoBtn && undoBtn) {
+  mobileUndoBtn.addEventListener('click', () => undoBtn.click());
+}
+if (mobileHintBtn && hintBtn) {
+  mobileHintBtn.addEventListener('click', () => hintBtn.click());
+}
 
 window.addEventListener('pointerdown', () => {
-  if (window.innerWidth <= 950 && screen.orientation && screen.orientation.lock) {
+  if (Math.min(window.innerWidth, window.innerHeight) <= 560 && screen.orientation && screen.orientation.lock) {
     screen.orientation.lock('landscape').catch(() => {});
   }
 }, { once: true });
 
+document.addEventListener('pointerdown', (e) => {
+  if (!hudActionsDrawer || !hudActionsDrawer.classList.contains('open')) return;
+  if (hudActionsDrawer.contains(e.target) || (hudMenuToggleBtn && hudMenuToggleBtn.contains(e.target))) return;
+  setHudMenuOpen(false);
+});
+
+function resolveTappedSquare(clientX, clientY) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+
+  // 1. Raycast live 3D soldier meshes first so tapping head/torso/weapon selects that soldier's square
+  const pieceHits = raycaster.intersectObjects(allPiecesGroup.children, true);
+  for (const hit of pieceHits) {
+    let root = hit.object;
+    while (root && root.parent !== allPiecesGroup) {
+      root = root.parent;
+    }
+    if (!root || root.userData.isDying) continue;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        if (pieceGrid[r][c] === root) {
+          return { row: r, col: c };
+        }
+      }
+    }
+  }
+
+  // 2. Fallback to board tile intersection for empty squares
+  const tileHits = raycaster.intersectObjects(tileMeshes, false);
+  if (tileHits.length === 0) return null;
+  const { row, col } = tileHits[0].object.userData;
+  return { row, col };
+}
+
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  downPos = { x: e.clientX, y: e.clientY };
+  setHudMenuOpen(false);
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePointers.size === 1 && !multiTouchGesture) {
+    primaryPointerId = e.pointerId;
+  } else {
+    multiTouchGesture = true;
+    primaryPointerId = null;
+  }
+});
+
+renderer.domElement.addEventListener('pointercancel', (e) => {
+  activePointers.delete(e.pointerId);
+  if (e.pointerId === primaryPointerId) primaryPointerId = null;
+  if (activePointers.size === 0) multiTouchGesture = false;
 });
 
 renderer.domElement.addEventListener('pointerup', (e) => {
-  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) return;
+  const start = activePointers.get(e.pointerId);
+  activePointers.delete(e.pointerId);
+  const wasMulti = multiTouchGesture || activePointers.size > 0;
+  if (activePointers.size === 0) multiTouchGesture = false;
+
+  if (wasMulti || e.pointerId !== primaryPointerId || !start) return;
+  primaryPointerId = null;
+
+  const tapThreshold = (e.pointerType === 'touch' || isCoarsePointer) ? 14 : 8;
+  if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > tapThreshold) return;
   if (isPaused || gameState.gameOver || isAnimating || aiThinking) return;
   if (gameMode === 'ai' && gameState.turn !== playerSide) return;
 
-  const rect = renderer.domElement.getBoundingClientRect();
-  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-  raycaster.setFromCamera(pointer, camera);
-
-  const tileHits = raycaster.intersectObjects(tileMeshes, false);
-  if (tileHits.length === 0) return;
-  const { row, col } = tileHits[0].object.userData;
+  const tapped = resolveTappedSquare(e.clientX, e.clientY);
+  if (!tapped) return;
+  const { row, col } = tapped;
 
   if (selectedSq) {
     const match = legalMovesForSelected.find(m => m.toR === row && m.toC === col);
@@ -1494,7 +1660,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     legalMovesForSelected = getLegalMoves(gameState, gameState.turn).filter(
       m => m.fromR === row && m.fromC === col
     );
-    showLegalMarkers(legalMovesForSelected, gameState.board);
+    showLegalMarkers(legalMovesForSelected, gameState.board, selectedSq);
     statusEl.textContent = `Selected ${FILES[col].toUpperCase()}${8 - row} — Choose target square`;
   } else {
     selectedSq = null;
@@ -1692,24 +1858,57 @@ retryLevelBtn.addEventListener('click', () => startLevel(currentLevelCfg.level))
 nextLevelBtn.addEventListener('click', () => startLevel(Math.min(500, currentLevelCfg.level + 1)));
 
 topViewBtn.addEventListener('click', () => {
-  camera.position.set(0, 12.8, 1.8);
-  controls.target.set(0, 0, 0);
+  const activeSide = gameMode === 'pvp' ? gameState.turn : playerSide;
+  const preset = getBoardCameraPreset(activeSide);
+  desiredCamPos = null;
+  camera.position.copy(preset.topPos);
+  defaultCamTarget.set(0, 0, 0);
+  controls.target.copy(defaultCamTarget);
   controls.update();
 });
 
-window.addEventListener('resize', () => {
+let lastLayoutMode = currentCamPreset.mode;
+let lastLayoutAspect = width / Math.max(1, height);
+function handleViewportResize() {
   const w = container.clientWidth || window.innerWidth;
   const h = container.clientHeight || window.innerHeight;
-  camera.aspect = w / h;
+  const aspect = w / Math.max(1, h);
+  const activeSide = gameMode === 'pvp' ? gameState.turn : playerSide;
+  const preset = getBoardCameraPreset(activeSide, w, h);
+
+  camera.fov = preset.fov;
+  camera.aspect = aspect;
   camera.updateProjectionMatrix();
+  controls.minDistance = preset.minDistance;
+  controls.maxDistance = preset.maxDistance;
+
+  const modeChanged = preset.mode !== lastLayoutMode;
+  const portraitAspectChanged = preset.mode === 'tablet-portrait' && Math.abs(aspect - lastLayoutAspect) > 0.08;
+  if (modeChanged || portraitAspectChanged) {
+    lastLayoutMode = preset.mode;
+    lastLayoutAspect = aspect;
+    if (modeChanged) setHudMenuOpen(false);
+    desiredCamPos = null;
+    camera.position.copy(preset.pos);
+    defaultCamTarget.copy(preset.target);
+    controls.target.copy(defaultCamTarget);
+    controls.update();
+  }
+
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, (isCoarsePointer || preset.mode !== 'desktop') ? 1.5 : 1.85));
   renderer.setSize(w, h);
-});
+}
+
+window.addEventListener('resize', handleViewportResize);
+window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 120));
 
 // ==================== MAIN ANIMATION LOOP ====================
 const clock = new THREE.Clock();
 let renderFrame = 0;
 let lastShownWhiteSec = -1;
 let lastShownBlackSec = -1;
+
+let wasShaking = false;
 
 function animate() {
   requestAnimationFrame(animate);
@@ -1738,8 +1937,10 @@ function animate() {
 
   if (desiredCamPos) {
     camera.position.lerp(desiredCamPos, 0.08);
+    controls.target.lerp(defaultCamTarget, 0.12);
     if (camera.position.distanceTo(desiredCamPos) < 0.08) {
       camera.position.copy(desiredCamPos);
+      controls.target.copy(defaultCamTarget);
       desiredCamPos = null;
     }
   }
@@ -2194,14 +2395,17 @@ function animate() {
   }
 
   if (cameraShake > 0.002) {
+    wasShaking = true;
     controls.target.set(
-      (Math.random() - 0.5) * cameraShake,
-      0.2 + (Math.random() - 0.5) * cameraShake,
-      (Math.random() - 0.5) * cameraShake
+      defaultCamTarget.x + (Math.random() - 0.5) * cameraShake,
+      defaultCamTarget.y + (Math.random() - 0.5) * cameraShake,
+      defaultCamTarget.z + (Math.random() - 0.5) * cameraShake
     );
     cameraShake *= 0.86;
-  } else {
-    controls.target.set(0, 0.2, 0);
+  } else if (wasShaking) {
+    wasShaking = false;
+    cameraShake = 0;
+    controls.target.copy(defaultCamTarget);
   }
 
   controls.update();

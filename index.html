@@ -76,7 +76,13 @@
       </div>
     </div>
 
-    <div class="hud-actions">
+    <div class="hud-mobile-quick" id="hudMobileQuick">
+      <button id="mobileUndoBtn" class="hud-btn" type="button" title="Undo Move">↩ Undo</button>
+      <button id="mobileHintBtn" class="hud-btn" type="button" title="Best Move Hint (5 Coins)">💡 Hint</button>
+      <button id="hudMenuToggleBtn" class="hud-btn accent-btn" type="button" aria-expanded="false" aria-controls="hudActionsDrawer" title="Tactical Menu">☰ Menu</button>
+    </div>
+
+    <div class="hud-actions" id="hudActionsDrawer">
       <button id="levelsBtn" class="hud-btn accent-btn">🎖️ 500 Levels</button>
       <button id="modeToggleBtn" class="hud-btn" title="Switch AI / 2P">🤖 vs AI</button>
       <button id="undoBtn" class="hud-btn" title="Undo Move">↩ Undo</button>
