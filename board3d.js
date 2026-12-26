@@ -115,6 +115,7 @@ let musicEnabled = true;
 let sfxEnabled = true;
 
 function playSound(kind) {
+  if (!sfxEnabled) return;
   warzoneAudio.play(kind);
 }
 
@@ -661,6 +662,20 @@ const activeFlashes = [];
 const activeSparks = [];
 let cameraShake = 0;
 
+function applyBattlefieldTheme() {
+  const equipped = progress.equippedItems || [];
+  if (playerChowkiFlag) {
+    playerChowkiFlag.material.color.set(equipped.includes('chowki-flag') ? '#dc2626' : '#eab308');
+  }
+  const nightOps = equipped.includes('night-ops') || urlParams.get('night') === '1';
+  renderer.toneMappingExposure = nightOps ? 0.65 : 1.15;
+  sunLight.color.set(nightOps ? '#93c5fd' : '#ffe4b5');
+  sunLight.intensity = nightOps ? 1.05 : 2.6;
+  hemiLight.color.set(nightOps ? '#475569' : '#d6cbb8');
+  hemiLight.intensity = nightOps ? 0.55 : 0.9;
+  if (scene.fog) scene.fog.color.set(nightOps ? '#070d1a' : '#261d17');
+}
+
 // Shared radial muzzle-flash texture + single dynamic flash light
 function createFlashTexture() {
   const size = 128;
@@ -748,7 +763,6 @@ function getMuzzleWorldPos(attacker, fallbackPos) {
 }
 
 function spawnMuzzleSpark(origin, targetPoint, isSniper = false) {
-  // 1. Bright radial muzzle flash sprite right at the barrel tip
   const sprite = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: MUZZLE_FLASH_TEX,
@@ -765,7 +779,6 @@ function spawnMuzzleSpark(origin, targetPoint, isSniper = false) {
   scene.add(sprite);
   activeFlashes.push({ sprite, life: 0.09, maxLife: 0.09 });
 
-  // 2. Shared dynamic light illuminating nearby tiles & soldiers
   gunFlashLight.position.copy(origin);
   gunFlashLight.color.set(isSniper ? '#7dd3fc' : '#ffaa33');
   gunFlashPeak = isSniper ? 7.5 : 5.5;
@@ -773,7 +786,6 @@ function spawnMuzzleSpark(origin, targetPoint, isSniper = false) {
   gunFlashTimer = gunFlashDuration;
   gunFlashLight.intensity = gunFlashPeak;
 
-  // 3. Directional flying spark burst
   const forward = new THREE.Vector3().subVectors(targetPoint, origin).normalize();
   const count = isSniper ? 20 : 14;
   const positions = new Float32Array(count * 3);
@@ -828,7 +840,6 @@ function spawnSmokeAndDebris(pos, count = 12, isBig = false) {
 }
 
 function spawnBloodSplatter(pos) {
-  // 1. Crimson blood droplet burst from chest height
   for (let i = 0; i < 16; i++) {
     const size = 0.024 + Math.random() * 0.026;
     const drop = new THREE.Mesh(
@@ -852,7 +863,6 @@ function spawnBloodSplatter(pos) {
     });
   }
 
-  // 2. Expanding & fading crimson blood pool on the tile
   const poolMat = new THREE.MeshBasicMaterial({
     color: '#7f1d1d',
     transparent: true,
@@ -903,11 +913,9 @@ function queueWalk(pieceMesh, targetPos, onDone) {
   const startPos = pieceMesh.position.clone();
   const dist = startPos.distanceTo(targetPos);
 
-  // Scale duration to distance (~0.16 s per tile, clamped cleanly between 0.26 s and 0.85 s)
   const tiles = Math.max(1, dist / TILE_SIZE);
   const duration = Math.min(0.85, Math.max(0.26, 0.14 + tiles * 0.14));
 
-  // Match Walk clip playback speed to actual travel speed so feet don't skate
   const walkAction = pieceMesh.userData.walkAction;
   const idleAction = pieceMesh.userData.idleAction;
   const shootAction = pieceMesh.userData.shootAction;
@@ -916,7 +924,6 @@ function queueWalk(pieceMesh, targetPos, onDone) {
   if (shootAction) shootAction.fadeOut(0.12);
 
   if (walkAction) {
-    // 1.15x–1.65x brisk tactical stride, looping smoothly across long diagonals/ranks
     walkAction.setLoop(THREE.LoopRepeat, Infinity);
     walkAction.timeScale = Math.min(1.65, Math.max(1.15, 1.05 + tiles * 0.12));
     if (idleAction) idleAction.fadeOut(0.12);
@@ -980,7 +987,6 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
   }
 
   if (type === 'N') {
-    // Knight Grenade Throw + Explosion + Hop
     const projGrenade = new THREE.Mesh(
       new THREE.SphereGeometry(0.065, 10, 10),
       new THREE.MeshStandardMaterial({ color: '#3f5a2e', roughness: 0.45 })
@@ -1010,7 +1016,6 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
       onComplete
     });
   } else if (type === 'R') {
-    // Rook Missile Launch + Big Explosion + March
     const missile = new THREE.Group();
     const mBody = new THREE.Mesh(
       new THREE.CylinderGeometry(0.045, 0.045, 0.34, 10),
@@ -1051,7 +1056,6 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
       onComplete
     });
   } else {
-    // King / Queen / Pawn / Sniper Bishop: Weapon-specific firing effects
     const isSniper = type === 'B';
     const isBurst = type === 'Q';
     const equipped = progress.equippedItems || [];
@@ -1063,7 +1067,7 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
       isSniper ? 0.95 : 0.42,
       6
     );
-    tracerGeo.rotateX(Math.PI / 2); // Align lengthwise along +Z for lookAt()
+    tracerGeo.rotateX(Math.PI / 2);
     const tracer = new THREE.Mesh(
       tracerGeo,
       new THREE.MeshBasicMaterial({ color: isSniper ? '#38bdf8' : (hasAkTracer ? '#ff4d00' : '#ffd166') })
@@ -1103,14 +1107,14 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
   }
 }
 
-// ==================== GAMEPLAY & 500-LEVEL PROGRESSION ====================
+// ==================== GAMEPLAY & 2000-LEVEL PROGRESSION ====================
 let gameState = createInitialState();
 const urlParams = new URLSearchParams(window.location.search);
-let gameMode = urlParams.get('mode') === 'pvp' ? 'pvp' : 'ai'; // 'ai' (500-Level Campaign) | 'pvp' (2 Players)
+let gameMode = urlParams.get('mode') === 'pvp' ? 'pvp' : 'ai';
 if (modeToggleBtn) {
   modeToggleBtn.textContent = gameMode === 'ai' ? '🤖 vs AI' : '👥 2 Players';
 }
-let playerSide = 'w'; // 'w' or 'b'
+let playerSide = 'w';
 let isPaused = false;
 let whiteSeconds = 0;
 let blackSeconds = 0;
@@ -1204,11 +1208,7 @@ function updateHUD() {
   rankChipEl.textContent = `${rank.badge} ${rank.title} (${progress.rankPoints || 0} RP)`;
   if (coinCountEl) coinCountEl.textContent = String(progress.coins ?? 0);
 
-  if (gameMode === 'ai') {
-    greetingEl.textContent = `Level ${currentLevelCfg.level}`;
-  } else {
-    greetingEl.textContent = '2 Players';
-  }
+  greetingEl.textContent = gameMode === 'ai' ? `Level ${currentLevelCfg.level}` : '2 Players';
 
   if (gameState.gameOver) return;
   if (isPaused) {
@@ -1225,17 +1225,7 @@ function updateHUD() {
     : `${gameState.turn === 'w' ? 'Player 1' : 'Player 2'} (${sideLabel})`;
   const chk = isInCheck(gameState.board, gameState.turn) ? ' — CHECK!' : '';
   statusEl.textContent = `${who}${chk}`;
-  const equipped = progress.equippedItems || [];
-  if (playerChowkiFlag) {
-    playerChowkiFlag.material.color.set(equipped.includes('chowki-flag') ? '#dc2626' : '#eab308');
-  }
-  const nightOps = equipped.includes('night-ops') || urlParams.get('night') === '1';
-  renderer.toneMappingExposure = nightOps ? 0.65 : 1.15;
-  sunLight.color.set(nightOps ? '#93c5fd' : '#ffe4b5');
-  sunLight.intensity = nightOps ? 1.05 : 2.6;
-  hemiLight.color.set(nightOps ? '#475569' : '#d6cbb8');
-  hemiLight.intensity = nightOps ? 0.55 : 0.9;
-  if (scene.fog) scene.fog.color.set(nightOps ? '#070d1a' : '#261d17');
+  applyBattlefieldTheme();
   updateTimersUI();
 }
 
@@ -1263,17 +1253,7 @@ function startLevel(levelNum) {
   killStreakCount = 0;
   whiteSeconds = 0;
   blackSeconds = 0;
-  const equipped = progress.equippedItems || [];
-  if (playerChowkiFlag) {
-    playerChowkiFlag.material.color.set(equipped.includes('chowki-flag') ? '#dc2626' : '#eab308');
-  }
-  const nightOps = equipped.includes('night-ops') || urlParams.get('night') === '1';
-  renderer.toneMappingExposure = nightOps ? 0.65 : 1.15;
-  sunLight.color.set(nightOps ? '#93c5fd' : '#ffe4b5');
-  sunLight.intensity = nightOps ? 1.05 : 2.6;
-  hemiLight.color.set(nightOps ? '#475569' : '#d6cbb8');
-  hemiLight.intensity = nightOps ? 0.55 : 0.9;
-  if (scene.fog) scene.fog.color.set(nightOps ? '#070d1a' : '#261d17');
+  applyBattlefieldTheme();
   updateTimersUI();
   warzoneAudio.setPaused(false);
   pauseBtn.textContent = '⏸️ Pause';
@@ -1282,6 +1262,7 @@ function startLevel(levelNum) {
   capturedByWhite = [];
   capturedByBlack = [];
   clearLegalMarkers();
+  clearHintRings();
   clearActiveAnims();
   syncBoardMeshesFromState();
   updateCheckIndicator(false);
@@ -1434,7 +1415,6 @@ function executeMove(move) {
   pieceGrid[move.fromR][move.fromC] = null;
   if (capCoords) pieceGrid[capCoords.r][capCoords.c] = null;
 
-  // Handle promotion mesh swap
   let finalMesh = attackerMesh;
   if (move.promo) {
     allPiecesGroup.remove(attackerMesh);
@@ -1447,7 +1427,6 @@ function executeMove(move) {
   }
   pieceGrid[move.toR][move.toC] = finalMesh;
 
-  // Handle castling rook hop
   if (rookMove) {
     const rookMesh = pieceGrid[rookMove.fromR][rookMove.fromC];
     pieceGrid[rookMove.fromR][rookMove.fromC] = null;
@@ -1553,11 +1532,11 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   }
 });
 
-// ==================== 500-LEVEL MODAL UI ====================
+// ==================== 2000-LEVEL MODAL UI ====================
 let activeTierStart = 1;
 
 function renderLevelsModal() {
-  const rank = getRankForLevel(progress.unlockedLevel);
+  const rank = getRankForPoints(progress.rankPoints || 0);
   campaignSummaryEl.textContent = `Unlocked: ${progress.unlockedLevel} / ${MAX_LEVELS} • Rank: ${rank.badge} ${rank.title} • Coins: ${progress.coins ?? 0}`;
 
   tierTabsEl.innerHTML = '';
@@ -1577,7 +1556,7 @@ function renderLevelsModal() {
   const end = Math.min(MAX_LEVELS, activeTierStart + 49);
   for (let lvl = activeTierStart; lvl <= end; lvl++) {
     const unlocked = lvl <= progress.unlockedLevel;
-    const rnk = getRankForLevel(lvl);
+    const rnk = getRankForPoints(lvl * 10);
     const btn = document.createElement('button');
     btn.className = `level-tile ${unlocked ? '' : 'locked'} ${lvl === currentLevelCfg.level ? 'current' : ''}`;
     btn.disabled = !unlocked;
@@ -1638,6 +1617,7 @@ undoBtn.addEventListener('click', () => {
   selectedSq = null;
   legalMovesForSelected = [];
   clearLegalMarkers();
+  clearHintRings();
   clearActiveAnims();
   syncBoardMeshesFromState();
   updateCheckIndicator(false);
@@ -1732,12 +1712,14 @@ pickBlackBtn.addEventListener('click', () => {
 musicVolSlider.addEventListener('input', () => {
   const pct = parseInt(musicVolSlider.value, 10);
   musicVolVal.textContent = `${pct}%`;
+  musicEnabled = pct > 0;
   warzoneAudio.setMusicVolume(pct / 100);
 });
 
 sfxVolSlider.addEventListener('input', () => {
   const pct = parseInt(sfxVolSlider.value, 10);
   sfxVolVal.textContent = `${pct}%`;
+  sfxEnabled = pct > 0;
   warzoneAudio.setSfxVolume(pct / 100);
 });
 retryLevelBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
@@ -1789,18 +1771,7 @@ function animate() {
     if (wSec !== lastShownWhiteSec || bSec !== lastShownBlackSec) {
       lastShownWhiteSec = wSec;
       lastShownBlackSec = bSec;
-      const equipped = progress.equippedItems || [];
-  if (playerChowkiFlag) {
-    playerChowkiFlag.material.color.set(equipped.includes('chowki-flag') ? '#dc2626' : '#eab308');
-  }
-  const nightOps = equipped.includes('night-ops') || urlParams.get('night') === '1';
-  renderer.toneMappingExposure = nightOps ? 0.65 : 1.15;
-  sunLight.color.set(nightOps ? '#93c5fd' : '#ffe4b5');
-  sunLight.intensity = nightOps ? 1.05 : 2.6;
-  hemiLight.color.set(nightOps ? '#475569' : '#d6cbb8');
-  hemiLight.intensity = nightOps ? 0.55 : 0.9;
-  if (scene.fog) scene.fog.color.set(nightOps ? '#070d1a' : '#261d17');
-  updateTimersUI();
+      updateTimersUI();
     }
   }
 
@@ -1815,7 +1786,6 @@ function animate() {
   fireLightLeft.intensity = 3.2 + Math.sin(t * 9) * 0.6;
   fireLightRight.intensity = 2.6 + Math.cos(t * 8) * 0.5;
 
-  // Idle breathing, skeletal mixer (60fps for active pieces, staggered 20fps for idle) & head scan
   const activeCombatSet = new Set();
   for (let i = 0; i < activeCombatAnims.length; i++) {
     const a = activeCombatAnims[i];
@@ -1859,7 +1829,6 @@ function animate() {
     const totalSteps = Math.max(2, Math.round(w.tiles * 2));
     const walkAction = w.mesh.userData.walkAction;
     if (walkAction) {
-      // Sync footstep SFX directly to the Walk clip's 2 boot-strike phases (0.15 & 0.65)
       const clipDur = walkAction.getClip ? walkAction.getClip().duration || 1.0 : 1.0;
       const phase = (walkAction.time % clipDur) / clipDur;
       const prev = w.lastWalkPhase ?? 0;
@@ -1884,7 +1853,6 @@ function animate() {
       w.mesh.rotation.y = Math.atan2(dx, dz);
     }
 
-    // Ease slightly in and out so long runs don't stop abruptly
     const eased = p < 0.5
       ? 2 * p * p
       : 1 - Math.pow(-2 * p + 2, 2) / 2;
@@ -1892,25 +1860,25 @@ function animate() {
     w.mesh.position.lerpVectors(w.startPos, w.targetPos, eased);
 
     const swing = Math.sin(p * Math.PI * totalSteps);
-    if (w.mesh.userData.leftLeg) w.mesh.userData.leftLeg.rotation.x = swing * 0.55;
-    if (w.mesh.userData.rightLeg) w.mesh.userData.rightLeg.rotation.x = -swing * 0.55;
-    if (w.mesh.userData.leftArm) w.mesh.userData.leftArm.rotation.x = -swing * 0.35;
-    if (w.mesh.userData.rightArm) w.mesh.userData.rightArm.rotation.x = swing * 0.35;
-
-    // Gentle bounce for embedded Walk clips, stronger hop for static fallback pieces
-    w.mesh.position.y = w.startPos.y + Math.abs(swing) * (w.mesh.userData.walkAction ? 0.025 : 0.14);
-    if (!w.mesh.userData.walkAction) {
+    if (!walkAction) {
+      if (w.mesh.userData.leftLeg) w.mesh.userData.leftLeg.rotation.x = swing * 0.55;
+      if (w.mesh.userData.rightLeg) w.mesh.userData.rightLeg.rotation.x = -swing * 0.55;
+      if (w.mesh.userData.leftArm) w.mesh.userData.leftArm.rotation.x = -swing * 0.35;
+      if (w.mesh.userData.rightArm) w.mesh.userData.rightArm.rotation.x = swing * 0.35;
+      w.mesh.position.y = w.startPos.y + Math.abs(swing) * 0.14;
       w.mesh.rotation.x = Math.sin(p * Math.PI) * 0.14;
       w.mesh.rotation.z = swing * 0.09;
+    } else {
+      w.mesh.position.y = w.startPos.y + Math.abs(swing) * 0.025;
     }
 
     if (p >= 1) {
       w.mesh.position.copy(w.targetPos);
       w.mesh.rotation.set(0, w.mesh.userData.team === 'w' ? Math.PI : 0, 0);
       w.mesh.userData.isWalking = false;
-      if (w.mesh.userData.walkAction && w.mesh.userData.idleAction) {
-        w.mesh.userData.walkAction.timeScale = 1.0;
-        w.mesh.userData.walkAction.fadeOut(0.18);
+      if (walkAction && w.mesh.userData.idleAction) {
+        walkAction.timeScale = 1.0;
+        walkAction.fadeOut(0.18);
         w.mesh.userData.idleAction.reset().fadeIn(0.18).play();
       }
       if (w.mesh.userData.leftLeg) w.mesh.userData.leftLeg.rotation.x = 0;
@@ -1921,6 +1889,7 @@ function animate() {
       activeWalkAnims.splice(i, 1);
     }
   }
+
   // Combat Elimination Animations
   for (let i = activeCombatAnims.length - 1; i >= 0; i--) {
     const a = activeCombatAnims[i];
@@ -1944,12 +1913,11 @@ function animate() {
       const rawClipDur = shootClip && shootClip.getClip ? shootClip.getClip().duration : 0.48;
       const shotHold = shootClip ? Math.min(0.9, Math.max(0.46, rawClipDur)) : 0.34;
 
-      // Start embedded Shoot animation slightly before aimEnd so recoil hits right on shot frame
       if (!a.shootStarted && shootClip && e >= Math.max(0, aimEnd - 0.04)) {
         a.shootStarted = true;
         if (a.attacker.userData.idleAction) a.attacker.userData.idleAction.fadeOut(0.06);
         shootClip.setLoop(THREE.LoopOnce, 1);
-        shootClip.clampWhenFinished = false;
+        shootClip.clampWhenFinished = true;
         shootClip.reset().fadeIn(0.05).play();
       }
 
@@ -1961,7 +1929,6 @@ function animate() {
             a.attacker.userData.rightArm.rotation.x = (-Math.PI / 2) * aimP;
           }
         }
-        // Sniper Red Laser Sight locking onto target before shot
         if (a.kind === 'sniper' && a.laserBeam) {
           if (!a.laserPlayed) {
             a.laserPlayed = true;
@@ -1975,7 +1942,6 @@ function animate() {
           a.laserBeam.lookAt(hitPoint);
         }
       } else if (a.kind === 'burst' && e < aimEnd + 0.85) {
-        // Queen AK-47: Full-auto spray of 10 rapid bullets with barrel-tip sparks!
         const muzzleOrigin = getMuzzleWorldPos(a.attacker, fallbackMuzzle);
         const burstIdx = Math.floor((e - aimEnd) / 0.085);
         if (burstIdx >= a.burstCount && a.burstCount < 10) {
@@ -2045,7 +2011,7 @@ function animate() {
         a.shootStarted = true;
         if (a.attacker.userData.idleAction) a.attacker.userData.idleAction.fadeOut(0.08);
         shootClip.setLoop(THREE.LoopOnce, 1);
-        shootClip.clampWhenFinished = false;
+        shootClip.clampWhenFinished = true;
         shootClip.reset().fadeIn(0.06).play();
       }
       if (e < 0.3) {
@@ -2079,22 +2045,13 @@ function animate() {
         a.explosion.scale.setScalar(1 + p * 4);
         a.explosion.material.opacity = 1 - p;
         if (a.attacker.userData.throwArm) a.attacker.userData.throwArm.rotation.x = 0;
-      } else if (e < 1.55) {
-        const p = (e - 1.1) / 0.45;
-        a.explosion.visible = false;
-        a.attacker.position.lerpVectors(a.startPos, a.targetPos, p);
-        a.attacker.position.y = a.startPos.y + Math.sin(p * Math.PI) * 0.75;
       } else {
-        a.attacker.position.copy(a.targetPos);
-        a.attacker.rotation.y = a.attacker.userData.team === 'w' ? Math.PI : 0;
+        a.explosion.visible = false;
         if (a.attacker.userData.handGrenade) a.attacker.userData.handGrenade.visible = true;
-        if (shootClip && a.attacker.userData.idleAction) {
-          shootClip.fadeOut(0.15);
-          a.attacker.userData.idleAction.reset().fadeIn(0.15).play();
-        }
         disposeObject(a.proj);
         disposeObject(a.explosion);
-        if (a.onComplete) a.onComplete();
+        // Smoothly crossfade out of Throw and walk into the target square like every other unit
+        queueWalk(a.attacker, a.targetPos, a.onComplete);
         activeCombatAnims.splice(i, 1);
       }
     } else if (a.kind === 'missile') {
@@ -2108,7 +2065,7 @@ function animate() {
           if (shootClip) {
             if (a.attacker.userData.idleAction) a.attacker.userData.idleAction.fadeOut(0.06);
             shootClip.setLoop(THREE.LoopOnce, 1);
-            shootClip.clampWhenFinished = false;
+            shootClip.clampWhenFinished = true;
             shootClip.reset().fadeIn(0.05).play();
           }
         }
@@ -2141,7 +2098,7 @@ function animate() {
     }
   }
 
-  // Victim Death Fall Animation (uses embedded Death clip if present, else procedural fall)
+  // Victim Death Fall Animation
   for (let i = activeDeathAnims.length - 1; i >= 0; i--) {
     const d = activeDeathAnims[i];
     d.elapsed += dt;
@@ -2169,7 +2126,7 @@ function animate() {
     }
   }
 
-  // Blood Pools (expand quickly, then fade out cleanly)
+  // Blood Pools
   for (let i = activeBloodPools.length - 1; i >= 0; i--) {
     const bp = activeBloodPools[i];
     bp.elapsed += dt;
@@ -2226,7 +2183,6 @@ function animate() {
     if (gunFlashTimer <= 0) gunFlashLight.intensity = 0;
   }
 
-  // Camera Shake on explosions/shots
   // Pulse red Check ring & Golden King Aura
   const hasGoldKing = (progress.equippedItems || []).includes('gold-king');
   if (hasGoldKing) {
@@ -2253,7 +2209,19 @@ function animate() {
     checkRingMat.opacity = 0.68 + 0.28 * (0.5 + 0.5 * pulse);
   }
 
-  cameraShake = 0;
+  // Camera Shake on explosions/shots
+  const baseTargetY = isTopView ? 0 : 0.2;
+  if (cameraShake > 0.002) {
+    controls.target.set(
+      (Math.random() - 0.5) * cameraShake,
+      baseTargetY + (Math.random() - 0.5) * cameraShake,
+      (Math.random() - 0.5) * cameraShake
+    );
+    cameraShake *= 0.86;
+  } else {
+    controls.target.set(0, baseTargetY, 0);
+    cameraShake = 0;
+  }
 
   controls.update();
   renderer.render(scene, camera);
