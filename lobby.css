@@ -1217,3 +1217,51 @@ html, body {
   font-size: 0.72rem;
   color: var(--muted);
 }
+
+.f-left {
+  cursor: pointer;
+}
+
+.f-left:hover .f-name {
+  color: var(--accent-bright);
+  text-decoration: underline;
+}
+
+.daily-bonus-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 10px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: rgba(234, 179, 8, 0.12);
+  border: 1px solid rgba(234, 179, 8, 0.4);
+}
+
+.daily-bonus-hero img {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+}
+
+.daily-bonus-hero strong {
+  font-size: 1.15rem;
+  color: var(--accent-bright);
+}
+
+.inspect-loadout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.loadout-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(234, 179, 8, 0.15);
+  border: 1px solid rgba(234, 179, 8, 0.4);
+  font-size: 0.75rem;
+  color: #fde047;
+  font-weight: 700;
+}

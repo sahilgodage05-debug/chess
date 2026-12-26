@@ -6,7 +6,7 @@
   <title>Soldier Chess 3D — Command Lobby</title>
   <link rel="icon" type="image/jpeg" href="assets/general-king.jpg" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="lobby.css?v=5" />
+  <link rel="stylesheet" href="lobby.css?v=6" />
   <script type="importmap">
     {
       "imports": {
@@ -247,16 +247,43 @@
     </div>
   </div>
 
-  <!-- 7-Day Daily Login Streak Modal -->
+  <!-- Daily Login Coin Bonus Modal (No Streak) -->
   <div class="modal-backdrop hidden" id="dailyLoginModal" role="dialog" aria-modal="true">
-    <div class="modal-card">
+    <div class="modal-card small-modal" style="text-align:center;">
       <div class="modal-head">
-        <h2>🎁 7-Day Daily Login Rewards</h2>
+        <h2>🎁 Daily Login Bonus</h2>
         <button class="close-btn" id="closeDailyBtn">✕</button>
       </div>
-      <p class="shop-balance" id="dailyStreakSub">Log in every day to build your streak and earn free Military Coins!</p>
-      <div class="daily-grid" id="dailyRewardsGrid"></div>
-      <button class="ff-start-btn daily-claim-btn" id="claimDailyBtn">🎁 Claim Today's Reward</button>
+      <div class="daily-bonus-hero">
+        <img src="assets/coin-icon.png" alt="Coin" />
+        <strong>+25 Military Coins</strong>
+        <p class="shop-balance" id="dailyStreakSub">Claim your free daily login coin reward today!</p>
+      </div>
+      <button class="ff-start-btn daily-claim-btn" id="claimDailyBtn">🎁 Claim +25 Coins</button>
+    </div>
+  </div>
+
+  <!-- Free Fire-style Inspect Friend Account Modal -->
+  <div class="modal-backdrop hidden" id="inspectProfileModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>👁️ Inspect Commander Profile</h2>
+        <button class="close-btn" id="closeInspectBtn">✕</button>
+      </div>
+      <div class="account-summary">
+        <img id="inspectAvatar" src="assets/general-king.jpg" alt="Commander" />
+        <div>
+          <h3 id="inspectName">Commander</h3>
+          <p id="inspectEmail">player@warzone.com</p>
+          <p id="inspectRankStats">Rank: 🔰 Recruit • Level 1 • Coins: 0</p>
+        </div>
+      </div>
+      <div class="career-stats-grid" id="inspectStatsGrid"></div>
+      <div class="history-section">
+        <h4>Equipped Armory Loadout</h4>
+        <div class="inspect-loadout" id="inspectLoadout"></div>
+      </div>
+      <button class="ff-start-btn" id="inspectChallengeBtn" style="width:100%;margin-top:12px;padding:10px;">⚔️ Challenge to Match (+20 Coins)</button>
     </div>
   </div>
 
@@ -272,6 +299,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=22"></script>
+  <script type="module" src="lobby.js?v=27"></script>
 </body>
 </html>

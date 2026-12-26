@@ -25,6 +25,25 @@
       const old = JSON.parse(localStorage.getItem('soldierChessUser') || 'null');
       if (old && old.avatar) prevAvatar = old.avatar;
     } catch (_) {}
+
+    const cleanEmail = user.email.trim().toLowerCase();
+    const today = new Date().toISOString().slice(0, 10);
+    const bonusKey = `soldierChessLoginCoin_${cleanEmail}_${today}`;
+    if (!localStorage.getItem(bonusKey)) {
+      try {
+        const progKey = 'soldierChessCampaign_v1';
+        const prog = JSON.parse(localStorage.getItem(progKey) || 'null') || {
+          unlockedLevel: 1, currentLevel: 1, wins: 0, coins: 0,
+          scorePoints: 0, aiWins: 0, pvpMatches: 0, onlineWins: 0, totalMatches: 0,
+          unlockedItems: [], equippedItems: []
+        };
+        prog.coins = (prog.coins || 0) + 5;
+        localStorage.setItem(progKey, JSON.stringify(prog));
+        localStorage.setItem(bonusKey, '1');
+        localStorage.setItem('soldierChessLoginToast', '+5 Login Coins added!');
+      } catch (_) {}
+    }
+
     localStorage.setItem('soldierChessUser', JSON.stringify({
       name: user.name.trim(),
       email: user.email.trim(),

@@ -25,10 +25,55 @@ const OP_THEMES = [
   'Vanguard Strike', 'Command Citadel'
 ];
 
+const RANK_GROUPS_48 = [
+  { name: 'Recruit',         badge: '🔰' },
+  { name: 'Private',         badge: '🪖' },
+  { name: 'Corporal',        badge: '🎖️' },
+  { name: 'Sergeant',        badge: '⚔️' },
+  { name: 'Staff Sergeant',  badge: '🛡️' },
+  { name: 'Master Sergeant', badge: '🥈' },
+  { name: 'Lieutenant',      badge: '⭐' },
+  { name: 'Captain',         badge: '⭐⭐' },
+  { name: 'Major',           badge: '🌟' },
+  { name: 'Lt. Colonel',     badge: '🦅' },
+  { name: 'Colonel',         badge: '🦅' },
+  { name: 'Brigadier',       badge: '👑' },
+  { name: 'Major General',   badge: '🏆' },
+  { name: 'General',         badge: '🏆' },
+  { name: 'Field Marshal',   badge: '💎' },
+  { name: 'Warzone Heroic',  badge: '⚡' }
+];
+
+const ROMAN_SUBS = ['I', 'II', 'III'];
+export const ONLINE_RANK_TIERS = (() => {
+  const list = [];
+  let rp = 0;
+  let idx = 0;
+  for (const grp of RANK_GROUPS_48) {
+    for (const sub of ROMAN_SUBS) {
+      list.push({ minRP: rp, title: `${grp.name} ${sub}`, badge: grp.badge });
+      rp += 50 + Math.floor(idx / 5) * 25;
+      idx++;
+    }
+  }
+  list.push({ minRP: rp, title: 'Grandmaster', badge: '🔥' });
+  rp += 350;
+  list.push({ minRP: rp, title: 'Supreme Grandmaster', badge: '👑🔥' });
+  return list;
+})();
+
 export function getRankForLevel(level) {
   let rank = RANK_TIERS[0];
   for (const tier of RANK_TIERS) {
     if (level >= tier.minLevel) rank = tier;
+  }
+  return rank;
+}
+
+export function getRankForPoints(rankPoints = 0) {
+  let rank = ONLINE_RANK_TIERS[0];
+  for (const tier of ONLINE_RANK_TIERS) {
+    if (rankPoints >= tier.minRP) rank = tier;
   }
   return rank;
 }
@@ -59,17 +104,16 @@ export function getLevelConfig(level) {
   };
 }
 
-export function getRankProgress(scorePoints = 0, unlockedLevel = 1) {
-  const effectiveLevel = Math.min(MAX_LEVELS, Math.max(unlockedLevel, 1 + Math.floor(scorePoints / 15)));
-  const currentRank = getRankForLevel(effectiveLevel);
-  const nextTier = RANK_TIERS.find((t) => t.minLevel > effectiveLevel) || null;
+export function getRankProgress(rankPoints = 0) {
+  const rp = Math.max(0, rankPoints);
+  const currentRank = getRankForPoints(rp);
+  const nextTier = ONLINE_RANK_TIERS.find((t) => t.minRP > rp) || null;
   if (!nextTier) {
-    return { currentRank, nextRank: null, progressPct: 100, currentPts: scorePoints, nextPts: scorePoints };
+    return { currentRank, nextRank: null, progressPct: 100, currentPts: rp, nextPts: rp };
   }
-  const prevMin = currentRank.minLevel;
-  const pct = Math.max(4, Math.min(100, Math.round(((effectiveLevel - prevMin) / Math.max(1, nextTier.minLevel - prevMin)) * 100)));
-  const nextPts = (nextTier.minLevel - 1) * 15;
-  return { currentRank, nextRank: nextTier, progressPct: pct, currentPts: scorePoints, nextPts };
+  const prevMin = currentRank.minRP;
+  const pct = Math.max(4, Math.min(100, Math.round(((rp - prevMin) / Math.max(1, nextTier.minRP - prevMin)) * 100)));
+  return { currentRank, nextRank: nextTier, progressPct: pct, currentPts: rp, nextPts: nextTier.minRP };
 }
 
 export function loadProgress() {
@@ -82,9 +126,11 @@ export function loadProgress() {
         wins: raw.wins || 0,
         coins: raw.coins || 0,
         scorePoints: raw.scorePoints || 0,
+        rankPoints: Math.max(0, raw.rankPoints || 0),
         aiWins: raw.aiWins || 0,
         pvpMatches: raw.pvpMatches || 0,
         onlineWins: raw.onlineWins || 0,
+        onlineLosses: raw.onlineLosses || 0,
         totalMatches: raw.totalMatches || (raw.wins || 0),
         unlockedItems: Array.isArray(raw.unlockedItems) ? raw.unlockedItems : [],
         equippedItems: Array.isArray(raw.equippedItems) ? raw.equippedItems : []
@@ -93,9 +139,23 @@ export function loadProgress() {
   } catch (_) {}
   return {
     unlockedLevel: 1, currentLevel: 1, wins: 0, coins: 0,
-    scorePoints: 0, aiWins: 0, pvpMatches: 0, onlineWins: 0, totalMatches: 0,
+    scorePoints: 0, rankPoints: 0, aiWins: 0, pvpMatches: 0,
+    onlineWins: 0, onlineLosses: 0, totalMatches: 0,
     unlockedItems: [], equippedItems: []
   };
+}
+
+export function updateOnlineRank(won) {
+  const prog = loadProgress();
+  const oldRank = getRankForPoints(prog.rankPoints || 0);
+  const delta = won ? 25 : -15;
+  prog.rankPoints = Math.max(0, (prog.rankPoints || 0) + delta);
+  prog.totalMatches = (prog.totalMatches || 0) + 1;
+  if (won) prog.onlineWins = (prog.onlineWins || 0) + 1;
+  else prog.onlineLosses = (prog.onlineLosses || 0) + 1;
+  saveProgress(prog);
+  const newRank = getRankForPoints(prog.rankPoints);
+  return { prog, delta, oldRank, newRank };
 }
 
 export function saveProgress(prog) {
@@ -193,8 +253,8 @@ export function recordMatchHistory(entry) {
   return list;
 }
 
-// ==================== 7-DAY DAILY LOGIN & DAILY MISSIONS ====================
-export const DAILY_REWARDS = [10, 15, 20, 25, 30, 40, 50];
+// ==================== DAILY LOGIN BONUS (NO STREAK) & DAILY MISSIONS ====================
+export const DAILY_LOGIN_BONUS = 25;
 const DAILY_LOGIN_KEY = 'soldierChessDaily_v1';
 const DAILY_MISSIONS_KEY = 'soldierChessMissions_v1';
 
@@ -211,44 +271,18 @@ function getLocalDateKey(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-function getYesterdayKey() {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return getLocalDateKey(d);
-}
-
 export function getDailyLoginStatus() {
   const today = getLocalDateKey();
-  const yesterday = getYesterdayKey();
-  let state = { claimedCount: 0, lastClaimDate: null };
+  let state = { lastClaimDate: null };
   try {
     const raw = JSON.parse(localStorage.getItem(DAILY_LOGIN_KEY) || 'null');
-    if (raw && typeof raw.claimedCount === 'number') state = raw;
+    if (raw && typeof raw.lastClaimDate === 'string') state = raw;
   } catch (_) {}
 
-  const alreadyClaimedToday = state.lastClaimDate === today;
-  if (alreadyClaimedToday) {
-    const activeDay = Math.max(1, ((state.claimedCount - 1) % 7) + 1);
-    return {
-      canClaim: false,
-      currentDay: activeDay,
-      claimedCount: state.claimedCount % 7 || 7,
-      todayReward: DAILY_REWARDS[activeDay - 1],
-      rewards: DAILY_REWARDS
-    };
-  }
-
-  let streakCount = 0;
-  if (state.lastClaimDate === yesterday) {
-    streakCount = state.claimedCount % 7;
-  }
-  const currentDay = streakCount + 1;
+  const canClaim = state.lastClaimDate !== today;
   return {
-    canClaim: true,
-    currentDay,
-    claimedCount: streakCount,
-    todayReward: DAILY_REWARDS[currentDay - 1],
-    rewards: DAILY_REWARDS
+    canClaim,
+    todayReward: DAILY_LOGIN_BONUS
   };
 }
 
@@ -256,13 +290,9 @@ export function claimDailyLoginReward() {
   const status = getDailyLoginStatus();
   if (!status.canClaim) return { ok: false, status };
   const today = getLocalDateKey();
-  const newCount = status.currentDay;
-  localStorage.setItem(DAILY_LOGIN_KEY, JSON.stringify({
-    claimedCount: newCount,
-    lastClaimDate: today
-  }));
-  const prog = addCoins(status.todayReward);
-  return { ok: true, amount: status.todayReward, claimedDay: status.currentDay, prog };
+  localStorage.setItem(DAILY_LOGIN_KEY, JSON.stringify({ lastClaimDate: today }));
+  const prog = addCoins(DAILY_LOGIN_BONUS);
+  return { ok: true, amount: DAILY_LOGIN_BONUS, prog };
 }
 
 function loadMissionsRaw() {

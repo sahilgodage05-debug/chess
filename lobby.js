@@ -9,7 +9,7 @@ import {
 import {
   MAX_LEVELS,
   loadProgress,
-  getRankForLevel,
+  getRankForPoints,
   getRankProgress,
   loadMatchHistory,
   buyStoreItem,
@@ -18,7 +18,7 @@ import {
   claimDailyLoginReward,
   loadDailyMissions,
   claimDailyMission
-} from './progression.js?v=25';
+} from './progression.js?v=30';
 
 // ==================== 1. FULLSCREEN 3D KING STAGE ====================
 const stageEl = document.getElementById('lobby3d');
@@ -451,9 +451,9 @@ window.addEventListener('orientationchange', () => setTimeout(handleLobbyViewpor
 
 // ==================== 2. FREE-FIRE LOBBY HUD & MODALS ====================
 const DEFAULT_FRIENDS = [
-  { name: 'Sarvesh', email: 'sarvesh@warzone.com', rank: '🎖️ Corporal', online: true },
-  { name: 'Rohan',   email: 'rohan@warzone.com',   rank: '🪖 Private',  online: true },
-  { name: 'Aarav',   email: 'aarav@warzone.com',   rank: '⚔️ Sergeant', online: false }
+  { name: 'Sarvesh', email: 'sarvesh@warzone.com', rank: '🎖️ Corporal', online: true,  level: 68,  wins: 42, matches: 58, coins: 240, xp: 840, equippedItems: ['gold-king', 'ak-tracer'] },
+  { name: 'Rohan',   email: 'rohan@warzone.com',   rank: '🪖 Private',  online: true,  level: 25,  wins: 14, matches: 24, coins: 95,  xp: 280, equippedItems: ['chowki-flag'] },
+  { name: 'Aarav',   email: 'aarav@warzone.com',   rank: '⚔️ Sergeant', online: false, level: 132, wins: 89, matches: 118, coins: 510, xp: 1780, equippedItems: ['night-ops', 'sniper-cyan', 'badge-elite'] }
 ];
 
 const SHOP_ITEMS = [
@@ -599,20 +599,20 @@ function loadFriends() {
 function renderHUD() {
   const user = getUser();
   const prog = loadProgress();
-  const rp = getRankProgress(prog.scorePoints || 0, prog.unlockedLevel);
+  const rp = getRankProgress(prog.rankPoints || 0);
   const rank = rp.currentRank;
 
   lobbyAvatarImg.src = user.avatar || 'assets/general-king.jpg';
   lobbyPlayerName.textContent = user.name;
   lobbyLvlTag.textContent = `Lv.${prog.currentLevel}`;
-  lobbyRankSub.textContent = `${rank.badge} ${rank.title} • ${prog.wins} Wins`;
+  lobbyRankSub.textContent = `${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • ${prog.onlineWins || 0} Online Wins`;
   lobbyCoinCount.textContent = String(prog.coins ?? 0);
   kingNamePlate.textContent = `👑 ${user.name} • ${rank.title}`;
 
   const xpFill = document.getElementById('lobbyXpFill');
   const xpText = document.getElementById('lobbyXpText');
   if (xpFill) xpFill.style.width = `${rp.progressPct}%`;
-  if (xpText) xpText.textContent = rp.nextRank ? `${rp.currentPts}/${rp.nextPts} XP` : 'MAX RANK';
+  if (xpText) xpText.textContent = rp.nextRank ? `${rp.currentPts}/${rp.nextPts} RP` : 'MAX RANK';
 
   const equipped = prog.equippedItems || [];
   const profileBtn = document.getElementById('openProfileBtn');
@@ -650,21 +650,29 @@ function renderFriends() {
   const toggleCountEl = document.getElementById('friendsToggleCount');
   if (toggleCountEl) toggleCountEl.textContent = onlineCount;
 
-  listEl.innerHTML = friends.map((f) => `
+  listEl.innerHTML = friends.map((f, idx) => `
     <div class="f-item">
-      <div class="f-left">
+      <div class="f-left" data-inspect-idx="${idx}" title="Tap to inspect profile">
         <span class="f-dot ${f.online ? 'on' : ''}"></span>
         <div>
           <div class="f-name">${f.name}</div>
           <div class="f-rank">${f.rank}</div>
         </div>
       </div>
-      <button class="f-inv-btn" data-email="${f.email}">+</button>
+      <button class="f-inv-btn" data-email="${f.email}" title="Challenge">+</button>
     </div>
   `).join('');
 
+  listEl.querySelectorAll('[data-inspect-idx]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const f = friends[Number(el.getAttribute('data-inspect-idx'))];
+      if (f) openInspectProfile(f);
+    });
+  });
+
   listEl.querySelectorAll('.f-inv-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
       const email = btn.getAttribute('data-email');
       recordSentInvite(email);
       recruitTicker.textContent = `✉️ Invite sent to ${email} (Part 4 backend hook ready!)`;
@@ -676,13 +684,13 @@ function renderFriends() {
 function openProfile() {
   const user = getUser();
   const prog = loadProgress();
-  const rank = getRankForLevel(prog.unlockedLevel);
+  const rank = getRankForPoints(prog.rankPoints || 0);
   const friends = loadFriends();
 
   document.getElementById('modalAvatarPreview').src = user.avatar || 'assets/general-king.jpg';
   document.getElementById('modalPlayerName').textContent = user.name;
   document.getElementById('modalPlayerEmail').textContent = user.email || 'guest@soldierchess.local';
-  document.getElementById('modalRankStats').textContent = `Rank: ${rank.badge} ${rank.title} • Level ${prog.unlockedLevel} / ${MAX_LEVELS} • Coins: ${prog.coins ?? 0} • Friends: ${friends.length}`;
+  document.getElementById('modalRankStats').textContent = `Rank: ${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • Level ${prog.unlockedLevel} / ${MAX_LEVELS} • Coins: ${prog.coins ?? 0}`;
 
   const total = prog.totalMatches || prog.wins || 0;
   const totalWins = (prog.aiWins || 0) + (prog.onlineWins || 0) || prog.wins || 0;
@@ -690,12 +698,12 @@ function openProfile() {
   const statsGrid = document.getElementById('careerStatsGrid');
   if (statsGrid) {
     statsGrid.innerHTML = `
-      <div class="stat-box"><strong>${total}</strong><span>Matches</span></div>
+      <div class="stat-box"><strong>${prog.rankPoints || 0}</strong><span>Rank RP</span></div>
+      <div class="stat-box"><strong>${prog.onlineWins || 0}</strong><span>Online Wins</span></div>
       <div class="stat-box"><strong>${prog.aiWins || prog.wins || 0}</strong><span>AI Wins</span></div>
       <div class="stat-box"><strong>${prog.pvpMatches || 0}</strong><span>2P Matches</span></div>
-      <div class="stat-box"><strong>${prog.onlineWins || 0}</strong><span>Online Wins</span></div>
+      <div class="stat-box"><strong>${total}</strong><span>Total Matches</span></div>
       <div class="stat-box"><strong>${winRate}%</strong><span>Win Rate</span></div>
-      <div class="stat-box"><strong>${prog.scorePoints || 0}</strong><span>Score XP</span></div>
     `;
   }
 
@@ -926,35 +934,70 @@ function updateDailyBadges() {
   if (missionBtn) missionBtn.classList.toggle('has-alert', hasMissionClaim);
 }
 
+function openInspectProfile(friend) {
+  const modal = document.getElementById('inspectProfileModal');
+  if (!modal) return;
+  const lvl = friend.level || 1;
+  const wins = friend.wins || 0;
+  const matches = friend.matches || wins;
+  const winRate = matches > 0 ? Math.min(100, Math.round((wins / matches) * 100)) : 0;
+  const coins = friend.coins ?? 0;
+  const xp = friend.xp ?? 0;
+
+  document.getElementById('inspectAvatar').src = friend.avatar || 'assets/general-king.jpg';
+  document.getElementById('inspectName').textContent = `${friend.name} ${friend.online ? '🟢' : '⚫'}`;
+  document.getElementById('inspectEmail').textContent = friend.email;
+  document.getElementById('inspectRankStats').textContent = `Rank: ${friend.rank} • Level ${lvl} / ${MAX_LEVELS} • Coins: ${coins}`;
+
+  document.getElementById('inspectStatsGrid').innerHTML = `
+    <div class="stat-box"><strong>${matches}</strong><span>Matches</span></div>
+    <div class="stat-box"><strong>${wins}</strong><span>Wins</span></div>
+    <div class="stat-box"><strong>${winRate}%</strong><span>Win Rate</span></div>
+    <div class="stat-box"><strong>${lvl}</strong><span>Level</span></div>
+    <div class="stat-box"><strong>${coins}</strong><span>Coins</span></div>
+    <div class="stat-box"><strong>${xp}</strong><span>Score XP</span></div>
+  `;
+
+  const eq = Array.isArray(friend.equippedItems) ? friend.equippedItems : [];
+  const loadoutEl = document.getElementById('inspectLoadout');
+  if (eq.length) {
+    loadoutEl.innerHTML = eq.map((id) => {
+      const item = SHOP_ITEMS.find((s) => s.id === id);
+      return `<span class="loadout-chip">${item ? item.title : id}</span>`;
+    }).join('');
+  } else {
+    loadoutEl.innerHTML = '<span style="color:#94a3b8;font-size:0.78rem;">Default Tactical Gear</span>';
+  }
+
+  document.getElementById('inspectChallengeBtn').onclick = () => {
+    recordSentInvite(friend.email);
+    modal.classList.add('hidden');
+    recruitTicker.textContent = `✉️ Challenge sent to ${friend.name} (${friend.email})!`;
+  };
+
+  modal.classList.remove('hidden');
+}
+
+document.getElementById('closeInspectBtn').addEventListener('click', () => {
+  document.getElementById('inspectProfileModal').classList.add('hidden');
+});
+
 function renderDailyLoginModal() {
   const status = getDailyLoginStatus();
-  const grid = document.getElementById('dailyRewardsGrid');
   const sub = document.getElementById('dailyStreakSub');
   const claimBtn = document.getElementById('claimDailyBtn');
-  if (!grid || !claimBtn) return;
+  if (!claimBtn) return;
 
-  sub.textContent = status.canClaim
-    ? `Day ${status.currentDay} of 7 ready! Claim +${status.todayReward} Military Coins.`
-    : `Day ${status.currentDay} of 7 claimed! Come back tomorrow for the next streak reward.`;
-
-  grid.innerHTML = status.rewards.map((amt, idx) => {
-    const dayNum = idx + 1;
-    const isClaimed = dayNum <= status.claimedCount || (!status.canClaim && dayNum === status.currentDay);
-    const isToday = status.canClaim && dayNum === status.currentDay;
-    const badge = isClaimed ? '✅ Claimed' : isToday ? '🔥 Ready' : '🔒 Locked';
-    return `
-      <div class="daily-card ${isClaimed ? 'claimed' : ''} ${isToday ? 'today' : ''}">
-        <span>Day ${dayNum}</span>
-        <strong>+${amt} 🪙</strong>
-        <small>${badge}</small>
-      </div>
-    `;
-  }).join('');
+  if (sub) {
+    sub.textContent = status.canClaim
+      ? `Welcome back! Claim +${status.todayReward} Military Coins for logging in today.`
+      : `Today's +${status.todayReward} Login Coins already claimed! Come back tomorrow.`;
+  }
 
   claimBtn.disabled = !status.canClaim;
   claimBtn.textContent = status.canClaim
-    ? `🎁 Claim Day ${status.currentDay} (+${status.todayReward} 🪙)`
-    : '✅ Today’s Reward Claimed';
+    ? `🎁 Claim +${status.todayReward} Coins`
+    : '✅ Claimed Today';
 }
 
 function openDailyLoginModal() {
@@ -1018,7 +1061,7 @@ document.getElementById('claimDailyBtn').addEventListener('click', () => {
     renderHUD();
     renderDailyLoginModal();
     updateDailyBadges();
-    recruitTicker.textContent = `🎁 Day ${res.claimedDay} Daily Reward claimed: +${res.amount} Coins!`;
+    recruitTicker.textContent = `🎁 Login Reward claimed: +${res.amount} Coins!`;
   }
 });
 
@@ -1080,6 +1123,13 @@ renderFriends();
 updateInviteBadge();
 updateDailyBadges();
 setTimeout(showInviteToastIfAny, 900);
+try {
+  const loginMsg = localStorage.getItem('soldierChessLoginToast');
+  if (loginMsg) {
+    localStorage.removeItem('soldierChessLoginToast');
+    recruitTicker.textContent = `🎁 ${loginMsg}`;
+  }
+} catch (_) {}
 if (getDailyLoginStatus().canClaim) {
   setTimeout(openDailyLoginModal, 450);
 }

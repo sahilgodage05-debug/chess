@@ -28,15 +28,16 @@ import {
 import {
   MAX_LEVELS,
   getLevelConfig,
-  getRankForLevel,
+  getRankForPoints,
   loadProgress,
   unlockNextLevel,
+  updateOnlineRank,
   addCoins,
   spendCoins,
   recordMatchStats,
   recordMatchHistory,
   incrementMissionProgress
-} from './progression.js?v=25';
+} from './progression.js?v=30';
 import { warzoneAudio } from './audioEngine.js?v=25';
 
 const TILE_SIZE = 1.05;
@@ -1199,8 +1200,8 @@ function syncBoardMeshesFromState() {
 }
 
 function updateHUD() {
-  const rank = getRankForLevel(progress.unlockedLevel);
-  rankChipEl.textContent = `${rank.badge} ${rank.title}`;
+  const rank = getRankForPoints(progress.rankPoints || 0);
+  rankChipEl.textContent = `${rank.badge} ${rank.title} (${progress.rankPoints || 0} RP)`;
   if (coinCountEl) coinCountEl.textContent = String(progress.coins ?? 0);
 
   if (gameMode === 'ai') {
@@ -1302,7 +1303,6 @@ function checkGameEnd() {
     if (inCheck) {
       const whiteWon = gameState.turn === 'b';
       if (gameMode === 'ai' && whiteWon === (playerSide === 'w')) {
-        const oldRank = getRankForLevel(progress.unlockedLevel);
         progress = unlockNextLevel(currentLevelCfg.level);
         progress = addCoins(10);
         progress = recordMatchStats('ai', true, 20);
@@ -1313,7 +1313,6 @@ function checkGameEnd() {
           detail: `Cleared Level ${currentLevelCfg.level}`,
           coinsEarned: 10
         });
-        const newRank = getRankForLevel(progress.unlockedLevel);
         playSound('win');
 
         resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-victory.png" alt="Victory" />';
@@ -1322,13 +1321,7 @@ function checkGameEnd() {
           ? `Checkmate! Level ${currentLevelCfg.level + 1} is now unlocked!`
           : 'You conquered all 2000 Levels! Supreme Field Marshal!';
 
-        if (newRank.title !== oldRank.title) {
-          rankUnlockBox.classList.remove('hidden');
-          newRankBadgeEl.textContent = newRank.badge;
-          newRankTextEl.textContent = `Promoted to ${newRank.title}!`;
-        } else {
-          rankUnlockBox.classList.add('hidden');
-        }
+        rankUnlockBox.classList.add('hidden');
         if (coinRewardBox && coinRewardText) {
           coinRewardBox.classList.remove('hidden');
           coinRewardText.textContent = '+10 Military Score Coins Earned!';
@@ -1341,10 +1334,34 @@ function checkGameEnd() {
         resultIconEl.innerHTML = isVictory
           ? '<img class="result-sticker-img" src="assets/sticker-victory.png" alt="Victory" />'
           : '<img class="result-sticker-img" src="assets/sticker-defeat.png" alt="Defeat" />';
-        resultTitleEl.textContent = whiteWon ? 'Victory!' : 'Mission Failed';
+        resultTitleEl.textContent = isVictory ? 'Victory!' : 'Mission Failed';
         resultDescEl.textContent = `Checkmate! ${winner} wins.`;
         rankUnlockBox.classList.add('hidden');
-        if (gameMode === 'pvp') {
+        if (gameMode === 'online') {
+          const rRes = updateOnlineRank(isVictory);
+          progress = rRes.prog;
+          if (isVictory) {
+            progress = addCoins(20);
+            if (rRes.newRank.title !== rRes.oldRank.title) {
+              rankUnlockBox.classList.remove('hidden');
+              newRankBadgeEl.textContent = rRes.newRank.badge;
+              newRankTextEl.textContent = `Rank Up: ${rRes.newRank.title} (+25 RP)!`;
+            }
+            if (coinRewardBox && coinRewardText) {
+              coinRewardBox.classList.remove('hidden');
+              coinRewardText.textContent = '+20 Coins & +25 Rank RP!';
+            }
+          } else {
+            resultDescEl.textContent = `Checkmate! ${winner} wins. (${rRes.delta} Rank RP)`;
+            if (coinRewardBox) coinRewardBox.classList.add('hidden');
+          }
+          recordMatchHistory({
+            mode: 'online',
+            result: isVictory ? 'win' : 'loss',
+            detail: `Online ${isVictory ? 'Win (+25 RP)' : 'Loss (-15 RP)'}`,
+            coinsEarned: isVictory ? 20 : 0
+          });
+        } else if (gameMode === 'pvp') {
           progress = addCoins(1);
           progress = recordMatchStats('pvp', true, 5);
           recordMatchHistory({
