@@ -33,12 +33,35 @@ texLoader.load('./assets/pbr/sunset_sky.jpg', (tex) => {
 });
 scene.fog = new THREE.FogExp2('#151a24', 0.016);
 
-const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
-camera.position.set(0, 1.85, 4.6);
+const isMobileLandscape = () => window.innerHeight <= 520 && window.innerWidth > window.innerHeight;
+const isCoarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+
+function getLobbyCameraPreset() {
+  if (isMobileLandscape()) {
+    return {
+      fov: 38,
+      pos: new THREE.Vector3(0, 1.62, 3.85),
+      target: new THREE.Vector3(0, 0.98, 0),
+      minDistance: 2.2,
+      maxDistance: 6.4
+    };
+  }
+  return {
+    fov: 42,
+    pos: new THREE.Vector3(0, 1.85, 4.6),
+    target: new THREE.Vector3(0, 1.05, 0),
+    minDistance: 2.6,
+    maxDistance: 7.2
+  };
+}
+
+const initCamPreset = getLobbyCameraPreset();
+const camera = new THREE.PerspectiveCamera(initCamPreset.fov, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.copy(initCamPreset.pos);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, (isCoarsePointer || isMobileLandscape()) ? 1.5 : 1.8));
 renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
@@ -47,11 +70,11 @@ stageEl.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.enablePan = false;
-controls.minDistance = 2.6;
-controls.maxDistance = 7.2;
+controls.minDistance = initCamPreset.minDistance;
+controls.maxDistance = initCamPreset.maxDistance;
 controls.minPolarAngle = 0.7;
 controls.maxPolarAngle = Math.PI / 2 - 0.05;
-controls.target.set(0, 1.05, 0);
+controls.target.copy(initCamPreset.target);
 
 // Warzone Stage Lighting (with soft front portrait fill so King's face is clear & natural)
 scene.add(new THREE.HemisphereLight('#fff3e0', '#1e293b', 1.25));
@@ -401,11 +424,30 @@ function animate3D() {
 }
 animate3D();
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+let lastMobileLandscape = isMobileLandscape();
+function handleLobbyViewportChange() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const nowMobile = isMobileLandscape();
+  const preset = getLobbyCameraPreset();
+  camera.fov = preset.fov;
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+  controls.minDistance = preset.minDistance;
+  controls.maxDistance = preset.maxDistance;
+  if (nowMobile !== lastMobileLandscape) {
+    lastMobileLandscape = nowMobile;
+    camera.position.copy(preset.pos);
+    controls.target.copy(preset.target);
+    if (!nowMobile && typeof setFriendsDrawerOpen === 'function') {
+      setFriendsDrawerOpen(false);
+    }
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, (isCoarsePointer || nowMobile) ? 1.5 : 1.8));
+  renderer.setSize(w, h);
+}
+window.addEventListener('resize', handleLobbyViewportChange);
+window.addEventListener('orientationchange', () => setTimeout(handleLobbyViewportChange, 120));
 
 // ==================== 2. FREE-FIRE LOBBY HUD & MODALS ====================
 const DEFAULT_FRIENDS = [
@@ -603,7 +645,10 @@ function updateModePill() {
 function renderFriends() {
   const friends = loadFriends();
   const listEl = document.getElementById('friendsList');
-  document.getElementById('friendsOnlineCount').textContent = String(friends.filter((f) => f.online).length);
+  const onlineCount = String(friends.filter((f) => f.online).length);
+  document.getElementById('friendsOnlineCount').textContent = onlineCount;
+  const toggleCountEl = document.getElementById('friendsToggleCount');
+  if (toggleCountEl) toggleCountEl.textContent = onlineCount;
 
   listEl.innerHTML = friends.map((f) => `
     <div class="f-item">
@@ -982,6 +1027,54 @@ document.getElementById('closeMissionsBtn').addEventListener('click', () => {
   document.getElementById('missionsModal').classList.add('hidden');
 });
 
+// Mobile landscape collapsible Friends drawer & keyboard-open HUD guard
+const friendsDrawer = document.getElementById('friendsDrawer');
+const toggleFriendsDrawerBtn = document.getElementById('toggleFriendsDrawerBtn');
+const closeFriendsDrawerBtn = document.getElementById('closeFriendsDrawerBtn');
+
+function setFriendsDrawerOpen(open) {
+  if (!friendsDrawer || !toggleFriendsDrawerBtn) return;
+  friendsDrawer.classList.toggle('open', open);
+  toggleFriendsDrawerBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+if (toggleFriendsDrawerBtn && friendsDrawer) {
+  toggleFriendsDrawerBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setFriendsDrawerOpen(!friendsDrawer.classList.contains('open'));
+  });
+}
+if (closeFriendsDrawerBtn) {
+  closeFriendsDrawerBtn.addEventListener('click', () => setFriendsDrawerOpen(false));
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!friendsDrawer || !friendsDrawer.classList.contains('open')) return;
+  if (friendsDrawer.contains(e.target) || (toggleFriendsDrawerBtn && toggleFriendsDrawerBtn.contains(e.target))) return;
+  setFriendsDrawerOpen(false);
+});
+
+const quickEmailInputEl = document.getElementById('quickEmailInput');
+if (quickEmailInputEl) {
+  quickEmailInputEl.addEventListener('focus', () => {
+    if (window.innerHeight <= 520 || isCoarsePointer) {
+      document.body.classList.add('lobby-keyboard-open');
+    }
+  });
+  quickEmailInputEl.addEventListener('blur', () => {
+    setTimeout(() => {
+      if (document.activeElement !== quickEmailInputEl) {
+        document.body.classList.remove('lobby-keyboard-open');
+      }
+    }, 120);
+  });
+  quickEmailInputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      document.getElementById('quickInviteBtn')?.click();
+      quickEmailInputEl.blur();
+    }
+  });
+}
 renderHUD();
 renderFriends();
 updateInviteBadge();

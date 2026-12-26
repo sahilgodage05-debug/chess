@@ -16,12 +16,14 @@
 
 html, body {
   width: 100%;
+  height: 100%;
   height: 100dvh;
   overflow: hidden;
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   background: #070b12;
   color: var(--text);
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .lobby-3d-stage {
@@ -47,9 +49,9 @@ html, body {
 /* Top Bar */
 .ff-top {
   position: absolute;
-  top: 12px;
-  left: 14px;
-  right: 14px;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  right: max(14px, env(safe-area-inset-right));
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -157,13 +159,19 @@ html, body {
   font-weight: 700;
   text-decoration: none;
   backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+
+.ff-friends-toggle,
+.friends-close-btn {
+  display: none;
 }
 
 /* Left Icon Rail */
 .ff-left-rail {
   position: absolute;
-  left: 14px;
-  top: 84px;
+  left: max(14px, env(safe-area-inset-left));
+  top: calc(max(12px, env(safe-area-inset-top)) + 72px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -198,8 +206,8 @@ html, body {
 /* Right Friends Strip */
 .ff-right-friends {
   position: absolute;
-  right: 14px;
-  top: 66px;
+  right: max(14px, env(safe-area-inset-right));
+  top: calc(max(12px, env(safe-area-inset-top)) + 54px);
   width: 176px;
   background: var(--panel);
   border: 1px solid rgba(255, 255, 255, 0.18);
@@ -209,6 +217,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  pointer-events: auto;
 }
 
 .friends-strip-head {
@@ -219,6 +228,12 @@ html, body {
   font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--accent);
+}
+
+.friends-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .online-dot-pill {
@@ -307,8 +322,9 @@ html, body {
 .ff-center-tag {
   position: absolute;
   left: 50%;
-  bottom: 92px;
+  bottom: calc(92px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
+  white-space: nowrap;
 }
 
 .king-plate {
@@ -326,8 +342,8 @@ html, body {
 /* Bottom Left */
 .ff-bottom-left {
   position: absolute;
-  left: 14px;
-  bottom: 14px;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
   width: min(340px, 46vw);
   display: flex;
   flex-direction: column;
@@ -376,8 +392,8 @@ html, body {
 /* Bottom Right: Mode Pill + Iconic Gold START */
 .ff-bottom-right {
   position: absolute;
-  right: 14px;
-  bottom: 14px;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -452,7 +468,9 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   z-index: 40;
 }
 
@@ -462,8 +480,12 @@ html, body {
 
 .modal-card {
   width: min(540px, 100%);
-  max-height: 86dvh;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: auto;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   background: #0f172a;
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -712,22 +734,284 @@ html, body {
   }
 }
 
-/* Compact Free-Fire HUD on Android Mobile Landscape (e.g. 844x390) */
+/* Compact Free-Fire HUD on Android Mobile Landscape (e.g. 640x360 to 915x412) */
 @media (max-height: 520px) {
-  .ff-top { top: 6px; left: 10px; right: 10px; }
-  .ff-profile-card img { width: 32px; height: 32px; }
-  .ff-name-row { font-size: 0.8rem; }
-  .ff-rank-sub { font-size: 0.64rem; }
-  .ff-left-rail { top: 56px; left: 10px; gap: 5px; }
-  .rail-btn { width: 48px; padding: 5px 2px; font-size: 0.95rem; }
-  .ff-right-friends { top: 48px; right: 10px; width: 150px; padding: 6px; }
-  .friends-strip-list { max-height: 120px; }
-  .ff-bottom-left { left: 10px; bottom: 8px; width: 255px; }
-  .recruit-ticker { font-size: 0.66rem; padding: 4px 8px; }
-  .ff-bottom-right { right: 10px; bottom: 8px; width: 195px; gap: 5px; }
-  .ff-mode-pill { padding: 5px 9px; }
-  .ff-start-btn { padding: 8px 14px; font-size: 1.05rem; }
-  .ff-center-tag { bottom: 68px; }
+  .ff-top {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    gap: 8px;
+  }
+
+  .ff-top-left {
+    gap: 6px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .ff-profile-card {
+    padding: 4px 10px 4px 5px;
+    gap: 8px;
+    min-height: 44px;
+    max-width: 48vw;
+  }
+
+  .ff-profile-card img {
+    width: 32px;
+    height: 32px;
+  }
+
+  .ff-name-row {
+    font-size: 0.8rem;
+  }
+
+  .ff-rank-sub {
+    font-size: 0.64rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ff-xp-track {
+    width: 64px;
+  }
+
+  .ff-coin-bar {
+    min-height: 44px;
+    padding: 4px 11px 4px 6px;
+    font-size: 0.84rem;
+    flex-shrink: 0;
+  }
+
+  .ff-coin-bar img {
+    width: 20px;
+    height: 20px;
+  }
+
+  .ff-top-right {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .ff-brand-badge {
+    font-size: 0.82rem;
+    letter-spacing: 0.05em;
+  }
+
+  .ff-mini-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 0.76rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .ff-friends-toggle {
+    display: inline-flex;
+    border-color: rgba(234, 179, 8, 0.45);
+  }
+
+  .ff-friends-toggle[aria-expanded="true"] {
+    background: rgba(234, 179, 8, 0.22);
+    border-color: var(--accent);
+    color: var(--accent-bright);
+  }
+
+  .ff-left-rail {
+    top: calc(max(6px, env(safe-area-inset-top)) + 54px);
+    left: max(10px, env(safe-area-inset-left));
+    gap: 6px;
+  }
+
+  .rail-btn {
+    width: 54px;
+    min-height: 44px;
+    padding: 5px 4px;
+    font-size: 1rem;
+  }
+
+  .rail-btn span {
+    font-size: 0.62rem;
+  }
+
+  /* Collapsible Friends Drawer on Mobile Landscape */
+  .ff-right-friends {
+    top: calc(max(6px, env(safe-area-inset-top)) + 52px);
+    right: max(10px, env(safe-area-inset-right));
+    width: min(244px, 44vw);
+    max-height: calc(100dvh - 150px);
+    z-index: 25;
+    padding: 8px;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65);
+    display: none;
+  }
+
+  .ff-right-friends.open {
+    display: flex;
+  }
+
+  .friends-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(30, 41, 59, 0.9);
+    color: var(--text);
+    font-size: 0.86rem;
+    cursor: pointer;
+  }
+
+  .friends-strip-list {
+    max-height: calc(100dvh - 250px);
+  }
+
+  .f-item {
+    min-height: 48px;
+    padding: 5px 8px;
+  }
+
+  .f-inv-btn {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 0.88rem;
+  }
+
+  .add-friend-mini {
+    min-height: 44px;
+    font-size: 0.78rem;
+  }
+
+  .ff-bottom-left {
+    left: max(10px, env(safe-area-inset-left));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: min(260px, 38vw);
+    gap: 5px;
+  }
+
+  .recruit-ticker {
+    font-size: 0.66rem;
+    padding: 4px 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .quick-invite-bar input,
+  .invite-row input {
+    font-size: 1rem;
+    min-height: 44px;
+    padding: 6px 10px;
+  }
+
+  .quick-invite-bar button,
+  .lobby-btn {
+    min-height: 44px;
+    padding: 6px 10px;
+    white-space: nowrap;
+  }
+
+  .ff-bottom-right {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: min(192px, 28vw);
+    gap: 5px;
+  }
+
+  .ff-mode-pill {
+    padding: 5px 9px;
+    min-height: 44px;
+    gap: 7px;
+  }
+
+  .mode-pill-badge {
+    font-size: 1.1rem;
+  }
+
+  .mode-pill-text strong {
+    font-size: 0.72rem;
+  }
+
+  .mode-pill-text span {
+    font-size: 0.62rem;
+  }
+
+  .ff-start-btn {
+    padding: 8px 14px;
+    min-height: 44px;
+    font-size: 1.05rem;
+  }
+
+  .ff-center-tag {
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .king-plate {
+    font-size: 0.7rem;
+    padding: 4px 10px;
+  }
+
+  .modal-backdrop {
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+
+  .modal-card {
+    max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 14px 16px;
+  }
+
+  .close-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .invite-toast {
+    top: calc(max(6px, env(safe-area-inset-top)) + 52px);
+    padding: 7px 10px;
+    gap: 8px;
+  }
+
+  .mode-opt {
+    padding: 10px 12px;
+    min-height: 52px;
+  }
+
+  /* Prevent Android soft keyboard from crushing lobby HUD panels */
+  body.lobby-keyboard-open .ff-left-rail,
+  body.lobby-keyboard-open .ff-right-friends,
+  body.lobby-keyboard-open .ff-center-tag,
+  body.lobby-keyboard-open .ff-bottom-right,
+  body.lobby-keyboard-open .recruit-ticker {
+    display: none !important;
+  }
+
+  body.lobby-keyboard-open .ff-bottom-left {
+    width: min(440px, calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  }
+}
+
+@media (max-height: 520px) and (max-width: 740px) {
+  .ff-brand-badge {
+    display: none;
+  }
+
+  .ff-center-tag {
+    display: none;
+  }
+
+  .ff-bottom-left {
+    width: min(230px, 52vw);
+  }
+
+  .ff-bottom-right {
+    width: min(174px, 38vw);
+  }
 }
 
 /* Rank XP Bar */
@@ -800,9 +1084,10 @@ html, body {
 
 .invite-toast {
   position: fixed;
-  top: 14px;
+  top: max(14px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
   z-index: 60;
   display: flex;
   align-items: center;
