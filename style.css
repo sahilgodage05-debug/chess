@@ -130,11 +130,28 @@ body {
 }
 
 .hud-actions {
+  position: fixed;
+  top: 50%;
+  right: max(12px, env(safe-area-inset-right));
+  transform: translateY(-50%);
+  z-index: 20;
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
   gap: 6px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  scrollbar-width: none;
   pointer-events: auto;
+}
+
+.hud-actions::-webkit-scrollbar {
+  display: none;
+}
+
+.hud-actions .hud-btn {
+  text-align: left;
+  white-space: nowrap;
 }
 
 .hud-btn {
@@ -631,10 +648,6 @@ body {
     align-items: stretch;
   }
 
-  .hud-actions {
-    justify-content: space-between;
-  }
-
   .hud-btn {
     padding: 7px 8px;
     font-size: 0.72rem;
@@ -695,7 +708,12 @@ body {
   .brand-badge { width: 32px; height: 32px; }
   .brand-title-row h1 { font-size: 0.9rem; }
   .captured-hud { display: none; }
-  .hud-btn { padding: 5px 8px; font-size: 0.72rem; }
+  .hud-actions {
+    right: max(8px, env(safe-area-inset-right));
+    gap: 4px;
+    max-height: calc(100dvh - 14px);
+  }
+  .hud-btn { padding: 4px 7px; font-size: 0.68rem; }
   .hud-bottom { bottom: 6px; }
   .coord-pill { font-size: 0.74rem; padding: 4px 10px; }
 }
