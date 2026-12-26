@@ -3,12 +3,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   createCamoTexture,
   createSandTexture,
-  createEarthSlabTexture,
   createPBRDetailMap,
   loadPolyHavenTexture
 } from './textures3d.js?v=20';
 import {
   preloadModels,
+  disposePieceInstance,
   createGeneralKing,
   createGeneralQueen,
   createSniperBishop,
@@ -119,10 +119,23 @@ function playSound(kind) {
   warzoneAudio.play(kind);
 }
 
-// Start tactical war drums + desert wind ambience on first user interaction
-window.addEventListener('pointerdown', () => {
-  if (musicEnabled) warzoneAudio.startAmbienceAndMusic();
-}, { once: true });
+// Start tactical war drums + desert wind ambience on user gesture (retry safely until unlocked)
+const AUDIO_UNLOCK_EVENTS = ['pointerup', 'click', 'keydown'];
+function handleAudioUnlockGesture() {
+  if (musicEnabled) {
+    warzoneAudio.startAmbienceAndMusic();
+  } else {
+    warzoneAudio.init();
+  }
+  if (warzoneAudio.unlockIfNeeded()) {
+    for (const evt of AUDIO_UNLOCK_EVENTS) {
+      window.removeEventListener(evt, handleAudioUnlockGesture, true);
+    }
+  }
+}
+for (const evt of AUDIO_UNLOCK_EVENTS) {
+  window.addEventListener(evt, handleAudioUnlockGesture, { capture: true, passive: true });
+}
 
 // ==================== THREE.JS SCENE & BATTLEFIELD ====================
 const scene = new THREE.Scene();
@@ -223,7 +236,8 @@ scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight('#ffe4b5', 2.6);
 sunLight.position.set(10, 14, 6);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(1024, 1024);
+const gameShadowSize = (isCoarsePointer || currentCamPreset.mode !== 'desktop') ? 512 : 1024;
+sunLight.shadow.mapSize.set(gameShadowSize, gameShadowSize);
 sunLight.shadow.radius = 1.3;
 sunLight.shadow.camera.near = 2;
 sunLight.shadow.camera.far = 35;
@@ -247,11 +261,15 @@ scene.add(fireLightRight);
 const slabGroup = new THREE.Group();
 scene.add(slabGroup);
 
+const texAnisotropy = (isCoarsePointer || currentCamPreset.mode !== 'desktop') ? 2 : 4;
 const soilDiff = loadPolyHavenTexture('./assets/pbr/soil_diff.jpg', true, 2, 2);
 const soilNor = loadPolyHavenTexture('./assets/pbr/soil_nor.jpg', false, 2, 2);
 const concreteDiff = loadPolyHavenTexture('./assets/pbr/concrete_diff.jpg', true, 1, 1);
 const concreteNor = loadPolyHavenTexture('./assets/pbr/concrete_nor.jpg', false, 1, 1);
 const pbrDetailMap = createPBRDetailMap();
+[soilDiff, soilNor, concreteDiff, concreteNor, pbrDetailMap].forEach((tx) => {
+  if (tx) tx.anisotropy = texAnisotropy;
+});
 
 const slabMat = new THREE.MeshStandardMaterial({
   map: soilDiff,
@@ -276,7 +294,25 @@ rimMesh.receiveShadow = true;
 slabGroup.add(rimMesh);
 
 const camoVariations = [createCamoTexture(1), createCamoTexture(2), createCamoTexture(3)];
-const sandVariations = [createSandTexture(1), createSandTexture(2), createSandTexture(3)];
+const lightTileMat = new THREE.MeshStandardMaterial({
+  map: concreteDiff,
+  color: '#eadfc4',
+  normalMap: concreteNor,
+  normalScale: new THREE.Vector2(0.85, 0.85),
+  roughnessMap: pbrDetailMap,
+  roughness: 0.82,
+  metalness: 0.05
+});
+const darkTileMats = camoVariations.map((tex) => new THREE.MeshStandardMaterial({
+  map: tex,
+  color: '#ffffff',
+  normalMap: soilNor,
+  normalScale: new THREE.Vector2(0.85, 0.85),
+  roughnessMap: pbrDetailMap,
+  roughness: 0.72,
+  metalness: 0.14
+}));
+
 const tileMeshes = [];
 const tileGrid = Array.from({ length: 8 }, () => Array(8).fill(null));
 const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.03, 0.12, TILE_SIZE - 0.03);
@@ -284,22 +320,11 @@ const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.03, 0.12, TILE_SIZE - 0.03);
 for (let r = 0; r < 8; r++) {
   for (let c = 0; c < 8; c++) {
     const isLight = (r + c) % 2 === 0;
-    const tex = isLight
-      ? sandVariations[(r + c) % sandVariations.length]
-      : camoVariations[(r * 3 + c) % camoVariations.length];
+    const mat = isLight
+      ? lightTileMat
+      : darkTileMats[(r * 3 + c) % darkTileMats.length];
 
-    const tile = new THREE.Mesh(
-      tileGeo,
-      new THREE.MeshStandardMaterial({
-        map: isLight ? concreteDiff : tex,
-        color: isLight ? '#eadfc4' : '#ffffff',
-        normalMap: isLight ? concreteNor : soilNor,
-        normalScale: new THREE.Vector2(0.85, 0.85),
-        roughnessMap: pbrDetailMap,
-        roughness: isLight ? 0.82 : 0.72,
-        metalness: isLight ? 0.05 : 0.14
-      })
-    );
+    const tile = new THREE.Mesh(tileGeo, mat);
     tile.position.set((c - 3.5) * TILE_SIZE, 0.02, (r - 3.5) * TILE_SIZE);
     tile.receiveShadow = true;
     tile.castShadow = true;
@@ -555,8 +580,8 @@ function addMountainRing(count, minR, maxR, minH, maxH, minW, maxW) {
     const mMesh = new THREE.Mesh(mGeo, mountainMats[i % mountainMats.length]);
     mMesh.position.set(Math.cos(angle) * radius, -0.82 + height / 2 - 0.3, Math.sin(angle) * radius);
     mMesh.rotation.y = Math.random() * Math.PI;
-    mMesh.castShadow = true;
-    mMesh.receiveShadow = true;
+    mMesh.castShadow = false;
+    mMesh.receiveShadow = false;
 
     if (height >= 4.6) {
       const snowRatio = 0.42 + Math.random() * 0.08;
@@ -582,8 +607,8 @@ function addMountainRing(count, minR, maxR, minH, maxH, minW, maxW) {
 
       const snowCap = new THREE.Mesh(snowGeo, snowMat);
       snowCap.position.y = height * (0.5 - snowRatio * 0.5) + 0.03;
-      snowCap.castShadow = true;
-      snowCap.receiveShadow = true;
+      snowCap.castShadow = false;
+      snowCap.receiveShadow = false;
       mMesh.add(snowCap);
     }
 
@@ -643,10 +668,14 @@ function buildChowki(x, z, rotY, flagColor) {
 const playerChowkiFlag = buildChowki(0, 7.3, Math.PI, '#eab308');
 buildChowki(0, -7.3, 0, '#111827');
 
-// Green Grass Patches
+// Green Grass Patches (batched into 2 InstancedMesh objects for 2 draw calls)
 const grassMatDark = new THREE.MeshStandardMaterial({ color: '#3b6e28', roughness: 0.9 });
 const grassMatBright = new THREE.MeshStandardMaterial({ color: '#568c32', roughness: 0.88 });
 const grassBladeGeo = new THREE.ConeGeometry(0.055, 0.34, 4);
+
+const darkGrassMatrices = [];
+const brightGrassMatrices = [];
+const grassDummy = new THREE.Object3D();
 
 for (let i = 0; i < 85; i++) {
   const angle = (i / 85) * Math.PI * 2 + Math.random() * 0.15;
@@ -654,15 +683,31 @@ for (let i = 0; i < 85; i++) {
   const gx = Math.cos(angle) * dist;
   const gz = Math.sin(angle) * dist;
   if (Math.abs(gx) < 1.8 && Math.abs(Math.abs(gz) - 7.3) < 1.8) continue;
-  const patch = new THREE.Group();
   for (let b = 0; b < 6; b++) {
-    const blade = new THREE.Mesh(grassBladeGeo, b % 2 === 0 ? grassMatDark : grassMatBright);
-    blade.position.set((Math.random() - 0.5) * 0.4, 0.14, (Math.random() - 0.5) * 0.4);
-    blade.rotation.set((Math.random() - 0.5) * 0.35, 0, (Math.random() - 0.5) * 0.35);
-    patch.add(blade);
+    grassDummy.position.set(
+      gx + (Math.random() - 0.5) * 0.4,
+      -0.82 + 0.14,
+      gz + (Math.random() - 0.5) * 0.4
+    );
+    grassDummy.rotation.set((Math.random() - 0.5) * 0.35, 0, (Math.random() - 0.5) * 0.35);
+    grassDummy.scale.set(1, 1, 1);
+    grassDummy.updateMatrix();
+    if (b % 2 === 0) darkGrassMatrices.push(grassDummy.matrix.clone());
+    else brightGrassMatrices.push(grassDummy.matrix.clone());
   }
-  patch.position.set(gx, -0.82, gz);
-  scene.add(patch);
+}
+
+if (darkGrassMatrices.length > 0) {
+  const darkInst = new THREE.InstancedMesh(grassBladeGeo, grassMatDark, darkGrassMatrices.length);
+  darkGrassMatrices.forEach((m, idx) => darkInst.setMatrixAt(idx, m));
+  darkInst.instanceMatrix.needsUpdate = true;
+  scene.add(darkInst);
+}
+if (brightGrassMatrices.length > 0) {
+  const brightInst = new THREE.InstancedMesh(grassBladeGeo, grassMatBright, brightGrassMatrices.length);
+  brightGrassMatrices.forEach((m, idx) => brightInst.setMatrixAt(idx, m));
+  brightInst.instanceMatrix.needsUpdate = true;
+  scene.add(brightInst);
 }
 
 // Embers
@@ -741,11 +786,15 @@ function disposeObject(obj) {
   obj.parent?.remove(obj);
   obj.traverse?.((child) => {
     if (child.isMesh || child.isPoints || child.isLine) {
-      child.geometry?.dispose();
-      if (Array.isArray(child.material)) {
-        child.material.forEach((m) => m?.dispose());
-      } else {
-        child.material?.dispose();
+      if (!child.userData?.sharedGeometry) {
+        child.geometry?.dispose();
+      }
+      if (!child.userData?.sharedMaterial) {
+        if (Array.isArray(child.material)) {
+          child.material.forEach((m) => m?.dispose());
+        } else {
+          child.material?.dispose();
+        }
       }
     }
   });
@@ -761,6 +810,9 @@ function clearActiveAnims() {
     disposeObject(a.laserBeam);
   }
   activeCombatAnims.length = 0;
+  for (const d of activeDeathAnims) {
+    disposePieceInstance(d.mesh);
+  }
   activeDeathAnims.length = 0;
 
   for (const db of activeDebris) disposeObject(db.mesh);
@@ -859,12 +911,22 @@ function spawnMuzzleSpark(origin, targetPoint, isSniper = false) {
   activeSparks.push({ points, velocities, life: 0.19, maxLife: 0.19 });
 }
 
+const SHARED_DEBRIS_GEO_SMALL = new THREE.DodecahedronGeometry(0.05, 0);
+const SHARED_DEBRIS_GEO_BIG = new THREE.DodecahedronGeometry(0.08, 0);
+const SHARED_DEBRIS_MAT_SMOKE = new THREE.MeshStandardMaterial({ color: '#555', roughness: 0.8 });
+const SHARED_DEBRIS_MAT_FIRE = new THREE.MeshStandardMaterial({ color: '#ff7b00', roughness: 0.8 });
+
+const SHARED_BLOOD_DROP_GEO = new THREE.SphereGeometry(1, 6, 6);
+const SHARED_BLOOD_MAT_DARK = new THREE.MeshStandardMaterial({ color: '#7f1d1d', roughness: 0.25, metalness: 0.1 });
+const SHARED_BLOOD_MAT_BRIGHT = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.25, metalness: 0.1 });
+const SHARED_BLOOD_POOL_GEO = new THREE.CircleGeometry(0.32, 18);
+
 function spawnSmokeAndDebris(pos, count = 12, isBig = false) {
+  const geo = isBig ? SHARED_DEBRIS_GEO_BIG : SHARED_DEBRIS_GEO_SMALL;
   for (let i = 0; i < count; i++) {
-    const p = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(isBig ? 0.08 : 0.05, 0),
-      new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? '#555' : '#ff7b00', roughness: 0.8 })
-    );
+    const p = new THREE.Mesh(geo, i % 2 === 0 ? SHARED_DEBRIS_MAT_SMOKE : SHARED_DEBRIS_MAT_FIRE);
+    p.userData.sharedGeometry = true;
+    p.userData.sharedMaterial = true;
     p.position.set(pos.x, pos.y + 0.3, pos.z);
     slabGroup.add(p);
     activeDebris.push({
@@ -880,17 +942,16 @@ function spawnSmokeAndDebris(pos, count = 12, isBig = false) {
 }
 
 function spawnBloodSplatter(pos) {
-  // 1. Crimson blood droplet burst from chest height
+  // 1. Crimson blood droplet burst from chest height (shared geometry/materials)
   for (let i = 0; i < 16; i++) {
     const size = 0.024 + Math.random() * 0.026;
     const drop = new THREE.Mesh(
-      new THREE.SphereGeometry(size, 6, 6),
-      new THREE.MeshStandardMaterial({
-        color: i % 3 === 0 ? '#7f1d1d' : '#b91c1c',
-        roughness: 0.25,
-        metalness: 0.1
-      })
+      SHARED_BLOOD_DROP_GEO,
+      i % 3 === 0 ? SHARED_BLOOD_MAT_DARK : SHARED_BLOOD_MAT_BRIGHT
     );
+    drop.scale.setScalar(size);
+    drop.userData.sharedGeometry = true;
+    drop.userData.sharedMaterial = true;
     drop.position.set(pos.x, pos.y + 0.62, pos.z);
     slabGroup.add(drop);
     activeDebris.push({
@@ -904,14 +965,15 @@ function spawnBloodSplatter(pos) {
     });
   }
 
-  // 2. Expanding & fading crimson blood pool on the tile
+  // 2. Expanding & fading crimson blood pool on the tile (shared geometry, per-pool opacity material)
   const poolMat = new THREE.MeshBasicMaterial({
     color: '#7f1d1d',
     transparent: true,
     opacity: 0.85,
     depthWrite: false
   });
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(0.32, 18), poolMat);
+  const pool = new THREE.Mesh(SHARED_BLOOD_POOL_GEO, poolMat);
+  pool.userData.sharedGeometry = true;
   pool.rotation.x = -Math.PI / 2;
   pool.position.set(pos.x, 0.088, pos.z);
   pool.scale.setScalar(0.15);
@@ -1230,9 +1292,25 @@ function renderCapturedAndLog() {
   moveDrawerList.scrollTop = moveDrawerList.scrollHeight;
 }
 
+let cachedPlayerKingCoord = null;
+let activePromoHandler = null;
+
+function refreshPlayerKingCoord() {
+  const kingCode = playerSide + 'K';
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      if (gameState.board[r][c] === kingCode) {
+        cachedPlayerKingCoord = { r, c };
+        return;
+      }
+    }
+  }
+  cachedPlayerKingCoord = null;
+}
+
 function syncBoardMeshesFromState() {
   while (allPiecesGroup.children.length > 0) {
-    allPiecesGroup.remove(allPiecesGroup.children[0]);
+    disposePieceInstance(allPiecesGroup.children[0]);
   }
   pieceGrid = Array.from({ length: 8 }, () => Array(8).fill(null));
   for (let r = 0; r < 8; r++) {
@@ -1249,6 +1327,7 @@ function syncBoardMeshesFromState() {
       pieceGrid[r][c] = mesh;
     }
   }
+  refreshPlayerKingCoord();
 }
 
 function updateHUD() {
@@ -1339,6 +1418,11 @@ function startLevel(levelNum) {
   updateCheckIndicator(false);
   renderCapturedAndLog();
   resultModal.classList.add('hidden');
+  promoModal.classList.add('hidden');
+  if (activePromoHandler) {
+    promoGrid.removeEventListener('click', activePromoHandler);
+    activePromoHandler = null;
+  }
   const startPreset = getBoardCameraPreset(playerSide);
   camera.fov = startPreset.fov;
   camera.updateProjectionMatrix();
@@ -1478,12 +1562,12 @@ function executeMove(move) {
   // Handle promotion mesh swap
   let finalMesh = attackerMesh;
   if (move.promo) {
-    allPiecesGroup.remove(attackerMesh);
     finalMesh = buildPieceMesh(pieceCode[0] + move.promo);
     finalMesh.position.copy(attackerMesh.position);
     finalMesh.rotation.y = attackerMesh.rotation.y;
     finalMesh.userData.team = pieceCode[0];
     finalMesh.userData.baseScaleY = finalMesh.scale.y || 1;
+    disposePieceInstance(attackerMesh);
     allPiecesGroup.add(finalMesh);
   }
   pieceGrid[move.toR][move.toC] = finalMesh;
@@ -1500,6 +1584,7 @@ function executeMove(move) {
   }
 
   gameState = next;
+  refreshPlayerKingCoord();
   selectedSq = null;
   legalMovesForSelected = [];
   clearLegalMarkers();
@@ -1638,15 +1723,19 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     const match = legalMovesForSelected.find(m => m.toR === row && m.toC === col);
     if (match) {
       if (match.promo) {
+        if (activePromoHandler) {
+          promoGrid.removeEventListener('click', activePromoHandler);
+        }
         promoModal.classList.remove('hidden');
-        const onPick = (ev) => {
+        activePromoHandler = (ev) => {
           const btn = ev.target.closest('button[data-promo]');
           if (!btn) return;
           promoModal.classList.add('hidden');
-          promoGrid.removeEventListener('click', onPick);
+          promoGrid.removeEventListener('click', activePromoHandler);
+          activePromoHandler = null;
           executeMove({ ...match, promo: btn.dataset.promo });
         };
-        promoGrid.addEventListener('click', onPick);
+        promoGrid.addEventListener('click', activePromoHandler);
         return;
       }
       executeMove(match);
@@ -1758,6 +1847,11 @@ undoBtn.addEventListener('click', () => {
   updateCheckIndicator(false);
   renderCapturedAndLog();
   resultModal.classList.add('hidden');
+  promoModal.classList.add('hidden');
+  if (activePromoHandler) {
+    promoGrid.removeEventListener('click', activePromoHandler);
+    activePromoHandler = null;
+  }
   if (gameMode === 'pvp') {
     aimCameraAtSide(gameState.turn);
   }
@@ -1908,12 +2002,17 @@ let renderFrame = 0;
 let lastShownWhiteSec = -1;
 let lastShownBlackSec = -1;
 
+let isPageHidden = document.hidden;
+let isContextLost = false;
+let gameRafId = null;
 let wasShaking = false;
 
 function animate() {
-  requestAnimationFrame(animate);
+  gameRafId = requestAnimationFrame(animate);
+  if (isPageHidden || isContextLost) return;
   renderFrame++;
-  const dt = isPaused ? 0 : Math.min(0.05, clock.getDelta());
+  const rawDt = clock.getDelta();
+  const dt = isPaused ? 0 : Math.min(0.05, rawDt);
   const t = clock.elapsedTime;
 
   if (!isPaused && !gameState.gameOver && dt > 0) {
@@ -1924,14 +2023,7 @@ function animate() {
     if (wSec !== lastShownWhiteSec || bSec !== lastShownBlackSec) {
       lastShownWhiteSec = wSec;
       lastShownBlackSec = bSec;
-      const equipped = progress.equippedItems || [];
-  if (playerChowkiFlag) {
-    playerChowkiFlag.material.color.set(equipped.includes('chowki-flag') ? '#dc2626' : '#eab308');
-  }
-  const nightOps = equipped.includes('night-ops');
-  renderer.toneMappingExposure = nightOps ? 0.82 : 1.15;
-  if (scene.fog) scene.fog.color.set(nightOps ? '#090e1a' : '#261d17');
-  updateTimersUI();
+      updateTimersUI();
     }
   }
 
@@ -1948,13 +2040,15 @@ function animate() {
   fireLightLeft.intensity = 3.2 + Math.sin(t * 9) * 0.6;
   fireLightRight.intensity = 2.6 + Math.cos(t * 8) * 0.5;
 
-  const posAttr = emberGeo.attributes.position;
-  for (let i = 0; i < emberCount; i++) {
-    let y = posAttr.getY(i) + 0.015;
-    if (y > 7) y = 0;
-    posAttr.setY(i, y);
+  if (!isPaused) {
+    const posAttr = emberGeo.attributes.position;
+    for (let i = 0; i < emberCount; i++) {
+      let y = posAttr.getY(i) + 0.015;
+      if (y > 7) y = 0;
+      posAttr.setY(i, y);
+    }
+    posAttr.needsUpdate = true;
   }
-  posAttr.needsUpdate = true;
 
   // Idle breathing, skeletal mixer (60fps for active pieces, staggered 20fps for idle) & head scan
   const activeCombatSet = new Set();
@@ -2293,7 +2387,7 @@ function animate() {
       d.mesh.position.y = 0.08 - p * 0.04;
     }
     if (d.elapsed > d.removeAt) {
-      allPiecesGroup.remove(d.mesh);
+      disposePieceInstance(d.mesh);
       activeDeathAnims.splice(i, 1);
     }
   }
@@ -2367,23 +2461,16 @@ function animate() {
     if (gunFlashTimer <= 0) gunFlashLight.intensity = 0;
   }
 
-  // Camera Shake on explosions/shots
-  // Pulse red Check ring & Golden King Aura
+  // Pulse red Check ring & Golden King Aura (using cached king square)
   const hasGoldKing = (progress.equippedItems || []).includes('gold-king');
-  if (hasGoldKing) {
-    let foundKing = false;
-    for (let r = 0; r < 8 && !foundKing; r++) {
-      for (let c = 0; c < 8; c++) {
-        if (gameState.board[r][c] === playerSide + 'K') {
-          goldKingRing.position.set((c - 3.5) * TILE_SIZE, 0.093, (r - 3.5) * TILE_SIZE);
-          goldKingRing.rotation.z = t * 0.8;
-          goldKingRing.visible = true;
-          foundKing = true;
-          break;
-        }
-      }
-    }
-    if (!foundKing) goldKingRing.visible = false;
+  if (hasGoldKing && cachedPlayerKingCoord) {
+    goldKingRing.position.set(
+      (cachedPlayerKingCoord.c - 3.5) * TILE_SIZE,
+      0.093,
+      (cachedPlayerKingCoord.r - 3.5) * TILE_SIZE
+    );
+    goldKingRing.rotation.z = t * 0.8;
+    goldKingRing.visible = true;
   } else {
     goldKingRing.visible = false;
   }
@@ -2411,6 +2498,49 @@ function animate() {
   controls.update();
   renderer.render(scene, camera);
 }
+
+// WebGL context loss / restoration & Android app-switch / bfcache lifecycle
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  isContextLost = true;
+});
+
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  isContextLost = false;
+  clock.getDelta();
+});
+
+document.addEventListener('visibilitychange', () => {
+  isPageHidden = document.hidden;
+  warzoneAudio.setAppBackgrounded(isPageHidden);
+  if (!isPageHidden) {
+    clock.getDelta();
+    handleViewportResize();
+  }
+});
+
+window.addEventListener('pagehide', (e) => {
+  isPageHidden = true;
+  warzoneAudio.setAppBackgrounded(true);
+  if (!e.persisted) {
+    if (gameRafId) cancelAnimationFrame(gameRafId);
+    clearActiveAnims();
+    while (allPiecesGroup.children.length > 0) {
+      disposePieceInstance(allPiecesGroup.children[0]);
+    }
+    warzoneAudio.destroy();
+    renderer.dispose();
+  }
+});
+
+window.addEventListener('pageshow', () => {
+  isPageHidden = document.hidden;
+  if (!isPageHidden) {
+    warzoneAudio.setAppBackgrounded(false);
+    clock.getDelta();
+    handleViewportResize();
+  }
+});
 
 // Preload real .glb models with progress bar, then boot Level 1 (or saved level)
 preloadModels((loaded, total) => {

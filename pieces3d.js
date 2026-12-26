@@ -6,6 +6,13 @@ import { createCamoTexture } from './textures3d.js';
 const gltfLoader = new GLTFLoader();
 const cachedModels = {};
 
+const isMobileEnv = typeof window !== 'undefined' && (
+  (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+  Math.min(window.innerWidth, window.innerHeight) <= 560 ||
+  window.innerHeight <= 520
+);
+const DEFAULT_ANISOTROPY = isMobileEnv ? 2 : 4;
+
 const MODEL_PATHS = {
   K: './models/king.glb',
   Q: './models/queen.glb',
@@ -97,13 +104,16 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
   model.position.set(-center.x, -scaledBox.min.y, -center.z);
 
   const baseYUniform = { value: 0.08 };
+  const clonedMaterials = [];
+  group.userData.isGLBPiece = true;
+  group.userData.clonedMaterials = clonedMaterials;
 
   model.traverse((child) => {
     if (child.isMesh) {
       child.castShadow = true;
       child.receiveShadow = false;
       if (child.material && child.material.map) {
-        child.material.map.anisotropy = 4;
+        child.material.map.anisotropy = DEFAULT_ANISOTROPY;
       }
       if (!isPlayer && child.material) {
         const isGlowing =
@@ -113,6 +123,7 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
 
         if (!isGlowing) {
           child.material = child.material.clone();
+          clonedMaterials.push(child.material);
           // Keep natural face/hand skin tone, turn uniform/helmet/vest/boots pure tactical black!
           child.material.onBeforeCompile = (shader) => {
             shader.uniforms.uTargetH = { value: targetHeight };
@@ -217,6 +228,51 @@ const contactShadowMat = new THREE.MeshBasicMaterial({
   transparent: true,
   depthWrite: false
 });
+
+/**
+ * Safely disposes one piece instance without touching shared GLTF geometries/textures
+ * in cachedModels or shared contactShadow assets.
+ */
+export function disposePieceInstance(group) {
+  if (!group) return;
+  group.parent?.remove(group);
+
+  if (group.userData?.mixer) {
+    group.userData.mixer.stopAllAction();
+    const root = group.userData.mixer.getRoot();
+    if (root) group.userData.mixer.uncacheRoot(root);
+    group.userData.mixer = null;
+  }
+
+  if (group.userData?.isGLBPiece) {
+    const cloned = group.userData.clonedMaterials;
+    if (Array.isArray(cloned)) {
+      for (const mat of cloned) mat?.dispose();
+      cloned.length = 0;
+    }
+    ['KnightBombPack', 'KnightFrontBombs'].forEach((name) => {
+      const rack = group.getObjectByName(name);
+      if (!rack) return;
+      rack.traverse((c) => {
+        if (c.isMesh) {
+          c.geometry?.dispose();
+          if (Array.isArray(c.material)) c.material.forEach((m) => m?.dispose());
+          else c.material?.dispose();
+        }
+      });
+    });
+    return;
+  }
+
+  // Procedural fallback piece owns its geometries/materials except shared contactShadowMat
+  group.traverse((child) => {
+    if (child.isMesh && child.material !== contactShadowMat) {
+      child.geometry?.dispose();
+      if (Array.isArray(child.material)) child.material.forEach((m) => m?.dispose());
+      else child.material?.dispose();
+    }
+  });
+}
 
 function addContactShadow(group, radius = 0.48) {
   const disc = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), contactShadowMat);

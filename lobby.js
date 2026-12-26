@@ -72,11 +72,13 @@ controls.maxPolarAngle = Math.PI / 2 - 0.05;
 controls.target.copy(initCamPreset.target);
 
 // Warzone Stage Lighting (with soft front portrait fill so King's face is clear & natural)
+const isMobilePerfLobby = () => isCoarsePointer || isMobileLandscape();
 scene.add(new THREE.HemisphereLight('#fff3e0', '#1e293b', 1.25));
 const keyLight = new THREE.DirectionalLight('#fff5e4', 1.85);
 keyLight.position.set(2.2, 4.2, 4.8);
 keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(1024, 1024);
+const lobbyShadowSize = isMobilePerfLobby() ? 512 : 1024;
+keyLight.shadow.mapSize.set(lobbyShadowSize, lobbyShadowSize);
 scene.add(keyLight);
 
 const faceFillLight = new THREE.PointLight('#fff2dc', 2.4, 7);
@@ -287,7 +289,7 @@ gltfLoader.load('./models/king.glb', (gltf) => {
       c.castShadow = true;
       if (c.material) {
         c.material.envMapIntensity = 0.5;
-        if (c.material.map) c.material.map.anisotropy = 8;
+        if (c.material.map) c.material.map.anisotropy = isMobilePerfLobby() ? 2 : 8;
       }
     }
   });
@@ -304,8 +306,13 @@ gltfLoader.load('./models/king.glb', (gltf) => {
 });
 
 const clock = new THREE.Clock();
+let isPageHidden = document.hidden;
+let isContextLost = false;
+let lobbyRafId = null;
+
 function animate3D() {
-  requestAnimationFrame(animate3D);
+  lobbyRafId = requestAnimationFrame(animate3D);
+  if (isPageHidden || isContextLost) return;
   const dt = Math.min(0.05, clock.getDelta());
   const t = clock.elapsedTime;
   if (kingMixer) {
@@ -318,6 +325,40 @@ function animate3D() {
   renderer.render(scene, camera);
 }
 animate3D();
+
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  isContextLost = true;
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  isContextLost = false;
+  clock.getDelta();
+});
+
+document.addEventListener('visibilitychange', () => {
+  isPageHidden = document.hidden;
+  if (!isPageHidden) {
+    clock.getDelta();
+    handleLobbyViewportChange();
+  }
+});
+
+window.addEventListener('pagehide', (e) => {
+  isPageHidden = true;
+  if (!e.persisted) {
+    if (lobbyRafId) cancelAnimationFrame(lobbyRafId);
+    clearInterval(searchTimerId);
+    renderer.dispose();
+  }
+});
+
+window.addEventListener('pageshow', () => {
+  isPageHidden = document.hidden;
+  if (!isPageHidden) {
+    clock.getDelta();
+    handleLobbyViewportChange();
+  }
+});
 
 let lastMobileLandscape = isMobileLandscape();
 function handleLobbyViewportChange() {
