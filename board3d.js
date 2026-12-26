@@ -26,6 +26,7 @@ import {
   chooseAIMove
 } from './chessEngine.js?v=20';
 import {
+  MAX_LEVELS,
   getLevelConfig,
   getRankForLevel,
   loadProgress,
@@ -33,8 +34,9 @@ import {
   addCoins,
   spendCoins,
   recordMatchStats,
-  recordMatchHistory
-} from './progression.js?v=24';
+  recordMatchHistory,
+  incrementMissionProgress
+} from './progression.js?v=25';
 import { warzoneAudio } from './audioEngine.js?v=25';
 
 const TILE_SIZE = 1.05;
@@ -514,6 +516,68 @@ function addMountainRing(count, minR, maxR, minH, maxH, minW, maxW) {
 addMountainRing(26, 13.5, 19, 3.2, 6.2, 2.8, 4.8);
 addMountainRing(32, 21, 32, 7.0, 14.5, 4.8, 8.5);
 
+// 4 Natural Leafy Trees on Ground Corners
+function addFourBattleTrees() {
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#4d3624', roughness: 0.95, flatShading: true });
+  const leafMats = [
+    new THREE.MeshStandardMaterial({ color: '#2f5224', roughness: 0.9, flatShading: true }),
+    new THREE.MeshStandardMaterial({ color: '#3d662d', roughness: 0.88, flatShading: true }),
+    new THREE.MeshStandardMaterial({ color: '#4b7834', roughness: 0.86, flatShading: true })
+  ];
+  const trunkGeo = new THREE.CylinderGeometry(0.07, 0.15, 1.3, 6);
+  trunkGeo.translate(0, 0.65, 0);
+  const branchGeo = new THREE.CylinderGeometry(0.035, 0.07, 0.65, 5);
+  branchGeo.translate(0, 0.32, 0);
+  const puffGeo = new THREE.IcosahedronGeometry(0.52, 1);
+  const pPos = puffGeo.attributes.position;
+  for (let i = 0; i < pPos.count; i++) {
+    const n = 0.88 + Math.sin(i * 1.7) * 0.14;
+    pPos.setXYZ(i, pPos.getX(i) * n, pPos.getY(i) * (n * 0.86), pPos.getZ(i) * n);
+  }
+  puffGeo.computeVertexNormals();
+
+  const corners = [
+    { x: -7.8, z: -7.8, s: 1.15, ry: 0.4 },
+    { x:  7.8, z: -7.8, s: 1.05, ry: 1.9 },
+    { x: -7.8, z:  7.8, s: 1.1,  ry: 3.1 },
+    { x:  7.8, z:  7.8, s: 1.2,  ry: 4.7 }
+  ];
+  const puffOffsets = [
+    { x: 0.0,   y: 1.65, z: 0.0,   s: 1.15 },
+    { x: 0.38,  y: 1.42, z: 0.2,   s: 0.88 },
+    { x: -0.35, y: 1.46, z: 0.18,  s: 0.85 },
+    { x: 0.14,  y: 1.38, z: -0.36, s: 0.9  },
+    { x: -0.2,  y: 1.74, z: -0.16, s: 0.82 }
+  ];
+
+  corners.forEach((c, idx) => {
+    const tree = new THREE.Group();
+    const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+    tree.add(trunk);
+
+    for (let b = 0; b < 2; b++) {
+      const br = new THREE.Mesh(branchGeo, trunkMat);
+      br.position.y = 0.92;
+      br.rotation.set(0.55, b === 0 ? 0.8 : -2.1, 0);
+      tree.add(br);
+    }
+
+    puffOffsets.forEach((off, pIdx) => {
+      const puff = new THREE.Mesh(puffGeo, leafMats[(idx + pIdx) % leafMats.length]);
+      puff.position.set(off.x, off.y, off.z);
+      puff.scale.set(off.s, off.s * 0.88, off.s);
+      puff.rotation.y = pIdx * 1.1;
+      tree.add(puff);
+    });
+
+    tree.position.set(c.x, -0.82, c.z);
+    tree.rotation.y = c.ry;
+    tree.scale.setScalar(c.s);
+    scene.add(tree);
+  });
+}
+addFourBattleTrees();
+
 // 2 Opposite Chowkis (Player +Z & Opponent -Z)
 function buildChowki(x, z, rotY, flagColor) {
   const chowki = new THREE.Group();
@@ -563,44 +627,6 @@ function buildChowki(x, z, rotY, flagColor) {
 }
 const playerChowkiFlag = buildChowki(0, 7.3, Math.PI, '#eab308');
 buildChowki(0, -7.3, 0, '#111827');
-
-// Green Grass Patches
-const grassMatDark = new THREE.MeshStandardMaterial({ color: '#3b6e28', roughness: 0.9 });
-const grassMatBright = new THREE.MeshStandardMaterial({ color: '#568c32', roughness: 0.88 });
-const grassBladeGeo = new THREE.ConeGeometry(0.055, 0.34, 4);
-
-for (let i = 0; i < 85; i++) {
-  const angle = (i / 85) * Math.PI * 2 + Math.random() * 0.15;
-  const dist = 5.4 + Math.random() * 7.0;
-  const gx = Math.cos(angle) * dist;
-  const gz = Math.sin(angle) * dist;
-  if (Math.abs(gx) < 1.8 && Math.abs(Math.abs(gz) - 7.3) < 1.8) continue;
-  const patch = new THREE.Group();
-  for (let b = 0; b < 6; b++) {
-    const blade = new THREE.Mesh(grassBladeGeo, b % 2 === 0 ? grassMatDark : grassMatBright);
-    blade.position.set((Math.random() - 0.5) * 0.4, 0.14, (Math.random() - 0.5) * 0.4);
-    blade.rotation.set((Math.random() - 0.5) * 0.35, 0, (Math.random() - 0.5) * 0.35);
-    patch.add(blade);
-  }
-  patch.position.set(gx, -0.82, gz);
-  scene.add(patch);
-}
-
-// Embers
-const emberCount = 110;
-const emberGeo = new THREE.BufferGeometry();
-const emberPos = new Float32Array(emberCount * 3);
-for (let i = 0; i < emberCount; i++) {
-  emberPos[i * 3] = (Math.random() - 0.5) * 18;
-  emberPos[i * 3 + 1] = Math.random() * 7;
-  emberPos[i * 3 + 2] = (Math.random() - 0.5) * 18;
-}
-emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
-const embers = new THREE.Points(
-  emberGeo,
-  new THREE.PointsMaterial({ color: '#ff9436', size: 0.08, transparent: true, opacity: 0.78 })
-);
-scene.add(embers);
 
 // ==================== PIECE MANAGEMENT, MUZZLE SPARKS & ANIMATIONS ====================
 function squareToWorld(row, col) {
@@ -1176,18 +1202,11 @@ function updateHUD() {
   const rank = getRankForLevel(progress.unlockedLevel);
   rankChipEl.textContent = `${rank.badge} ${rank.title}`;
   if (coinCountEl) coinCountEl.textContent = String(progress.coins ?? 0);
-  let userLabel = '';
-  try {
-    const u = JSON.parse(localStorage.getItem('soldierChessUser') || 'null');
-    if (u && u.name) {
-      userLabel = `${u.name} • `;
-    }
-  } catch (_) {}
 
   if (gameMode === 'ai') {
-    greetingEl.textContent = `${userLabel}${currentLevelCfg.title}`;
+    greetingEl.textContent = `Level ${currentLevelCfg.level}`;
   } else {
-    greetingEl.textContent = `${userLabel}2 Players (Pass & Play)`;
+    greetingEl.textContent = '2 Players';
   }
 
   if (gameState.gameOver) return;
@@ -1287,6 +1306,7 @@ function checkGameEnd() {
         progress = unlockNextLevel(currentLevelCfg.level);
         progress = addCoins(10);
         progress = recordMatchStats('ai', true, 20);
+        incrementMissionProgress('win_ai', 1);
         recordMatchHistory({
           mode: 'ai',
           result: 'win',
@@ -1298,9 +1318,9 @@ function checkGameEnd() {
 
         resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-victory.png" alt="Victory" />';
         resultTitleEl.textContent = `Level ${currentLevelCfg.level} Cleared!`;
-        resultDescEl.textContent = currentLevelCfg.level < 500
+        resultDescEl.textContent = currentLevelCfg.level < MAX_LEVELS
           ? `Checkmate! Level ${currentLevelCfg.level + 1} is now unlocked!`
-          : 'You conquered all 500 Levels! Supreme Field Marshal!';
+          : 'You conquered all 2000 Levels! Supreme Field Marshal!';
 
         if (newRank.title !== oldRank.title) {
           rankUnlockBox.classList.remove('hidden');
@@ -1313,7 +1333,7 @@ function checkGameEnd() {
           coinRewardBox.classList.remove('hidden');
           coinRewardText.textContent = '+10 Military Score Coins Earned!';
         }
-        nextLevelBtn.style.display = currentLevelCfg.level < 500 ? 'inline-block' : 'none';
+        nextLevelBtn.style.display = currentLevelCfg.level < MAX_LEVELS ? 'inline-block' : 'none';
         resultModal.classList.remove('hidden');
       } else {
         const winner = whiteWon ? 'White' : 'Black';
@@ -1442,6 +1462,9 @@ function executeMove(move) {
   };
 
   if (captured && victimMesh) {
+    if (gameMode === 'pvp' || pieceCode[0] === playerSide) {
+      incrementMissionProgress('capture_5', 1);
+    }
     runCombatElimination(pieceCode, finalMesh, victimMesh, targetPos, finishTurn);
   } else {
     queueWalk(finalMesh, targetPos, finishTurn);
@@ -1518,11 +1541,11 @@ let activeTierStart = 1;
 
 function renderLevelsModal() {
   const rank = getRankForLevel(progress.unlockedLevel);
-  campaignSummaryEl.textContent = `Unlocked: ${progress.unlockedLevel} / 500 • Rank: ${rank.badge} ${rank.title} • Coins: ${progress.coins ?? 0}`;
+  campaignSummaryEl.textContent = `Unlocked: ${progress.unlockedLevel} / ${MAX_LEVELS} • Rank: ${rank.badge} ${rank.title} • Coins: ${progress.coins ?? 0}`;
 
   tierTabsEl.innerHTML = '';
-  for (let s = 1; s <= 500; s += 50) {
-    const e = Math.min(500, s + 49);
+  for (let s = 1; s <= MAX_LEVELS; s += 50) {
+    const e = Math.min(MAX_LEVELS, s + 49);
     const tab = document.createElement('button');
     tab.className = `tier-tab ${activeTierStart === s ? 'active' : ''}`;
     tab.textContent = `${s}–${e}`;
@@ -1534,7 +1557,7 @@ function renderLevelsModal() {
   }
 
   levelsGridEl.innerHTML = '';
-  const end = Math.min(500, activeTierStart + 49);
+  const end = Math.min(MAX_LEVELS, activeTierStart + 49);
   for (let lvl = activeTierStart; lvl <= end; lvl++) {
     const unlocked = lvl <= progress.unlockedLevel;
     const rnk = getRankForLevel(lvl);
@@ -1619,6 +1642,7 @@ if (hintBtn) {
       return;
     }
     progress = res.prog;
+    incrementMissionProgress('use_hint', 1);
     updateHUD();
     const best = chooseAIMove(gameState, { aiDepth: 2, blunderChance: 0 });
     if (best) {
@@ -1700,7 +1724,7 @@ sfxVolSlider.addEventListener('input', () => {
   warzoneAudio.setSfxVolume(pct / 100);
 });
 retryLevelBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
-nextLevelBtn.addEventListener('click', () => startLevel(Math.min(500, currentLevelCfg.level + 1)));
+nextLevelBtn.addEventListener('click', () => startLevel(Math.min(MAX_LEVELS, currentLevelCfg.level + 1)));
 
 topViewBtn.addEventListener('click', () => {
   isTopView = !isTopView;
@@ -1773,14 +1797,6 @@ function animate() {
 
   fireLightLeft.intensity = 3.2 + Math.sin(t * 9) * 0.6;
   fireLightRight.intensity = 2.6 + Math.cos(t * 8) * 0.5;
-
-  const posAttr = emberGeo.attributes.position;
-  for (let i = 0; i < emberCount; i++) {
-    let y = posAttr.getY(i) + 0.015;
-    if (y > 7) y = 0;
-    posAttr.setY(i, y);
-  }
-  posAttr.needsUpdate = true;
 
   // Idle breathing, skeletal mixer (60fps for active pieces, staggered 20fps for idle) & head scan
   const activeCombatSet = new Set();

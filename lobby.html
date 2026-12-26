@@ -6,7 +6,7 @@
   <title>Soldier Chess 3D — Command Lobby</title>
   <link rel="icon" type="image/jpeg" href="assets/general-king.jpg" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="lobby.css?v=4" />
+  <link rel="stylesheet" href="lobby.css?v=5" />
   <script type="importmap">
     {
       "imports": {
@@ -54,6 +54,8 @@
 
     <!-- Left Vertical Icon Rail -->
     <aside class="ff-left-rail">
+      <button class="rail-btn" id="railDailyBtn" title="7-Day Daily Rewards">🎁<span>Daily</span></button>
+      <button class="rail-btn" id="railMissionsBtn" title="Daily Missions">🎯<span>Missions</span></button>
       <button class="rail-btn" id="railShopBtn" title="Armory Store">🛒<span>Store</span></button>
       <button class="rail-btn" id="railInviteBtn" title="Invite by Email">✉️<span>Invite</span></button>
       <button class="rail-btn" id="railInvitationsBtn" title="Friend Invitations">🔔<span id="inviteRailLabel">Requests</span></button>
@@ -111,7 +113,7 @@
           <span class="m-ico">🤖</span>
           <div>
             <h3>VS AI CAMPAIGN</h3>
-            <p>500 Levels • Switch to 2P anytime mid-game</p>
+            <p>2000 Levels • Switch to 2P anytime mid-game</p>
             <small>+10 Military Score Coins / Win</small>
           </div>
         </button>
@@ -159,7 +161,7 @@
         <div>
           <h3 id="modalPlayerName">Commander</h3>
           <p id="modalPlayerEmail">commander@warzone.com</p>
-          <p id="modalRankStats">Rank: 🔰 Recruit • Level 1 / 500 • Coins: 0</p>
+          <p id="modalRankStats">Rank: 🔰 Recruit • Level 1 / 2000 • Coins: 0</p>
         </div>
       </div>
       <div class="career-stats-grid" id="careerStatsGrid"></div>
@@ -241,6 +243,31 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=15"></script>
+  <!-- 7-Day Daily Login Streak Modal -->
+  <div class="modal-backdrop hidden" id="dailyLoginModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🎁 7-Day Daily Login Rewards</h2>
+        <button class="close-btn" id="closeDailyBtn">✕</button>
+      </div>
+      <p class="shop-balance" id="dailyStreakSub">Log in every day to build your streak and earn free Military Coins!</p>
+      <div class="daily-grid" id="dailyRewardsGrid"></div>
+      <button class="ff-start-btn daily-claim-btn" id="claimDailyBtn">🎁 Claim Today's Reward</button>
+    </div>
+  </div>
+
+  <!-- Daily Tactical Missions Modal -->
+  <div class="modal-backdrop hidden" id="missionsModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🎯 Daily Tactical Missions</h2>
+        <button class="close-btn" id="closeMissionsBtn">✕</button>
+      </div>
+      <p class="shop-balance">Complete missions in battle and claim bonus Coins (resets daily)!</p>
+      <div class="mission-list" id="missionsList"></div>
+    </div>
+  </div>
+
+  <script type="module" src="lobby.js?v=22"></script>
 </body>
 </html>

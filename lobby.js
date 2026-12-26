@@ -7,13 +7,18 @@ import {
   loadPolyHavenTexture
 } from './textures3d.js?v=20';
 import {
+  MAX_LEVELS,
   loadProgress,
   getRankForLevel,
   getRankProgress,
   loadMatchHistory,
   buyStoreItem,
-  toggleEquipItem
-} from './progression.js?v=24';
+  toggleEquipItem,
+  getDailyLoginStatus,
+  claimDailyLoginReward,
+  loadDailyMissions,
+  claimDailyMission
+} from './progression.js?v=25';
 
 // ==================== 1. FULLSCREEN 3D KING STAGE ====================
 const stageEl = document.getElementById('lobby3d');
@@ -200,7 +205,7 @@ function buildChowki(x, z, rotY, flagColor) {
 buildChowki(0, 7.2, Math.PI, '#eab308');
 buildChowki(0, -7.2, 0, '#111827');
 
-// 360° Rocky Snow-Capped Mountains (Pahad)
+// 360° Rocky Snow-Capped Mountains (Pahad) with wavy uneven snow
 const mountainMats = [
   new THREE.MeshStandardMaterial({ color: '#473e34', normalMap: soilNor, roughness: 0.95, flatShading: true }),
   new THREE.MeshStandardMaterial({ color: '#5c5042', normalMap: soilNor, roughness: 0.92, flatShading: true }),
@@ -208,29 +213,129 @@ const mountainMats = [
 ];
 const snowMat = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.62, flatShading: true });
 
+function displaceMountainGeo(geo, width, height, isSnow = false) {
+  const pos = geo.attributes.position;
+  const seed = Math.random() * 10;
+  for (let idx = 0; idx < pos.count; idx++) {
+    let x = pos.getX(idx);
+    let y = pos.getY(idx);
+    let z = pos.getZ(idx);
+    const r = Math.hypot(x, z);
+    const angle = Math.atan2(z, x);
+    // Keep top peak centered
+    if (r < 0.02) continue;
+
+    if (isSnow) {
+      // Wavy uneven snowline (deep gullies + ridges, especially on lower edge)
+      const hNorm = (y + height / 2) / height; // 0 = bottom edge, 1 = peak
+      const edgeWeight = Math.max(0.15, 1 - hNorm * 0.85);
+      const wave =
+        Math.sin(angle * 3 + seed) * 0.32 +
+        Math.cos(angle * 5 - seed * 1.4) * 0.22 +
+        (Math.random() - 0.5) * 0.18;
+      y += wave * height * 0.42 * edgeWeight;
+      const radialPush = 1 + (Math.sin(angle * 4 + seed) * 0.09 + (Math.random() - 0.5) * 0.08) * edgeWeight;
+      x *= radialPush;
+      z *= radialPush;
+    } else {
+      const crag = 1 + (Math.sin(angle * 4 + seed) * 0.08 + (Math.random() - 0.5) * 0.09);
+      x *= crag;
+      z *= crag;
+    }
+    pos.setXYZ(idx, x, y, z);
+  }
+  geo.computeVertexNormals();
+}
+
 function addLobbyMountains(count, minR, maxR, minH, maxH, minW, maxW) {
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
     const radius = minR + Math.random() * (maxR - minR);
     const height = minH + Math.random() * (maxH - minH);
     const width = minW + Math.random() * (maxW - minW);
-    const mGeo = new THREE.ConeGeometry(width, height, 12, 3);
+    const mGeo = new THREE.ConeGeometry(width, height, 16, 4);
+    displaceMountainGeo(mGeo, width, height, false);
     const mMesh = new THREE.Mesh(mGeo, mountainMats[i % mountainMats.length]);
     mMesh.position.set(Math.cos(angle) * radius, -0.65 + height / 2 - 0.25, Math.sin(angle) * radius);
     mMesh.rotation.y = Math.random() * Math.PI;
-    if (height >= 4.6) {
-      const snowCap = new THREE.Mesh(
-        new THREE.ConeGeometry(width * 0.44, height * 0.44, 12, 2),
-        snowMat
-      );
-      snowCap.position.y = height * 0.28 + 0.02;
+
+    if (height >= 4.4) {
+      const sW = width * 0.47;
+      const sH = height * 0.46;
+      const snowGeo = new THREE.ConeGeometry(sW, sH, 16, 4);
+      displaceMountainGeo(snowGeo, sW, sH, true);
+      const snowCap = new THREE.Mesh(snowGeo, snowMat);
+      snowCap.position.y = height * 0.27 + 0.03;
       mMesh.add(snowCap);
     }
+
     scene.add(mMesh);
   }
 }
 addLobbyMountains(22, 13.5, 18.5, 3.2, 6.2, 2.8, 4.8);
 addLobbyMountains(26, 20.5, 30.0, 6.8, 13.5, 4.8, 8.2);
+
+// 4 Natural Leafy Trees on Ground Corners
+function addFourGroundTrees() {
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#4d3624', roughness: 0.95, flatShading: true });
+  const leafMats = [
+    new THREE.MeshStandardMaterial({ color: '#2f5224', roughness: 0.9, flatShading: true }),
+    new THREE.MeshStandardMaterial({ color: '#3d662d', roughness: 0.88, flatShading: true }),
+    new THREE.MeshStandardMaterial({ color: '#4b7834', roughness: 0.86, flatShading: true })
+  ];
+  const trunkGeo = new THREE.CylinderGeometry(0.07, 0.15, 1.3, 6);
+  trunkGeo.translate(0, 0.65, 0);
+  const branchGeo = new THREE.CylinderGeometry(0.035, 0.07, 0.65, 5);
+  branchGeo.translate(0, 0.32, 0);
+  const puffGeo = new THREE.IcosahedronGeometry(0.52, 1);
+  const pPos = puffGeo.attributes.position;
+  for (let i = 0; i < pPos.count; i++) {
+    const n = 0.88 + Math.sin(i * 1.7) * 0.14;
+    pPos.setXYZ(i, pPos.getX(i) * n, pPos.getY(i) * (n * 0.86), pPos.getZ(i) * n);
+  }
+  puffGeo.computeVertexNormals();
+
+  const corners = [
+    { x: -7.8, z: -7.8, s: 1.15, ry: 0.4 },
+    { x:  7.8, z: -7.8, s: 1.05, ry: 1.9 },
+    { x: -7.8, z:  7.8, s: 1.1,  ry: 3.1 },
+    { x:  7.8, z:  7.8, s: 1.2,  ry: 4.7 }
+  ];
+  const puffOffsets = [
+    { x: 0.0,   y: 1.65, z: 0.0,   s: 1.15 },
+    { x: 0.38,  y: 1.42, z: 0.2,   s: 0.88 },
+    { x: -0.35, y: 1.46, z: 0.18,  s: 0.85 },
+    { x: 0.14,  y: 1.38, z: -0.36, s: 0.9  },
+    { x: -0.2,  y: 1.74, z: -0.16, s: 0.82 }
+  ];
+
+  corners.forEach((c, idx) => {
+    const tree = new THREE.Group();
+    const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+    tree.add(trunk);
+
+    for (let b = 0; b < 2; b++) {
+      const br = new THREE.Mesh(branchGeo, trunkMat);
+      br.position.y = 0.92;
+      br.rotation.set(0.55, b === 0 ? 0.8 : -2.1, 0);
+      tree.add(br);
+    }
+
+    puffOffsets.forEach((off, pIdx) => {
+      const puff = new THREE.Mesh(puffGeo, leafMats[(idx + pIdx) % leafMats.length]);
+      puff.position.set(off.x, off.y, off.z);
+      puff.scale.set(off.s, off.s * 0.88, off.s);
+      puff.rotation.y = pIdx * 1.1;
+      tree.add(puff);
+    });
+
+    tree.position.set(c.x, -0.66, c.z);
+    tree.rotation.y = c.ry;
+    tree.scale.setScalar(c.s);
+    scene.add(tree);
+  });
+}
+addFourGroundTrees();
 
 const podiumRing = new THREE.Mesh(
   new THREE.RingGeometry(0.68, 0.78, 48),
@@ -532,7 +637,7 @@ function openProfile() {
   document.getElementById('modalAvatarPreview').src = user.avatar || 'assets/general-king.jpg';
   document.getElementById('modalPlayerName').textContent = user.name;
   document.getElementById('modalPlayerEmail').textContent = user.email || 'guest@soldierchess.local';
-  document.getElementById('modalRankStats').textContent = `Rank: ${rank.badge} ${rank.title} • Level ${prog.unlockedLevel} / 500 • Coins: ${prog.coins ?? 0} • Friends: ${friends.length}`;
+  document.getElementById('modalRankStats').textContent = `Rank: ${rank.badge} ${rank.title} • Level ${prog.unlockedLevel} / ${MAX_LEVELS} • Coins: ${prog.coins ?? 0} • Friends: ${friends.length}`;
 
   const total = prog.totalMatches || prog.wins || 0;
   const totalWins = (prog.aiWins || 0) + (prog.onlineWins || 0) || prog.wins || 0;
@@ -623,10 +728,19 @@ document.getElementById('openShopBtn').addEventListener('click', openShop);
 document.getElementById('railShopBtn').addEventListener('click', openShop);
 document.getElementById('closeShopBtn').addEventListener('click', () => shopModal.classList.add('hidden'));
 
-document.getElementById('openModeModalBtn').addEventListener('click', () => modeModal.classList.remove('hidden'));
-document.getElementById('closeModeModalBtn').addEventListener('click', () => modeModal.classList.add('hidden'));
+let launchFromStart = false;
+
+document.getElementById('openModeModalBtn').addEventListener('click', () => {
+  launchFromStart = false;
+  modeModal.classList.remove('hidden');
+});
+document.getElementById('closeModeModalBtn').addEventListener('click', () => {
+  launchFromStart = false;
+  modeModal.classList.add('hidden');
+});
 
 document.getElementById('railInviteBtn').addEventListener('click', () => {
+  launchFromStart = true;
   selectedMode = 'online';
   updateModePill();
   onlineBox.classList.remove('hidden');
@@ -639,7 +753,13 @@ document.querySelectorAll('.mode-opt').forEach((btn) => {
     document.querySelectorAll('.mode-opt').forEach((b) => b.classList.toggle('active', b === btn));
     onlineBox.classList.toggle('hidden', selectedMode !== 'online');
     updateModePill();
-    if (selectedMode !== 'online') modeModal.classList.add('hidden');
+    if (selectedMode !== 'online') {
+      modeModal.classList.add('hidden');
+      if (launchFromStart) {
+        launchFromStart = false;
+        window.location.href = `index.html?mode=${selectedMode}`;
+      }
+    }
   });
 });
 
@@ -734,12 +854,9 @@ document.getElementById('addFriendBtn').addEventListener('click', () => {
 });
 
 deployPlayBtn.addEventListener('click', () => {
-  if (selectedMode === 'online') {
-    onlineBox.classList.remove('hidden');
-    modeModal.classList.remove('hidden');
-    return;
-  }
-  window.location.href = `index.html?mode=${selectedMode}`;
+  launchFromStart = true;
+  onlineBox.classList.toggle('hidden', selectedMode !== 'online');
+  modeModal.classList.remove('hidden');
 });
 
 document.getElementById('logoutBtn').addEventListener('click', () => {
@@ -754,7 +871,122 @@ function tryLockLandscape() {
 }
 window.addEventListener('pointerdown', tryLockLandscape, { once: true });
 
+function updateDailyBadges() {
+  const daily = getDailyLoginStatus();
+  const missions = loadDailyMissions();
+  const hasMissionClaim = missions.some((m) => m.completed && !m.claimed);
+  const dailyBtn = document.getElementById('railDailyBtn');
+  const missionBtn = document.getElementById('railMissionsBtn');
+  if (dailyBtn) dailyBtn.classList.toggle('has-alert', daily.canClaim);
+  if (missionBtn) missionBtn.classList.toggle('has-alert', hasMissionClaim);
+}
+
+function renderDailyLoginModal() {
+  const status = getDailyLoginStatus();
+  const grid = document.getElementById('dailyRewardsGrid');
+  const sub = document.getElementById('dailyStreakSub');
+  const claimBtn = document.getElementById('claimDailyBtn');
+  if (!grid || !claimBtn) return;
+
+  sub.textContent = status.canClaim
+    ? `Day ${status.currentDay} of 7 ready! Claim +${status.todayReward} Military Coins.`
+    : `Day ${status.currentDay} of 7 claimed! Come back tomorrow for the next streak reward.`;
+
+  grid.innerHTML = status.rewards.map((amt, idx) => {
+    const dayNum = idx + 1;
+    const isClaimed = dayNum <= status.claimedCount || (!status.canClaim && dayNum === status.currentDay);
+    const isToday = status.canClaim && dayNum === status.currentDay;
+    const badge = isClaimed ? '✅ Claimed' : isToday ? '🔥 Ready' : '🔒 Locked';
+    return `
+      <div class="daily-card ${isClaimed ? 'claimed' : ''} ${isToday ? 'today' : ''}">
+        <span>Day ${dayNum}</span>
+        <strong>+${amt} 🪙</strong>
+        <small>${badge}</small>
+      </div>
+    `;
+  }).join('');
+
+  claimBtn.disabled = !status.canClaim;
+  claimBtn.textContent = status.canClaim
+    ? `🎁 Claim Day ${status.currentDay} (+${status.todayReward} 🪙)`
+    : '✅ Today’s Reward Claimed';
+}
+
+function openDailyLoginModal() {
+  renderDailyLoginModal();
+  document.getElementById('dailyLoginModal').classList.remove('hidden');
+}
+
+function renderMissionsModal() {
+  const missions = loadDailyMissions();
+  const list = document.getElementById('missionsList');
+  if (!list) return;
+
+  list.innerHTML = missions.map((m) => {
+    const pct = Math.round((m.current / m.target) * 100);
+    let actionHtml = '';
+    if (m.claimed) {
+      actionHtml = `<button class="lobby-btn" disabled style="opacity:0.55;">✅ Claimed</button>`;
+    } else if (m.completed) {
+      actionHtml = `<button class="lobby-btn" data-claim-mission="${m.id}" style="background:rgba(34,197,94,0.24);border-color:#22c55e;color:#86efac;">Claim +${m.reward} 🪙</button>`;
+    } else {
+      actionHtml = `<button class="lobby-btn" disabled style="opacity:0.65;">+${m.reward} 🪙</button>`;
+    }
+    return `
+      <div class="mission-card">
+        <div class="mission-info">
+          <div class="mission-title">${m.icon} ${m.title}</div>
+          <div class="mission-bar"><div class="mission-fill" style="width:${pct}%"></div></div>
+          <div class="mission-meta">Progress: ${m.current} / ${m.target}</div>
+        </div>
+        ${actionHtml}
+      </div>
+    `;
+  }).join('');
+
+  list.querySelectorAll('[data-claim-mission]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-claim-mission');
+      const res = claimDailyMission(id);
+      if (res.ok) {
+        renderHUD();
+        renderMissionsModal();
+        updateDailyBadges();
+        recruitTicker.textContent = `🎯 Mission complete! +${res.reward} Military Coins added!`;
+      }
+    });
+  });
+}
+
+function openMissionsModal() {
+  renderMissionsModal();
+  document.getElementById('missionsModal').classList.remove('hidden');
+}
+
+document.getElementById('railDailyBtn').addEventListener('click', openDailyLoginModal);
+document.getElementById('closeDailyBtn').addEventListener('click', () => {
+  document.getElementById('dailyLoginModal').classList.add('hidden');
+});
+document.getElementById('claimDailyBtn').addEventListener('click', () => {
+  const res = claimDailyLoginReward();
+  if (res.ok) {
+    renderHUD();
+    renderDailyLoginModal();
+    updateDailyBadges();
+    recruitTicker.textContent = `🎁 Day ${res.claimedDay} Daily Reward claimed: +${res.amount} Coins!`;
+  }
+});
+
+document.getElementById('railMissionsBtn').addEventListener('click', openMissionsModal);
+document.getElementById('closeMissionsBtn').addEventListener('click', () => {
+  document.getElementById('missionsModal').classList.add('hidden');
+});
+
 renderHUD();
 renderFriends();
 updateInviteBadge();
+updateDailyBadges();
 setTimeout(showInviteToastIfAny, 900);
+if (getDailyLoginStatus().canClaim) {
+  setTimeout(openDailyLoginModal, 450);
+}

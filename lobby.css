@@ -828,3 +828,107 @@ html, body {
   display: flex;
   gap: 6px;
 }
+
+/* 7-Day Daily Login & Daily Missions */
+.rail-btn.has-alert {
+  border-color: #facc15;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
+}
+
+.daily-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.daily-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 10px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+}
+
+.daily-card strong {
+  color: var(--accent-bright);
+  font-size: 0.88rem;
+}
+
+.daily-card.claimed {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(34, 197, 94, 0.45);
+  opacity: 0.8;
+}
+
+.daily-card.today {
+  background: rgba(234, 179, 8, 0.18);
+  border: 1.5px solid #facc15;
+  box-shadow: 0 0 14px rgba(234, 179, 8, 0.35);
+}
+
+.daily-claim-btn {
+  width: 100%;
+  padding: 11px;
+  font-size: 0.92rem;
+}
+
+.daily-claim-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+  filter: grayscale(0.4);
+}
+
+.mission-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mission-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.mission-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.mission-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #f8fafc;
+  margin-bottom: 5px;
+}
+
+.mission-bar {
+  width: 100%;
+  height: 7px;
+  background: rgba(15, 23, 42, 0.85);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.mission-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #eab308, #22c55e);
+  transition: width 0.25s ease;
+}
+
+.mission-meta {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
