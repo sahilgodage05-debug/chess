@@ -17,7 +17,7 @@ import {
   createRocketRook,
   createSoldierPawn,
   getCachedLuteMesh
-} from './pieces3d.js?v=57';
+} from './pieces3d.js?v=65';
 import {
   createInitialState,
   cloneState,
@@ -558,6 +558,10 @@ const isWizBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoard
   urlParams.get('previewWiz') === '1' ||
   ((loadProgress().equippedItems || []).includes('board-wiz'))
 );
+const isTacticalBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && !isAdvBoardMode && !isBlockyBoardMode && !isWizBoardMode && (
+  urlParams.get('previewSkins') === '1' ||
+  ((loadProgress().equippedItems || []).includes('board-tactical'))
+);
 
 if (isZombieBoardMode) {
   // Distant horizon mountains so world edge is hidden while keeping city roads wide open
@@ -628,7 +632,7 @@ function addFourBattleTrees() {
     scene.add(tree);
   });
 }
-if (!isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && !isAdvBoardMode && !isBlockyBoardMode && !isWizBoardMode) {
+if (!isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && !isAdvBoardMode && !isBlockyBoardMode && !isWizBoardMode && !isTacticalBoardMode) {
   addFourBattleTrees();
 }
 
@@ -1179,6 +1183,57 @@ function addWizBattlefieldProps() {
   });
 }
 
+function addTacticalBattlefieldProps() {
+  groundMesh.material.map = null;
+  groundMesh.material.normalMap = null;
+  groundMesh.material.color.set('#3a3f47');
+  groundMesh.material.roughness = 0.88;
+  groundMesh.material.needsUpdate = true;
+  if (scene.fog) scene.fog.color.set('#4c5460');
+
+  const tLoader = new GLTFLoader();
+  const props = [
+    { file: './models/tactical/b1_large.glb', x:   0.0, y: -0.82, z: -11.4, ry:  0.00, s: 0.72 },
+    { file: './models/tactical/b2_large.glb', x: -11.2, y: -0.82, z:  -3.6, ry:  1.57, s: 0.72 },
+    { file: './models/tactical/b3_big.glb',   x:  11.2, y: -0.82, z:   3.6, ry: -1.57, s: 0.75 },
+    { file: './models/tactical/b4.glb',       x: -10.8, y: -0.82, z:   6.8, ry:  0.70, s: 0.75 },
+    { file: './models/tactical/b1_small.glb', x:  10.8, y: -0.82, z:  -6.8, ry: -0.70, s: 0.75 },
+    { file: './models/tactical/b2_small.glb', x:  -6.8, y: -0.82, z: -11.2, ry:  0.00, s: 0.75 },
+    { file: './models/tactical/b3_small.glb', x:   6.8, y: -0.82, z: -11.2, ry:  0.00, s: 0.75 },
+    { file: './models/tactical/house1.glb',   x:  -7.6, y: -0.82, z:  10.8, ry:  0.20, s: 0.90 },
+    { file: './models/tactical/house2.glb',   x:   7.6, y: -0.82, z:  10.8, ry: -0.20, s: 0.90 }
+  ];
+  props.forEach((cfg) => {
+    tLoader.load(cfg.file, (gltf) => {
+      const obj = gltf.scene;
+      obj.scale.setScalar(cfg.s);
+      obj.position.set(cfg.x, cfg.y, cfg.z);
+      obj.rotation.y = cfg.ry;
+      obj.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+          const mats = Array.isArray(c.material) ? c.material : [c.material];
+          mats.forEach((m) => {
+            if (m) {
+              m.transparent = false;
+              m.opacity = 1;
+              m.alphaTest = 0;
+              m.needsUpdate = true;
+            }
+          });
+        }
+      });
+      obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj);
+      if (isFinite(box.min.y)) {
+        obj.position.y += (cfg.y - box.min.y);
+      }
+      scene.add(obj);
+    });
+  });
+}
+
 if (isPirateBoardMode) addPirateBattlefieldProps();
 else if (isZombieBoardMode) addZombieBattlefieldProps();
 else if (isSpaceBoardMode) addSpaceBattlefieldProps();
@@ -1187,6 +1242,7 @@ else if (isCubeBoardMode) addCubeBattlefieldProps();
 else if (isAdvBoardMode) addAdvBattlefieldProps();
 else if (isBlockyBoardMode) addBlockyBattlefieldProps();
 else if (isWizBoardMode) addWizBattlefieldProps();
+else if (isTacticalBoardMode) addTacticalBattlefieldProps();
 else addBattlefieldTanks();
 
 // 2 Opposite Chowkis (Player +Z & Opponent -Z)
@@ -1471,19 +1527,6 @@ function spawnBloodSplatter(pos) {
       life: 0.42 + Math.random() * 0.18
     });
   }
-
-  const poolMat = new THREE.MeshBasicMaterial({
-    color: '#7f1d1d',
-    transparent: true,
-    opacity: 0.85,
-    depthWrite: false
-  });
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(0.32, 18), poolMat);
-  pool.rotation.x = -Math.PI / 2;
-  pool.position.set(pos.x, 0.088, pos.z);
-  pool.scale.setScalar(0.15);
-  slabGroup.add(pool);
-  activeBloodPools.push({ mesh: pool, elapsed: 0, maxLife: 1.5 });
 }
 
 function triggerDeathFall(targetMesh) {
@@ -1523,7 +1566,7 @@ function queueWalk(pieceMesh, targetPos, onDone) {
   const dist = startPos.distanceTo(targetPos);
 
   const tiles = Math.max(1, dist / TILE_SIZE);
-  const duration = Math.min(0.85, Math.max(0.26, 0.14 + tiles * 0.14));
+  const duration = Math.min(1.45, Math.max(0.34, 0.16 + tiles * 0.20));
 
   const walkAction = pieceMesh.userData.walkAction;
   const idleAction = pieceMesh.userData.idleAction;
@@ -1534,7 +1577,8 @@ function queueWalk(pieceMesh, targetPos, onDone) {
 
   if (walkAction) {
     walkAction.setLoop(THREE.LoopRepeat, Infinity);
-    walkAction.timeScale = Math.min(1.65, Math.max(1.15, 1.05 + tiles * 0.12));
+    const clipDur = walkAction.getClip ? (walkAction.getClip().duration || 1.0) : 1.0;
+    walkAction.timeScale = Math.min(3.8, Math.max(1.5, (tiles * 1.15 * clipDur) / duration));
     if (idleAction) idleAction.fadeOut(0.12);
     walkAction.reset().fadeIn(0.12).play();
   } else {
@@ -1596,34 +1640,65 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
   }
 
   const attackStyle = attackerMesh.userData.attackStyle;
-  if (attackStyle === 'melee-hook' || attackStyle === 'melee-sword' || attackStyle === 'melee-bite') {
+  if (attackStyle === 'melee-hook' || attackStyle === 'melee-sword' || attackStyle === 'melee-bite' || attackStyle === 'melee-boxing') {
     const dirToTarget = new THREE.Vector3().subVectors(targetPos, attackerMesh.position);
     const dist = dirToTarget.length();
     const closePos = dist > 0.72
       ? targetPos.clone().addScaledVector(dirToTarget.normalize(), -0.68)
       : attackerMesh.position.clone();
     activeCombatAnims.push({
-      kind: 'pirate-melee',
+      kind: attackStyle === 'melee-boxing' ? 'melee-boxing' : 'pirate-melee',
       attackStyle,
       attacker: attackerMesh,
       victim: victimMesh,
       startPos: attackerMesh.position.clone(),
       closePos,
       targetPos: targetPos.clone(),
+      baseRotY: attackerMesh.rotation.y,
       elapsed: 0,
       walkStarted: false,
+      shootStarted: false,
+      hits: 0,
+      struck: false,
+      onComplete
+    });
+  } else if (attackStyle === 'bow-arrow') {
+    const arrowGroup = new THREE.Group();
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.018, 0.52, 8),
+      new THREE.MeshStandardMaterial({ color: '#8b5a2b', roughness: 0.6 })
+    );
+    shaft.rotation.x = Math.PI / 2;
+    const tip = new THREE.Mesh(
+      new THREE.ConeGeometry(0.042, 0.12, 8),
+      new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.75, roughness: 0.25 })
+    );
+    tip.rotation.x = Math.PI / 2;
+    tip.position.z = 0.29;
+    arrowGroup.add(shaft, tip);
+    arrowGroup.visible = false;
+    slabGroup.add(arrowGroup);
+
+    activeCombatAnims.push({
+      kind: 'bow-arrow',
+      attacker: attackerMesh,
+      victim: victimMesh,
+      startPos: attackerMesh.position.clone(),
+      targetPos: targetPos.clone(),
+      proj: arrowGroup,
+      elapsed: 0,
       shootStarted: false,
       struck: false,
       onComplete
     });
   } else if (attackStyle === 'magic-fire') {
     const fireColors = {
-      P: { orb: '#22c55e', core: '#bbf7d0', blast: '#16a34a' }, // Nature Green
-      N: { orb: '#ff5500', core: '#fff3a1', blast: '#ef4444' }, // Fire Red-Orange
-      B: { orb: '#06b6d4', core: '#cffafe', blast: '#22d3ee' }, // Air Cyan-Teal
-      R: { orb: '#facc15', core: '#ffffff', blast: '#fde047' }, // Light Gold-White
-      Q: { orb: '#3b82f6', core: '#dbeafe', blast: '#60a5fa' }, // Arcane Blue
-      K: { orb: '#9333ea', core: '#f3e8ff', blast: '#7e22ce' }  // Shadow Purple
+      P: { orb: '#22c55e', core: '#bbf7d0', blast: '#16a34a' }, // Green clothes -> Green fire
+      N: { orb: '#9333ea', core: '#f3e8ff', blast: '#7e22ce' }, // Purple clothes -> Purple fire
+      B: { orb: '#06b6d4', core: '#cffafe', blast: '#22d3ee' }, // Teal clothes -> Teal fire
+      R: { orb: '#fde047', core: '#ffffff', blast: '#facc15' }, // White/Gold clothes -> Gold-White fire
+      Q: { orb: '#ef4444', core: '#fed7aa', blast: '#ff4500' }, // Red clothes -> Red fire
+      K: { orb: '#3b82f6', core: '#dbeafe', blast: '#60a5fa' }  // Blue clothes -> Blue fire
     };
     const fp = fireColors[type] || fireColors.N;
 
@@ -1689,7 +1764,7 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
       shootStarted: false,
       onComplete
     });
-  } else if (type === 'N') {
+  } else if (type === 'N' && attackStyle !== 'gun-smg') {
     const projGrenade = new THREE.Mesh(
       new THREE.SphereGeometry(0.065, 10, 10),
       new THREE.MeshStandardMaterial({ color: '#3f5a2e', roughness: 0.45 })
@@ -1760,7 +1835,7 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
     });
   } else {
     const isSniper = type === 'B';
-    const isBurst = type === 'Q';
+    const isBurst = type === 'Q' || attackStyle === 'gun-smg';
     const equipped = progress.equippedItems || [];
     const hasAkTracer = equipped.includes('ak-tracer');
     const hasCyanSniper = equipped.includes('sniper-cyan');
@@ -2707,6 +2782,45 @@ function animate() {
         queueWalk(a.attacker, a.targetPos, a.onComplete);
         activeCombatAnims.splice(i, 1);
       }
+    } else if (a.kind === 'melee-boxing') {
+      const walkClip = a.attacker.userData.walkAction;
+      const idleClip = a.attacker.userData.idleAction;
+      if (e < 0.38) {
+        if (!a.walkStarted && walkClip) {
+          a.walkStarted = true;
+          if (idleClip) idleClip.fadeOut(0.08);
+          walkClip.setLoop(THREE.LoopRepeat, Infinity);
+          walkClip.reset().fadeIn(0.08).play();
+        }
+        a.attacker.position.lerpVectors(a.startPos, a.closePos, e / 0.38);
+      } else if (e < 1.02) {
+        if (walkClip && !a.shootStarted) {
+          a.shootStarted = true;
+          walkClip.fadeOut(0.08);
+          if (idleClip) idleClip.reset().fadeIn(0.08).play();
+        }
+        const bp = (e - 0.38) / 0.64;
+        const punchWave = Math.sin(bp * Math.PI * 6);
+        a.attacker.rotation.x = Math.max(0, punchWave) * 0.28;
+        a.attacker.rotation.y = a.baseRotY + punchWave * 0.36;
+        const hitTimes = [0.48, 0.68, 0.88];
+        if (a.hits < hitTimes.length && e >= hitTimes[a.hits]) {
+          a.hits++;
+          playSound('pistol');
+          cameraShake = Math.max(cameraShake, 0.12);
+          spawnMuzzleSpark(new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.55, a.targetPos.z), a.targetPos, false);
+          if (a.hits === 3 && !a.struck) {
+            a.struck = true;
+            spawnSmokeAndDebris(a.targetPos, 10, false);
+            triggerDeathFall(a.victim);
+          }
+        }
+      } else {
+        a.attacker.rotation.x = 0;
+        a.attacker.rotation.y = a.baseRotY;
+        queueWalk(a.attacker, a.targetPos, a.onComplete);
+        activeCombatAnims.splice(i, 1);
+      }
     } else if (a.kind === 'pirate-melee') {
       const walkClip = a.attacker.userData.walkAction;
       const shootClip = a.attacker.userData.shootAction;
@@ -2741,6 +2855,45 @@ function animate() {
           shootClip.fadeOut(0.15);
           idleClip.reset().fadeIn(0.15).play();
         }
+        queueWalk(a.attacker, a.targetPos, a.onComplete);
+        activeCombatAnims.splice(i, 1);
+      }
+    } else if (a.kind === 'bow-arrow') {
+      const shootClip = a.attacker.userData.shootAction;
+      if (e < 0.20) {
+        if (!a.shootStarted && shootClip) {
+          a.shootStarted = true;
+          if (a.attacker.userData.idleAction) a.attacker.userData.idleAction.fadeOut(0.08);
+          shootClip.setLoop(THREE.LoopOnce, 1);
+          shootClip.clampWhenFinished = true;
+          shootClip.reset().fadeIn(0.06).play();
+        }
+        a.attacker.rotation.x = -0.14 * (e / 0.20);
+      } else if (e < 0.54) {
+        const p = (e - 0.20) / 0.34;
+        a.attacker.rotation.x = 0.08 * (1 - p);
+        a.proj.visible = true;
+        const fromPos = new THREE.Vector3(a.startPos.x, a.startPos.y + 0.78, a.startPos.z);
+        const toPos = new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.55, a.targetPos.z);
+        a.proj.position.lerpVectors(fromPos, toPos, p);
+        a.proj.position.y += Math.sin(p * Math.PI) * 0.24;
+        a.proj.lookAt(toPos);
+      } else if (e < 0.80) {
+        a.attacker.rotation.x = 0;
+        a.proj.visible = false;
+        if (!a.struck) {
+          a.struck = true;
+          playSound('pistol');
+          spawnMuzzleSpark(new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.55, a.targetPos.z), a.targetPos, false);
+          spawnSmokeAndDebris(a.targetPos, 8, false);
+          triggerDeathFall(a.victim);
+        }
+      } else {
+        if (shootClip && a.attacker.userData.idleAction) {
+          shootClip.fadeOut(0.15);
+          a.attacker.userData.idleAction.reset().fadeIn(0.15).play();
+        }
+        disposeObject(a.proj);
         queueWalk(a.attacker, a.targetPos, a.onComplete);
         activeCombatAnims.splice(i, 1);
       }
@@ -3070,7 +3223,7 @@ const previewSkinsList = urlParams.get('previewWiz') === '1'
       : urlParams.get('previewPirate') === '1'
         ? ['board-pirate', 'pirate-king', 'pirate-queen', 'pirate-rook', 'pirate-bishop', 'pirate-knight', 'pirate-pawn']
         : urlParams.get('previewSkins') === '1'
-          ? ['skin-king-royal', 'skin-queen-suit', 'skin-rook-swat', 'skin-bishop-space', 'skin-knight-horse', 'skin-pawn-adventurer']
+          ? ['board-tactical', 'skin-king-royal', 'skin-queen-suit', 'skin-rook-swat', 'skin-bishop-space', 'skin-knight-horse', 'skin-pawn-adventurer']
           : [];
 const preloadEquipped = [...new Set([...(progress.equippedItems || []), ...previewSkinsList])];
 preloadModels((loaded, total) => {

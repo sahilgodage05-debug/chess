@@ -254,7 +254,7 @@ export function recordMatchHistory(entry) {
 }
 
 // ==================== DAILY LOGIN BONUS (NO STREAK) & DAILY MISSIONS ====================
-export const DAILY_LOGIN_BONUS = 25;
+export const DAILY_LOGIN_BONUS = 5;
 const DAILY_LOGIN_KEY = 'soldierChessDaily_v1';
 const DAILY_MISSIONS_KEY = 'soldierChessMissions_v1';
 

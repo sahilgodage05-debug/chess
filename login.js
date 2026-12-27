@@ -20,7 +20,7 @@
   const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   function saveUserAndProceed(user) {
-    let prevAvatar = 'assets/general-king.jpg';
+    let prevAvatar = 'assets/app-icon.png';
     try {
       const old = JSON.parse(localStorage.getItem('soldierChessUser') || 'null');
       if (old && old.avatar) prevAvatar = old.avatar;

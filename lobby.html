@@ -36,7 +36,7 @@
     <header class="ff-top">
       <div class="ff-top-left">
         <button class="ff-profile-card" id="openProfileBtn" title="Account, Avatar & History">
-          <img id="lobbyAvatarImg" src="assets/general-king.jpg" alt="Avatar" />
+          <img id="lobbyAvatarImg" src="assets/app-icon.png" alt="Avatar" />
           <div class="ff-profile-info">
             <div class="ff-name-row">
               <span id="lobbyPlayerName">Commander</span>
@@ -163,23 +163,33 @@
     </div>
   </div>
 
-  <!-- Account, Avatar Picker & Match History Modal -->
+  <!-- Battle Profile, Account Status, Loadout & Match History Modal -->
   <div class="modal-backdrop hidden" id="profileModal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>🎖️ Commander Account &amp; History</h2>
+        <h2>⚔️ Battle Profile &amp; Arsenal</h2>
         <button class="close-btn" id="closeProfileBtn">✕</button>
       </div>
       <div class="account-summary">
-        <img id="modalAvatarPreview" src="assets/general-king.jpg" alt="Avatar" />
-        <div>
-          <h3 id="modalPlayerName">Commander</h3>
+        <img id="modalAvatarPreview" src="assets/app-icon.png" alt="Avatar" />
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h3 id="modalPlayerName">Commander</h3>
+            <span id="modalAccountStatus" style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(34,197,94,0.18);border:1px solid rgba(34,197,94,0.5);color:#86efac;">🟢 ACTIVE • VERIFIED</span>
+          </div>
           <p id="modalPlayerEmail">commander@warzone.com</p>
           <p id="modalRankStats">Rank: 🔰 Recruit • Level 1 / 2000 • Coins: 0</p>
         </div>
       </div>
       <div class="career-stats-grid" id="careerStatsGrid"></div>
-      <div class="history-section">
+      <div class="arsenal-section" style="margin-top:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <h4 style="margin:0;color:#facc15;font-size:13px;letter-spacing:0.6px;text-transform:uppercase;">🎒 My Loadout &amp; Collection</h4>
+          <span id="collectionCountBadge" style="font-size:11px;color:#94a3b8;font-weight:600;">0 Unlocked</span>
+        </div>
+        <div id="profileLoadoutGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;"></div>
+      </div>
+      <div class="history-section" style="margin-top:14px;">
         <h4>Match History</h4>
         <div class="history-list" id="historyList"></div>
       </div>
@@ -194,6 +204,7 @@
         <button class="close-btn" id="closeShopBtn">✕</button>
       </div>
       <div class="shop-tabs">
+        <button class="shop-tab" data-shop-cat="coins">🪙 Buy Coins</button>
         <button class="shop-tab active" data-shop-cat="tactical">⚔️ Tactical</button>
         <button class="shop-tab" data-shop-cat="pirate">🏴‍☠️ Pirate</button>
         <button class="shop-tab" data-shop-cat="zombie">🧟 Zombie</button>
@@ -277,10 +288,10 @@
       </div>
       <div class="daily-bonus-hero">
         <img src="assets/coin-icon.png" alt="Coin" />
-        <strong>+25 Military Coins</strong>
+        <strong>+5 Military Coins</strong>
         <p class="shop-balance" id="dailyStreakSub">Claim your free daily login coin reward today!</p>
       </div>
-      <button class="ff-start-btn daily-claim-btn" id="claimDailyBtn">🎁 Claim +25 Coins</button>
+      <button class="ff-start-btn daily-claim-btn" id="claimDailyBtn">🎁 Claim +5 Coins</button>
     </div>
   </div>
 
@@ -292,7 +303,7 @@
         <button class="close-btn" id="closeInspectBtn">✕</button>
       </div>
       <div class="account-summary">
-        <img id="inspectAvatar" src="assets/general-king.jpg" alt="Commander" />
+        <img id="inspectAvatar" src="assets/app-icon.png" alt="Commander" />
         <div>
           <h3 id="inspectName">Commander</h3>
           <p id="inspectEmail">player@warzone.com</p>
@@ -320,6 +331,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=46"></script>
+  <script type="module" src="lobby.js?v=53"></script>
 </body>
 </html>

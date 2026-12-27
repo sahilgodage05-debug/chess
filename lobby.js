@@ -9,6 +9,7 @@ import {
 import {
   MAX_LEVELS,
   loadProgress,
+  addCoins,
   getRankForPoints,
   getRankProgress,
   loadMatchHistory,
@@ -18,7 +19,7 @@ import {
   claimDailyLoginReward,
   loadDailyMissions,
   claimDailyMission
-} from './progression.js?v=30';
+} from './progression.js?v=31';
 
 // ==================== 1. FULLSCREEN 3D KING STAGE ====================
 const stageEl = document.getElementById('lobby3d');
@@ -428,7 +429,7 @@ setTimeout(hideLobbyLoadingOverlay, 6000);
 function loadLobbyKingModel() {
   const equipped = (loadProgress().equippedItems || []);
   const targetUrl = equipped.includes('wiz-king')
-    ? './models/skins/wiz_king.glb'
+    ? './models/skins/wiz_queen.glb'
     : equipped.includes('blocky-king')
       ? './models/skins/blocky_king.glb'
     : equipped.includes('cube-king')
@@ -551,18 +552,13 @@ const DEFAULT_FRIENDS = [
 ];
 
 const SHOP_ITEMS = [
+  { id: 'board-tactical',       img: 'assets/shop/tactical_board.png',  title: '🏙️ Tactical Urban City Board', desc: 'City Buildings, Houses & Urban Warzone Surroundings!', cost: 350 },
   { id: 'skin-pawn-adventurer', img: 'assets/shop/pawn_adventurer.png', title: '🎒 Scout Adventurer Pawn', desc: 'Pawn Skin + Pistol • Full Idle/Walk/Shoot/Death', cost: 200 },
   { id: 'skin-king-royal',      img: 'assets/shop/king_royal.png',      title: '👑 Royal Armored King',    desc: 'King Skin + Pistol • Full Idle/Walk/Shoot/Death', cost: 300 },
   { id: 'skin-queen-suit',   img: 'assets/shop/queen_suit.png',   title: '🕶️ Agent Suit Queen',     desc: 'Queen Skin + Rifle • Full Idle/Walk/Shoot/Death', cost: 300 },
   { id: 'skin-rook-swat',    img: 'assets/shop/rook_swat.png',    title: '🛡️ SWAT Heavy Rook',      desc: 'Rook Skin + Launcher • Full Idle/Walk/Shoot/Death', cost: 280 },
   { id: 'skin-bishop-space', img: 'assets/shop/bishop_space.png', title: '🚀 Cyber Space Bishop',   desc: 'Bishop Skin + Sniper • Full Idle/Walk/Shoot/Death', cost: 320 },
   { id: 'skin-knight-horse', img: 'assets/shop/knight_horse.png', title: '🐴 Horse-Mask Commando',  desc: 'Knight Skin + SMG • Full Idle/Walk/Shoot/Death', cost: 250 },
-  { id: 'gold-king',         icon: '✨',                          title: '✨ Golden King Aura',     desc: 'Gold command ring under your King', cost: 50 },
-  { id: 'sniper-cyan',       icon: '🔵',                          title: '🔵 Neon Sniper Laser',    desc: 'Ice-blue sniper lock-on beam',      cost: 80 },
-  { id: 'ak-tracer',         icon: '🔥',                          title: '🔥 Tracer Ammo Pack',     desc: 'Bright fiery orange AK-47 tracers', cost: 100 },
-  { id: 'badge-elite',       icon: '💎',                          title: '💎 Elite Squad Border',   desc: 'Golden lobby profile frame',        cost: 150 },
-  { id: 'chowki-flag',       icon: '🚩',                          title: '🚩 Crimson Royal Flag',   desc: 'Crimson royal flag on your Chowki', cost: 60 },
-  { id: 'night-ops',         icon: '🌙',                          title: '🌙 Night Ops Theme',      desc: 'Stealth night battlefield lighting',cost: 120 },
   { id: 'board-pirate',      category: 'pirate', img: 'assets/shop/pirate_board.png',  title: '🏴‍☠️ Pirate Cove Chessboard', desc: 'Ships, Palm Trees, Dock, Cannons & Gold Chests!', cost: 350 },
   { id: 'pirate-king',       category: 'pirate', img: 'assets/shop/pirate_king.png',   title: '🏴‍☠️ Captain Barbarossa (King)', desc: 'King Skin • Hook-hand throat strike!', cost: 45 },
   { id: 'pirate-queen',      category: 'pirate', img: 'assets/shop/pirate_queen.png',  title: '⚔️ Pirate Warrior Anne (Queen)', desc: 'Queen Skin • Cutlass sword slash!', cost: 50 },
@@ -614,11 +610,11 @@ const SHOP_ITEMS = [
   { id: 'blocky-king',       category: 'blocky', img: 'assets/shop/blocky_king.png',   title: '👩‍🚀 Blocky Astronaut (King)',   desc: 'King Skin • Jetpack slam + command shockwave!', cost: 12300 },
   { id: 'board-wiz',         category: 'wiz',    img: 'assets/shop/wiz_board.png',     title: '🧛 Transylvania Citadel Board', desc: 'Gothic Houses, Clock Towers, Cemetery & Cross Lights!', cost: 13800 },
   { id: 'wiz-pawn',          category: 'wiz',    img: 'assets/shop/wiz_pawn.png',      title: '🌿 Nature Wizard (Pawn)',       desc: 'Pawn Skin • Quick dash + vine root-snap hit!', cost: 14050 },
-  { id: 'wiz-knight',        category: 'wiz',    img: 'assets/shop/wiz_knight.png',    title: '🔥 Fire Wizard (Knight)',       desc: 'Knight Skin • Vaulting L-jump + fireball blast!', cost: 14300 },
+  { id: 'wiz-knight',        category: 'wiz',    img: 'assets/shop/wiz_king.png',      title: '🌑 Shadow Wizard (Knight)',     desc: 'Knight Skin • Vaulting L-jump + void shockwave!', cost: 14300 },
   { id: 'wiz-bishop',        category: 'wiz',    img: 'assets/shop/wiz_bishop.png',    title: '🌪️ Air Wizard (Bishop)',        desc: 'Bishop Skin • Diagonal dash + wind gale beam!', cost: 14550 },
   { id: 'wiz-rook',          category: 'wiz',    img: 'assets/shop/wiz_rook.png',      title: '✨ Light Wizard (Rook)',        desc: 'Rook Skin • Heavy charge + solar pillar slam!', cost: 14800 },
-  { id: 'wiz-queen',         category: 'wiz',    img: 'assets/shop/wiz_queen.png',     title: '🧙 Arcane Wizard (Queen)',      desc: 'Queen Skin • Spin cast + multi-hit arcane volley!', cost: 15050 },
-  { id: 'wiz-king',          category: 'wiz',    img: 'assets/shop/wiz_king.png',      title: '🌑 Shadow Wizard (King)',       desc: 'King Skin • Heavy charge + void dark shockwave!', cost: 15300 }
+  { id: 'wiz-queen',         category: 'wiz',    img: 'assets/shop/wiz_knight.png',    title: '🔥 Fire Wizard (Queen)',       desc: 'Queen Skin • Spin cast + fiery fireball volley!', cost: 15050 },
+  { id: 'wiz-king',          category: 'wiz',    img: 'assets/shop/wiz_queen.png',     title: '🧙 Arcane Wizard (King)',       desc: 'King Skin • Heavy charge + arcane blast!', cost: 15300 }
 ];
 
 let activeShopCategory = 'tactical';
@@ -739,7 +735,7 @@ function getUser() {
     const u = JSON.parse(localStorage.getItem('soldierChessUser') || 'null');
     if (u && u.name) return u;
   } catch (_) {}
-  return { name: 'Commander', email: 'guest@soldierchess.local', avatar: 'assets/general-king.jpg' };
+  return { name: 'Commander', email: 'guest@soldierchess.local', avatar: 'assets/app-icon.png' };
 }
 
 function saveUser(u) {
@@ -760,7 +756,8 @@ function renderHUD() {
   const rp = getRankProgress(prog.rankPoints || 0);
   const rank = rp.currentRank;
 
-  lobbyAvatarImg.src = user.avatar || 'assets/general-king.jpg';
+  const avatarUrl = (!user.avatar || user.avatar === 'assets/general-king.jpg') ? 'assets/app-icon.png' : user.avatar;
+  lobbyAvatarImg.src = avatarUrl;
   lobbyPlayerName.textContent = user.name;
   lobbyLvlTag.textContent = `Lv.${prog.currentLevel}`;
   lobbyRankSub.textContent = `${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • ${prog.onlineWins || 0} Online Wins`;
@@ -846,7 +843,8 @@ function openProfile() {
   const rank = getRankForPoints(prog.rankPoints || 0);
   const friends = loadFriends();
 
-  document.getElementById('modalAvatarPreview').src = user.avatar || 'assets/general-king.jpg';
+  const avatarUrl = (!user.avatar || user.avatar === 'assets/general-king.jpg') ? 'assets/app-icon.png' : user.avatar;
+  document.getElementById('modalAvatarPreview').src = avatarUrl;
   document.getElementById('modalPlayerName').textContent = user.name;
   document.getElementById('modalPlayerEmail').textContent = user.email || 'guest@soldierchess.local';
   document.getElementById('modalRankStats').textContent = `Rank: ${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • Level ${prog.unlockedLevel} / ${MAX_LEVELS} • Coins: ${prog.coins ?? 0}`;
@@ -866,6 +864,84 @@ function openProfile() {
     `;
   }
 
+  const statusEl = document.getElementById('modalAccountStatus');
+  if (statusEl) {
+    const isGuest = !user.email || user.email === 'guest@soldierchess.local';
+    statusEl.textContent = isGuest
+      ? `🟡 GUEST • ${rank.title.toUpperCase()}`
+      : `🟢 ACTIVE • ${rank.title.toUpperCase()}`;
+  }
+
+  const unlocked = prog.unlockedItems || [];
+  const equipped = prog.equippedItems || [];
+  const countBadge = document.getElementById('collectionCountBadge');
+  if (countBadge) {
+    countBadge.textContent = `${unlocked.length} / ${SHOP_ITEMS.length} Unlocked`;
+  }
+
+  const LOADOUT_SLOTS = [
+    { key: 'board',  label: '🗺️ Chessboard', defaultName: 'Default Warzone', match: (id) => id.startsWith('board-') },
+    { key: 'king',   label: '👑 King',       defaultName: 'Default Commander', match: (id) => id.endsWith('-king') || id === 'skin-king-royal' },
+    { key: 'queen',  label: '👸 Queen',      defaultName: 'Default Queen',    match: (id) => id.endsWith('-queen') || id === 'skin-queen-suit' },
+    { key: 'rook',   label: '🏰 Rook',       defaultName: 'Default Rook',     match: (id) => id.endsWith('-rook') || id === 'skin-rook-swat' },
+    { key: 'bishop', label: '🎯 Bishop',     defaultName: 'Default Bishop',   match: (id) => id.endsWith('-bishop') || id === 'skin-bishop-space' },
+    { key: 'knight', label: '🐴 Knight',     defaultName: 'Default Knight',   match: (id) => id.endsWith('-knight') || id === 'skin-knight-horse' },
+    { key: 'pawn',   label: '⚔️ Pawn',       defaultName: 'Default Soldier',  match: (id) => id.endsWith('-pawn') || id === 'skin-pawn-adventurer' }
+  ];
+
+  const loadoutGrid = document.getElementById('profileLoadoutGrid');
+  if (loadoutGrid) {
+    loadoutGrid.innerHTML = LOADOUT_SLOTS.map((slot) => {
+      const ownedInSlot = SHOP_ITEMS.filter((it) => slot.match(it.id) && unlocked.includes(it.id));
+      const activeItem = ownedInSlot.find((it) => equipped.includes(it.id)) || null;
+      const activeTitle = activeItem ? activeItem.title : slot.defaultName;
+      const thumbHtml = activeItem && activeItem.img
+        ? `<img src="${activeItem.img}" alt="${activeTitle}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;border:1px solid rgba(250,204,21,0.45);flex-shrink:0;" />`
+        : `<div style="width:36px;height:36px;border-radius:8px;background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;">${slot.label.split(' ')[0]}</div>`;
+
+      const optionsHtml = [
+        `<button type="button" data-slot="${slot.key}" data-choose="" style="font-size:11px;padding:4px 8px;border-radius:6px;cursor:pointer;border:1px solid ${!activeItem ? '#22c55e' : 'rgba(255,255,255,0.16)'};background:${!activeItem ? 'rgba(34,197,94,0.2)' : 'rgba(255,255,255,0.05)'};color:${!activeItem ? '#86efac' : '#cbd5e1'};font-weight:600;">Default</button>`,
+        ...ownedInSlot.map((it) => {
+          const isAct = activeItem && activeItem.id === it.id;
+          return `<button type="button" data-slot="${slot.key}" data-choose="${it.id}" style="font-size:11px;padding:4px 8px;border-radius:6px;cursor:pointer;border:1px solid ${isAct ? '#facc15' : 'rgba(255,255,255,0.16)'};background:${isAct ? 'rgba(250,204,21,0.22)' : 'rgba(255,255,255,0.05)'};color:${isAct ? '#fef08a' : '#e2e8f0'};font-weight:600;">${it.title}</button>`;
+        })
+      ].join('');
+
+      return `
+        <div style="background:rgba(15,23,42,0.75);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:10px;">
+          <div style="display:flex;align-items:center;gap:9px;margin-bottom:8px;">
+            ${thumbHtml}
+            <div style="min-width:0;">
+              <div style="font-size:11px;color:#94a3b8;font-weight:700;">${slot.label}</div>
+              <div style="font-size:12px;color:#f8fafc;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${activeTitle}</div>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            ${optionsHtml}
+          </div>
+          ${ownedInSlot.length === 0 ? '<div style="font-size:10px;color:#64748b;margin-top:5px;">Buy more skins in Store</div>' : ''}
+        </div>
+      `;
+    }).join('');
+
+    loadoutGrid.querySelectorAll('[data-choose]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const slotKey = btn.getAttribute('data-slot');
+        const chosenId = btn.getAttribute('data-choose');
+        const slotDef = LOADOUT_SLOTS.find((s) => s.key === slotKey);
+        if (!slotDef) return;
+        const curProg = loadProgress();
+        curProg.equippedItems = (curProg.equippedItems || []).filter((id) => !slotDef.match(id));
+        if (chosenId && (curProg.unlockedItems || []).includes(chosenId)) {
+          curProg.equippedItems.push(chosenId);
+        }
+        saveProgress(curProg);
+        renderHUD();
+        openProfile();
+      });
+    });
+  }
+
   const hist = loadMatchHistory();
   document.getElementById('historyList').innerHTML = hist.length
     ? hist.map((h) => `
@@ -879,6 +955,15 @@ function openProfile() {
   profileModal.classList.remove('hidden');
 }
 
+const COIN_PACKS = [
+  { sku: 'coins_25',    coins: 25,    inr: 2,   badge: 'Starter' },
+  { sku: 'coins_100',   coins: 100,   inr: 5,   badge: 'Value' },
+  { sku: 'coins_400',   coins: 400,   inr: 10,  badge: '🔥 Popular' },
+  { sku: 'coins_1500',  coins: 1500,  inr: 20,  badge: '⚡ Super Deal' },
+  { sku: 'coins_5000',  coins: 5000,  inr: 40,  badge: '💎 Best Value' },
+  { sku: 'coins_10000', coins: 10000, inr: 100, badge: '👑 Mega Pack' }
+];
+
 function openShop() {
   const prog = loadProgress();
   const coins = prog.coins ?? 0;
@@ -890,6 +975,39 @@ function openShop() {
     tab.classList.toggle('active', tab.dataset.shopCat === activeShopCategory);
   });
   const grid = document.getElementById('shopGrid');
+  if (activeShopCategory === 'coins') {
+    grid.innerHTML = COIN_PACKS.map((pack) => `
+      <div class="shop-item">
+        <div class="shop-media"><span class="shop-emoji-badge">🪙</span></div>
+        <h4>+${pack.coins.toLocaleString('en-IN')} Coins</h4>
+        <p>${pack.badge} • Instant Top-Up</p>
+        <button class="lobby-btn" style="background:rgba(250,204,21,0.18);border-color:#facc15;color:#fef08a;" data-buy-coins="${pack.sku}">💳 Buy for ₹${pack.inr}</button>
+      </div>
+    `).join('');
+
+    grid.querySelectorAll('[data-buy-coins]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const sku = btn.getAttribute('data-buy-coins');
+        const pack = COIN_PACKS.find((p) => p.sku === sku);
+        if (!pack) return;
+        if (typeof window.purchasePlayBillingSku === 'function') {
+          const ok = await window.purchasePlayBillingSku(pack.sku);
+          if (!ok) return;
+        } else {
+          const ok = window.confirm(`Google Play Billing (Preview Mode)\n\nBuy +${pack.coins.toLocaleString('en-IN')} Coins for ₹${pack.inr}?`);
+          if (!ok) return;
+        }
+        addCoins(pack.coins);
+        renderHUD();
+        openShop();
+        recruitTicker.textContent = `🪙 Added +${pack.coins.toLocaleString('en-IN')} Coins (₹${pack.inr} pack)!`;
+      });
+    });
+
+    shopModal.classList.remove('hidden');
+    return;
+  }
+
   const filteredItems = SHOP_ITEMS.filter((item) => (item.category || 'tactical') === activeShopCategory);
   grid.innerHTML = filteredItems.map((item) => {
     const isOwned = unlocked.includes(item.id);
@@ -1119,7 +1237,7 @@ function openInspectProfile(friend) {
   const coins = friend.coins ?? 0;
   const xp = friend.xp ?? 0;
 
-  document.getElementById('inspectAvatar').src = friend.avatar || 'assets/general-king.jpg';
+  document.getElementById('inspectAvatar').src = (!friend.avatar || friend.avatar === 'assets/general-king.jpg') ? 'assets/app-icon.png' : friend.avatar;
   document.getElementById('inspectName').textContent = `${friend.name} ${friend.online ? '🟢' : '⚫'}`;
   document.getElementById('inspectEmail').textContent = friend.email;
   document.getElementById('inspectRankStats').textContent = `Rank: ${friend.rank} • Level ${lvl} / ${MAX_LEVELS} • Coins: ${coins}`;
