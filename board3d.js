@@ -17,7 +17,7 @@ import {
   createRocketRook,
   createSoldierPawn,
   getCachedLuteMesh
-} from './pieces3d.js?v=65';
+} from './pieces3d.js?v=66';
 import {
   createInitialState,
   cloneState,

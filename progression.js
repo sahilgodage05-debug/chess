@@ -162,6 +162,32 @@ export function saveProgress(prog) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(prog));
 }
 
+export const KING_LEVEL_UNLOCKS = [
+  { id: 'skin-king-royal', level: 20 },
+  { id: 'space-king',      level: 40 },
+  { id: 'pirate-king',     level: 60 },
+  { id: 'cube-king',       level: 100 },
+  { id: 'blocky-king',     level: 130 },
+  { id: 'zombie-king',     level: 200 },
+  { id: 'adv-king',        level: 250 },
+  { id: 'rpg-king',        level: 350 },
+  { id: 'wiz-king',        level: 600 }
+];
+
+export function syncLevelKingUnlocks(prog) {
+  let changed = false;
+  const lvl = prog.unlockedLevel || 1;
+  if (!Array.isArray(prog.unlockedItems)) prog.unlockedItems = [];
+  for (const k of KING_LEVEL_UNLOCKS) {
+    if (lvl >= k.level && !prog.unlockedItems.includes(k.id)) {
+      prog.unlockedItems.push(k.id);
+      changed = true;
+    }
+  }
+  if (changed) saveProgress(prog);
+  return prog;
+}
+
 export function unlockNextLevel(wonLevel) {
   const prog = loadProgress();
   prog.wins += 1;
@@ -169,6 +195,7 @@ export function unlockNextLevel(wonLevel) {
     prog.unlockedLevel = wonLevel + 1;
   }
   prog.currentLevel = Math.min(MAX_LEVELS, wonLevel + 1);
+  syncLevelKingUnlocks(prog);
   saveProgress(prog);
   return prog;
 }
