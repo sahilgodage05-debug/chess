@@ -425,11 +425,19 @@ export class TacticalUnitController {
   }
 
   dispose() {
+    // Stop and clear animation mixer + actions so no animations keep running.
+    if (this.mixer) {
+      this.mixer.stopAllAction();
+      this.mixer._actions = {};
+    }
+    this.actions = {};
+    this.currentAction = null;
     this.pendingShot = null;
     this.pendingTimers.length = 0;
     this.root.parent?.remove(this.root);
     this.scene.remove(this.flashSprite);
     this.flashSprite.material.dispose();
+    this.flashSprite = null;
     for (const b of this.activeBursts) {
       this.scene.remove(b.sparks);
       b.sparks.geometry.dispose();
