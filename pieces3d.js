@@ -28,12 +28,12 @@ const SKIN_MAP = {
   'pirate-bishop':       { type: 'B', path: './models/skins/pirate_bishop.glb', attackStyle: 'melee-sword', scaleMult: 0.96 },
   'pirate-knight':       { type: 'N', path: './models/skins/pirate_knight.glb', attackStyle: 'throw-lute',  scaleMult: 0.96 },
   'pirate-pawn':         { type: 'P', path: './models/skins/pirate_pawn.glb',   attackStyle: 'melee-sword', scaleMult: 0.96 },
-  'zombie-pawn':         { type: 'P', path: './models/skins/zombie_pawn.glb',   attackStyle: 'melee-bite',  scaleMult: 0.44 },
-  'zombie-knight':       { type: 'N', path: './models/skins/zombie_knight.glb', attackStyle: 'melee-hook',  scaleMult: 0.52 },
-  'zombie-bishop':       { type: 'B', path: './models/skins/zombie_bishop.glb', attackStyle: 'melee-sword', scaleMult: 0.76 },
-  'zombie-rook':         { type: 'R', path: './models/skins/zombie_rook.glb',   attackStyle: 'melee-sword', scaleMult: 0.76 },
-  'zombie-queen':        { type: 'Q', path: './models/skins/zombie_queen.glb',  attackStyle: 'melee-sword', scaleMult: 0.76 },
-  'zombie-king':         { type: 'K', path: './models/skins/zombie_king.glb',   attackStyle: null,          scaleMult: 0.78 }
+  'zombie-pawn':         { type: 'P', path: './models/skins/zombie_pawn.glb',   attackStyle: 'melee-bite',  scaleMult: 0.34, clampHoriz: true },
+  'zombie-knight':       { type: 'N', path: './models/skins/zombie_knight.glb', attackStyle: 'melee-hook',  scaleMult: 0.90, clampHoriz: true },
+  'zombie-bishop':       { type: 'B', path: './models/skins/zombie_bishop.glb', attackStyle: 'melee-sword', scaleMult: 0.62, clampHoriz: false },
+  'zombie-rook':         { type: 'R', path: './models/skins/zombie_rook.glb',   attackStyle: 'melee-sword', scaleMult: 0.64, clampHoriz: false },
+  'zombie-queen':        { type: 'Q', path: './models/skins/zombie_queen.glb',  attackStyle: 'melee-sword', scaleMult: 0.64, clampHoriz: false },
+  'zombie-king':         { type: 'K', path: './models/skins/zombie_king.glb',   attackStyle: null,          scaleMult: 0.68, clampHoriz: false }
 };
 
 export function getCachedLuteMesh() {
@@ -76,10 +76,12 @@ export async function preloadModels(onProgress, equippedItems = []) {
   }
   const activeAttackStyles = {};
   const activeScaleMults = {};
+  const activeClampHoriz = {};
   for (const [skinId, cfg] of Object.entries(SKIN_MAP)) {
     if (Array.isArray(equippedItems) && equippedItems.includes(skinId)) {
       if (cfg.attackStyle) activeAttackStyles[cfg.type] = cfg.attackStyle;
       if (cfg.scaleMult) activeScaleMults[cfg.type] = cfg.scaleMult;
+      if (cfg.clampHoriz) activeClampHoriz[cfg.type] = true;
     }
   }
   if (Array.isArray(equippedItems) && equippedItems.includes('pirate-knight')) {
@@ -87,6 +89,7 @@ export async function preloadModels(onProgress, equippedItems = []) {
   }
   cachedModels._attackStyles = activeAttackStyles;
   cachedModels._scaleMults = activeScaleMults;
+  cachedModels._clampHoriz = activeClampHoriz;
   const loadEntries = Object.entries(pathsToLoad).filter(([k]) => !k.endsWith('_attackStyle'));
   const total = loadEntries.length;
   let loaded = 0;
@@ -145,15 +148,24 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
   const rawSize = new THREE.Vector3();
   rawBox.getSize(rawSize);
   const mult = (isPlayer && cachedModels._scaleMults && cachedModels._scaleMults[type]) || 1.0;
+  const shouldClamp = Boolean(isPlayer && cachedModels._clampHoriz && cachedModels._clampHoriz[type]);
   const heightFit = rawSize.y > 0.001 ? targetHeight / rawSize.y : 1.0;
   const horizSpan = Math.max(rawSize.x, rawSize.z);
-  const horizFit = horizSpan > 0.001 ? 0.86 / horizSpan : 10.0;
+  const horizFit = (shouldClamp && horizSpan > 0.001) ? 0.86 / horizSpan : 10.0;
   const scaleFactor = Math.min(heightFit, horizFit) * mult;
   model.scale.setScalar(scaleFactor);
 
   const scaledBox = new THREE.Box3().setFromObject(model);
+  // Center by body meshes (ignoring protruding weapons) so feet stand dead-center on the tile
+  const bodyBox = new THREE.Box3();
+  model.traverse((c) => {
+    if (c.isMesh && !/axe|guitar|knife|pistol|rifle|shotgun|smg|spear|bat|weapon|cutlass|sword|lute/i.test(c.name || '')) {
+      bodyBox.expandByObject(c);
+    }
+  });
+  const centerBox = bodyBox.isEmpty() ? scaledBox : bodyBox;
   const center = new THREE.Vector3();
-  scaledBox.getCenter(center);
+  centerBox.getCenter(center);
   model.position.set(-center.x, -scaledBox.min.y, -center.z);
 
   const baseYUniform = { value: 0.08 };
