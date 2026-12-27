@@ -1040,7 +1040,8 @@ function openShop() {
   grid.querySelectorAll('[data-buy]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.getAttribute('data-buy');
-      const cost = Number(btn.getAttribute('data-cost'));
+      const rawCost = btn.getAttribute('data-cost');
+      const cost = rawCost != null ? Number(rawCost) : 0;
       const res = buyStoreItem(id, cost);
       if (res.ok) {
         renderHUD();

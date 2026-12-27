@@ -67,20 +67,31 @@ class WarzoneAudioEngine {
   startAmbienceAndMusic() {
     this.init();
     if (!this.ctx || this.started) return;
-    this.started = true;
-    this._startDesertWind();
 
-    // Try playing real ./audio/bgm.mp3 if user placed it; otherwise use warm cinematic ostinato
-    const audio = new Audio('./audio/bgm.mp3');
-    audio.loop = true;
-    audio.volume = this.musicVolume;
-    audio.play().then(() => {
-      this.bgmAudio = audio;
-      this.usingMp3 = true;
-      if (!this.musicEnabled || this.paused) audio.pause();
-    }).catch(() => {
-      this._startWarDrumsLoop();
-    });
+    const start = () => {
+      this.started = true;
+      this._startDesertWind();
+
+      // Try playing real ./audio/bgm.mp3 if user placed it; otherwise use warm cinematic ostinato
+      const audio = new Audio('./audio/bgm.mp3');
+      audio.loop = true;
+      audio.volume = this.musicVolume;
+      audio.play().then(() => {
+        this.bgmAudio = audio;
+        this.usingMp3 = true;
+        if (!this.musicEnabled || this.paused) audio.pause();
+      }).catch(() => {
+        this._startWarDrumsLoop();
+      });
+    };
+
+    // AudioContext.resume() is async; wait for it before starting playback so
+    // audio is not silently dropped on freshly-resumed/suspended contexts.
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().then(start);
+    } else {
+      start();
+    }
   }
 
   _syncMusicOutput() {
