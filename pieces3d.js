@@ -21,8 +21,28 @@ const SKIN_MAP = {
   'skin-rook-swat':      { type: 'R', path: './models/skins/rook_swat.glb' },
   'skin-bishop-space':   { type: 'B', path: './models/skins/bishop_space.glb' },
   'skin-knight-horse':   { type: 'N', path: './models/skins/knight_horse.glb' },
-  'skin-pawn-adventurer':{ type: 'P', path: './models/skins/pawn_adventurer.glb' }
+  'skin-pawn-adventurer':{ type: 'P', path: './models/skins/pawn_adventurer.glb' },
+  'pirate-king':         { type: 'K', path: './models/skins/pirate_king.glb',   attackStyle: 'melee-hook',  scaleMult: 0.76 },
+  'pirate-queen':        { type: 'Q', path: './models/skins/pirate_queen.glb',  attackStyle: 'melee-sword', scaleMult: 0.92 },
+  'pirate-rook':         { type: 'R', path: './models/skins/pirate_rook.glb?v=2', attackStyle: 'melee-bite', scaleMult: 0.94 },
+  'pirate-bishop':       { type: 'B', path: './models/skins/pirate_bishop.glb', attackStyle: 'melee-sword', scaleMult: 0.96 },
+  'pirate-knight':       { type: 'N', path: './models/skins/pirate_knight.glb', attackStyle: 'throw-lute',  scaleMult: 0.96 },
+  'pirate-pawn':         { type: 'P', path: './models/skins/pirate_pawn.glb',   attackStyle: 'melee-sword', scaleMult: 0.96 },
+  'zombie-pawn':         { type: 'P', path: './models/skins/zombie_pawn.glb',   attackStyle: 'melee-bite',  scaleMult: 0.44 },
+  'zombie-knight':       { type: 'N', path: './models/skins/zombie_knight.glb', attackStyle: 'melee-hook',  scaleMult: 0.52 },
+  'zombie-bishop':       { type: 'B', path: './models/skins/zombie_bishop.glb', attackStyle: 'melee-sword', scaleMult: 0.76 },
+  'zombie-rook':         { type: 'R', path: './models/skins/zombie_rook.glb',   attackStyle: 'melee-sword', scaleMult: 0.76 },
+  'zombie-queen':        { type: 'Q', path: './models/skins/zombie_queen.glb',  attackStyle: 'melee-sword', scaleMult: 0.76 },
+  'zombie-king':         { type: 'K', path: './models/skins/zombie_king.glb',   attackStyle: null,          scaleMult: 0.78 }
 };
+
+export function getCachedLuteMesh() {
+  const gltf = cachedModels['pirate_lute'];
+  if (!gltf) return null;
+  const clone = gltf.scene.clone(true);
+  clone.scale.setScalar(0.7);
+  return clone;
+}
 
 /**
  * Finds an animation clip by exact case-insensitive name first,
@@ -51,11 +71,26 @@ export async function preloadModels(onProgress, equippedItems = []) {
   for (const [skinId, cfg] of Object.entries(SKIN_MAP)) {
     if (Array.isArray(equippedItems) && equippedItems.includes(skinId)) {
       pathsToLoad[`${cfg.type}_skin`] = cfg.path;
+      if (cfg.attackStyle) pathsToLoad[`${cfg.type}_attackStyle`] = cfg.attackStyle;
     }
   }
-  const total = Object.keys(pathsToLoad).length;
+  const activeAttackStyles = {};
+  const activeScaleMults = {};
+  for (const [skinId, cfg] of Object.entries(SKIN_MAP)) {
+    if (Array.isArray(equippedItems) && equippedItems.includes(skinId)) {
+      if (cfg.attackStyle) activeAttackStyles[cfg.type] = cfg.attackStyle;
+      if (cfg.scaleMult) activeScaleMults[cfg.type] = cfg.scaleMult;
+    }
+  }
+  if (Array.isArray(equippedItems) && equippedItems.includes('pirate-knight')) {
+    pathsToLoad['pirate_lute'] = './models/pirate/lute.glb';
+  }
+  cachedModels._attackStyles = activeAttackStyles;
+  cachedModels._scaleMults = activeScaleMults;
+  const loadEntries = Object.entries(pathsToLoad).filter(([k]) => !k.endsWith('_attackStyle'));
+  const total = loadEntries.length;
   let loaded = 0;
-  const entries = Object.entries(pathsToLoad).map(
+  const entries = loadEntries.map(
     ([type, path]) =>
       new Promise((resolve) => {
         if (cachedModels[type]) {
@@ -89,11 +124,17 @@ export async function preloadModels(onProgress, equippedItems = []) {
  */
 function createGLBPiece(type, team, targetHeight = 1.18) {
   const isPlayer = team === 'w';
-  const gltf = (isPlayer && cachedModels[`${type}_skin`]) || cachedModels[type];
+  const hasCustomSkin = Boolean(isPlayer && cachedModels[`${type}_skin`]);
+  const gltf = (hasCustomSkin && cachedModels[`${type}_skin`]) || cachedModels[type];
   if (!gltf) return null;
 
   const group = new THREE.Group();
-  group.userData = { type, team };
+  group.userData = {
+    type,
+    team,
+    isCustomSkin: hasCustomSkin,
+    attackStyle: (isPlayer && cachedModels._attackStyles && cachedModels._attackStyles[type]) || null
+  };
 
   // Keep soft contact shadow only — no circular pedestal base, boots stand directly on the board
   const radius = type === 'P' ? 0.34 : 0.4;
@@ -103,7 +144,11 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
   const rawBox = new THREE.Box3().setFromObject(model);
   const rawSize = new THREE.Vector3();
   rawBox.getSize(rawSize);
-  const scaleFactor = rawSize.y > 0.001 ? targetHeight / rawSize.y : 1.0;
+  const mult = (isPlayer && cachedModels._scaleMults && cachedModels._scaleMults[type]) || 1.0;
+  const heightFit = rawSize.y > 0.001 ? targetHeight / rawSize.y : 1.0;
+  const horizSpan = Math.max(rawSize.x, rawSize.z);
+  const horizFit = horizSpan > 0.001 ? 0.86 / horizSpan : 10.0;
+  const scaleFactor = Math.min(heightFit, horizFit) * mult;
   model.scale.setScalar(scaleFactor);
 
   const scaledBox = new THREE.Box3().setFromObject(model);
@@ -1119,7 +1164,9 @@ function addKnightBackBombs(group, isPlayer) {
 export function createGrenadeKnight(team = 'w') {
   const glb = createGLBPiece('N', team, 1.16);
   if (glb) {
-    addKnightBackBombs(glb, team === 'w');
+    if (!glb.userData.isCustomSkin) {
+      addKnightBackBombs(glb, team === 'w');
+    }
     return glb;
   }
   const isPlayer = team === 'w';

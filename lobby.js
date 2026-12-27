@@ -405,9 +405,13 @@ const gltfLoader = new GLTFLoader();
 
 function loadLobbyKingModel() {
   const equipped = (loadProgress().equippedItems || []);
-  const targetUrl = equipped.includes('skin-king-royal')
-    ? './models/skins/king_royal.glb'
-    : './models/king.glb';
+  const targetUrl = equipped.includes('zombie-king')
+    ? './models/skins/zombie_king.glb'
+    : equipped.includes('pirate-king')
+      ? './models/skins/pirate_king.glb'
+      : equipped.includes('skin-king-royal')
+        ? './models/skins/king_royal.glb'
+        : './models/king.glb';
   if (loadedKingUrl === targetUrl && kingRoot) return;
   loadedKingUrl = targetUrl;
 
@@ -515,8 +519,24 @@ const SHOP_ITEMS = [
   { id: 'ak-tracer',         icon: '🔥',                          title: '🔥 Tracer Ammo Pack',     desc: 'Bright fiery orange AK-47 tracers', cost: 100 },
   { id: 'badge-elite',       icon: '💎',                          title: '💎 Elite Squad Border',   desc: 'Golden lobby profile frame',        cost: 150 },
   { id: 'chowki-flag',       icon: '🚩',                          title: '🚩 Crimson Royal Flag',   desc: 'Crimson royal flag on your Chowki', cost: 60 },
-  { id: 'night-ops',         icon: '🌙',                          title: '🌙 Night Ops Theme',      desc: 'Stealth night battlefield lighting',cost: 120 }
+  { id: 'night-ops',         icon: '🌙',                          title: '🌙 Night Ops Theme',      desc: 'Stealth night battlefield lighting',cost: 120 },
+  { id: 'board-pirate',      category: 'pirate', img: 'assets/shop/pirate_board.png',  title: '🏴‍☠️ Pirate Cove Chessboard', desc: 'Ships, Palm Trees, Dock, Cannons & Gold Chests!', cost: 350 },
+  { id: 'pirate-king',       category: 'pirate', img: 'assets/shop/pirate_king.png',   title: '🏴‍☠️ Captain Barbarossa (King)', desc: 'King Skin • Hook-hand throat strike!', cost: 45 },
+  { id: 'pirate-queen',      category: 'pirate', img: 'assets/shop/pirate_queen.png',  title: '⚔️ Pirate Warrior Anne (Queen)', desc: 'Queen Skin • Cutlass sword slash!', cost: 50 },
+  { id: 'pirate-rook',       category: 'pirate', img: 'assets/shop/pirate_rook.png',   title: '🦈 Great White Shark (Rook)', desc: 'Rook Skin • Bites & devours enemies!', cost: 50 },
+  { id: 'pirate-bishop',     category: 'pirate', img: 'assets/shop/pirate_bishop.png', title: '💀 Bone Skeleton (Bishop)', desc: 'Bishop Skin • Pirate sword slash!', cost: 45 },
+  { id: 'pirate-knight',     category: 'pirate', img: 'assets/shop/pirate_knight.png', title: '🎸 Lute Pirate Henry (Knight)', desc: 'Knight Skin • Throws spinning guitar!', cost: 45 },
+  { id: 'pirate-pawn',       category: 'pirate', img: 'assets/shop/pirate_pawn.png',   title: '🦴 Headless Skeleton (Pawn)',   desc: 'Pawn Skin • Headless sword slash!', cost: 40 },
+  { id: 'board-zombie',      category: 'zombie', img: 'assets/shop/zombie_board.png',  title: '🧟 Zombie Wasteland Board',     desc: 'Armored Pickup/Truck, Container, Water Tower & Barriers!', cost: 400 },
+  { id: 'zombie-pawn',       category: 'zombie', img: 'assets/shop/zombie_pawn.png',   title: '🐶 Pug Survivor (Pawn)',        desc: 'Pawn Skin • Jaw/Collar Lunge (Starter)', cost: 0 },
+  { id: 'zombie-knight',     category: 'zombie', img: 'assets/shop/zombie_knight.png', title: '🐕 Shepherd + Spear (Knight)',  desc: 'Knight Skin • Vaulting L-jump + slam!', cost: 450 },
+  { id: 'zombie-bishop',     category: 'zombie', img: 'assets/shop/zombie_bishop.png', title: '🔪 Sam + Knife (Bishop)',       desc: 'Bishop Skin • Diagonal dash + slash!', cost: 500 },
+  { id: 'zombie-rook',       category: 'zombie', img: 'assets/shop/zombie_rook.png',   title: '🪚 Shaun + Saw Bat (Rook)',     desc: 'Rook Skin • Overhead cleave + debris!', cost: 850 },
+  { id: 'zombie-queen',      category: 'zombie', img: 'assets/shop/zombie_queen.png',  title: '🎸 Lis + Guitar (Queen)',       desc: 'Queen Skin • Spin-up slam + shockwave!', cost: 1400 },
+  { id: 'zombie-king',       category: 'zombie', img: 'assets/shop/zombie_king.png',   title: '🔫 Commander Matt (King)',      desc: 'King Skin • Single command shot + muzzle spark!', cost: 2200 }
 ];
+
+let activeShopCategory = 'tactical';
 
 let selectedMode = 'ai';
 
@@ -781,8 +801,12 @@ function openShop() {
   const equipped = prog.equippedItems || [];
 
   document.getElementById('shopCoinBalance').textContent = String(coins);
+  document.querySelectorAll('.shop-tab').forEach((tab) => {
+    tab.classList.toggle('active', tab.dataset.shopCat === activeShopCategory);
+  });
   const grid = document.getElementById('shopGrid');
-  grid.innerHTML = SHOP_ITEMS.map((item) => {
+  const filteredItems = SHOP_ITEMS.filter((item) => (item.category || 'tactical') === activeShopCategory);
+  grid.innerHTML = filteredItems.map((item) => {
     const isOwned = unlocked.includes(item.id);
     const isEquipped = equipped.includes(item.id);
     let btnHtml = '';
@@ -791,7 +815,9 @@ function openShop() {
     } else if (isOwned) {
       btnHtml = `<button class="lobby-btn" data-equip="${item.id}">⚔️ Equip</button>`;
     } else if (coins >= item.cost) {
-      btnHtml = `<button class="lobby-btn" data-buy="${item.id}" data-cost="${item.cost}">🪙 Buy (${item.cost} Coins)</button>`;
+      btnHtml = item.cost === 0
+        ? `<button class="lobby-btn" data-buy="${item.id}" data-cost="0">🎁 Claim Free (0 🪙)</button>`
+        : `<button class="lobby-btn" data-buy="${item.id}" data-cost="${item.cost}">🪙 Buy (${item.cost} Coins)</button>`;
     } else {
       btnHtml = `<button class="lobby-btn" disabled style="opacity:0.55;">🔒 Need ${item.cost} Coins</button>`;
     }
@@ -838,6 +864,12 @@ document.getElementById('closeProfileBtn').addEventListener('click', () => profi
 document.getElementById('openShopBtn').addEventListener('click', openShop);
 document.getElementById('railShopBtn').addEventListener('click', openShop);
 document.getElementById('closeShopBtn').addEventListener('click', () => shopModal.classList.add('hidden'));
+document.querySelectorAll('.shop-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    activeShopCategory = tab.dataset.shopCat || 'tactical';
+    openShop();
+  });
+});
 
 let launchFromStart = false;
 

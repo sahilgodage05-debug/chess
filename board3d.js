@@ -15,8 +15,9 @@ import {
   createSniperBishop,
   createGrenadeKnight,
   createRocketRook,
-  createSoldierPawn
-} from './pieces3d.js?v=32';
+  createSoldierPawn,
+  getCachedLuteMesh
+} from './pieces3d.js?v=39';
 import {
   createInitialState,
   cloneState,
@@ -25,7 +26,7 @@ import {
   isInCheck,
   isInsufficientMaterial,
   chooseAIMove
-} from './chessEngine.js?v=20';
+} from './chessEngine.js?v=21';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -526,8 +527,22 @@ function addMountainRing(count, minR, maxR, minH, maxH, minW, maxW) {
     scene.add(mMesh);
   }
 }
-addMountainRing(26, 13.5, 19, 3.2, 6.2, 2.8, 4.8);
-addMountainRing(32, 21, 32, 7.0, 14.5, 4.8, 8.5);
+const urlParams = new URLSearchParams(window.location.search);
+const isPirateBoardMode = urlParams.get('previewPirate') === '1' ||
+  ((loadProgress().equippedItems || []).includes('board-pirate'));
+const isZombieBoardMode = !isPirateBoardMode && (
+  urlParams.get('previewZombie') === '1' ||
+  ((loadProgress().equippedItems || []).includes('board-zombie'))
+);
+
+if (isZombieBoardMode) {
+  // Distant horizon mountains so world edge is hidden while keeping city roads wide open
+  addMountainRing(28, 28, 36, 5.5, 11.0, 5.5, 9.5);
+  addMountainRing(34, 38, 48, 9.5, 18.0, 7.5, 13.0);
+} else {
+  addMountainRing(26, 13.5, 19, 3.2, 6.2, 2.8, 4.8);
+  addMountainRing(32, 21, 32, 7.0, 14.5, 4.8, 8.5);
+}
 
 // 4 Natural Leafy Trees on Ground Corners
 function addFourBattleTrees() {
@@ -589,9 +604,11 @@ function addFourBattleTrees() {
     scene.add(tree);
   });
 }
-addFourBattleTrees();
+if (!isPirateBoardMode && !isZombieBoardMode) {
+  addFourBattleTrees();
+}
 
-// Flanking Warzone Tanks around Chessboard
+// Flanking Warzone Tanks (or Pirate Cove Ships, Palms, Rocks, Docks, Cannons & Gold Chests)
 function addBattlefieldTanks() {
   const tankLoader = new GLTFLoader();
   const placements = [
@@ -614,7 +631,177 @@ function addBattlefieldTanks() {
     });
   });
 }
-addBattlefieldTanks();
+
+function addPirateBattlefieldProps() {
+  // Ocean Water + Sandy Island Base around Chessboard
+  groundMesh.material.map = null;
+  groundMesh.material.normalMap = null;
+  groundMesh.material.color.set('#0e5a8a');
+  groundMesh.material.roughness = 0.22;
+  groundMesh.material.metalness = 0.15;
+  groundMesh.material.needsUpdate = true;
+
+  const islandMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(8.8, 9.6, 0.34, 36),
+    new THREE.MeshStandardMaterial({ color: '#dcc08e', roughness: 0.92 })
+  );
+  islandMesh.position.y = -0.68;
+  islandMesh.receiveShadow = true;
+  scene.add(islandMesh);
+
+  const pirateLoader = new GLTFLoader();
+  const props = [
+    { file: './models/pirate/ship_large.glb', x: -9.5, y: -0.78, z: -1.8, ry:  0.42, s: 0.42 },
+    { file: './models/pirate/ship_small.glb', x:  9.2, y: -0.78, z:  2.2, ry: -2.55, s: 0.55 },
+    { file: './models/pirate/dock.glb',       x:  0.0, y: -0.52, z:  6.4, ry:  0.0,  s: 0.85 },
+    { file: './models/pirate/dock.glb',       x:  0.0, y: -0.52, z: -6.4, ry:  Math.PI, s: 0.85 },
+    { file: './models/pirate/palm1.glb',      x: -6.2, y: -0.52, z: -6.0, ry:  0.5,  s: 0.95 },
+    { file: './models/pirate/palm2.glb',      x:  6.2, y: -0.52, z: -6.0, ry:  1.7,  s: 0.95 },
+    { file: './models/pirate/palm2.glb',      x: -6.2, y: -0.52, z:  6.0, ry:  2.8,  s: 0.95 },
+    { file: './models/pirate/palm1.glb',      x:  6.2, y: -0.52, z:  6.0, ry:  4.1,  s: 0.95 },
+    { file: './models/pirate/rock1.glb',      x: -6.4, y: -0.55, z:  1.6, ry:  0.4,  s: 1.05 },
+    { file: './models/pirate/rock2.glb',      x:  6.5, y: -0.55, z: -1.8, ry:  2.1,  s: 1.05 },
+    { file: './models/pirate/cannon.glb',     x: -5.4, y: -0.52, z:  3.5, ry:  1.57, s: 0.85 },
+    { file: './models/pirate/cannon.glb',     x:  5.4, y: -0.52, z: -3.5, ry: -1.57, s: 0.85 },
+    { file: './models/pirate/chest.glb',      x: -5.4, y: -0.52, z: -3.4, ry:  0.6,  s: 0.85 },
+    { file: './models/pirate/barrel.glb',     x:  5.3, y: -0.52, z:  3.5, ry:  0.3,  s: 0.85 }
+  ];
+  props.forEach((cfg) => {
+    pirateLoader.load(cfg.file, (gltf) => {
+      const obj = gltf.scene;
+      obj.scale.setScalar(cfg.s);
+      obj.position.set(cfg.x, cfg.y, cfg.z);
+      obj.rotation.y = cfg.ry;
+      obj.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+        }
+      });
+      scene.add(obj);
+    });
+  });
+}
+
+function addZombieBattlefieldProps() {
+  groundMesh.material.map = null;
+  groundMesh.material.normalMap = null;
+  groundMesh.material.color.set('#262523');
+  groundMesh.material.roughness = 0.92;
+  groundMesh.material.needsUpdate = true;
+  if (scene.fog) scene.fog.color.set('#1a231c');
+
+  // City Asphalt Roads & Dashed Yellow Lane Markings around Chessboard
+  const roadMat = new THREE.MeshStandardMaterial({ color: '#1b1d21', roughness: 0.88 });
+  const curbMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.9 });
+  const dashMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
+  const roadSegments = [
+    { x:  0,   z:  7.8, w: 46, d: 3.4, horiz: true  },
+    { x:  0,   z: -7.8, w: 46, d: 3.4, horiz: true  },
+    { x: -7.8, z:  0,   w: 3.4, d: 46, horiz: false },
+    { x:  7.8, z:  0,   w: 3.4, d: 46, horiz: false }
+  ];
+  roadSegments.forEach((seg) => {
+    const road = new THREE.Mesh(new THREE.BoxGeometry(seg.w, 0.06, seg.d), roadMat);
+    road.position.set(seg.x, -0.80, seg.z);
+    road.receiveShadow = true;
+    scene.add(road);
+
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(seg.w + 0.35, 0.04, seg.d + 0.35), curbMat);
+    curb.position.set(seg.x, -0.815, seg.z);
+    curb.receiveShadow = true;
+    scene.add(curb);
+
+    for (let offset = -18; offset <= 18; offset += 2.2) {
+      const dash = new THREE.Mesh(
+        new THREE.BoxGeometry(seg.horiz ? 1.1 : 0.14, 0.02, seg.horiz ? 0.14 : 1.1),
+        dashMat
+      );
+      dash.position.set(seg.horiz ? offset : seg.x, -0.765, seg.horiz ? seg.z : offset);
+      scene.add(dash);
+    }
+  });
+
+  // 4 Corner Traffic Signals + Cones
+  const poleMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7, roughness: 0.35 });
+  const boxMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.5 });
+  const redLightMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+  const yellowLightMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
+  const greenLightMat = new THREE.MeshBasicMaterial({ color: '#22c55e' });
+  const signalSpots = [
+    { x: -5.8, z: -5.8, ry:  0.78 },
+    { x:  5.8, z: -5.8, ry: -0.78 },
+    { x: -5.8, z:  5.8, ry:  2.35 },
+    { x:  5.8, z:  5.8, ry: -2.35 }
+  ];
+  signalSpots.forEach((sp, idx) => {
+    const sig = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.7, 8), poleMat);
+    pole.position.y = 1.35;
+    pole.castShadow = true;
+    sig.add(pole);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.72, 0.24), boxMat);
+    head.position.y = 2.55;
+    sig.add(head);
+
+    [
+      { y: 2.75, mat: idx % 2 === 0 ? redLightMat : greenLightMat },
+      { y: 2.55, mat: yellowLightMat },
+      { y: 2.35, mat: idx % 2 === 0 ? greenLightMat : redLightMat }
+    ].forEach((l) => {
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), l.mat);
+      bulb.position.set(0, l.y, 0.12);
+      sig.add(bulb);
+    });
+
+    sig.position.set(sp.x, -0.82, sp.z);
+    sig.rotation.y = sp.ry;
+    scene.add(sig);
+  });
+
+  const coneMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.6 });
+  const coneSpots = [[-6.1, 2.1], [-6.1, -2.1], [6.1, 2.1], [6.1, -2.1], [2.4, 6.1], [-2.4, 6.1]];
+  coneSpots.forEach(([cx, cz]) => {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 8), coneMat);
+    cone.position.set(cx, -0.61, cz);
+    cone.castShadow = true;
+    scene.add(cone);
+  });
+
+  const zLoader = new GLTFLoader();
+  const props = [
+    { file: './models/zombie/pickup.glb',      x: -7.8, y: -0.78, z:  2.2, ry:  0.48, s: 0.78 },
+    { file: './models/zombie/truck.glb',       x:  8.0, y: -0.78, z: -2.2, ry: -2.65, s: 0.72 },
+    { file: './models/zombie/container.glb',   x: -11.2, y: -0.82, z: -5.4, ry:  0.35, s: 0.75 },
+    { file: './models/zombie/watertower.glb',  x:  11.5, y: -0.82, z:  5.4, ry: -0.4,  s: 0.72 },
+    { file: './models/zombie/barrier.glb',     x: -5.4, y: -0.82, z:  3.6, ry:  1.57, s: 0.85 },
+    { file: './models/zombie/barrier.glb',     x:  5.4, y: -0.82, z: -3.6, ry: -1.57, s: 0.85 },
+    { file: './models/zombie/streetlight.glb', x: -10.5, y: -0.82, z:  6.0, ry:  0.75, s: 0.82 },
+    { file: './models/zombie/streetlight.glb', x:  10.5, y: -0.82, z: -6.0, ry: -2.35, s: 0.82 },
+    { file: './models/zombie/barrel.glb',      x: -5.3, y: -0.82, z: -2.6, ry:  0.2,  s: 0.88 },
+    { file: './models/zombie/barrel.glb',      x:  5.3, y: -0.82, z:  2.6, ry:  1.1,  s: 0.88 }
+  ];
+  props.forEach((cfg) => {
+    zLoader.load(cfg.file, (gltf) => {
+      const obj = gltf.scene;
+      obj.scale.setScalar(cfg.s);
+      obj.position.set(cfg.x, cfg.y, cfg.z);
+      obj.rotation.y = cfg.ry;
+      obj.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+        }
+      });
+      scene.add(obj);
+    });
+  });
+}
+
+if (isPirateBoardMode) addPirateBattlefieldProps();
+else if (isZombieBoardMode) addZombieBattlefieldProps();
+else addBattlefieldTanks();
 
 // 2 Opposite Chowkis (Player +Z & Opponent -Z)
 function buildChowki(x, z, rotY, flagColor) {
@@ -1022,7 +1209,57 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
     }
   }
 
-  if (type === 'N') {
+  const attackStyle = attackerMesh.userData.attackStyle;
+  if (attackStyle === 'melee-hook' || attackStyle === 'melee-sword' || attackStyle === 'melee-bite') {
+    const dirToTarget = new THREE.Vector3().subVectors(targetPos, attackerMesh.position);
+    const dist = dirToTarget.length();
+    const closePos = dist > 0.72
+      ? targetPos.clone().addScaledVector(dirToTarget.normalize(), -0.68)
+      : attackerMesh.position.clone();
+    activeCombatAnims.push({
+      kind: 'pirate-melee',
+      attackStyle,
+      attacker: attackerMesh,
+      victim: victimMesh,
+      startPos: attackerMesh.position.clone(),
+      closePos,
+      targetPos: targetPos.clone(),
+      elapsed: 0,
+      walkStarted: false,
+      shootStarted: false,
+      struck: false,
+      onComplete
+    });
+  } else if (attackStyle === 'throw-lute') {
+    const luteProj = getCachedLuteMesh() || new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.08, 0.42),
+      new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.4 })
+    );
+    luteProj.visible = false;
+    slabGroup.add(luteProj);
+
+    const explosion = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 14, 14),
+      new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.95 })
+    );
+    explosion.position.set(targetPos.x, targetPos.y + 0.35, targetPos.z);
+    explosion.visible = false;
+    slabGroup.add(explosion);
+
+    activeCombatAnims.push({
+      kind: 'throw-lute',
+      attacker: attackerMesh,
+      victim: victimMesh,
+      startPos: attackerMesh.position.clone(),
+      targetPos: targetPos.clone(),
+      proj: luteProj,
+      explosion,
+      elapsed: 0,
+      exploded: false,
+      shootStarted: false,
+      onComplete
+    });
+  } else if (type === 'N') {
     const projGrenade = new THREE.Mesh(
       new THREE.SphereGeometry(0.065, 10, 10),
       new THREE.MeshStandardMaterial({ color: '#3f5a2e', roughness: 0.45 })
@@ -1145,7 +1382,6 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
 
 // ==================== GAMEPLAY & 2000-LEVEL PROGRESSION ====================
 let gameState = createInitialState();
-const urlParams = new URLSearchParams(window.location.search);
 let gameMode = urlParams.get('mode') === 'pvp' ? 'pvp' : 'ai';
 if (modeToggleBtn) {
   modeToggleBtn.textContent = gameMode === 'ai' ? '🤖 vs AI' : '👥 2 Players';
@@ -1274,7 +1510,7 @@ function triggerAIIfNeeded() {
     if (isPaused || gameState.gameOver || gameState.turn === playerSide) return;
     const aiMove = chooseAIMove(gameState, currentLevelCfg);
     if (aiMove) executeMove(aiMove);
-  }, 280);
+  }, 80);
 }
 
 function startLevel(levelNum) {
@@ -2041,6 +2277,88 @@ function animate() {
         queueWalk(a.attacker, a.targetPos, a.onComplete);
         activeCombatAnims.splice(i, 1);
       }
+    } else if (a.kind === 'pirate-melee') {
+      const walkClip = a.attacker.userData.walkAction;
+      const shootClip = a.attacker.userData.shootAction;
+      const idleClip = a.attacker.userData.idleAction;
+      if (e < 0.42) {
+        if (!a.walkStarted && walkClip) {
+          a.walkStarted = true;
+          if (idleClip) idleClip.fadeOut(0.08);
+          walkClip.setLoop(THREE.LoopRepeat, Infinity);
+          walkClip.reset().fadeIn(0.08).play();
+        }
+        const p = e / 0.42;
+        a.attacker.position.lerpVectors(a.startPos, a.closePos, p);
+      } else if (e < 1.05) {
+        if (!a.shootStarted) {
+          a.shootStarted = true;
+          if (walkClip) walkClip.fadeOut(0.08);
+          if (shootClip) {
+            shootClip.setLoop(THREE.LoopOnce, 1);
+            shootClip.clampWhenFinished = true;
+            shootClip.reset().fadeIn(0.06).play();
+          }
+        }
+        if (e >= 0.65 && !a.struck) {
+          a.struck = true;
+          playSound(a.attackStyle === 'melee-bite' ? 'boom' : 'pistol');
+          spawnSmokeAndDebris(a.targetPos, 10, false);
+          triggerDeathFall(a.victim);
+        }
+      } else {
+        if (shootClip && idleClip) {
+          shootClip.fadeOut(0.15);
+          idleClip.reset().fadeIn(0.15).play();
+        }
+        queueWalk(a.attacker, a.targetPos, a.onComplete);
+        activeCombatAnims.splice(i, 1);
+      }
+    } else if (a.kind === 'throw-lute') {
+      const shootClip = a.attacker.userData.shootAction;
+      if (!a.shootStarted && shootClip) {
+        a.shootStarted = true;
+        if (a.attacker.userData.idleAction) a.attacker.userData.idleAction.fadeOut(0.08);
+        shootClip.setLoop(THREE.LoopOnce, 1);
+        shootClip.clampWhenFinished = true;
+        shootClip.reset().fadeIn(0.06).play();
+      }
+      if (e < 0.25) {
+        if (!shootClip) a.attacker.rotation.x = -0.2 * (e / 0.25);
+      } else if (e < 0.78) {
+        const p = (e - 0.25) / 0.53;
+        a.proj.visible = true;
+        a.proj.position.lerpVectors(
+          new THREE.Vector3(a.startPos.x, a.startPos.y + 0.9, a.startPos.z),
+          new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.3, a.targetPos.z),
+          p
+        );
+        a.proj.position.y += Math.sin(p * Math.PI) * 1.1;
+        a.proj.rotation.x += 0.38;
+        a.proj.rotation.y += 0.24;
+      } else if (e < 1.05) {
+        const p = (e - 0.78) / 0.27;
+        a.proj.visible = false;
+        if (!a.exploded) {
+          a.exploded = true;
+          playSound('boom');
+          spawnSmokeAndDebris(a.targetPos, 14, true);
+          triggerDeathFall(a.victim);
+        }
+        a.explosion.visible = true;
+        a.explosion.scale.setScalar(1 + p * 3.5);
+        a.explosion.material.opacity = 1 - p;
+      } else {
+        a.explosion.visible = false;
+        if (shootClip && a.attacker.userData.idleAction) {
+          shootClip.fadeOut(0.15);
+          a.attacker.userData.idleAction.reset().fadeIn(0.15).play();
+        }
+        disposeObject(a.proj);
+        disposeObject(a.explosion);
+        queueWalk(a.attacker, a.targetPos, a.onComplete);
+        activeCombatAnims.splice(i, 1);
+      }
     } else if (a.kind === 'grenade') {
       const shootClip = a.attacker.userData.shootAction;
       if (!a.shootStarted && shootClip) {
@@ -2263,10 +2581,14 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-// Preload real .glb models (plus any equipped Armory character skins, or all 6 when ?previewSkins=1)
-const previewSkinsList = urlParams.get('previewSkins') === '1'
-  ? ['skin-king-royal', 'skin-queen-suit', 'skin-rook-swat', 'skin-bishop-space', 'skin-knight-horse', 'skin-pawn-adventurer']
-  : [];
+// Preload real .glb models (plus equipped skins, ?previewSkins=1, ?previewPirate=1, or ?previewZombie=1)
+const previewSkinsList = urlParams.get('previewZombie') === '1'
+  ? ['board-zombie', 'zombie-pawn', 'zombie-knight', 'zombie-bishop', 'zombie-rook', 'zombie-queen', 'zombie-king']
+  : urlParams.get('previewPirate') === '1'
+    ? ['board-pirate', 'pirate-king', 'pirate-queen', 'pirate-rook', 'pirate-bishop', 'pirate-knight', 'pirate-pawn']
+    : urlParams.get('previewSkins') === '1'
+      ? ['skin-king-royal', 'skin-queen-suit', 'skin-rook-swat', 'skin-bishop-space', 'skin-knight-horse', 'skin-pawn-adventurer']
+      : [];
 const preloadEquipped = [...new Set([...(progress.equippedItems || []), ...previewSkinsList])];
 preloadModels((loaded, total) => {
   const pct = Math.round((loaded / total) * 100);

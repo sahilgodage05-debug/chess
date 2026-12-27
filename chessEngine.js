@@ -333,20 +333,20 @@ function orderMoves(s, moves) {
   });
 }
 
-function minimax(s, depth, alpha, beta, maxWhite) {
+function minimax(s, depth, alpha, beta, maxWhite, deadline) {
+  if (depth === 0 || performance.now() > deadline) return evaluateBoard(s);
   const moves = getLegalMoves(s, s.turn);
   if (moves.length === 0) {
     if (isInCheck(s.board, s.turn)) return maxWhite ? -99999 - depth : 99999 + depth;
     return 0;
   }
-  if (depth === 0) return evaluateBoard(s);
   orderMoves(s, moves);
 
   if (maxWhite) {
     let best = -Infinity;
     for (const m of moves) {
       const { next } = applyMove(s, m);
-      best = Math.max(best, minimax(next, depth - 1, alpha, beta, false));
+      best = Math.max(best, minimax(next, depth - 1, alpha, beta, false, deadline));
       alpha = Math.max(alpha, best);
       if (beta <= alpha) break;
     }
@@ -355,7 +355,7 @@ function minimax(s, depth, alpha, beta, maxWhite) {
     let best = Infinity;
     for (const m of moves) {
       const { next } = applyMove(s, m);
-      best = Math.min(best, minimax(next, depth - 1, alpha, beta, true));
+      best = Math.min(best, minimax(next, depth - 1, alpha, beta, true, deadline));
       beta = Math.min(beta, best);
       if (beta <= alpha) break;
     }
@@ -373,17 +373,24 @@ export function chooseAIMove(s, levelConfig) {
     return moves[Math.floor(Math.random() * Math.min(moves.length, 5))];
   }
 
+  const deadline = performance.now() + 120;
+  let alpha = -Infinity;
+  let beta = Infinity;
   let bestScore = isMaxWhite ? -Infinity : Infinity;
   let bestMoves = [];
   for (const m of moves) {
     const { next } = applyMove(s, m);
-    const sc = minimax(next, levelConfig.aiDepth - 1, -Infinity, Infinity, !isMaxWhite);
-    if (isMaxWhite ? sc > bestScore : sc < bestScore) {
-      bestScore = sc;
-      bestMoves = [m];
-    } else if (sc === bestScore) {
-      bestMoves.push(m);
+    const sc = minimax(next, levelConfig.aiDepth - 1, alpha, beta, !isMaxWhite, deadline);
+    if (isMaxWhite) {
+      if (sc > bestScore) { bestScore = sc; bestMoves = [m]; }
+      else if (sc === bestScore) bestMoves.push(m);
+      alpha = Math.max(alpha, bestScore);
+    } else {
+      if (sc < bestScore) { bestScore = sc; bestMoves = [m]; }
+      else if (sc === bestScore) bestMoves.push(m);
+      beta = Math.min(beta, bestScore);
     }
+    if (performance.now() > deadline && bestMoves.length > 0) break;
   }
   return bestMoves[Math.floor(Math.random() * bestMoves.length)];
 }
