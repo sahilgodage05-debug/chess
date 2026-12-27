@@ -403,6 +403,28 @@ let kingBaseScaleY = 1;
 let loadedKingUrl = null;
 const gltfLoader = new GLTFLoader();
 
+const lobbyLoadStart = Date.now();
+function hideLobbyLoadingOverlay() {
+  const ov = document.getElementById('lobbyLoadingOverlay');
+  if (!ov || ov.dataset.hiding) return;
+  ov.dataset.hiding = '1';
+  const bar = document.getElementById('lobbyLoadingBar');
+  const txt = document.getElementById('lobbyLoadingText');
+  if (bar) bar.style.width = '100%';
+  if (txt) txt.textContent = 'Command Lobby Ready!';
+  const elapsed = Date.now() - lobbyLoadStart;
+  const delay = Math.max(0, 1100 - elapsed);
+  setTimeout(() => {
+    ov.style.opacity = '0';
+    setTimeout(() => ov.remove(), 480);
+  }, delay);
+}
+setTimeout(() => {
+  const bar = document.getElementById('lobbyLoadingBar');
+  if (bar && bar.style.width !== '100%') bar.style.width = '78%';
+}, 250);
+setTimeout(hideLobbyLoadingOverlay, 6000);
+
 function loadLobbyKingModel() {
   const equipped = (loadProgress().equippedItems || []);
   const targetUrl = equipped.includes('wiz-king')
@@ -423,51 +445,60 @@ function loadLobbyKingModel() {
           ? './models/skins/pirate_king.glb'
           : equipped.includes('skin-king-royal')
             ? './models/skins/king_royal.glb'
-            : './models/king.glb';
-  if (loadedKingUrl === targetUrl && kingRoot) return;
+            : './models/lobby_king.glb';
+  if (loadedKingUrl === targetUrl && kingRoot) {
+    hideLobbyLoadingOverlay();
+    return;
+  }
   loadedKingUrl = targetUrl;
 
-  gltfLoader.load(targetUrl, (gltf) => {
-    if (kingRoot) {
-      scene.remove(kingRoot);
-      kingRoot = null;
-      kingMixer = null;
-    }
-    const model = gltf.scene;
-    const box = new THREE.Box3().setFromObject(model);
-    const size = new THREE.Vector3();
-    box.getSize(size);
-    const scale = size.y > 0.01 ? 1.85 / size.y : 1;
-    model.scale.setScalar(scale);
-    kingBaseScaleY = scale;
-
-    const sBox = new THREE.Box3().setFromObject(model);
-    const center = new THREE.Vector3();
-    sBox.getCenter(center);
-    model.position.set(-center.x, 0.06 - sBox.min.y, -center.z);
-
-    model.traverse((c) => {
-      if (c.isMesh) {
-        c.castShadow = true;
-        if (c.material) {
-          c.material.envMapIntensity = 0.5;
-          if (c.material.map) c.material.map.anisotropy = 8;
-        }
+  gltfLoader.load(
+    targetUrl,
+    (gltf) => {
+      if (kingRoot) {
+        scene.remove(kingRoot);
+        kingRoot = null;
+        kingMixer = null;
       }
-    });
+      const model = gltf.scene;
+      const box = new THREE.Box3().setFromObject(model);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const scale = size.y > 0.01 ? 1.85 / size.y : 1;
+      model.scale.setScalar(scale);
+      kingBaseScaleY = scale;
 
-    scene.add(model);
-    kingRoot = model;
+      const sBox = new THREE.Box3().setFromObject(model);
+      const center = new THREE.Vector3();
+      sBox.getCenter(center);
+      model.position.set(-center.x, 0.06 - sBox.min.y, -center.z);
 
-    const clips = gltf.animations || [];
-    if (clips.length > 0) {
-      kingMixer = new THREE.AnimationMixer(model);
-      const idle = clips.find((c) => (c.name || '').toLowerCase() === 'idle') ||
-                   clips.find((c) => /idle|stand|breath/i.test(c.name)) ||
-                   clips[0];
-      kingMixer.clipAction(idle).play();
-    }
-  });
+      model.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          if (c.material) {
+            c.material.envMapIntensity = 0.5;
+            if (c.material.map) c.material.map.anisotropy = 8;
+          }
+        }
+      });
+
+      scene.add(model);
+      kingRoot = model;
+
+      const clips = gltf.animations || [];
+      if (clips.length > 0) {
+        kingMixer = new THREE.AnimationMixer(model);
+        const idle = clips.find((c) => (c.name || '').toLowerCase() === 'idle') ||
+                     clips.find((c) => /idle|stand|breath/i.test(c.name)) ||
+                     clips[0];
+        kingMixer.clipAction(idle).play();
+      }
+      hideLobbyLoadingOverlay();
+    },
+    undefined,
+    () => hideLobbyLoadingOverlay()
+  );
 }
 loadLobbyKingModel();
 

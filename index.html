@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Soldier Chess 3D — 2000-Level Campaign</title>
-  <link rel="icon" type="image/jpeg" href="assets/general-king.jpg" />
+  <title>Soldier Chess 3D: Battle Realms — 2000-Level Campaign</title>
+  <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -21,11 +21,9 @@
 </head>
 <body>
   <!-- Tactical Loading Overlay -->
-  <div class="loading-overlay" id="loadingOverlay">
-    <div class="loading-card">
-      <div class="loading-emblem">
-        <img src="assets/general-king.jpg" alt="General King" />
-      </div>
+  <div class="loading-overlay" id="loadingOverlay" style="background:#0b0f14 url('assets/battle-loading.jpg') center/cover no-repeat;justify-content:flex-end;padding-bottom:36px;">
+    <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(7,11,18,0.92) 0%,rgba(7,11,18,0.35) 50%,rgba(7,11,18,0.12) 100%);pointer-events:none;"></div>
+    <div class="loading-card" style="position:relative;z-index:1;background:rgba(15,23,42,0.72);backdrop-filter:blur(8px);border:1px solid rgba(250,204,21,0.35);">
       <h2>Deploying Battlefield...</h2>
       <p id="loadingText">Loading 3D Soldiers (0 / 6)</p>
       <div class="loading-bar-track">

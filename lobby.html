@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Soldier Chess 3D — Command Lobby</title>
-  <link rel="icon" type="image/jpeg" href="assets/general-king.jpg" />
+  <title>Soldier Chess 3D: Battle Realms — Command Lobby</title>
+  <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=8" />
   <script type="importmap">
@@ -17,6 +17,16 @@
   </script>
 </head>
 <body>
+  <!-- Fullscreen Lobby Loading Screen (Shown while 3D Lobby loads) -->
+  <div id="lobbyLoadingOverlay" style="position:fixed;inset:0;z-index:99998;background:#0b0f14 url('assets/lobby-loading.jpg') center/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:24px 20px 36px;transition:opacity 0.45s ease;">
+    <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(7,11,18,0.92) 0%,rgba(7,11,18,0.35) 45%,rgba(7,11,18,0.1) 100%);pointer-events:none;"></div>
+    <div style="position:relative;z-index:1;width:min(440px,88vw);text-align:center;">
+      <div id="lobbyLoadingText" style="color:#facc15;font-weight:800;font-size:15px;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:10px;text-shadow:0 2px 8px rgba(0,0,0,0.8);">Loading Command Lobby...</div>
+      <div style="width:100%;height:8px;background:rgba(255,255,255,0.16);border-radius:999px;overflow:hidden;border:1px solid rgba(250,204,21,0.35);">
+        <div id="lobbyLoadingBar" style="width:25%;height:100%;background:linear-gradient(90deg,#eab308,#fde047);border-radius:999px;transition:width 0.35s ease;"></div>
+      </div>
+    </div>
+  </div>
   <!-- Fullscreen 3D King Stage -->
   <div id="lobby3d" class="lobby-3d-stage"></div>
 
@@ -47,7 +57,7 @@
       </div>
 
       <div class="ff-top-right">
-        <div class="ff-brand-badge">SOLDIER CHESS <span>3D</span></div>
+        <div class="ff-brand-badge">SOLDIER CHESS 3D <span>• BATTLE REALMS</span></div>
         <button id="toggleFriendsDrawerBtn" class="ff-mini-btn ff-friends-toggle" type="button" aria-expanded="false" title="Friends List">👥 <span id="friendsToggleCount">2</span></button>
         <button id="logoutBtn" class="ff-mini-btn" title="Log Out">Log Out</button>
       </div>
@@ -235,13 +245,13 @@
     <div class="rotate-card">
       <div class="rotate-icon">📱↻</div>
       <h2>Rotate Your Phone</h2>
-      <p>Soldier Chess 3D plays in Landscape Mode (Horizontal) like Free Fire.</p>
+      <p>Soldier Chess 3D: Battle Realms plays in Landscape Mode (Horizontal) like Free Fire.</p>
     </div>
   </div>
 
   <!-- Matchmaking Searching Modal (Part 4 UI) -->
-  <div class="modal-backdrop hidden" id="matchmakingModal" role="dialog" aria-modal="true">
-    <div class="modal-card small-modal" style="text-align:center;">
+  <div class="modal-backdrop hidden" id="matchmakingModal" role="dialog" aria-modal="true" style="background:linear-gradient(to top,rgba(7,11,18,0.92) 0%,rgba(7,11,18,0.45) 55%,rgba(7,11,18,0.25) 100%),url('assets/battle-loading.jpg') center/cover no-repeat;">
+    <div class="modal-card small-modal" style="text-align:center;background:rgba(15,23,42,0.82);backdrop-filter:blur(8px);border:1px solid rgba(250,204,21,0.35);">
       <div class="radar-spinner">🌐</div>
       <h2>Searching for Opponent...</h2>
       <p class="shop-balance" style="margin:8px 0 14px;">Elapsed: <strong id="matchSearchTimer">00:00</strong> • Ranked Online (+20 Coins)</p>
@@ -310,6 +320,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=43"></script>
+  <script type="module" src="lobby.js?v=46"></script>
 </body>
 </html>

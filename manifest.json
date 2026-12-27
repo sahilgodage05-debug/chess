@@ -1,5 +1,5 @@
 {
-  "name": "Soldier Chess 3D",
+  "name": "Soldier Chess 3D: Battle Realms",
   "short_name": "SoldierChess3D",
   "start_url": "./login.html",
   "display": "fullscreen",
@@ -8,9 +8,10 @@
   "theme_color": "#0b0f14",
   "icons": [
     {
-      "src": "assets/general-king.jpg",
+      "src": "assets/app-icon.png",
       "sizes": "512x512",
-      "type": "image/jpeg"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
