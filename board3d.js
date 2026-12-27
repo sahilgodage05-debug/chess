@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   createCamoTexture,
   createSandTexture,
@@ -15,7 +16,7 @@ import {
   createGrenadeKnight,
   createRocketRook,
   createSoldierPawn
-} from './pieces3d.js?v=30';
+} from './pieces3d.js?v=32';
 import {
   createInitialState,
   cloneState,
@@ -127,11 +128,10 @@ window.addEventListener('pointerdown', () => {
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2('#6e553f', 0.011);
 
-// Real Poly Haven Sunset Equirectangular Skybox + Environment Reflections
+// Real Poly Haven Sunset Equirectangular Skybox + PMREM Environment Reflections
 const polySkyTex = loadPolyHavenTexture('./assets/pbr/sunset_sky.jpg', true);
 polySkyTex.mapping = THREE.EquirectangularReflectionMapping;
 scene.background = polySkyTex;
-scene.environment = polySkyTex;
 
 const width = container.clientWidth || window.innerWidth;
 const height = container.clientHeight || window.innerHeight;
@@ -151,6 +151,17 @@ renderer.domElement.style.display = 'block';
 renderer.domElement.style.width = '100%';
 renderer.domElement.style.height = '100%';
 container.appendChild(renderer.domElement);
+
+// Pre-filtered PMREM Sky Environment for crisp metallic/visor PBR reflections
+const pmremGen = new THREE.PMREMGenerator(renderer);
+pmremGen.compileEquirectangularShader();
+new THREE.TextureLoader().load('./assets/pbr/sunset_sky.jpg', (skyTex) => {
+  skyTex.mapping = THREE.EquirectangularReflectionMapping;
+  skyTex.colorSpace = THREE.SRGBColorSpace;
+  scene.environment = pmremGen.fromEquirectangular(skyTex).texture;
+  scene.environmentIntensity = 0.85;
+  pmremGen.dispose();
+});
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -578,6 +589,31 @@ function addFourBattleTrees() {
   });
 }
 addFourBattleTrees();
+
+// Flanking Warzone Tanks around Chessboard
+function addBattlefieldTanks() {
+  const tankLoader = new GLTFLoader();
+  const placements = [
+    { file: './models/tank1.glb', x: -7.2, z:  2.2, ry:  0.55, s: 0.19 },
+    { file: './models/tank2.glb', x:  7.2, z: -2.2, ry: -2.60, s: 0.19 }
+  ];
+  placements.forEach((cfg) => {
+    tankLoader.load(cfg.file, (gltf) => {
+      const tank = gltf.scene;
+      tank.scale.setScalar(cfg.s);
+      tank.position.set(cfg.x, -0.82, cfg.z);
+      tank.rotation.y = cfg.ry;
+      tank.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+        }
+      });
+      scene.add(tank);
+    });
+  });
+}
+addBattlefieldTanks();
 
 // 2 Opposite Chowkis (Player +Z & Opponent -Z)
 function buildChowki(x, z, rotY, flagColor) {
@@ -2259,12 +2295,16 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-// Preload real .glb models with progress bar, then boot Level 1 (or saved level)
+// Preload real .glb models (plus any equipped Armory character skins, or all 6 when ?previewSkins=1)
+const previewSkinsList = urlParams.get('previewSkins') === '1'
+  ? ['skin-king-royal', 'skin-queen-suit', 'skin-rook-swat', 'skin-bishop-space', 'skin-knight-horse', 'skin-pawn-adventurer']
+  : [];
+const preloadEquipped = [...new Set([...(progress.equippedItems || []), ...previewSkinsList])];
 preloadModels((loaded, total) => {
   const pct = Math.round((loaded / total) * 100);
   if (loadingText) loadingText.textContent = `Loading 3D Soldiers (${loaded} / ${total})`;
   if (loadingBarFill) loadingBarFill.style.width = `${pct}%`;
-}).then(() => {
+}, preloadEquipped).then(() => {
   startLevel(progress.currentLevel);
   animate();
   if (loadingOverlay) {

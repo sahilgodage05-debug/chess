@@ -23,14 +23,6 @@ import {
 // ==================== 1. FULLSCREEN 3D KING STAGE ====================
 const stageEl = document.getElementById('lobby3d');
 const scene = new THREE.Scene();
-
-const texLoader = new THREE.TextureLoader();
-texLoader.load('./assets/pbr/sunset_sky.jpg', (tex) => {
-  tex.mapping = THREE.EquirectangularReflectionMapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  scene.background = tex;
-  scene.environment = tex;
-});
 scene.fog = new THREE.FogExp2('#151a24', 0.016);
 
 const isMobileLandscape = () => window.innerHeight <= 520 && window.innerWidth > window.innerHeight;
@@ -66,6 +58,17 @@ renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 stageEl.appendChild(renderer.domElement);
+
+const lobbyPmrem = new THREE.PMREMGenerator(renderer);
+lobbyPmrem.compileEquirectangularShader();
+new THREE.TextureLoader().load('./assets/pbr/sunset_sky.jpg', (tex) => {
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  scene.background = tex;
+  scene.environment = lobbyPmrem.fromEquirectangular(tex).texture;
+  scene.environmentIntensity = 0.9;
+  lobbyPmrem.dispose();
+});
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -360,6 +363,31 @@ function addFourGroundTrees() {
 }
 addFourGroundTrees();
 
+// Flanking Warzone Tanks around Lobby Chessboard
+function addLobbyTanks() {
+  const tankLoader = new GLTFLoader();
+  const placements = [
+    { file: './models/tank1.glb', x: -7.2, z:  2.2, ry:  0.55, s: 0.19 },
+    { file: './models/tank2.glb', x:  7.2, z: -2.2, ry: -2.60, s: 0.19 }
+  ];
+  placements.forEach((cfg) => {
+    tankLoader.load(cfg.file, (gltf) => {
+      const tank = gltf.scene;
+      tank.scale.setScalar(cfg.s);
+      tank.position.set(cfg.x, -0.65, cfg.z);
+      tank.rotation.y = cfg.ry;
+      tank.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+        }
+      });
+      scene.add(tank);
+    });
+  });
+}
+addLobbyTanks();
+
 const podiumRing = new THREE.Mesh(
   new THREE.RingGeometry(0.68, 0.78, 48),
   new THREE.MeshBasicMaterial({ color: '#eab308', side: THREE.DoubleSide })
@@ -368,45 +396,64 @@ podiumRing.rotation.x = -Math.PI / 2;
 podiumRing.position.y = 0.07;
 scene.add(podiumRing);
 
-// Load rigged King model (models/king.glb) with Idle animation
+// Load rigged King model (or equipped Royal King skin) with Idle animation
 let kingMixer = null;
 let kingRoot = null;
 let kingBaseScaleY = 1;
+let loadedKingUrl = null;
 const gltfLoader = new GLTFLoader();
-gltfLoader.load('./models/king.glb', (gltf) => {
-  const model = gltf.scene;
-  const box = new THREE.Box3().setFromObject(model);
-  const size = new THREE.Vector3();
-  box.getSize(size);
-  const scale = size.y > 0.01 ? 1.85 / size.y : 1;
-  model.scale.setScalar(scale);
-  kingBaseScaleY = scale;
 
-  const sBox = new THREE.Box3().setFromObject(model);
-  const center = new THREE.Vector3();
-  sBox.getCenter(center);
-  model.position.set(-center.x, 0.06 - sBox.min.y, -center.z);
+function loadLobbyKingModel() {
+  const equipped = (loadProgress().equippedItems || []);
+  const targetUrl = equipped.includes('skin-king-royal')
+    ? './models/skins/king_royal.glb'
+    : './models/king.glb';
+  if (loadedKingUrl === targetUrl && kingRoot) return;
+  loadedKingUrl = targetUrl;
 
-  model.traverse((c) => {
-    if (c.isMesh) {
-      c.castShadow = true;
-      if (c.material) {
-        c.material.envMapIntensity = 0.5;
-        if (c.material.map) c.material.map.anisotropy = 8;
+  gltfLoader.load(targetUrl, (gltf) => {
+    if (kingRoot) {
+      scene.remove(kingRoot);
+      kingRoot = null;
+      kingMixer = null;
+    }
+    const model = gltf.scene;
+    const box = new THREE.Box3().setFromObject(model);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const scale = size.y > 0.01 ? 1.85 / size.y : 1;
+    model.scale.setScalar(scale);
+    kingBaseScaleY = scale;
+
+    const sBox = new THREE.Box3().setFromObject(model);
+    const center = new THREE.Vector3();
+    sBox.getCenter(center);
+    model.position.set(-center.x, 0.06 - sBox.min.y, -center.z);
+
+    model.traverse((c) => {
+      if (c.isMesh) {
+        c.castShadow = true;
+        if (c.material) {
+          c.material.envMapIntensity = 0.5;
+          if (c.material.map) c.material.map.anisotropy = 8;
+        }
       }
+    });
+
+    scene.add(model);
+    kingRoot = model;
+
+    const clips = gltf.animations || [];
+    if (clips.length > 0) {
+      kingMixer = new THREE.AnimationMixer(model);
+      const idle = clips.find((c) => (c.name || '').toLowerCase() === 'idle') ||
+                   clips.find((c) => /idle|stand|breath/i.test(c.name)) ||
+                   clips[0];
+      kingMixer.clipAction(idle).play();
     }
   });
-
-  scene.add(model);
-  kingRoot = model;
-
-  const clips = gltf.animations || [];
-  if (clips.length > 0) {
-    kingMixer = new THREE.AnimationMixer(model);
-    const idle = clips.find((c) => /idle|stand|breath/i.test(c.name)) || clips[0];
-    kingMixer.clipAction(idle).play();
-  }
-});
+}
+loadLobbyKingModel();
 
 const clock = new THREE.Clock();
 function animate3D() {
@@ -457,12 +504,18 @@ const DEFAULT_FRIENDS = [
 ];
 
 const SHOP_ITEMS = [
-  { id: 'gold-king',   title: '👑 Golden King Aura',   desc: 'Gold command ring under your King', cost: 50 },
-  { id: 'sniper-cyan', title: '🔵 Neon Sniper Laser',  desc: 'Ice-blue sniper lock-on beam',      cost: 80 },
-  { id: 'ak-tracer',   title: '🔥 Tracer Ammo Pack',   desc: 'Bright fiery orange AK-47 tracers', cost: 100 },
-  { id: 'badge-elite', title: '💎 Elite Squad Border', desc: 'Golden lobby profile frame',        cost: 150 },
-  { id: 'chowki-flag', title: '🚩 Crimson Royal Flag', desc: 'Crimson royal flag on your Chowki', cost: 60 },
-  { id: 'night-ops',   title: '🌙 Night Ops Theme',    desc: 'Stealth night battlefield lighting',cost: 120 }
+  { id: 'skin-pawn-adventurer', img: 'assets/shop/pawn_adventurer.png', title: '🎒 Scout Adventurer Pawn', desc: 'Pawn Skin + Pistol • Full Idle/Walk/Shoot/Death', cost: 200 },
+  { id: 'skin-king-royal',      img: 'assets/shop/king_royal.png',      title: '👑 Royal Armored King',    desc: 'King Skin + Pistol • Full Idle/Walk/Shoot/Death', cost: 300 },
+  { id: 'skin-queen-suit',   img: 'assets/shop/queen_suit.png',   title: '🕶️ Agent Suit Queen',     desc: 'Queen Skin + Rifle • Full Idle/Walk/Shoot/Death', cost: 300 },
+  { id: 'skin-rook-swat',    img: 'assets/shop/rook_swat.png',    title: '🛡️ SWAT Heavy Rook',      desc: 'Rook Skin + Launcher • Full Idle/Walk/Shoot/Death', cost: 280 },
+  { id: 'skin-bishop-space', img: 'assets/shop/bishop_space.png', title: '🚀 Cyber Space Bishop',   desc: 'Bishop Skin + Sniper • Full Idle/Walk/Shoot/Death', cost: 320 },
+  { id: 'skin-knight-horse', img: 'assets/shop/knight_horse.png', title: '🐴 Horse-Mask Commando',  desc: 'Knight Skin + SMG • Full Idle/Walk/Shoot/Death', cost: 250 },
+  { id: 'gold-king',         icon: '✨',                          title: '✨ Golden King Aura',     desc: 'Gold command ring under your King', cost: 50 },
+  { id: 'sniper-cyan',       icon: '🔵',                          title: '🔵 Neon Sniper Laser',    desc: 'Ice-blue sniper lock-on beam',      cost: 80 },
+  { id: 'ak-tracer',         icon: '🔥',                          title: '🔥 Tracer Ammo Pack',     desc: 'Bright fiery orange AK-47 tracers', cost: 100 },
+  { id: 'badge-elite',       icon: '💎',                          title: '💎 Elite Squad Border',   desc: 'Golden lobby profile frame',        cost: 150 },
+  { id: 'chowki-flag',       icon: '🚩',                          title: '🚩 Crimson Royal Flag',   desc: 'Crimson royal flag on your Chowki', cost: 60 },
+  { id: 'night-ops',         icon: '🌙',                          title: '🌙 Night Ops Theme',      desc: 'Stealth night battlefield lighting',cost: 120 }
 ];
 
 let selectedMode = 'ai';
@@ -622,6 +675,7 @@ function renderHUD() {
       : 'none';
   }
   podiumRing.material.color.set(equipped.includes('gold-king') ? '#fde047' : '#eab308');
+  if (typeof loadLobbyKingModel === 'function') loadLobbyKingModel();
   updateModePill();
 }
 
@@ -741,8 +795,12 @@ function openShop() {
     } else {
       btnHtml = `<button class="lobby-btn" disabled style="opacity:0.55;">🔒 Need ${item.cost} Coins</button>`;
     }
+    const mediaHtml = item.img
+      ? `<div class="shop-media"><img src="${item.img}" alt="${item.title}" /></div>`
+      : `<div class="shop-media"><span class="shop-emoji-badge">${item.icon || '🎖️'}</span></div>`;
     return `
       <div class="shop-item">
+        ${mediaHtml}
         <h4>${item.title}</h4>
         <p>${item.desc}</p>
         ${btnHtml}

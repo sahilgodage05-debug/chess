@@ -15,6 +15,15 @@ const MODEL_PATHS = {
   P: './models/pawn.glb?v=2'
 };
 
+const SKIN_MAP = {
+  'skin-king-royal':     { type: 'K', path: './models/skins/king_royal.glb' },
+  'skin-queen-suit':     { type: 'Q', path: './models/skins/queen_suit.glb' },
+  'skin-rook-swat':      { type: 'R', path: './models/skins/rook_swat.glb' },
+  'skin-bishop-space':   { type: 'B', path: './models/skins/bishop_space.glb' },
+  'skin-knight-horse':   { type: 'N', path: './models/skins/knight_horse.glb' },
+  'skin-pawn-adventurer':{ type: 'P', path: './models/skins/pawn_adventurer.glb' }
+};
+
 /**
  * Finds an animation clip by exact case-insensitive name first,
  * then by partial keyword match while skipping excluded clip types.
@@ -37,10 +46,16 @@ function findClipByKeywords(clips, keywords, excludeKeywords = []) {
 /**
  * Preloads all 6 custom .glb 3D character models in parallel
  */
-export async function preloadModels(onProgress) {
-  const total = Object.keys(MODEL_PATHS).length;
+export async function preloadModels(onProgress, equippedItems = []) {
+  const pathsToLoad = { ...MODEL_PATHS };
+  for (const [skinId, cfg] of Object.entries(SKIN_MAP)) {
+    if (Array.isArray(equippedItems) && equippedItems.includes(skinId)) {
+      pathsToLoad[`${cfg.type}_skin`] = cfg.path;
+    }
+  }
+  const total = Object.keys(pathsToLoad).length;
   let loaded = 0;
-  const entries = Object.entries(MODEL_PATHS).map(
+  const entries = Object.entries(pathsToLoad).map(
     ([type, path]) =>
       new Promise((resolve) => {
         if (cachedModels[type]) {
@@ -73,10 +88,10 @@ export async function preloadModels(onProgress) {
  * Shared helper to instantiate, normalize, team-tint & animate any loaded .glb piece
  */
 function createGLBPiece(type, team, targetHeight = 1.18) {
-  const gltf = cachedModels[type];
+  const isPlayer = team === 'w';
+  const gltf = (isPlayer && cachedModels[`${type}_skin`]) || cachedModels[type];
   if (!gltf) return null;
 
-  const isPlayer = team === 'w';
   const group = new THREE.Group();
   group.userData = { type, team };
 
@@ -171,7 +186,7 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
     if (idleAction) idleAction.play();
     if (shootAction) {
       shootAction.setLoop(THREE.LoopOnce, 1);
-      shootAction.clampWhenFinished = false;
+      shootAction.clampWhenFinished = true;
     }
     if (deathAction) {
       deathAction.setLoop(THREE.LoopOnce, 1);
