@@ -405,13 +405,25 @@ const gltfLoader = new GLTFLoader();
 
 function loadLobbyKingModel() {
   const equipped = (loadProgress().equippedItems || []);
-  const targetUrl = equipped.includes('zombie-king')
-    ? './models/skins/zombie_king.glb'
-    : equipped.includes('pirate-king')
-      ? './models/skins/pirate_king.glb'
-      : equipped.includes('skin-king-royal')
-        ? './models/skins/king_royal.glb'
-        : './models/king.glb';
+  const targetUrl = equipped.includes('wiz-king')
+    ? './models/skins/wiz_king.glb'
+    : equipped.includes('blocky-king')
+      ? './models/skins/blocky_king.glb'
+    : equipped.includes('cube-king')
+      ? './models/skins/cube_king.glb'
+    : equipped.includes('adv-king')
+      ? './models/skins/adv_king.glb'
+    : equipped.includes('rpg-king')
+      ? './models/skins/rpg_king.glb'
+    : equipped.includes('space-king')
+      ? './models/skins/space_king.glb'
+      : equipped.includes('zombie-king')
+        ? './models/skins/zombie_king.glb'
+        : equipped.includes('pirate-king')
+          ? './models/skins/pirate_king.glb'
+          : equipped.includes('skin-king-royal')
+            ? './models/skins/king_royal.glb'
+            : './models/king.glb';
   if (loadedKingUrl === targetUrl && kingRoot) return;
   loadedKingUrl = targetUrl;
 
@@ -533,7 +545,49 @@ const SHOP_ITEMS = [
   { id: 'zombie-bishop',     category: 'zombie', img: 'assets/shop/zombie_bishop.png', title: '🔪 Sam + Knife (Bishop)',       desc: 'Bishop Skin • Diagonal dash + slash!', cost: 500 },
   { id: 'zombie-rook',       category: 'zombie', img: 'assets/shop/zombie_rook.png',   title: '🪚 Shaun + Saw Bat (Rook)',     desc: 'Rook Skin • Overhead cleave + debris!', cost: 850 },
   { id: 'zombie-queen',      category: 'zombie', img: 'assets/shop/zombie_queen.png',  title: '🎸 Lis + Guitar (Queen)',       desc: 'Queen Skin • Spin-up slam + shockwave!', cost: 1400 },
-  { id: 'zombie-king',       category: 'zombie', img: 'assets/shop/zombie_king.png',   title: '🔫 Commander Matt (King)',      desc: 'King Skin • Single command shot + muzzle spark!', cost: 2200 }
+  { id: 'zombie-king',       category: 'zombie', img: 'assets/shop/zombie_king.png',   title: '🔫 Commander Matt (King)',      desc: 'King Skin • Single command shot + muzzle spark!', cost: 2200 },
+  { id: 'board-space',       category: 'space',  img: 'assets/shop/space_board.png',   title: '🌌 Lunar Space Base Board',     desc: 'Spaceships, Moon Rover, Dome, Solar Panels & Planets!', cost: 4800 },
+  { id: 'space-pawn',        category: 'space',  img: 'assets/shop/space_pawn.png',    title: '🛸 Arc Drone (Pawn)',           desc: 'Pawn Skin • Arc nip low rush + shock-tap!', cost: 5050 },
+  { id: 'space-knight',      category: 'space',  img: 'assets/shop/space_knight.png',  title: '🐸 Astronaut Finn (Knight)',    desc: 'Knight Skin • Pulse jar thruster jump + shockwave!', cost: 5300 },
+  { id: 'space-bishop',      category: 'space',  img: 'assets/shop/space_bishop.png',  title: '🦊 Red Panda Rae (Bishop)',     desc: 'Bishop Skin • Rail lance beam hit!', cost: 5550 },
+  { id: 'space-rook',        category: 'space',  img: 'assets/shop/space_rook.png',    title: '🦩 Mech Flamingo (Rook)',       desc: 'Rook Skin • Mech slam shoulder charge + pound!', cost: 5800 },
+  { id: 'space-queen',       category: 'space',  img: 'assets/shop/space_queen.png',   title: '🐝 Astronaut Barbara (Queen)',  desc: 'Queen Skin • Nova burst multi-hit energy volley!', cost: 6050 },
+  { id: 'space-king',        category: 'space',  img: 'assets/shop/space_king.png',    title: '🤖 Mech Finn (King)',           desc: 'King Skin • Command cannon finisher + spark!', cost: 6300 },
+  { id: 'board-rpg',         category: 'rpg',    img: 'assets/shop/rpg_board.png',     title: '🏰 Fantasy Kingdom Board',      desc: 'Castle Barracks, Archery, Temple, Towers & Gold Mine!', cost: 6200 },
+  { id: 'rpg-pawn',          category: 'rpg',    img: 'assets/shop/rpg_pawn.png',      title: '🗡️ Rogue Dagger (Pawn)',        desc: 'Pawn Skin • Quick lunge + dagger stab!', cost: 6550 },
+  { id: 'rpg-knight',        category: 'rpg',    img: 'assets/shop/rpg_knight.png',    title: '🏹 Ranger Bow (Knight)',        desc: 'Knight Skin • Vaulting leap + precision bow shot!', cost: 6800 },
+  { id: 'rpg-bishop',        category: 'rpg',    img: 'assets/shop/rpg_bishop.png',    title: '🪄 Cleric Staff (Bishop)',      desc: 'Bishop Skin • Diagonal dash + staff shockwave!', cost: 7050 },
+  { id: 'rpg-rook',          category: 'rpg',    img: 'assets/shop/rpg_rook.png',      title: '⚔️ Warrior Sword (Rook)',       desc: 'Rook Skin • Heavy overhead cleave!', cost: 7300 },
+  { id: 'rpg-queen',         category: 'rpg',    img: 'assets/shop/rpg_queen.png',     title: '🥋 Martial Monk (Queen)',       desc: 'Queen Skin • Spin strike + multi-hit flurry!', cost: 7550 },
+  { id: 'rpg-king',          category: 'rpg',    img: 'assets/shop/rpg_king.png',      title: '🧙 Arcane Wizard (King)',       desc: 'King Skin • Command charge + arcane blast!', cost: 7800 },
+  { id: 'board-adv',         category: 'adv',    img: 'assets/shop/adv_board.png',     title: '🏛️ Dungeon Citadel Board',      desc: 'Castle Arches, Horse Statues, Woodfires & Gold Chests!', cost: 7900 },
+  { id: 'adv-pawn',          category: 'adv',    img: 'assets/shop/adv_pawn.png',      title: '🏹 Archer (Pawn)',              desc: 'Pawn Skin • Wooden bow quick draw + arrow snap!', cost: 8050 },
+  { id: 'adv-knight',        category: 'adv',    img: 'assets/shop/adv_knight.png',    title: '🎯 Crossbow Ranger (Knight)',   desc: 'Knight Skin • Vaulting L-jump + bolt snap!', cost: 8300 },
+  { id: 'adv-bishop',        category: 'adv',    img: 'assets/shop/adv_bishop.png',    title: '🌿 Forest Ranger (Bishop)',     desc: 'Bishop Skin • Antler/nature staff + shockwave!', cost: 8550 },
+  { id: 'adv-rook',          category: 'adv',    img: 'assets/shop/adv_rook.png',      title: '🛡️ Steel Knight (Rook)',        desc: 'Rook Skin • Sword & shield heavy bash!', cost: 8800 },
+  { id: 'adv-queen',         category: 'adv',    img: 'assets/shop/adv_queen.png',     title: '🔮 Witch / Mage (Queen)',       desc: 'Queen Skin • Wand & spellbook arcane barrage!', cost: 9050 },
+  { id: 'adv-king',          category: 'adv',    img: 'assets/shop/adv_king.png',      title: '🪓 Barbarian Warlord (King)',   desc: 'King Skin • 2H Axe & shield heavy command!', cost: 9300 },
+  { id: 'board-cube',        category: 'cube',   img: 'assets/shop/cube_board.png',    title: '🧊 Cube World Valley',          desc: 'Voxel Trees, Big Crystals, Minecart, Chest & Sheep!', cost: 9200 },
+  { id: 'cube-pawn',         category: 'cube',   img: 'assets/shop/cube_pawn.png',     title: '💀 Cube Skeleton (Pawn)',       desc: 'Pawn Skin • Diamond shovel quick voxel rush!', cost: 9550 },
+  { id: 'cube-knight',       category: 'cube',   img: 'assets/shop/cube_knight.png',   title: '👹 Red Demon (Knight)',         desc: 'Knight Skin • Gold pickaxe L-jump mining slam!', cost: 9800 },
+  { id: 'cube-bishop',       category: 'cube',   img: 'assets/shop/cube_bishop.png',   title: '🔮 Crystal Mage (Bishop)',      desc: 'Bishop Skin • Arcane crystal diagonal blast!', cost: 10050 },
+  { id: 'cube-rook',         category: 'cube',   img: 'assets/shop/cube_rook.png',     title: '❄️ Ice Yeti (Rook)',            desc: 'Rook Skin • Diamond axe heavy frost cleave!', cost: 10300 },
+  { id: 'cube-queen',        category: 'cube',   img: 'assets/shop/cube_queen.png',    title: '🗡️ Cube Adventurer (Queen)',   desc: 'Queen Skin • Diamond sword & key voxel flurry!', cost: 10550 },
+  { id: 'cube-king',         category: 'cube',   img: 'assets/shop/cube_king.png',     title: '👹 Giant Troll (King)',         desc: 'King Skin • Bare fists ground smash!', cost: 10800 },
+  { id: 'board-blocky',      category: 'blocky', img: 'assets/shop/blocky_board.png',  title: '🏰 Blocky Citadel Board',       desc: 'Blocky Towers, Wall Gate, Bridge, Well & Targets!', cost: 10900 },
+  { id: 'blocky-pawn',       category: 'blocky', img: 'assets/shop/blocky_pawn.png',   title: '🧑 Blocky Hero (Pawn)',         desc: 'Pawn Skin • Quick dash + punch knockback!', cost: 11050 },
+  { id: 'blocky-knight',     category: 'blocky', img: 'assets/shop/blocky_knight.png', title: '🏴‍☠️ Blocky Pirate (Knight)',   desc: 'Knight Skin • Vaulting L-jump + cutlass slash!', cost: 11300 },
+  { id: 'blocky-bishop',     category: 'blocky', img: 'assets/shop/blocky_bishop.png', title: '🧙 Blocky Wizard (Bishop)',     desc: 'Bishop Skin • Diagonal dash + wand bolt!', cost: 11550 },
+  { id: 'blocky-rook',       category: 'blocky', img: 'assets/shop/blocky_rook.png',   title: '⚔️ Blocky Knight (Rook)',       desc: 'Rook Skin • Heavy charge + broadsword cleave!', cost: 11800 },
+  { id: 'blocky-queen',      category: 'blocky', img: 'assets/shop/blocky_queen.png',  title: '👸 Blocky Princess (Queen)',    desc: 'Queen Skin • Spin cast + royal sparkle volley!', cost: 12050 },
+  { id: 'blocky-king',       category: 'blocky', img: 'assets/shop/blocky_king.png',   title: '👩‍🚀 Blocky Astronaut (King)',   desc: 'King Skin • Jetpack slam + command shockwave!', cost: 12300 },
+  { id: 'board-wiz',         category: 'wiz',    img: 'assets/shop/wiz_board.png',     title: '🧛 Transylvania Citadel Board', desc: 'Gothic Houses, Clock Towers, Cemetery & Cross Lights!', cost: 13800 },
+  { id: 'wiz-pawn',          category: 'wiz',    img: 'assets/shop/wiz_pawn.png',      title: '🌿 Nature Wizard (Pawn)',       desc: 'Pawn Skin • Quick dash + vine root-snap hit!', cost: 14050 },
+  { id: 'wiz-knight',        category: 'wiz',    img: 'assets/shop/wiz_knight.png',    title: '🔥 Fire Wizard (Knight)',       desc: 'Knight Skin • Vaulting L-jump + fireball blast!', cost: 14300 },
+  { id: 'wiz-bishop',        category: 'wiz',    img: 'assets/shop/wiz_bishop.png',    title: '🌪️ Air Wizard (Bishop)',        desc: 'Bishop Skin • Diagonal dash + wind gale beam!', cost: 14550 },
+  { id: 'wiz-rook',          category: 'wiz',    img: 'assets/shop/wiz_rook.png',      title: '✨ Light Wizard (Rook)',        desc: 'Rook Skin • Heavy charge + solar pillar slam!', cost: 14800 },
+  { id: 'wiz-queen',         category: 'wiz',    img: 'assets/shop/wiz_queen.png',     title: '🧙 Arcane Wizard (Queen)',      desc: 'Queen Skin • Spin cast + multi-hit arcane volley!', cost: 15050 },
+  { id: 'wiz-king',          category: 'wiz',    img: 'assets/shop/wiz_king.png',      title: '🌑 Shadow Wizard (King)',       desc: 'King Skin • Heavy charge + void dark shockwave!', cost: 15300 }
 ];
 
 let activeShopCategory = 'tactical';

@@ -17,7 +17,7 @@ import {
   createRocketRook,
   createSoldierPawn,
   getCachedLuteMesh
-} from './pieces3d.js?v=43';
+} from './pieces3d.js?v=57';
 import {
   createInitialState,
   cloneState,
@@ -534,12 +534,36 @@ const isZombieBoardMode = !isPirateBoardMode && (
   urlParams.get('previewZombie') === '1' ||
   ((loadProgress().equippedItems || []).includes('board-zombie'))
 );
+const isSpaceBoardMode = !isPirateBoardMode && !isZombieBoardMode && (
+  urlParams.get('previewSpace') === '1' ||
+  ((loadProgress().equippedItems || []).includes('board-space'))
+);
+const isRpgBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && (
+  urlParams.get('previewRpg') === '1' ||
+  ((loadProgress().equippedItems || []).includes('board-rpg'))
+);
+const isCubeBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && (
+  urlParams.get('previewCube') === '1' ||
+  ((loadProgress().equippedItems || []).includes('board-cube'))
+);
+const isAdvBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && (
+  urlParams.get('previewAdv') === '1' ||
+  ((loadProgress().equippedItems || []).includes('board-adv'))
+);
+const isBlockyBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && !isAdvBoardMode && (
+  urlParams.get('previewBlocky') === '1' ||
+  ((loadProgress().equippedItems || []).includes('board-blocky'))
+);
+const isWizBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && !isAdvBoardMode && !isBlockyBoardMode && (
+  urlParams.get('previewWiz') === '1' ||
+  ((loadProgress().equippedItems || []).includes('board-wiz'))
+);
 
 if (isZombieBoardMode) {
   // Distant horizon mountains so world edge is hidden while keeping city roads wide open
   addMountainRing(28, 28, 36, 5.5, 11.0, 5.5, 9.5);
   addMountainRing(34, 38, 48, 9.5, 18.0, 7.5, 13.0);
-} else {
+} else if (!isSpaceBoardMode) {
   addMountainRing(26, 13.5, 19, 3.2, 6.2, 2.8, 4.8);
   addMountainRing(32, 21, 32, 7.0, 14.5, 4.8, 8.5);
 }
@@ -604,7 +628,7 @@ function addFourBattleTrees() {
     scene.add(tree);
   });
 }
-if (!isPirateBoardMode && !isZombieBoardMode) {
+if (!isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && !isAdvBoardMode && !isBlockyBoardMode && !isWizBoardMode) {
   addFourBattleTrees();
 }
 
@@ -676,6 +700,15 @@ function addPirateBattlefieldProps() {
         if (c.isMesh) {
           c.castShadow = true;
           c.receiveShadow = true;
+          const mats = Array.isArray(c.material) ? c.material : [c.material];
+          mats.forEach((m) => {
+            if (m) {
+              m.transparent = false;
+              m.opacity = 1;
+              m.alphaTest = 0;
+              m.needsUpdate = true;
+            }
+          });
         }
       });
       scene.add(obj);
@@ -792,6 +825,15 @@ function addZombieBattlefieldProps() {
         if (c.isMesh) {
           c.castShadow = true;
           c.receiveShadow = true;
+          const mats = Array.isArray(c.material) ? c.material : [c.material];
+          mats.forEach((m) => {
+            if (m) {
+              m.transparent = false;
+              m.opacity = 1;
+              m.alphaTest = 0;
+              m.needsUpdate = true;
+            }
+          });
         }
       });
       scene.add(obj);
@@ -799,8 +841,352 @@ function addZombieBattlefieldProps() {
   });
 }
 
+function addSpaceBattlefieldProps() {
+  scene.background = new THREE.Color('#040714');
+  if (scene.fog) scene.fog = new THREE.FogExp2('#060b1e', 0.008);
+  groundMesh.material.map = null;
+  groundMesh.material.normalMap = null;
+  groundMesh.material.color.set('#333a4a');
+  groundMesh.material.roughness = 0.88;
+  groundMesh.material.needsUpdate = true;
+
+  // Starfield sky
+  const starCount = 450;
+  const starGeo = new THREE.BufferGeometry();
+  const starPos = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.random() * Math.PI * 0.45;
+    const r = 48 + Math.random() * 25;
+    starPos[i * 3] = Math.cos(theta) * Math.sin(phi) * r;
+    starPos[i * 3 + 1] = Math.cos(phi) * r + 4;
+    starPos[i * 3 + 2] = Math.sin(theta) * Math.sin(phi) * r;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#e2e8f0', size: 0.22 })));
+
+  const sLoader = new GLTFLoader();
+  const props = [
+    { file: './models/space/ship_frog.glb', x: -8.2, y:  0.4,  z: -2.5, ry:  0.55, s: 0.72 },
+    { file: './models/space/ship_bee.glb',  x:  8.4, y:  0.5,  z:  2.5, ry: -2.55, s: 0.72 },
+    { file: './models/space/rover.glb',     x: -7.2, y: -0.82, z:  3.2, ry:  0.75, s: 0.78 },
+    { file: './models/space/dome.glb',      x:  8.0, y: -0.82, z: -5.8, ry: -0.4,  s: 0.52 },
+    { file: './models/space/solar.glb',     x: -6.2, y: -0.82, z: -5.8, ry:  0.4,  s: 0.85 },
+    { file: './models/space/solar.glb',     x:  6.2, y: -0.82, z:  5.8, ry: -2.6,  s: 0.85 },
+    { file: './models/space/planet1.glb',   x: -18,  y:  9.0,  z: -22,  ry:  0.3,  s: 1.8  },
+    { file: './models/space/planet2.glb',   x:  20,  y: 11.0,  z: -24,  ry:  1.1,  s: 1.6  },
+    { file: './models/space/rock.glb',      x: -9.6, y: -0.82, z:  1.2, ry:  0.2,  s: 0.65 },
+    { file: './models/space/rock.glb',      x:  9.6, y: -0.82, z: -1.2, ry:  1.8,  s: 0.65 }
+  ];
+  props.forEach((cfg) => {
+    sLoader.load(cfg.file, (gltf) => {
+      const obj = gltf.scene;
+      obj.scale.setScalar(cfg.s);
+      obj.position.set(cfg.x, cfg.y, cfg.z);
+      obj.rotation.y = cfg.ry;
+      obj.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+          const mats = Array.isArray(c.material) ? c.material : [c.material];
+          mats.forEach((m) => {
+            if (m) {
+              m.transparent = false;
+              m.opacity = 1;
+              m.alphaTest = 0;
+              m.needsUpdate = true;
+            }
+          });
+        }
+      });
+      scene.add(obj);
+    });
+  });
+}
+
+function addRpgBattlefieldProps() {
+  groundMesh.material.map = null;
+  groundMesh.material.normalMap = null;
+  groundMesh.material.color.set('#476832');
+  groundMesh.material.roughness = 0.92;
+  groundMesh.material.needsUpdate = true;
+  if (scene.fog) scene.fog.color.set('#3d523a');
+
+  const rLoader = new GLTFLoader();
+  const props = [
+    { file: './models/rpg/barracks.glb', x: -12.6, y: -0.82, z: -2.8, ry:  0.45, s: 4.40 },
+    { file: './models/rpg/archery.glb',  x:  12.6, y: -0.82, z:  2.8, ry: -2.60, s: 4.40 },
+    { file: './models/rpg/temple.glb',   x: -12.2, y: -0.82, z:  7.0, ry:  0.90, s: 4.20 },
+    { file: './models/rpg/mine.glb',     x:  12.2, y: -0.82, z: -7.0, ry: -2.10, s: 4.40 },
+    { file: './models/rpg/tower.glb',    x:  -8.6, y: -0.82, z: -8.6, ry:  0.60, s: 4.80 },
+    { file: './models/rpg/tower.glb',    x:   8.6, y: -0.82, z:  8.6, ry: -2.50, s: 4.80 },
+    { file: './models/rpg/gold.glb',     x:   8.2, y: -0.82, z: -3.2, ry:  0.40, s: 3.20 },
+    { file: './models/rpg/pines.glb',    x:  -9.6, y: -0.82, z:  9.8, ry:  0.20, s: 5.20 },
+    { file: './models/rpg/trees.glb',    x:   9.6, y: -0.82, z: -9.8, ry:  1.40, s: 5.20 },
+    { file: './models/rpg/barrel.glb',   x:  -7.4, y: -0.82, z:  2.6, ry:  0.30, s: 2.80 }
+  ];
+  props.forEach((cfg) => {
+    rLoader.load(cfg.file, (gltf) => {
+      const obj = gltf.scene;
+      obj.scale.setScalar(cfg.s);
+      obj.position.set(cfg.x, cfg.y, cfg.z);
+      obj.rotation.y = cfg.ry;
+      obj.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+          const mats = Array.isArray(c.material) ? c.material : [c.material];
+          mats.forEach((m) => {
+            if (m) {
+              m.transparent = false;
+              m.opacity = 1;
+              m.alphaTest = 0;
+              m.needsUpdate = true;
+            }
+          });
+        }
+      });
+      scene.add(obj);
+    });
+  });
+}
+
+function addCubeBattlefieldProps() {
+  groundMesh.material.map = null;
+  groundMesh.material.normalMap = null;
+  groundMesh.material.color.set('#559e42');
+  groundMesh.material.roughness = 0.90;
+  groundMesh.material.needsUpdate = true;
+  if (scene.fog) scene.fog.color.set('#4c7a49');
+
+  const cLoader = new GLTFLoader();
+  const props = [
+    { file: './models/cube/tree1.glb',    x:  -9.6, y: -0.82, z: -3.0, ry:  0.40, s: 1.50 },
+    { file: './models/cube/tree2.glb',    x:   9.6, y: -0.82, z:  3.0, ry: -1.80, s: 1.50 },
+    { file: './models/cube/tree1.glb',    x:  -8.8, y: -0.82, z:  7.8, ry:  1.10, s: 1.60 },
+    { file: './models/cube/tree2.glb',    x:   8.8, y: -0.82, z: -7.8, ry: -0.60, s: 1.60 },
+    { file: './models/cube/deadtree.glb', x:  -7.2, y: -0.82, z: -7.6, ry:  0.30, s: 1.40 },
+    { file: './models/cube/crystal.glb',  x:   7.4, y: -0.82, z:  7.2, ry:  0.50, s: 1.35 },
+    { file: './models/cube/crystal.glb',  x:  -6.8, y: -0.82, z:  2.4, ry: -0.80, s: 1.25 },
+    { file: './models/cube/rock1.glb',    x:   6.8, y: -0.82, z: -2.4, ry:  0.90, s: 1.40 },
+    { file: './models/cube/rock2.glb',    x: -11.2, y: -0.82, z:  1.4, ry:  0.20, s: 1.50 },
+    { file: './models/cube/cart.glb',     x:   7.0, y: -0.82, z:  2.6, ry: -0.60, s: 1.20 },
+    { file: './models/cube/chest.glb',    x:  -6.4, y: -0.82, z: -2.2, ry:  0.50, s: 1.15 },
+    { file: './models/cube/sheep.glb',    x:   6.4, y: -0.82, z: -5.4, ry: -2.10, s: 1.05 }
+  ];
+  props.forEach((cfg) => {
+    cLoader.load(cfg.file, (gltf) => {
+      const obj = gltf.scene;
+      obj.scale.setScalar(cfg.s);
+      obj.position.set(cfg.x, cfg.y, cfg.z);
+      obj.rotation.y = cfg.ry;
+      obj.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+          const mats = Array.isArray(c.material) ? c.material : [c.material];
+          mats.forEach((m) => {
+            if (m) {
+              m.transparent = false;
+              m.opacity = 1;
+              m.alphaTest = 0;
+              m.needsUpdate = true;
+            }
+          });
+        }
+      });
+      scene.add(obj);
+    });
+  });
+}
+
+function addAdvBattlefieldProps() {
+  groundMesh.material.map = null;
+  groundMesh.material.normalMap = null;
+  groundMesh.material.color.set('#3d3a42');
+  groundMesh.material.roughness = 0.88;
+  groundMesh.material.needsUpdate = true;
+  if (scene.fog) scene.fog.color.set('#2b2628');
+
+  const aLoader = new GLTFLoader();
+  const props = [
+    { file: './models/adv/arch.glb',         x:   0.0, y: -0.82, z: -11.4, ry:  0.00, s: 1.45 },
+    { file: './models/adv/arch_door.glb',    x: -11.2, y: -0.82, z:   0.0, ry:  1.57, s: 1.35 },
+    { file: './models/adv/statue_horse.glb', x:  -9.6, y: -0.82, z:  -8.4, ry:  0.65, s: 1.05 },
+    { file: './models/adv/statue_horse.glb', x:   9.6, y: -0.82, z:   8.4, ry: -2.45, s: 1.05 },
+    { file: './models/adv/column.glb',       x:  -8.2, y: -0.82, z:   8.4, ry:  0.00, s: 1.20 },
+    { file: './models/adv/column.glb',       x:   8.2, y: -0.82, z:  -8.4, ry:  0.00, s: 1.20 },
+    { file: './models/adv/banner.glb',       x:  10.8, y: -0.82, z:  -3.2, ry: -1.57, s: 1.20 },
+    { file: './models/adv/banner.glb',       x:  10.8, y: -0.82, z:   3.2, ry: -1.57, s: 1.20 },
+    { file: './models/adv/wall.glb',         x: -10.8, y: -0.82, z:   5.2, ry:  1.57, s: 1.50 },
+    { file: './models/adv/chest_gold.glb',   x:  -7.4, y: -0.82, z:  -2.6, ry:  0.60, s: 1.20 },
+    { file: './models/adv/pedestal.glb',     x:   7.6, y: -0.82, z:  -2.6, ry:  0.40, s: 1.10 },
+    { file: './models/adv/woodfire.glb',     x:  -7.0, y: -0.82, z:   2.6, ry:  0.00, s: 1.30 },
+    { file: './models/adv/woodfire.glb',     x:   7.0, y: -0.82, z:   2.6, ry:  0.00, s: 1.30 },
+    { file: './models/adv/table_big.glb',    x:  10.4, y: -0.82, z:   0.0, ry:  0.00, s: 1.10 },
+    { file: './models/adv/barrel.glb',       x:  -8.6, y: -0.82, z:   4.6, ry:  0.30, s: 1.15 },
+    { file: './models/adv/crate.glb',        x:   8.6, y: -0.82, z:  -4.8, ry:  0.50, s: 1.10 }
+  ];
+  props.forEach((cfg) => {
+    aLoader.load(cfg.file, (gltf) => {
+      const obj = gltf.scene;
+      obj.scale.setScalar(cfg.s);
+      obj.position.set(cfg.x, cfg.y, cfg.z);
+      obj.rotation.y = cfg.ry;
+      obj.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+          const mats = Array.isArray(c.material) ? c.material : [c.material];
+          mats.forEach((m) => {
+            if (m) {
+              m.transparent = false;
+              m.opacity = 1;
+              m.alphaTest = 0;
+              m.needsUpdate = true;
+            }
+          });
+        }
+      });
+      obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj);
+      if (isFinite(box.min.y)) {
+        obj.position.y += (cfg.y - box.min.y);
+      }
+      scene.add(obj);
+    });
+  });
+}
+
+function addBlockyBattlefieldProps() {
+  groundMesh.material.map = null;
+  groundMesh.material.normalMap = null;
+  groundMesh.material.color.set('#5a8f49');
+  groundMesh.material.roughness = 0.90;
+  groundMesh.material.needsUpdate = true;
+  if (scene.fog) scene.fog.color.set('#5a7558');
+
+  const bLoader = new GLTFLoader();
+  const props = [
+    { file: './models/blocky/pointy_tower.glb', x:  -9.8, y: -0.82, z:  -8.6, ry:  0.40, s: 1.45 },
+    { file: './models/blocky/pointy_tower.glb', x:   9.8, y: -0.82, z:   8.6, ry: -2.60, s: 1.45 },
+    { file: './models/blocky/large_tower.glb',  x:  -9.8, y: -0.82, z:   8.6, ry:  0.80, s: 1.45 },
+    { file: './models/blocky/square_tower.glb', x:   9.8, y: -0.82, z:  -8.6, ry: -1.20, s: 1.45 },
+    { file: './models/blocky/watch_tower.glb',  x: -11.2, y: -0.82, z:   0.0, ry:  1.57, s: 1.45 },
+    { file: './models/blocky/wall_gate.glb',    x:   0.0, y: -0.82, z: -11.6, ry:  0.00, s: 2.20 },
+    { file: './models/blocky/wall_bricks.glb',  x:  11.0, y: -0.82, z:  -3.2, ry:  1.57, s: 2.10 },
+    { file: './models/blocky/wall_bricks.glb',  x:  11.0, y: -0.82, z:   3.2, ry:  1.57, s: 2.10 },
+    { file: './models/blocky/bridge.glb',       x:   0.0, y: -0.82, z:  10.8, ry:  0.00, s: 2.00 },
+    { file: './models/blocky/well.glb',          x:  -7.4, y: -0.82, z:  -2.6, ry:  0.50, s: 2.20 },
+    { file: './models/blocky/dummy.glb',         x:   7.4, y: -0.82, z:  -2.6, ry: -0.60, s: 1.60 },
+    { file: './models/blocky/dummy.glb',         x:  -7.4, y: -0.82, z:   5.2, ry:  0.40, s: 1.60 },
+    { file: './models/blocky/target.glb',        x:   7.6, y: -0.82, z:   2.6, ry: -1.20, s: 1.80 },
+    { file: './models/blocky/target.glb',        x:   7.6, y: -0.82, z:  -5.2, ry: -0.90, s: 1.80 },
+    { file: './models/blocky/banner.glb',        x:  -7.2, y: -0.82, z:   2.6, ry:  1.57, s: 2.20 },
+    { file: './models/blocky/banner.glb',        x:   7.2, y: -0.82, z:   0.0, ry: -1.57, s: 2.20 },
+    { file: './models/blocky/simple_tower.glb',  x:  -6.4, y: -0.82, z: -10.8, ry:  0.20, s: 1.40 },
+    { file: './models/blocky/small_tower.glb',   x:   6.4, y: -0.82, z: -10.8, ry: -0.20, s: 1.40 },
+    { file: './models/blocky/tall_wall.glb',     x: -11.0, y: -0.82, z:  -4.2, ry:  1.57, s: 2.10 },
+    { file: './models/blocky/wall_entrance.glb', x: -11.0, y: -0.82, z:   4.2, ry:  1.57, s: 2.10 },
+    { file: './models/blocky/tunnel.glb',        x:  -5.8, y: -0.82, z:  10.8, ry:  0.00, s: 1.80 },
+    { file: './models/blocky/door.glb',          x:   5.8, y: -0.82, z:  10.8, ry:  0.00, s: 1.80 }
+  ];
+  props.forEach((cfg) => {
+    bLoader.load(cfg.file, (gltf) => {
+      const obj = gltf.scene;
+      obj.scale.setScalar(cfg.s);
+      obj.position.set(cfg.x, cfg.y, cfg.z);
+      obj.rotation.y = cfg.ry;
+      obj.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+          const mats = Array.isArray(c.material) ? c.material : [c.material];
+          mats.forEach((m) => {
+            if (m) {
+              m.transparent = false;
+              m.opacity = 1;
+              m.alphaTest = 0;
+              m.needsUpdate = true;
+            }
+          });
+        }
+      });
+      obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj);
+      if (isFinite(box.min.y)) {
+        obj.position.y += (cfg.y - box.min.y);
+      }
+      scene.add(obj);
+    });
+  });
+}
+
+function addWizBattlefieldProps() {
+  groundMesh.material.map = null;
+  groundMesh.material.normalMap = null;
+  groundMesh.material.color.set('#2c2738');
+  groundMesh.material.roughness = 0.92;
+  groundMesh.material.needsUpdate = true;
+  if (scene.fog) scene.fog.color.set('#1f1a2b');
+
+  const wLoader = new GLTFLoader();
+  const props = [
+    { file: './models/wizard/clock_tower.glb', x:  -9.8, y: -0.82, z:  -9.2, ry:  0.40, s: 0.48 },
+    { file: './models/wizard/clock_tower.glb', x:   9.8, y: -0.82, z:   9.2, ry: -2.60, s: 0.48 },
+    { file: './models/wizard/house1.glb',      x: -11.4, y: -0.82, z:  -2.2, ry:  1.57, s: 0.50 },
+    { file: './models/wizard/house2.glb',      x:  11.4, y: -0.82, z:   2.2, ry: -1.57, s: 0.50 },
+    { file: './models/wizard/gate.glb',        x:   0.0, y: -0.82, z: -10.8, ry:  0.00, s: 1.25 },
+    { file: './models/wizard/fence.glb',       x:  -5.4, y: -0.82, z: -10.8, ry:  0.00, s: 0.90 },
+    { file: './models/wizard/fence.glb',       x:   5.4, y: -0.82, z: -10.8, ry:  0.00, s: 0.90 },
+    { file: './models/wizard/tree.glb',        x:  -9.2, y: -0.82, z:   8.4, ry:  0.60, s: 0.65 },
+    { file: './models/wizard/tree.glb',        x:   9.2, y: -0.82, z:  -8.4, ry: -0.80, s: 0.65 },
+    { file: './models/wizard/cross_light.glb', x:  -6.8, y: -0.82, z:   2.6, ry:  1.57, s: 0.42 },
+    { file: './models/wizard/cross_light.glb', x:   6.8, y: -0.82, z:  -2.6, ry: -1.57, s: 0.42 },
+    { file: './models/wizard/grave.glb',       x:  -7.2, y: -0.82, z:  -3.2, ry:  0.30, s: 0.45 },
+    { file: './models/wizard/coffin.glb',      x:   7.0, y: -0.82, z:   3.2, ry: -0.50, s: 0.85 },
+    { file: './models/wizard/rock.glb',        x:  -6.4, y: -0.82, z:   6.4, ry:  0.40, s: 1.40 },
+    { file: './models/wizard/rock.glb',        x:   6.4, y: -0.82, z:  -6.4, ry: -1.10, s: 1.40 }
+  ];
+  props.forEach((cfg) => {
+    wLoader.load(cfg.file, (gltf) => {
+      const obj = gltf.scene;
+      obj.scale.setScalar(cfg.s);
+      obj.position.set(cfg.x, cfg.y, cfg.z);
+      obj.rotation.y = cfg.ry;
+      obj.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+          const mats = Array.isArray(c.material) ? c.material : [c.material];
+          mats.forEach((m) => {
+            if (m) {
+              m.transparent = false;
+              m.opacity = 1;
+              m.alphaTest = 0;
+              m.needsUpdate = true;
+            }
+          });
+        }
+      });
+      obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj);
+      if (isFinite(box.min.y)) {
+        obj.position.y += (cfg.y - box.min.y);
+      }
+      scene.add(obj);
+    });
+  });
+}
+
 if (isPirateBoardMode) addPirateBattlefieldProps();
 else if (isZombieBoardMode) addZombieBattlefieldProps();
+else if (isSpaceBoardMode) addSpaceBattlefieldProps();
+else if (isRpgBoardMode) addRpgBattlefieldProps();
+else if (isCubeBoardMode) addCubeBattlefieldProps();
+else if (isAdvBoardMode) addAdvBattlefieldProps();
+else if (isBlockyBoardMode) addBlockyBattlefieldProps();
+else if (isWizBoardMode) addWizBattlefieldProps();
 else addBattlefieldTanks();
 
 // 2 Opposite Chowkis (Player +Z & Opponent -Z)
@@ -1228,6 +1614,50 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
       walkStarted: false,
       shootStarted: false,
       struck: false,
+      onComplete
+    });
+  } else if (attackStyle === 'magic-fire') {
+    const fireColors = {
+      P: { orb: '#22c55e', core: '#bbf7d0', blast: '#16a34a' }, // Nature Green
+      N: { orb: '#ff5500', core: '#fff3a1', blast: '#ef4444' }, // Fire Red-Orange
+      B: { orb: '#06b6d4', core: '#cffafe', blast: '#22d3ee' }, // Air Cyan-Teal
+      R: { orb: '#facc15', core: '#ffffff', blast: '#fde047' }, // Light Gold-White
+      Q: { orb: '#3b82f6', core: '#dbeafe', blast: '#60a5fa' }, // Arcane Blue
+      K: { orb: '#9333ea', core: '#f3e8ff', blast: '#7e22ce' }  // Shadow Purple
+    };
+    const fp = fireColors[type] || fireColors.N;
+
+    const fireOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 16, 16),
+      new THREE.MeshBasicMaterial({ color: fp.orb })
+    );
+    const fireCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.09, 12, 12),
+      new THREE.MeshBasicMaterial({ color: fp.core })
+    );
+    fireOrb.add(fireCore);
+    fireOrb.visible = false;
+    slabGroup.add(fireOrb);
+
+    const explosion = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 16, 16),
+      new THREE.MeshBasicMaterial({ color: fp.blast, transparent: true, opacity: 0.95 })
+    );
+    explosion.position.set(targetPos.x, targetPos.y + 0.35, targetPos.z);
+    explosion.visible = false;
+    slabGroup.add(explosion);
+
+    activeCombatAnims.push({
+      kind: 'magic-fire',
+      attacker: attackerMesh,
+      victim: victimMesh,
+      startPos: attackerMesh.position.clone(),
+      targetPos: targetPos.clone(),
+      proj: fireOrb,
+      explosion,
+      elapsed: 0,
+      castSparked: false,
+      exploded: false,
       onComplete
     });
   } else if (attackStyle === 'throw-lute') {
@@ -2314,6 +2744,47 @@ function animate() {
         queueWalk(a.attacker, a.targetPos, a.onComplete);
         activeCombatAnims.splice(i, 1);
       }
+    } else if (a.kind === 'magic-fire') {
+      if (e < 0.18) {
+        a.attacker.rotation.x = -0.18 * (e / 0.18);
+      } else if (e < 0.58) {
+        const p = (e - 0.18) / 0.40;
+        if (!a.castSparked) {
+          a.castSparked = true;
+          const castOrigin = new THREE.Vector3(a.startPos.x, a.startPos.y + 0.72, a.startPos.z);
+          spawnMuzzleSpark(castOrigin, a.targetPos, false);
+          playSound('launcher');
+        }
+        a.attacker.rotation.x = 0.12 * (1 - p);
+        a.proj.visible = true;
+        a.proj.position.lerpVectors(
+          new THREE.Vector3(a.startPos.x, a.startPos.y + 0.72, a.startPos.z),
+          new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.35, a.targetPos.z),
+          p
+        );
+        a.proj.position.y += Math.sin(p * Math.PI) * 0.32;
+        a.proj.scale.setScalar(1.0 + Math.sin(p * 18) * 0.15);
+      } else if (e < 0.90) {
+        const p = (e - 0.58) / 0.32;
+        a.attacker.rotation.x = 0;
+        a.proj.visible = false;
+        if (!a.exploded) {
+          a.exploded = true;
+          playSound('boom');
+          cameraShake = Math.max(cameraShake, 0.16);
+          spawnSmokeAndDebris(a.targetPos, 18, true);
+          triggerDeathFall(a.victim);
+        }
+        a.explosion.visible = true;
+        a.explosion.scale.setScalar(1 + p * 3.8);
+        a.explosion.material.opacity = 1 - p;
+      } else {
+        a.explosion.visible = false;
+        disposeObject(a.proj);
+        disposeObject(a.explosion);
+        queueWalk(a.attacker, a.targetPos, a.onComplete);
+        activeCombatAnims.splice(i, 1);
+      }
     } else if (a.kind === 'throw-lute') {
       const shootClip = a.attacker.userData.shootAction;
       if (!a.shootStarted && shootClip) {
@@ -2581,14 +3052,26 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-// Preload real .glb models (plus equipped skins, ?previewSkins=1, ?previewPirate=1, or ?previewZombie=1)
-const previewSkinsList = urlParams.get('previewZombie') === '1'
-  ? ['board-zombie', 'zombie-pawn', 'zombie-knight', 'zombie-bishop', 'zombie-rook', 'zombie-queen', 'zombie-king']
-  : urlParams.get('previewPirate') === '1'
-    ? ['board-pirate', 'pirate-king', 'pirate-queen', 'pirate-rook', 'pirate-bishop', 'pirate-knight', 'pirate-pawn']
-    : urlParams.get('previewSkins') === '1'
-      ? ['skin-king-royal', 'skin-queen-suit', 'skin-rook-swat', 'skin-bishop-space', 'skin-knight-horse', 'skin-pawn-adventurer']
-      : [];
+// Preload real .glb models (plus equipped skins or ?preview* flags)
+const previewSkinsList = urlParams.get('previewWiz') === '1'
+  ? ['board-wiz', 'wiz-pawn', 'wiz-knight', 'wiz-bishop', 'wiz-rook', 'wiz-queen', 'wiz-king']
+  : urlParams.get('previewBlocky') === '1'
+    ? ['board-blocky', 'blocky-pawn', 'blocky-knight', 'blocky-bishop', 'blocky-rook', 'blocky-queen', 'blocky-king']
+  : urlParams.get('previewCube') === '1'
+    ? ['board-cube', 'cube-pawn', 'cube-knight', 'cube-bishop', 'cube-rook', 'cube-queen', 'cube-king']
+  : urlParams.get('previewAdv') === '1'
+    ? ['board-adv', 'adv-pawn', 'adv-knight', 'adv-bishop', 'adv-rook', 'adv-queen', 'adv-king']
+  : urlParams.get('previewRpg') === '1'
+    ? ['board-rpg', 'rpg-pawn', 'rpg-knight', 'rpg-bishop', 'rpg-rook', 'rpg-queen', 'rpg-king']
+  : urlParams.get('previewSpace') === '1'
+    ? ['board-space', 'space-pawn', 'space-knight', 'space-bishop', 'space-rook', 'space-queen', 'space-king']
+    : urlParams.get('previewZombie') === '1'
+      ? ['board-zombie', 'zombie-pawn', 'zombie-knight', 'zombie-bishop', 'zombie-rook', 'zombie-queen', 'zombie-king']
+      : urlParams.get('previewPirate') === '1'
+        ? ['board-pirate', 'pirate-king', 'pirate-queen', 'pirate-rook', 'pirate-bishop', 'pirate-knight', 'pirate-pawn']
+        : urlParams.get('previewSkins') === '1'
+          ? ['skin-king-royal', 'skin-queen-suit', 'skin-rook-swat', 'skin-bishop-space', 'skin-knight-horse', 'skin-pawn-adventurer']
+          : [];
 const preloadEquipped = [...new Set([...(progress.equippedItems || []), ...previewSkinsList])];
 preloadModels((loaded, total) => {
   const pct = Math.round((loaded / total) * 100);
