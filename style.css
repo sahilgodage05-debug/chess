@@ -1208,7 +1208,7 @@ html[data-gfx="low"] .hud-btn::after {
   position: fixed;
   left: max(8px, env(safe-area-inset-left));
   bottom: max(8px, env(safe-area-inset-bottom));
-  z-index: 24;
+  z-index: 30;
   display: flex;
   gap: 6px;
   align-items: center;
@@ -1216,8 +1216,13 @@ html[data-gfx="low"] .hud-btn::after {
   max-width: calc(100vw - 16px);
   overflow-x: auto;
   padding-bottom: 2px;
+  pointer-events: auto;
 }
-.card-tray .card-play-btn { white-space: nowrap; flex-shrink: 0; }
+.card-tray .card-play-btn { white-space: nowrap; flex-shrink: 0; position: relative; z-index: 31; pointer-events: auto; }
+body.has-card-tray .hud-bottom { bottom: max(54px, calc(env(safe-area-inset-bottom) + 54px)); }
+@media (max-height: 520px) {
+  body.has-card-tray .hud-bottom { bottom: max(48px, calc(env(safe-area-inset-bottom) + 48px)); }
+}
 .card-tray.hidden { display: none; }
 .card-play-btn {
   display: flex;

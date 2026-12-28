@@ -1976,7 +1976,7 @@ function setMeshOpacityRecursive(obj, opacity) {
 }
 
 function refreshCardVisuals() {
-  if (gameMode !== 'squad') return;
+  if (gameMode !== 'squad' && !isTestCardsMode) return;
   clearCardVisualsOnly();
   const curIdx = moveHistory.length;
   if (activeCardEffects.fog && activeCardEffects.fog.expiresAt <= curIdx) activeCardEffects.fog = null;
@@ -2002,9 +2002,9 @@ function refreshCardVisuals() {
     const isEnemyFog = fTeam !== cardViewPerspective;
     const fogGeo = new THREE.BoxGeometry(BOARD_SPAN + 0.25, 1.35, BOARD_SPAN / 2 + 0.15);
     const fogMat = new THREE.MeshBasicMaterial({
-      color: '#1e293b',
+      color: isEnemyFog ? '#0f172a' : '#334155',
       transparent: true,
-      opacity: isEnemyFog ? 0.96 : 0.16,
+      opacity: isEnemyFog ? 0.97 : 0.36,
       depthWrite: isEnemyFog
     });
     const fogMesh = new THREE.Mesh(fogGeo, fogMat);
@@ -2070,6 +2070,34 @@ function refreshCardVisuals() {
     rMesh.position.set(pos.x, 0.12, pos.z);
     cardEffectsGroup.add(rMesh);
   }
+
+  // Highlight valid target squares when a targeted Power Card is selected
+  if (activeCardCastId) {
+    const cDef = getCardDef(activeCardCastId);
+    if (cDef && cDef.target !== 'none') {
+      const ringGeo = new THREE.RingGeometry(0.3, 0.44, 18);
+      const ringMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide, transparent: true, opacity: 0.88 });
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const code = gameState.board[r][c];
+          const ok =
+            (cDef.target === 'friendly' && code && code[0] === playerSide) ||
+            (cDef.target === 'enemy_non_king' && code && code[0] !== playerSide && code[1] !== 'K') ||
+            (cDef.target === 'empty_half' && !code && (playerSide === 'w' ? r >= 4 : r <= 3)) ||
+            (cDef.target === 'friendly_pair' && code && code[0] === playerSide && code[1] !== 'K') ||
+            (cDef.target === 'friendly_pawn' && code === `${playerSide}P`);
+          if (ok) {
+            const p = squareToWorld(r, c);
+            const tRing = new THREE.Mesh(ringGeo, ringMat);
+            tRing.rotation.x = -Math.PI / 2;
+            tRing.position.set(p.x, 0.125, p.z);
+            cardEffectsGroup.add(tRing);
+          }
+        }
+      }
+    }
+  }
+  markSceneActive();
 }
 
 function shiftCardCoordsOnMove(move) {
@@ -2152,6 +2180,8 @@ function applyCardEventLocal(ev) {
 
   refreshCardVisuals();
   showKillBanner(`${def.icon} ${byTeam === 'w' ? 'White' : 'Black'}: ${def.name}!`);
+  if (statusEl) statusEl.textContent = `${def.icon} ${def.name} activated!`;
+  markSceneActive();
 }
 
 function renderCardTray() {
@@ -2159,9 +2189,11 @@ function renderCardTray() {
   if (!tray) return;
   if (gameMode !== 'squad' && !isTestCardsMode) {
     tray.classList.add('hidden');
+    document.body.classList.remove('has-card-tray');
     return;
   }
   tray.classList.remove('hidden');
+  document.body.classList.add('has-card-tray');
   if (!myMatchCards.length) {
     tray.innerHTML = '<span class="card-play-btn" style="opacity:0.65;">No Cards Loaded</span>';
     return;
@@ -2220,16 +2252,27 @@ function renderCardTray() {
       } else {
         activeCardCastId = cid;
         swapFirstSq = null;
+        refreshCardVisuals();
         renderCardTray();
-        statusEl.textContent = `${def.icon} ${def.name}: Tap target square on board!`;
+        const targetLabel =
+          def.target === 'friendly' ? 'Tap any of YOUR pieces (blue rings)!' :
+          def.target === 'enemy_non_king' ? 'Tap any ENEMY piece (not King)!' :
+          def.target === 'empty_half' ? 'Tap an EMPTY square on YOUR half!' :
+          def.target === 'friendly_pair' ? 'Tap 1st of YOUR pieces to swap!' :
+          'Tap one of YOUR Pawns (blue rings)!';
+        statusEl.textContent = `${def.icon} ${def.name}: ${targetLabel}`;
+        showKillBanner(`${def.icon} ${targetLabel}`);
+        markSceneActive();
       }
     });
   });
   document.getElementById('cancelCardCastBtn')?.addEventListener('click', () => {
     activeCardCastId = null;
     swapFirstSq = null;
+    refreshCardVisuals();
     renderCardTray();
     updateHUD();
+    markSceneActive();
   });
 }
 
@@ -2728,7 +2771,7 @@ function executeMove(move, isRemote = false) {
   }
   shiftCardCoordsOnMove(move);
   renderCapturedAndLog();
-  if (gameMode === 'squad') setTimeout(refreshCardVisuals, 10);
+  if (gameMode === 'squad' || isTestCardsMode) setTimeout(refreshCardVisuals, 10);
 
   const attackerMesh = pieceGrid[move.fromR][move.fromC];
   const victimMesh = capCoords ? pieceGrid[capCoords.r][capCoords.c] : null;
@@ -2872,6 +2915,7 @@ renderer.domElement.addEventListener('pointerup', async (e) => {
       statusEl.textContent = 'That Pawn is blocked!';
       return;
     }
+    statusEl.textContent = `${def?.icon || '🃏'} Invalid square! Tap a blue-ringed square (or ✕ to cancel).`;
     return;
   }
 
