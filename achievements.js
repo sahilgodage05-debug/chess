@@ -189,11 +189,13 @@ export function loadProfileExtras() {
   try {
     const raw = JSON.parse(localStorage.getItem(EXTRAS_KEY) || 'null');
     if (raw && typeof raw === 'object') {
+      const mode = raw.avatarMode === 'mood' || raw.avatarMode === 'custom' ? raw.avatarMode : 'photo';
       return {
         bio: typeof raw.bio === 'string' ? raw.bio.slice(0, 100) : '',
-        avatarMode: raw.avatarMode === 'mood' ? 'mood' : 'photo',
+        avatarMode: mode,
         selectedMoodId: typeof raw.selectedMoodId === 'string' ? raw.selectedMoodId : 'mood_salute',
-        selectedBannerId: typeof raw.selectedBannerId === 'string' ? raw.selectedBannerId : 'banner_olive'
+        selectedBannerId: typeof raw.selectedBannerId === 'string' ? raw.selectedBannerId : 'banner_olive',
+        customPhotoDataUrl: typeof raw.customPhotoDataUrl === 'string' && raw.customPhotoDataUrl.startsWith('data:image/') ? raw.customPhotoDataUrl : ''
       };
     }
   } catch (_) {}
@@ -201,7 +203,8 @@ export function loadProfileExtras() {
     bio: '',
     avatarMode: 'photo',
     selectedMoodId: 'mood_salute',
-    selectedBannerId: 'banner_olive'
+    selectedBannerId: 'banner_olive',
+    customPhotoDataUrl: ''
   };
 }
 
@@ -209,9 +212,10 @@ export function saveProfileExtras(patch = {}) {
   const cur = loadProfileExtras();
   const next = {
     bio: typeof patch.bio === 'string' ? patch.bio.trim().slice(0, 100) : cur.bio,
-    avatarMode: patch.avatarMode === 'mood' || patch.avatarMode === 'photo' ? patch.avatarMode : cur.avatarMode,
+    avatarMode: patch.avatarMode === 'mood' || patch.avatarMode === 'photo' || patch.avatarMode === 'custom' ? patch.avatarMode : cur.avatarMode,
     selectedMoodId: typeof patch.selectedMoodId === 'string' ? patch.selectedMoodId : cur.selectedMoodId,
-    selectedBannerId: typeof patch.selectedBannerId === 'string' ? patch.selectedBannerId : cur.selectedBannerId
+    selectedBannerId: typeof patch.selectedBannerId === 'string' ? patch.selectedBannerId : cur.selectedBannerId,
+    customPhotoDataUrl: typeof patch.customPhotoDataUrl === 'string' ? patch.customPhotoDataUrl.slice(0, 220000) : cur.customPhotoDataUrl
   };
   try {
     localStorage.setItem(EXTRAS_KEY, JSON.stringify(next));
@@ -221,6 +225,9 @@ export function saveProfileExtras(patch = {}) {
 
 export function getEffectiveAvatarUrl(user) {
   const extras = loadProfileExtras();
+  if (extras.avatarMode === 'custom' && extras.customPhotoDataUrl) {
+    return extras.customPhotoDataUrl;
+  }
   if (extras.avatarMode === 'mood') {
     const mood = getMoodAvatarById(extras.selectedMoodId);
     if (mood) return mood.dataUri;

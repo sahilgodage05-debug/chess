@@ -276,9 +276,13 @@
 
       <!-- Tab 2: 20 Mood Avatars + User's Own Photo -->
       <div id="profTabAvatars" class="hidden">
-        <div class="avatar-toolbar">
+        <div class="avatar-toolbar" style="flex-wrap:wrap;gap:6px;">
           <span id="avatarUnlockedCount">4 / 20 Mood Stickers Unlocked</span>
-          <button type="button" class="lobby-btn" id="useOwnPhotoBtn" style="min-height:34px;padding:5px 11px;font-size:11px;">📷 Use My Photo</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="lobby-btn" id="uploadGalleryPhotoBtn" style="min-height:34px;padding:5px 11px;font-size:11px;background:rgba(56,189,248,0.18);border-color:#38bdf8;color:#bae6fd;">📁 Upload from Gallery</button>
+            <input type="file" id="galleryAvatarInput" accept="image/*" style="display:none;" />
+            <button type="button" class="lobby-btn" id="useOwnPhotoBtn" style="min-height:34px;padding:5px 11px;font-size:11px;">📷 Use My Photo</button>
+          </div>
         </div>
         <div class="mood-avatar-grid" id="moodAvatarGrid"></div>
       </div>
@@ -766,6 +770,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=94"></script>
+  <script type="module" src="lobby.js?v=95"></script>
 </body>
 </html>

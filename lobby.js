@@ -62,7 +62,7 @@ import {
   evaluateAchievements,
   claimAchievement,
   claimAllReadyAchievements
-} from './achievements.js?v=1';
+} from './achievements.js?v=2';
 import {
   LOBBY_BOARD_THEMES,
   BOARD_THEME_ORDER,
@@ -1430,6 +1430,12 @@ function renderMoodAvatarsPicker() {
   if (photoBtn) {
     photoBtn.textContent = extras.avatarMode === 'photo' ? '✅ Using My Photo' : '📷 Use My Photo';
   }
+  const galleryBtn = document.getElementById('uploadGalleryPhotoBtn');
+  if (galleryBtn) {
+    galleryBtn.textContent = extras.avatarMode === 'custom' && extras.customPhotoDataUrl
+      ? '✅ Gallery Photo (Change)'
+      : '📁 Upload from Gallery';
+  }
 
   grid.innerHTML = MOOD_AVATARS.map((a) => {
     const unlocked = isAvatarUnlocked(a.id);
@@ -1756,6 +1762,52 @@ document.getElementById('useOwnPhotoBtn')?.addEventListener('click', () => {
   renderHUD();
   openProfile();
   recruitTicker.textContent = '📷 Switched back to your profile photo!';
+});
+
+const galleryAvatarInput = document.getElementById('galleryAvatarInput');
+document.getElementById('uploadGalleryPhotoBtn')?.addEventListener('click', () => {
+  galleryAvatarInput?.click();
+});
+galleryAvatarInput?.addEventListener('change', (ev) => {
+  const file = ev.target.files && ev.target.files[0];
+  galleryAvatarInput.value = '';
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    recruitTicker.textContent = '⚠️ Please choose an image file (JPG/PNG/WebP).';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const size = 160;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+        saveProfileExtras({ avatarMode: 'custom', customPhotoDataUrl: dataUrl });
+        renderHUD();
+        openProfile();
+        recruitTicker.textContent = '🖼️ Gallery photo uploaded & set as your avatar!';
+      } catch (_) {
+        recruitTicker.textContent = '⚠️ Could not process that photo. Try another image.';
+      }
+    };
+    img.onerror = () => {
+      recruitTicker.textContent = '⚠️ Could not load that image. Try another photo.';
+    };
+    img.src = String(reader.result || '');
+  };
+  reader.onerror = () => {
+    recruitTicker.textContent = '⚠️ Could not read file from gallery.';
+  };
+  reader.readAsDataURL(file);
 });
 
 document.getElementById('saveBioBtn')?.addEventListener('click', () => {
