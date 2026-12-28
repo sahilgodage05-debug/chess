@@ -293,9 +293,9 @@ body::before {
 /* Modals: shared premium tactical treatment */
 .modal-backdrop {
   z-index: 100;
-  background: rgba(3,7,12,.76);
-  backdrop-filter: blur(9px);
-  -webkit-backdrop-filter: blur(9px);
+  background: rgba(3,7,12,.82);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .modal-card {
   width: min(620px, calc(100vw - 32px));
@@ -502,6 +502,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sc-gold-bri
   width: min(680px, 95vw);
   max-height: 88dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  contain: layout style;
 }
 .rewards-tabs {
   display: grid;
@@ -553,6 +555,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sc-gold-bri
   width: min(760px, 95vw);
   max-height: 90dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  contain: layout style;
+}
+.tcard-item button::after,
+.cq-row button::after,
+.mission-card button::after {
+  display: none !important;
 }
 .cards-meta-row {
   display: flex;

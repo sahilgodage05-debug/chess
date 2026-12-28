@@ -953,11 +953,41 @@ function updateLobbySquadKings(partnerMetas = []) {
   }
 }
 
+const BLOCKING_MODAL_IDS = [
+  'cardsModal',
+  'dailyLoginModal',
+  'missionsModal',
+  'shopModal',
+  'profileModal',
+  'analysisModal',
+  'inspectProfileModal',
+  'lobbyStageModal',
+  'invitationsModal',
+  'addFriendModal',
+  'giftModal',
+  'searchPlayerModal'
+];
+let lobbyModalCheckTs = 0;
+let lobbyModalOpenCache = false;
+function isBlockingModalOpen() {
+  const now = performance.now();
+  if (now - lobbyModalCheckTs < 120) return lobbyModalOpenCache;
+  lobbyModalCheckTs = now;
+  lobbyModalOpenCache = BLOCKING_MODAL_IDS.some((id) => {
+    const el = document.getElementById(id);
+    return el && !el.classList.contains('hidden');
+  });
+  return lobbyModalOpenCache;
+}
+function invalidateModalPauseCache() {
+  lobbyModalCheckTs = 0;
+}
+
 let lobbyIdleAccumDt = 0;
 const clock = new THREE.Clock();
 function animate3D() {
   requestAnimationFrame(animate3D);
-  if (document.hidden) return;
+  if (document.hidden || isBlockingModalOpen()) return;
   const rawDt = Math.min(0.05, clock.getDelta());
   if (gfxCfg.idleThrottleMs > 0) {
     lobbyIdleAccumDt += rawDt * 1000;
@@ -2673,8 +2703,11 @@ function renderCardQuestsList() {
     `;
   }).join('');
 
-  list.querySelectorAll('[data-claim-quest]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+  if (!list.dataset.boundQuestClick) {
+    list.dataset.boundQuestClick = '1';
+    list.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-claim-quest]');
+      if (!btn) return;
       const cid = btn.getAttribute('data-claim-quest');
       const res = claimCardQuest(cid);
       if (res.ok) {
@@ -2683,7 +2716,7 @@ function renderCardQuestsList() {
         recruitTicker.textContent = `🃏 Quest Reward claimed: ${res.card.icon} ${res.card.name} Card!`;
       }
     });
-  });
+  }
 }
 
 function renderRewardsMissionsInto(elId) {
@@ -2759,13 +2792,13 @@ function renderDailyLoginModal() {
   claimBtn.textContent = status.canClaim
     ? `🎁 Claim +${status.todayReward} Coins + Card`
     : '✅ Claimed Today';
-  renderRewardsStatsRow();
 }
 
 function openDailyLoginModal(tab = 'daily') {
   renderDailyLoginModal();
-  switchRewardsTab(tab);
+  switchRewardsTab(typeof tab === 'string' ? tab : 'daily');
   document.getElementById('dailyLoginModal').classList.remove('hidden');
+  invalidateModalPauseCache();
 }
 
 function renderMissionsModal() {
@@ -2814,15 +2847,17 @@ function openMissionsModal() {
   document.getElementById('missionsModal').classList.remove('hidden');
 }
 
-document.getElementById('railDailyBtn').addEventListener('click', openDailyLoginModal);
+document.getElementById('railDailyBtn').addEventListener('click', () => openDailyLoginModal('daily'));
 document.getElementById('closeDailyBtn').addEventListener('click', () => {
   document.getElementById('dailyLoginModal').classList.add('hidden');
+  invalidateModalPauseCache();
 });
 document.getElementById('claimDailyBtn').addEventListener('click', () => {
   const res = claimDailyLoginReward();
   if (res.ok) {
     renderHUD();
     renderDailyLoginModal();
+    renderRewardsStatsRow();
     updateDailyBadges();
     const cardNote = res.bonusCard ? ` + ${res.bonusCard.icon} ${res.bonusCard.name} Card!` : '';
     recruitTicker.textContent = `🎁 Daily Gift: +${res.amount} Coins${cardNote}`;
@@ -2831,6 +2866,35 @@ document.getElementById('claimDailyBtn').addEventListener('click', () => {
 
 // ==================== POWER CARDS MODAL (ADVENTURE 2v2) ====================
 const cardsModal = document.getElementById('cardsModal');
+function syncCardsGridState() {
+  const state = loadCardState();
+  const inv = state.inventory || {};
+  const loadout = state.loadout || [];
+  const loadEl = document.getElementById('cardsLoadoutStatus');
+  const mileEl = document.getElementById('cardsMilestoneStatus');
+  const gridEl = document.getElementById('cardsGrid');
+  if (loadEl) loadEl.textContent = `Loadout: ${loadout.length} / ${MAX_CARD_LOADOUT} Equipped`;
+  if (mileEl) {
+    const rem = 5 - ((state.milestoneWins || 0) % 5);
+    mileEl.textContent = `🎁 Next Card Crate: ${rem} Win${rem === 1 ? '' : 's'} away`;
+  }
+  if (!gridEl) return;
+  gridEl.querySelectorAll('.tcard-item[data-card-id]').forEach((cardEl) => {
+    const cid = cardEl.getAttribute('data-card-id');
+    const count = inv[cid] || 0;
+    const isEq = loadout.includes(cid);
+    cardEl.classList.toggle('equipped', isEq);
+    const cntEl = cardEl.querySelector('.tcard-count');
+    if (cntEl) cntEl.textContent = `×${count}`;
+    const btn = cardEl.querySelector('[data-card-toggle]');
+    if (btn) {
+      btn.disabled = count <= 0;
+      btn.style.opacity = count <= 0 ? '0.5' : '1';
+      btn.textContent = count <= 0 ? '🔒 Locked' : (isEq ? '✅ Equipped' : 'Equip');
+    }
+  });
+}
+
 function renderCardsModal() {
   const state = loadCardState();
   const inv = state.inventory || {};
@@ -2844,33 +2908,39 @@ function renderCardsModal() {
     mileEl.textContent = `🎁 Next Card Crate: ${rem} Win${rem === 1 ? '' : 's'} away`;
   }
   if (!gridEl) return;
-  gridEl.innerHTML = CARD_DEFS.map((c) => {
-    const count = inv[c.id] || 0;
-    const isEq = loadout.includes(c.id);
-    const btnTxt = count <= 0 ? '🔒 Locked' : (isEq ? '✅ Equipped' : 'Equip');
-    return `
-      <div class="tcard-item rarity-${c.rarity} ${isEq ? 'equipped' : ''}">
-        <div class="tcard-head">
-          <span>${c.icon} ${c.name}</span>
-          <span class="tcard-count">×${count}</span>
+  if (!gridEl.dataset.built) {
+    gridEl.dataset.built = '1';
+    gridEl.innerHTML = CARD_DEFS.map((c) => {
+      const count = inv[c.id] || 0;
+      const isEq = loadout.includes(c.id);
+      const btnTxt = count <= 0 ? '🔒 Locked' : (isEq ? '✅ Equipped' : 'Equip');
+      return `
+        <div class="tcard-item rarity-${c.rarity} ${isEq ? 'equipped' : ''}" data-card-id="${c.id}">
+          <div class="tcard-head">
+            <span>${c.icon} ${c.name}</span>
+            <span class="tcard-count">×${count}</span>
+          </div>
+          <div style="font-size:10px;text-transform:uppercase;color:#94a3b8;">${c.rarity}</div>
+          <div class="tcard-desc">${c.desc}</div>
+          <button type="button" class="lobby-btn" data-card-toggle="${c.id}" ${count <= 0 ? 'disabled style="opacity:0.5;padding:5px;font-size:11px;"' : 'style="padding:5px;font-size:11px;"'}>${btnTxt}</button>
         </div>
-        <div style="font-size:10px;text-transform:uppercase;color:#94a3b8;">${c.rarity}</div>
-        <div class="tcard-desc">${c.desc}</div>
-        <button type="button" class="lobby-btn" data-card-toggle="${c.id}" ${count <= 0 ? 'disabled style="opacity:0.5;padding:5px;font-size:11px;"' : 'style="padding:5px;font-size:11px;"'}>${btnTxt}</button>
-      </div>
-    `;
-  }).join('');
-  gridEl.querySelectorAll('[data-card-toggle]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+      `;
+    }).join('');
+    gridEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-card-toggle]');
+      if (!btn || btn.disabled) return;
       toggleCardLoadout(btn.getAttribute('data-card-toggle'));
-      renderCardsModal();
+      syncCardsGridState();
     });
-  });
+  } else {
+    syncCardsGridState();
+  }
 }
 
 function openCardsModal() {
   renderCardsModal();
   cardsModal?.classList.remove('hidden');
+  invalidateModalPauseCache();
 }
 
 document.getElementById('railCardsBtn')?.addEventListener('click', openCardsModal);
@@ -2878,7 +2948,10 @@ document.getElementById('openCardsFromSquadBtn')?.addEventListener('click', () =
   modeModal.classList.add('hidden');
   openCardsModal();
 });
-document.getElementById('closeCardsBtn')?.addEventListener('click', () => cardsModal?.classList.add('hidden'));
+document.getElementById('closeCardsBtn')?.addEventListener('click', () => {
+  cardsModal?.classList.add('hidden');
+  invalidateModalPauseCache();
+});
 
 // ==================== FLEXIBLE SQUAD MANAGEMENT (1v1 / 2v2 / 3v3, MAX 3 KINGS) ====================
 function getLocalSquadMembers(sq) {
