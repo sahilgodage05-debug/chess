@@ -873,6 +873,25 @@ html, body {
     gap: 6px;
   }
 
+  #railInviteBtn,
+  #railInvitationsBtn {
+    position: fixed;
+    right: max(10px, env(safe-area-inset-right));
+    z-index: 12;
+  }
+
+  #railInviteBtn {
+    top: calc(max(6px, env(safe-area-inset-top)) + 54px);
+  }
+
+  #railInvitationsBtn {
+    top: calc(max(6px, env(safe-area-inset-top)) + 104px);
+  }
+
+  #quickEmailInput {
+    display: none;
+  }
+
   .rail-btn {
     width: 54px;
     min-height: 44px;
@@ -1311,4 +1330,90 @@ html, body {
   font-size: 0.75rem;
   color: #fde047;
   font-weight: 700;
+}
+
+.search-modal-card {
+  width: min(560px, 95vw);
+  padding: 12px 14px;
+}
+
+.search-modal-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.search-modal-bar input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  color: #f8fafc;
+  font-size: 0.95rem;
+}
+
+.search-modal-msg {
+  min-height: 18px;
+  font-size: 0.78rem;
+  color: #fde047;
+  margin-bottom: 6px;
+}
+
+.osk-keyboard {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  user-select: none;
+}
+
+.osk-row {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+}
+
+.osk-actions-row {
+  grid-template-columns: 1.1fr 1.6fr 1.8fr 1.1fr 1.4fr;
+}
+
+.osk-key {
+  min-height: 36px;
+  padding: 4px 2px;
+  background: rgba(30, 41, 59, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #f1f5f9;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.osk-key:active {
+  background: rgba(234, 179, 8, 0.3);
+  border-color: var(--accent-bright);
+}
+
+.osk-accent {
+  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.45);
+}
+
+.osk-go {
+  background: linear-gradient(135deg, #f59e0b, #eab308);
+  color: #0b0f14;
+  font-weight: 700;
+  border-color: #fde047;
+}
+
+@media (max-height: 520px) {
+  .search-modal-card {
+    padding: 8px 10px;
+  }
+  .search-modal-card .modal-head {
+    margin-bottom: 6px;
+  }
+  .osk-key {
+    min-height: 31px;
+    font-size: 0.82rem;
+  }
 }

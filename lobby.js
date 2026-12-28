@@ -1321,12 +1321,12 @@ document.getElementById('railInvitationsBtn').addEventListener('click', () => {
 });
 document.getElementById('closeInvitationsBtn').addEventListener('click', () => invitationsModal.classList.add('hidden'));
 
-document.getElementById('quickInviteBtn').addEventListener('click', async () => {
-  const query = document.getElementById('quickEmailInput').value.trim();
+async function runPlayerSearch(rawQuery, statusEl = recruitTicker) {
+  const query = (rawQuery || '').trim();
   const qLower = query.toLowerCase();
   if (!qLower || qLower.length < 2) {
-    recruitTicker.textContent = '⚠️ Enter an email or commander name to search.';
-    return;
+    statusEl.textContent = '⚠️ Enter an email or commander name to search.';
+    return false;
   }
 
   const me = getUser();
@@ -1346,15 +1346,15 @@ document.getElementById('quickInviteBtn').addEventListener('click', async () => 
       xp: p.rankPoints || 0,
       equippedItems: p.equippedItems || []
     });
-    return;
+    return true;
   }
 
   if (qLower.includes('@')) {
-    recruitTicker.textContent = `🔍 Searching cloud for ${qLower}...`;
+    statusEl.textContent = `🔍 Searching cloud for ${qLower}...`;
     const cloudPlayer = await fetchPlayerByEmail(qLower);
     if (cloudPlayer) {
       openInspectProfile(cloudPlayer);
-      return;
+      return true;
     }
   }
 
@@ -1364,12 +1364,12 @@ document.getElementById('quickInviteBtn').addEventListener('click', async () => 
   );
   if (found) {
     openInspectProfile(found);
-    return;
+    return true;
   }
 
   if (!qLower.includes('@')) {
-    recruitTicker.textContent = `🔍 No local friend named "${query}" — enter full email (e.g. name@gmail.com) to inspect.`;
-    return;
+    statusEl.textContent = `🔍 No local friend named "${query}" — enter full email (e.g. name@gmail.com).`;
+    return false;
   }
 
   let hash = 0;
@@ -1388,6 +1388,75 @@ document.getElementById('quickInviteBtn').addEventListener('click', async () => 
     xp: (hash % 12) * 80,
     equippedItems: [sampleSkins[hash % sampleSkins.length], sampleSkins[(hash + 2) % sampleSkins.length]]
   });
+  return true;
+}
+
+const searchPlayerModal = document.getElementById('searchPlayerModal');
+const searchModalInput = document.getElementById('searchModalInput');
+const searchModalMsg = document.getElementById('searchModalMsg');
+
+function openSearchPlayerModal() {
+  if (!searchPlayerModal) return;
+  if (searchModalMsg) searchModalMsg.textContent = '';
+  if (searchModalInput) searchModalInput.value = document.getElementById('quickEmailInput')?.value || '';
+  searchPlayerModal.classList.remove('hidden');
+}
+
+document.getElementById('closeSearchModalBtn')?.addEventListener('click', () => {
+  searchPlayerModal?.classList.add('hidden');
+});
+
+document.getElementById('searchModalGoBtn')?.addEventListener('click', async () => {
+  const ok = await runPlayerSearch(searchModalInput?.value || '', searchModalMsg || recruitTicker);
+  if (ok) searchPlayerModal?.classList.add('hidden');
+});
+
+document.getElementById('oskKeyboard')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('button.osk-key');
+  if (!btn || !searchModalInput) return;
+  const key = btn.getAttribute('data-key');
+  const action = btn.getAttribute('data-action');
+  if (key) {
+    searchModalInput.value += key;
+  } else if (action === 'backspace') {
+    searchModalInput.value = searchModalInput.value.slice(0, -1);
+  } else if (action === 'clear') {
+    searchModalInput.value = '';
+    if (searchModalMsg) searchModalMsg.textContent = '';
+  } else if (action === 'space') {
+    searchModalInput.value += ' ';
+  } else if (action === 'gmail') {
+    if (!searchModalInput.value.includes('@')) searchModalInput.value += '@gmail.com';
+  } else if (action === 'search') {
+    const ok = await runPlayerSearch(searchModalInput.value, searchModalMsg || recruitTicker);
+    if (ok) searchPlayerModal?.classList.add('hidden');
+  }
+});
+
+window.addEventListener('keydown', async (e) => {
+  if (!searchPlayerModal || searchPlayerModal.classList.contains('hidden')) return;
+  if (e.key === 'Escape') {
+    searchPlayerModal.classList.add('hidden');
+  } else if (e.key === 'Backspace') {
+    e.preventDefault();
+    searchModalInput.value = searchModalInput.value.slice(0, -1);
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    const ok = await runPlayerSearch(searchModalInput.value, searchModalMsg || recruitTicker);
+    if (ok) searchPlayerModal.classList.add('hidden');
+  } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    searchModalInput.value += e.key;
+  }
+});
+
+document.getElementById('quickInviteBtn').addEventListener('click', async () => {
+  const inputVal = document.getElementById('quickEmailInput')?.value.trim() || '';
+  if (isCoarsePointer || window.innerHeight <= 520 || !inputVal) {
+    openSearchPlayerModal();
+    return;
+  }
+  await runPlayerSearch(inputVal, recruitTicker);
 });
 
 let searchTimerId = null;
