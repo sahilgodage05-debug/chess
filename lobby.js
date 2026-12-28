@@ -46,7 +46,7 @@ import {
   buyBundlePack,
   getPlayerLevelInfo,
   KING_LEVEL_UNLOCKS
-} from './progression.js?v=38';
+} from './progression.js?v=39';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -62,7 +62,7 @@ import {
   evaluateAchievements,
   claimAchievement,
   claimAllReadyAchievements
-} from './achievements.js?v=2';
+} from './achievements.js?v=3';
 import {
   LOBBY_BOARD_THEMES,
   BOARD_THEME_ORDER,
@@ -2835,14 +2835,18 @@ function renderDailyLoginModal() {
   if (!claimBtn) return;
 
   if (sub) {
+    const nextDay = (loadProgress().loginDays || 0) + 1;
+    const isCardDay = nextDay % 5 === 0;
     sub.textContent = status.canClaim
-      ? `Welcome back! Claim +${status.todayReward} Coins + 1 Random Power Card!`
-      : `Today's reward already claimed! Check Card Quests tab for more cards.`;
+      ? (isCardDay
+          ? `Day ${nextDay} Bonus! Claim +${status.todayReward} Coins + 1 Random Power Card!`
+          : `Claim +${status.todayReward} Coins today (Bonus Card every 5th Login Day!)`)
+      : `Today's reward claimed! Bonus Card every 5th Login Day — check Card Quests!`;
   }
 
   claimBtn.disabled = !status.canClaim;
   claimBtn.textContent = status.canClaim
-    ? `🎁 Claim +${status.todayReward} Coins + Card`
+    ? `🎁 Claim +${status.todayReward} Coins`
     : '✅ Claimed Today';
 }
 
@@ -2927,7 +2931,7 @@ function syncCardsGridState() {
   const gridEl = document.getElementById('cardsGrid');
   if (loadEl) loadEl.textContent = `Loadout: ${loadout.length} / ${MAX_CARD_LOADOUT} Equipped`;
   if (mileEl) {
-    const rem = 5 - ((state.milestoneWins || 0) % 5);
+    const rem = 15 - ((state.milestoneWins || 0) % 15);
     mileEl.textContent = `🎁 Next Card Crate: ${rem} Win${rem === 1 ? '' : 's'} away`;
   }
   if (!gridEl) return;
@@ -2956,7 +2960,7 @@ function renderCardsModal() {
   const gridEl = document.getElementById('cardsGrid');
   if (loadEl) loadEl.textContent = `Loadout: ${loadout.length} / ${MAX_CARD_LOADOUT} Equipped`;
   if (mileEl) {
-    const rem = 5 - ((state.milestoneWins || 0) % 5);
+    const rem = 15 - ((state.milestoneWins || 0) % 15);
     mileEl.textContent = `🎁 Next Card Crate: ${rem} Win${rem === 1 ? '' : 's'} away`;
   }
   if (!gridEl) return;

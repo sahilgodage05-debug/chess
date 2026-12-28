@@ -576,7 +576,7 @@ export function claimDailyLoginReward() {
   const prog = addCoins(DAILY_LOGIN_BONUS);
   prog.loginDays = (prog.loginDays || 0) + 1;
   saveProgress(prog);
-  const bonusCard = grantRandomCard('daily');
+  const bonusCard = (prog.loginDays % 5 === 0) ? grantRandomCard('daily-5-day-bonus') : null;
   return { ok: true, amount: DAILY_LOGIN_BONUS, bonusCard, loginDays: prog.loginDays, prog };
 }
 
@@ -648,8 +648,8 @@ export function loadCardState() {
     }
   } catch (_) {}
   const starter = {
-    inventory: { fog_half: 1, ghost_piece: 1, shield_piece: 1, time_drain: 1 },
-    loadout: ['fog_half', 'ghost_piece'],
+    inventory: { turbo_pawn: 1 },
+    loadout: ['turbo_pawn'],
     milestoneWins: 0,
     lastCrateCard: null
   };
@@ -713,30 +713,32 @@ export function addCardToInventory(cardId, count = 1) {
   return { ok: true, card: def, state };
 }
 
+export const CARD_CRATE_WIN_INTERVAL = 15;
+
 export function recordMilestoneWinForCrate() {
   const state = loadCardState();
   state.milestoneWins = (state.milestoneWins || 0) + 1;
-  if (state.milestoneWins % 5 === 0) {
+  if (state.milestoneWins % CARD_CRATE_WIN_INTERVAL === 0) {
     saveCardState(state);
-    const card = grantRandomCard('5-win-milestone');
-    return { crateEarned: true, card, winsToNext: 5 };
+    const card = grantRandomCard('15-win-milestone');
+    return { crateEarned: true, card, winsToNext: CARD_CRATE_WIN_INTERVAL };
   }
   saveCardState(state);
-  return { crateEarned: false, card: null, winsToNext: 5 - (state.milestoneWins % 5) };
+  return { crateEarned: false, card: null, winsToNext: CARD_CRATE_WIN_INTERVAL - (state.milestoneWins % CARD_CRATE_WIN_INTERVAL) };
 }
 
-// ==================== FREE FIRE-STYLE CARD QUESTS (SPECIFIC UNLOCK CRITERIA) ====================
+// ==================== FREE FIRE-STYLE CARD QUESTS (HARDER UNLOCK CRITERIA) ====================
 export const CARD_QUEST_DEFS = [
-  { id: 'turbo_pawn',    label: 'Win 1 AI Match',                    target: 1,  getVal: (p) => p.aiWins || 0 },
-  { id: 'time_drain',    label: 'Daily Login 2 Days',                target: 2,  getVal: (p) => p.loginDays || 0 },
-  { id: 'decoy_pawn',    label: 'Win 3 Online Matches',              target: 3,  getVal: (p) => p.onlineWins || 0 },
-  { id: 'freeze_piece',  label: 'Win 3 Adventure (1v1/2v2/3v3)',     target: 3,  getVal: (p) => p.squadWins || 0 },
-  { id: 'cleanse_rally', label: 'Win 5 AI Matches',                  target: 5,  getVal: (p) => p.aiWins || 0 },
-  { id: 'radar_scan',    label: 'Capture 20 Enemy Pieces',           target: 20, getVal: (p) => p.totalCaptures || 0 },
-  { id: 'fog_half',      label: 'Win 5 Online Matches',              target: 5,  getVal: (p) => p.onlineWins || 0 },
-  { id: 'ghost_piece',   label: 'Daily Login 5 Days',                target: 5,  getVal: (p) => p.loginDays || 0 },
-  { id: 'shield_piece',  label: 'Win 5 Consecutive AI Matches',      target: 5,  getVal: (p) => p.bestAiWinStreak || p.aiWinStreak || 0 },
-  { id: 'swap_allies',   label: 'Play 10 Total Matches',             target: 10, getVal: (p) => p.totalMatches || 0 }
+  { id: 'turbo_pawn',    label: 'Win 5 AI Matches',                   target: 5,   getVal: (p) => p.aiWins || 0 },
+  { id: 'time_drain',    label: 'Daily Login 7 Days',                 target: 7,   getVal: (p) => p.loginDays || 0 },
+  { id: 'decoy_pawn',    label: 'Win 10 Online Matches',              target: 10,  getVal: (p) => p.onlineWins || 0 },
+  { id: 'freeze_piece',  label: 'Win 10 Adventure (1v1/2v2/3v3)',     target: 10,  getVal: (p) => p.squadWins || 0 },
+  { id: 'cleanse_rally', label: 'Win 20 AI Matches',                  target: 20,  getVal: (p) => p.aiWins || 0 },
+  { id: 'radar_scan',    label: 'Capture 100 Enemy Pieces',           target: 100, getVal: (p) => p.totalCaptures || 0 },
+  { id: 'shield_piece',  label: 'Win 10 Consecutive AI Matches',      target: 10,  getVal: (p) => p.bestAiWinStreak || p.aiWinStreak || 0 },
+  { id: 'fog_half',      label: 'Win 20 Online Matches',              target: 20,  getVal: (p) => p.onlineWins || 0 },
+  { id: 'ghost_piece',   label: 'Daily Login 15 Days',                target: 15,  getVal: (p) => p.loginDays || 0 },
+  { id: 'swap_allies',   label: 'Play 50 Total Matches',              target: 50,  getVal: (p) => p.totalMatches || 0 }
 ];
 
 export function getCardQuestsStatus() {
