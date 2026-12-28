@@ -9,8 +9,8 @@
   <title>Soldier Chess 3D: Battle Realms — Command Lobby</title>
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="lobby.css?v=11" />
-  <link rel="stylesheet" href="lobby-polish.css?v=7" />
+  <link rel="stylesheet" href="lobby.css?v=12" />
+  <link rel="stylesheet" href="lobby-polish.css?v=8" />
   <script type="importmap">
     {
       "imports": {
@@ -177,7 +177,8 @@
           <button type="button" class="squad-size-btn active" data-sq-size="2">2 vs 2</button>
           <button type="button" class="squad-size-btn" data-sq-size="3">3 vs 3</button>
         </div>
-        <div id="squadPartnerStatus" style="font-size:12px;color:#cbd5e1;margin:6px 0 8px;">2 vs 2 — Invite 1 teammate (both Kings appear in your Lobby!)</div>
+        <div id="squadPartnerStatus" style="font-size:12px;color:#cbd5e1;margin:6px 0 6px;">2 vs 2 — Invite 1 teammate (both Kings appear in your Lobby!)</div>
+        <div id="squadMembersList" class="squad-members-list"></div>
         <div class="online-actions">
           <div class="invite-row" id="partnerInviteRow">
             <input type="text" id="squadPartnerEmailInput" placeholder="Teammate @Username (8 chars)" autocapitalize="none" autocorrect="off" spellcheck="false" />
@@ -587,6 +588,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=79"></script>
+  <script type="module" src="lobby.js?v=80"></script>
 </body>
 </html>

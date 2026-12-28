@@ -45,6 +45,7 @@ import {
   declineSquadInvite,
   listenSquad,
   leaveSquad,
+  transferSquadLeader,
   sendTeamInvite,
   listenTeamInvites,
   acceptTeamInvite,
@@ -60,7 +61,7 @@ import {
   isUsernameAvailable,
   claimUniqueUsername,
   resolvePlayerByIdentifier
-} from './firebaseClient.js?v=6';
+} from './firebaseClient.js?v=7';
 
 function getMyMatchMeta() {
   const u = getUser();
@@ -2149,25 +2150,70 @@ function updateSquadUI() {
   const myEmail = (getUser().email || '').toLowerCase();
   const others = mems.filter((m) => (m.email || '').toLowerCase() !== myEmail);
   const needPartners = Math.max(0, selectedSquadSize - 1);
+  const leadEmail = (currentSquad?.leader?.email || myEmail).toLowerCase();
+  const amLeader = !currentSquad?.id || leadEmail === myEmail;
 
-  if (findBtn) findBtn.textContent = `🎲 Find Random ${selectedSquadSize}v${selectedSquadSize} Match`;
+  if (findBtn) {
+    findBtn.textContent = amLeader
+      ? `🎲 Find Random ${selectedSquadSize}v${selectedSquadSize} Match`
+      : '⏳ Waiting for Team Lead...';
+    findBtn.disabled = !amLeader;
+  }
+  const sendTeamBtn = document.getElementById('sendTeamInviteBtn');
+  if (sendTeamBtn) sendTeamBtn.disabled = !amLeader;
   if (partnerRow) {
-    partnerRow.classList.toggle('hidden', selectedSquadSize === 1 || others.length >= needPartners);
+    partnerRow.classList.toggle('hidden', !amLeader || selectedSquadSize === 1 || others.length >= needPartners);
   }
   if (leaveBtn) leaveBtn.classList.toggle('hidden', !currentSquad?.id);
+
+  // Render Squad Members list with Team Lead badge & Shift Lead button
+  const listEl = document.getElementById('squadMembersList');
+  if (listEl) {
+    if (mems.length <= 1) {
+      listEl.innerHTML = '';
+    } else {
+      listEl.innerHTML = mems.map((m) => {
+        const mEmail = (m.email || '').toLowerCase();
+        const isLead = mEmail === leadEmail;
+        const isMe = mEmail === myEmail;
+        const tag = m.username ? `@${m.username}` : (m.name || 'Player');
+        const rightHtml = isLead
+          ? '<span class="sq-lead-badge">👑 Team Lead</span>'
+          : (amLeader && !isMe
+              ? `<button type="button" class="lobby-btn" data-shift-lead="${m.email}" style="padding:3px 7px;font-size:10px;">👑 Shift Lead</button>`
+              : '<span style="font-size:10px;color:#94a3b8;">Member</span>');
+        return `<div class="sq-member-row ${isLead ? 'is-lead' : ''}"><span>${isMe ? 'You • ' : ''}${tag}</span>${rightHtml}</div>`;
+      }).join('');
+      listEl.querySelectorAll('[data-shift-lead]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const targetEmail = btn.getAttribute('data-shift-lead');
+          if (!currentSquad?.id || !targetEmail) return;
+          const res = await transferSquadLeader(currentSquad.id, getUser().email, targetEmail);
+          if (res.ok) {
+            recruitTicker.textContent = `👑 Team Lead shifted to ${res.leader.username ? '@' + res.leader.username : res.leader.name}!`;
+          } else {
+            recruitTicker.textContent = `⚠️ ${res.error || 'Could not shift Team Lead.'}`;
+          }
+        });
+      });
+    }
+  }
+
   if (statusEl) {
     if (selectedSquadSize === 1) {
       statusEl.textContent = '1 vs 1 Adventure — Solo match with Power Cards, Chat & Timer!';
     } else if (others.length > 0) {
-      const names = others.map((o) => o.name).join(' & ');
+      const names = others.map((o) => o.username ? '@' + o.username : o.name).join(' & ');
+      const roleNote = amLeader ? 'You are Team Lead' : `Team Lead: ${currentSquad?.leader?.username ? '@' + currentSquad.leader.username : (currentSquad?.leader?.name || 'Partner')}`;
       statusEl.textContent = others.length >= needPartners
-        ? `✅ ${selectedSquadSize}v${selectedSquadSize} Ready: You & ${names} (${mems.length}/${selectedSquadSize})`
-        : `🤝 Team (${mems.length}/${selectedSquadSize}): You & ${names} • Invite ${needPartners - others.length} more!`;
+        ? `✅ ${selectedSquadSize}v${selectedSquadSize} Ready (${mems.length}/${selectedSquadSize}) • ${roleNote}`
+        : `🤝 Team (${mems.length}/${selectedSquadSize}): ${names} • ${roleNote}`;
     } else {
-      statusEl.textContent = `${selectedSquadSize} vs ${selectedSquadSize} — Invite ${needPartners} teammate${needPartners > 1 ? 's' : ''} (all Kings appear in your Lobby!)`;
+      statusEl.textContent = `${selectedSquadSize} vs ${selectedSquadSize} — Invite ${needPartners} teammate${needPartners > 1 ? 's' : ''} (all Kings appear once joined!)`;
     }
   }
-  updateLobbySquadKings(selectedSquadSize === 1 ? [] : others);
+  // Only show partner Kings/nameplates when real teammates have joined in Adventure mode!
+  updateLobbySquadKings(others.length > 0 ? others : []);
   updateModePill();
 }
 
