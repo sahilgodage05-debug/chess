@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=12" />
-  <link rel="stylesheet" href="lobby-polish.css?v=10" />
+  <link rel="stylesheet" href="lobby-polish.css?v=11" />
   <script type="importmap">
     {
       "imports": {
@@ -121,7 +121,7 @@
         <div class="mode-pill-badge" id="modePillIcon">🤖</div>
         <div class="mode-pill-text">
           <strong id="modePillTitle">VS AI CAMPAIGN</strong>
-          <span id="modePillSub">Level 1 • +10 Coins/Win</span>
+          <span id="modePillSub">Level 1 • +12 Coins/Win</span>
         </div>
         <span class="mode-pill-arrow">▲</span>
       </button>
@@ -142,7 +142,7 @@
           <div>
             <h3>VS AI CAMPAIGN</h3>
             <p>2000 Levels • Switch to 2P anytime mid-game</p>
-            <small>+10 Military Score Coins / Win</small>
+            <small>Scaled +12 to +70 Coins/Win + Milestone Bonus every 10 levels!</small>
           </div>
         </button>
         <button class="mode-opt" data-mode="pvp">
@@ -150,7 +150,7 @@
           <div>
             <h3>2 PLAYERS (LOCAL)</h3>
             <p>Pass &amp; Play on one device with auto-turn camera</p>
-            <small>+1 Military Score Coin / Match</small>
+            <small>+2 Military Score Coins / Match</small>
           </div>
         </button>
         <button class="mode-opt" data-mode="online">
@@ -158,7 +158,7 @@
           <div>
             <h3>ONLINE MULTIPLAYER</h3>
             <p>Random Matchmaking or Challenge Friend by @Username</p>
-            <small>+20 Military Score Coins / Win</small>
+            <small>+25 Military Score Coins / Win</small>
           </div>
         </button>
         <button class="mode-opt" data-mode="squad">
@@ -166,7 +166,7 @@
           <div>
             <h3>ADVENTURE MODE (1v1 / 2v2 / 3v3)</h3>
             <p>Solo or Squad (up to 3 Kings in Lobby) • Power Cards + Chat</p>
-            <small>+30 Coins &amp; Card Crate Progress</small>
+            <small>+35 Coins &amp; Card Crate Progress</small>
           </div>
         </button>
       </div>
@@ -293,6 +293,8 @@
         <p class="shop-balance" style="margin:0;">Balance: <strong id="shopCoinBalance">0</strong> Military Score Coins</p>
         <button type="button" class="lobby-btn" id="resetDefaultSkinsBtn" style="padding:5px 10px;font-size:11px;background:rgba(148,163,184,0.16);border-color:rgba(148,163,184,0.45);color:#e2e8f0;">🪖 Use Default Army</button>
       </div>
+      <div id="shopUnlockTeaser" class="shop-unlock-teaser hidden"></div>
+      <div id="shopBundleBanner" class="shop-bundle-banner hidden"></div>
       <div class="shop-grid" id="shopGrid"></div>
     </div>
   </div>
@@ -656,6 +658,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=82"></script>
+  <script type="module" src="lobby.js?v=83"></script>
 </body>
 </html>

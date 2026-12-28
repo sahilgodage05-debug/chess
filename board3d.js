@@ -64,8 +64,10 @@ import {
   recordMilestoneWinForCrate,
   recordAiLoss,
   recordSquadWin,
-  recordCaptureStat
-} from './progression.js?v=36';
+  recordCaptureStat,
+  getAiLevelCoinReward,
+  claimLevelMilestoneReward
+} from './progression.js?v=37';
 import { warzoneAudio } from './audioEngine.js?v=26';
 
 const TILE_SIZE = 1.05;
@@ -137,6 +139,23 @@ const coinRewardBox = document.getElementById('coinRewardBox');
 const coinRewardText = document.getElementById('coinRewardText');
 const retryLevelBtn = document.getElementById('retryLevelBtn');
 const nextLevelBtn = document.getElementById('nextLevelBtn');
+
+const milestoneModal = document.getElementById('milestoneModal');
+const milestoneTitleEl = document.getElementById('milestoneTitle');
+const milestoneSubEl = document.getElementById('milestoneSub');
+const milestoneCoinTextEl = document.getElementById('milestoneCoinText');
+const milestoneThemeBox = document.getElementById('milestoneThemeBox');
+const milestoneThemeIconEl = document.getElementById('milestoneThemeIcon');
+const milestoneThemeTitleEl = document.getElementById('milestoneThemeTitle');
+const milestoneKingBox = document.getElementById('milestoneKingBox');
+const milestoneKingIconEl = document.getElementById('milestoneKingIcon');
+const milestoneKingTitleEl = document.getElementById('milestoneKingTitle');
+const milestoneCardBox = document.getElementById('milestoneCardBox');
+const milestoneCardIconEl = document.getElementById('milestoneCardIcon');
+const milestoneCardTitleEl = document.getElementById('milestoneCardTitle');
+const milestoneStoreBtn = document.getElementById('milestoneStoreBtn');
+const milestoneContinueBtn = document.getElementById('milestoneContinueBtn');
+let lastUnlockedStoreCat = '';
 
 // ==================== WEB AUDIO SOUND EFFECTS ====================
 const initialAudio = loadAudioSettings();
@@ -2399,35 +2418,44 @@ function checkGameEnd() {
     if (inCheck) {
       const whiteWon = gameState.turn === 'b';
       if (gameMode === 'ai' && whiteWon === (playerSide === 'w')) {
-        progress = unlockNextLevel(currentLevelCfg.level);
-        progress = addCoins(10);
+        const wonLvl = currentLevelCfg.level;
+        const winCoins = getAiLevelCoinReward(wonLvl);
+        progress = unlockNextLevel(wonLvl);
+        progress = addCoins(winCoins);
+        const milestone = claimLevelMilestoneReward(wonLvl);
+        if (milestone.claimed) progress = milestone.prog;
         progress = recordMatchStats('ai', true, 20);
         incrementMissionProgress('win_ai', 1);
         recordMatchHistory({
           mode: 'ai',
           result: 'win',
-          detail: `Cleared Level ${currentLevelCfg.level}`,
-          coinsEarned: 10,
+          detail: `Cleared Level ${wonLvl}${milestone.claimed ? ` (+${milestone.coins} Milestone!)` : ''}`,
+          coinsEarned: winCoins + (milestone.claimed ? milestone.coins : 0),
           moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
         });
         playSound('win');
 
         resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-victory.png" alt="Victory" />';
-        resultTitleEl.textContent = `Level ${currentLevelCfg.level} Cleared!`;
-        resultDescEl.textContent = currentLevelCfg.level < MAX_LEVELS
-          ? `Checkmate! Level ${currentLevelCfg.level + 1} is now unlocked!`
+        resultTitleEl.textContent = `Level ${wonLvl} Cleared!`;
+        resultDescEl.textContent = wonLvl < MAX_LEVELS
+          ? `Checkmate! Level ${wonLvl + 1} is now unlocked!`
           : 'You conquered all 2000 Levels! Supreme Field Marshal!';
 
         rankUnlockBox.classList.add('hidden');
         const crateRes = recordMilestoneWinForCrate();
         if (coinRewardBox && coinRewardText) {
           coinRewardBox.classList.remove('hidden');
+          const mExtra = milestone.claimed ? ` + 🏆 ${milestone.coins} Milestone` : '';
           coinRewardText.textContent = crateRes.crateEarned && crateRes.card
-            ? `+10 Coins + 🎁 ${crateRes.card.icon} ${crateRes.card.name} Card!`
-            : `+10 Coins • Crate in ${crateRes.winsToNext} wins`;
+            ? `+${winCoins} Coins${mExtra} + 🎁 ${crateRes.card.icon} ${crateRes.card.name}!`
+            : `+${winCoins} Coins${mExtra} • Crate in ${crateRes.winsToNext} wins`;
         }
-        nextLevelBtn.style.display = currentLevelCfg.level < MAX_LEVELS ? 'inline-block' : 'none';
+        nextLevelBtn.style.display = wonLvl < MAX_LEVELS ? 'inline-block' : 'none';
         resultModal.classList.remove('hidden');
+
+        if (milestone.claimed && milestoneModal) {
+          showMilestonePopup(milestone);
+        }
       } else {
         const winner = whiteWon ? 'White' : 'Black';
         const isVictory = gameMode === 'pvp' || whiteWon === (playerSide === 'w');
@@ -2440,7 +2468,7 @@ function checkGameEnd() {
         if (isOnlineMatch) {
           const rRes = updateOnlineRank(isVictory);
           progress = rRes.prog;
-          const winCoins = gameMode === 'squad' ? 30 : 20;
+          const winCoins = gameMode === 'squad' ? 35 : 25;
           if (isVictory) {
             progress = addCoins(winCoins);
             if (gameMode === 'squad') recordSquadWin();
@@ -2468,18 +2496,18 @@ function checkGameEnd() {
             moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
           });
         } else if (gameMode === 'pvp') {
-          progress = addCoins(1);
+          progress = addCoins(2);
           progress = recordMatchStats('pvp', true, 5);
           recordMatchHistory({
             mode: 'pvp',
             result: 'win',
             detail: `${winner} won 2-Player match`,
-            coinsEarned: 1,
+            coinsEarned: 2,
             moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
           });
           if (coinRewardBox && coinRewardText) {
             coinRewardBox.classList.remove('hidden');
-            coinRewardText.textContent = '+1 Military Score Coin Earned!';
+            coinRewardText.textContent = '+2 Military Score Coins Earned!';
           }
         } else {
           if (gameMode === 'ai') recordAiLoss();
@@ -2963,6 +2991,60 @@ sfxVolSlider.addEventListener('input', () => {
 });
 retryLevelBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
 nextLevelBtn.addEventListener('click', () => startLevel(Math.min(MAX_LEVELS, currentLevelCfg.level + 1)));
+
+function showMilestonePopup(milestone) {
+  if (!milestoneModal || !milestone) return;
+  if (milestoneTitleEl) milestoneTitleEl.textContent = `LEVEL ${milestone.level} MILESTONE!`;
+  if (milestoneSubEl) {
+    milestoneSubEl.textContent = milestone.centuryBonus > 0
+      ? `Bonus +${milestone.centuryBonus} included for reaching Level ${milestone.level}!`
+      : `You completed ${milestone.level} campaign levels — rewards claimed!`;
+  }
+  if (milestoneCoinTextEl) {
+    milestoneCoinTextEl.textContent = `+${milestone.coins} Milestone Bonus Coins!`;
+  }
+
+  const firstBundle = Array.isArray(milestone.unlockedBundles) ? milestone.unlockedBundles[0] : null;
+  if (milestoneThemeBox && firstBundle) {
+    lastUnlockedStoreCat = firstBundle.id;
+    if (milestoneThemeIconEl) milestoneThemeIconEl.textContent = firstBundle.icon;
+    if (milestoneThemeTitleEl) milestoneThemeTitleEl.textContent = `${firstBundle.name} Unlocked!`;
+    milestoneThemeBox.classList.remove('hidden');
+  } else if (milestoneThemeBox) {
+    lastUnlockedStoreCat = 'tactical';
+    milestoneThemeBox.classList.add('hidden');
+  }
+
+  const firstKing = Array.isArray(milestone.unlockedKings) ? milestone.unlockedKings[0] : null;
+  if (milestoneKingBox && firstKing) {
+    if (milestoneKingIconEl) milestoneKingIconEl.textContent = firstKing.icon || '👑';
+    if (milestoneKingTitleEl) milestoneKingTitleEl.textContent = `${firstKing.name} Unlocked!`;
+    milestoneKingBox.classList.remove('hidden');
+  } else if (milestoneKingBox) {
+    milestoneKingBox.classList.add('hidden');
+  }
+
+  if (milestoneCardBox && milestone.bonusCard) {
+    if (milestoneCardIconEl) milestoneCardIconEl.textContent = milestone.bonusCard.icon || '🃏';
+    if (milestoneCardTitleEl) milestoneCardTitleEl.textContent = `Bonus Card: ${milestone.bonusCard.name}`;
+    milestoneCardBox.classList.remove('hidden');
+  } else if (milestoneCardBox) {
+    milestoneCardBox.classList.add('hidden');
+  }
+
+  if (milestoneStoreBtn) {
+    milestoneStoreBtn.textContent = firstBundle ? `🛒 Open ${firstBundle.icon} Store` : '🛒 Visit Store';
+  }
+  milestoneModal.classList.remove('hidden');
+}
+
+milestoneContinueBtn?.addEventListener('click', () => {
+  milestoneModal?.classList.add('hidden');
+});
+milestoneStoreBtn?.addEventListener('click', () => {
+  const cat = lastUnlockedStoreCat || 'tactical';
+  window.location.href = `lobby.html?openShop=${encodeURIComponent(cat)}`;
+});
 
 topViewBtn.addEventListener('click', () => {
   isTopView = !isTopView;

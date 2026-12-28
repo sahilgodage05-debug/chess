@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=39" />
+  <link rel="stylesheet" href="style.css?v=40" />
   <script type="importmap">
     {
       "imports": {
@@ -255,6 +255,44 @@
     </div>
   </div>
 
-  <script type="module" src="board3d.js?v=134"></script>
+  <!-- Every-10-Levels Milestone Reward & Theme Unlock Popup -->
+  <div class="modal-backdrop hidden" id="milestoneModal" role="dialog" aria-modal="true">
+    <div class="modal-card milestone-card">
+      <div class="milestone-badge">🏆</div>
+      <h2 id="milestoneTitle">LEVEL 10 MILESTONE!</h2>
+      <p class="modal-sub" id="milestoneSub">Outstanding command! Milestone bonus unlocked:</p>
+      <div class="coin-reward-box" id="milestoneCoinBox">
+        <img src="assets/coin-icon.png" alt="Coin" />
+        <span id="milestoneCoinText">+55 Bonus Coins!</span>
+      </div>
+      <div class="milestone-unlock-card hidden" id="milestoneThemeBox">
+        <span class="ms-ico" id="milestoneThemeIcon">🚀</span>
+        <div class="ms-text">
+          <strong id="milestoneThemeTitle">Lunar Space Base Unlocked!</strong>
+          <small>Now available in the Lobby Store</small>
+        </div>
+      </div>
+      <div class="milestone-unlock-card milestone-king-card hidden" id="milestoneKingBox">
+        <span class="ms-ico" id="milestoneKingIcon">👑</span>
+        <div class="ms-text">
+          <strong id="milestoneKingTitle">Royal Armored King Unlocked!</strong>
+          <small>Claimed FREE in your Armory</small>
+        </div>
+      </div>
+      <div class="milestone-unlock-card milestone-power-card hidden" id="milestoneCardBox">
+        <span class="ms-ico" id="milestoneCardIcon">🃏</span>
+        <div class="ms-text">
+          <strong id="milestoneCardTitle">Bonus Power Card!</strong>
+          <small>Added to your 2v2 Deck</small>
+        </div>
+      </div>
+      <div class="modal-btn-row">
+        <button id="milestoneStoreBtn" class="hud-btn">🛒 View in Store</button>
+        <button id="milestoneContinueBtn" class="hud-btn accent-btn">Continue →</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="board3d.js?v=135"></script>
 </body>
 </html>

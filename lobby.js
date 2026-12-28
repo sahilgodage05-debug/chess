@@ -35,8 +35,16 @@ import {
   consumeCard,
   addCardToInventory,
   getCardQuestsStatus,
-  claimCardQuest
-} from './progression.js?v=36';
+  claimCardQuest,
+  THEME_BUNDLES,
+  BUNDLE_DISCOUNT_RATE,
+  getThemeBundle,
+  getBundleItemCost,
+  isBundleUnlocked,
+  getNextLockedBundle,
+  getAiLevelCoinReward,
+  buyBundlePack
+} from './progression.js?v=37';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=1';
 import { analyzeGameMoves } from './chessEngine.js?v=10';
 import {
@@ -1036,7 +1044,7 @@ function updateModePill() {
   if (selectedMode === 'ai') {
     modePillIcon.textContent = '🤖';
     modePillTitle.textContent = 'VS AI CAMPAIGN';
-    modePillSub.textContent = `Level ${prog.currentLevel} • +10 Coins/Win`;
+    modePillSub.textContent = `Level ${prog.currentLevel} • +${getAiLevelCoinReward(prog.currentLevel)} Coins/Win`;
   } else if (selectedMode === 'pvp') {
     modePillIcon.textContent = '👥';
     modePillTitle.textContent = '2 PLAYERS (LOCAL)';
@@ -1051,7 +1059,7 @@ function updateModePill() {
   } else {
     modePillIcon.textContent = '🌐';
     modePillTitle.textContent = 'ONLINE MATCH';
-    modePillSub.textContent = 'Random / Friend • +20 Coins/Win';
+    modePillSub.textContent = 'Random / Friend • +25 Coins/Win';
   }
 }
 
@@ -1411,12 +1419,41 @@ function openShop() {
   const unlocked = prog.unlockedItems || [];
   const equipped = prog.equippedItems || [];
 
+  // Show only theme tabs the player has unlocked (plus Buy Coins & any owned legacy theme)
+  document.querySelectorAll('.shop-tab').forEach((tab) => {
+    const cat = tab.dataset.shopCat || 'tactical';
+    const isVisible = cat === 'coins' || isBundleUnlocked(cat, prog, SHOP_ITEMS);
+    tab.classList.toggle('hidden', !isVisible);
+  });
+  if (activeShopCategory !== 'coins' && !isBundleUnlocked(activeShopCategory, prog, SHOP_ITEMS)) {
+    activeShopCategory = 'tactical';
+  }
+
   document.getElementById('shopCoinBalance').textContent = String(coins);
   document.querySelectorAll('.shop-tab').forEach((tab) => {
     tab.classList.toggle('active', tab.dataset.shopCat === activeShopCategory);
   });
+
+  // Next locked theme teaser banner (shows progress toward next unlock WITHOUT exposing locked bundle items)
+  const teaserEl = document.getElementById('shopUnlockTeaser');
+  const nextInfo = getNextLockedBundle(prog, SHOP_ITEMS);
+  if (teaserEl) {
+    if (nextInfo) {
+      const nb = nextInfo.bundle;
+      teaserEl.innerHTML = `
+        <span>🔒 Next Store Theme: <strong>${nb.icon} ${nb.name}</strong> unlocks at <strong>Level ${nb.unlockLevel}</strong> (${nextInfo.levelsRemaining} lvl left)</span>
+        <div class="teaser-progress"><div class="teaser-fill" style="width:${nextInfo.progressPct}%;"></div></div>
+      `;
+      teaserEl.classList.remove('hidden');
+    } else {
+      teaserEl.classList.add('hidden');
+    }
+  }
+
+  const bundleBannerEl = document.getElementById('shopBundleBanner');
   const grid = document.getElementById('shopGrid');
   if (activeShopCategory === 'coins') {
+    if (bundleBannerEl) bundleBannerEl.classList.add('hidden');
     grid.innerHTML = COIN_PACKS.map((pack) => `
       <div class="shop-item">
         <div class="shop-media"><span class="shop-emoji-badge">🪙</span></div>
@@ -1450,7 +1487,48 @@ function openShop() {
   }
 
   const filteredItems = SHOP_ITEMS.filter((item) => (item.category || 'tactical') === activeShopCategory);
+  const activeBundle = getThemeBundle(activeShopCategory);
+  const remainingPaidItems = filteredItems.filter((item) => !item.unlockLevel && !unlocked.includes(item.id));
+  const rawRemainingCost = remainingPaidItems.reduce((sum, it) => sum + getBundleItemCost(it), 0);
+  const discountedBundleCost = Math.max(0, Math.round(rawRemainingCost * (1 - BUNDLE_DISCOUNT_RATE)));
+
+  function ensureExclusiveSlot(id) {
+    const slotMatch = getSkinSlotMatcher(id);
+    if (!slotMatch) return;
+    const p = loadProgress();
+    p.equippedItems = (p.equippedItems || []).filter((x) => x === id || !slotMatch(x));
+    saveProgress(p);
+  }
+
+  if (bundleBannerEl) {
+    if (remainingPaidItems.length >= 2) {
+      const canBuyBundle = coins >= discountedBundleCost;
+      bundleBannerEl.innerHTML = `
+        <div class="bundle-info">
+          <strong>🎁 ${activeBundle.icon} ${activeBundle.name} Bundle <span class="bundle-save-tag">SAVE 10%</span></strong>
+          <small>${remainingPaidItems.length} items left • ${discountedBundleCost} Coins (was ${rawRemainingCost})</small>
+        </div>
+        <button type="button" class="lobby-btn bundle-buy-btn" id="buyBundleDealBtn" ${canBuyBundle ? '' : 'disabled style="opacity:0.55;"'}>
+          ${canBuyBundle ? `🪙 Buy Bundle (${discountedBundleCost})` : `🔒 Need ${discountedBundleCost} 🪙`}
+        </button>
+      `;
+      bundleBannerEl.classList.remove('hidden');
+      document.getElementById('buyBundleDealBtn')?.addEventListener('click', () => {
+        const res = buyBundlePack(remainingPaidItems.map((it) => it.id), discountedBundleCost);
+        if (res.ok) {
+          res.added.forEach((id) => ensureExclusiveSlot(id));
+          renderHUD();
+          openShop();
+          recruitTicker.textContent = `🎁 Unlocked the ${activeBundle.name} Bundle (10% saved)!`;
+        }
+      });
+    } else {
+      bundleBannerEl.classList.add('hidden');
+    }
+  }
+
   grid.innerHTML = filteredItems.map((item) => {
+    const itemCost = getBundleItemCost(item);
     const isOwned = unlocked.includes(item.id);
     const isEquipped = equipped.includes(item.id);
     let btnHtml = '';
@@ -1459,13 +1537,13 @@ function openShop() {
     } else if (isOwned) {
       btnHtml = `<button class="lobby-btn" style="background:rgba(56,189,248,0.16);border-color:#38bdf8;color:#bae6fd;" data-equip="${item.id}">⚔️ Use / Equip</button>`;
     } else if (item.unlockLevel) {
-      btnHtml = `<button class="lobby-btn" disabled style="opacity:0.65;">🔒 Unlocks at Level ${item.unlockLevel}</button>`;
-    } else if (coins >= item.cost) {
-      btnHtml = item.cost === 0
+      btnHtml = `<button class="lobby-btn" disabled style="opacity:0.65;">🔒 Free at Level ${item.unlockLevel}</button>`;
+    } else if (coins >= itemCost) {
+      btnHtml = itemCost === 0
         ? `<button class="lobby-btn" data-buy="${item.id}" data-cost="0">🎁 Claim Free (0 🪙)</button>`
-        : `<button class="lobby-btn" data-buy="${item.id}" data-cost="${item.cost}">🪙 Buy (${item.cost} Coins)</button>`;
+        : `<button class="lobby-btn" data-buy="${item.id}" data-cost="${itemCost}">🪙 Buy (${itemCost} Coins)</button>`;
     } else {
-      btnHtml = `<button class="lobby-btn" disabled style="opacity:0.55;">🔒 Need ${item.cost} Coins</button>`;
+      btnHtml = `<button class="lobby-btn" disabled style="opacity:0.55;">🔒 Need ${itemCost} Coins</button>`;
     }
     const mediaHtml = item.img
       ? `<div class="shop-media"><img src="${item.img}" alt="${item.title}" /></div>`
@@ -1479,14 +1557,6 @@ function openShop() {
       </div>
     `;
   }).join('');
-
-  function ensureExclusiveSlot(id) {
-    const slotMatch = getSkinSlotMatcher(id);
-    if (!slotMatch) return;
-    const p = loadProgress();
-    p.equippedItems = (p.equippedItems || []).filter((x) => x === id || !slotMatch(x));
-    saveProgress(p);
-  }
 
   grid.querySelectorAll('[data-buy]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2838,6 +2908,13 @@ if (window.location.search.indexOf('analyzeLatest=1') !== -1) {
   if (hist.length && Array.isArray(hist[0].moves) && hist[0].moves.length > 0) {
     setTimeout(() => openMatchAnalysis(hist[0]), 600);
   }
+} else if (window.location.search.indexOf('openShop=') !== -1) {
+  const params = new URLSearchParams(window.location.search);
+  const reqCat = params.get('openShop');
+  if (reqCat && THEME_BUNDLES.some((b) => b.id === reqCat)) {
+    activeShopCategory = reqCat;
+  }
+  setTimeout(openShop, 400);
 } else if (getDailyLoginStatus().canClaim) {
   setTimeout(openDailyLoginModal, 1450);
 }

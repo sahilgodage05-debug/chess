@@ -991,3 +991,53 @@ html[data-gfx="low"] .hud-btn::after {
   font-size: 0.76rem;
 }
 .chat-input-row button { padding: 5px 9px; font-size: 0.72rem; }
+
+/* Every-10-Levels Milestone Reward & Theme Unlock Popup */
+.milestone-card {
+  max-width: 420px;
+  border: 1.5px solid rgba(250, 204, 21, 0.72) !important;
+  background: linear-gradient(155deg, #1b2432 0%, #0f172a 70%, #241b0c 100%) !important;
+}
+.milestone-badge {
+  font-size: 48px;
+  margin-bottom: 6px;
+}
+.milestone-unlock-card {
+  margin: 8px 0;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #e0f2fe;
+}
+.milestone-unlock-card.hidden {
+  display: none !important;
+}
+.milestone-unlock-card.milestone-king-card {
+  background: rgba(250, 204, 21, 0.15);
+  border-color: rgba(250, 204, 21, 0.6);
+  color: #fef08a;
+}
+.milestone-unlock-card.milestone-power-card {
+  background: rgba(192, 132, 252, 0.16);
+  border-color: rgba(192, 132, 252, 0.55);
+  color: #f3e8ff;
+}
+.milestone-unlock-card .ms-ico {
+  font-size: 1.7rem;
+  flex-shrink: 0;
+}
+.milestone-unlock-card .ms-text strong {
+  display: block;
+  font-size: 0.9rem;
+  color: #fff;
+}
+.milestone-unlock-card .ms-text small {
+  display: block;
+  font-size: 0.72rem;
+  opacity: 0.85;
+  margin-top: 2px;
+}
