@@ -465,6 +465,57 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sc-gold-bri
   font-size: 0.76rem;
 }
 
+.rewards-modal-card {
+  width: min(680px, 95vw);
+  max-height: 88dvh;
+  overflow-y: auto;
+}
+.rewards-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.rewards-stats-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+  gap: 6px;
+  margin: 10px 0;
+  font-size: 0.7rem;
+  color: #cbd5e1;
+}
+.rewards-stat-chip {
+  padding: 5px 6px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.rewards-stat-chip strong { color: #fde047; display: block; font-size: 0.88rem; }
+.card-quests-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 55dvh;
+  overflow-y: auto;
+}
+.cq-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.cq-row.rarity-epic { border-left: 3px solid #c084fc; }
+.cq-row.rarity-rare { border-left: 3px solid #38bdf8; }
+.cq-row.rarity-common { border-left: 3px solid #94a3b8; }
+.cq-info { flex: 1; min-width: 0; }
+.cq-title { font-size: 0.8rem; color: #f8fafc; margin-bottom: 2px; }
+.cq-label { font-size: 0.7rem; color: #94a3b8; margin-bottom: 4px; }
+.cq-bar { height: 5px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.cq-fill { height: 100%; background: linear-gradient(90deg, #eab308, #22c55e); }
+.cq-meta { font-size: 0.66rem; color: #cbd5e1; margin-top: 2px; }
+
 .cards-modal-card {
   width: min(760px, 95vw);
   max-height: 90dvh;
@@ -557,11 +608,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sc-gold-bri
   .rail-btn span { font-size: .59rem; }
   .ff-right-friends { top: 66px; right: max(8px,env(safe-area-inset-right)); width: min(230px,43vw); max-height: calc(100dvh - 125px); padding: 9px; z-index: 30; }
   .friends-strip-list { max-height: calc(100dvh - 220px); }
-  .ff-bottom-left { left: max(8px,env(safe-area-inset-left)); bottom: max(8px,env(safe-area-inset-bottom)); width: min(290px,36vw); gap: 5px; }
+  .ff-bottom-left { left: max(8px,env(safe-area-inset-left)); bottom: max(8px,env(safe-area-inset-bottom)); width: min(320px,46vw); gap: 5px; }
   .recruit-ticker { padding: 6px 8px; font-size: .63rem; }
-  .quick-invite-bar { gap: 5px; }
+  .quick-invite-bar { gap: 4px; flex-wrap: nowrap; }
   .quick-invite-bar input { min-height: 37px; padding: 6px 8px; font-size: .75rem; }
-  .quick-invite-bar button { min-height: 37px; padding: 6px 9px; font-size: .72rem; }
+  .quick-invite-bar button { min-height: 37px; padding: 5px 8px; font-size: .68rem; white-space: nowrap; flex: 1; }
   .ff-bottom-right { right: max(8px,env(safe-area-inset-right)); bottom: max(8px,env(safe-area-inset-bottom)); width: min(230px,29vw); gap: 5px; }
   .ff-mode-pill { min-height: 46px; padding: 6px 9px; gap: 7px; }
   .mode-pill-badge { width: 30px; height: 30px; font-size: 1.05rem; }

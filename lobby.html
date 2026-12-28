@@ -3,11 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>Soldier Chess 3D: Battle Realms — Command Lobby</title>
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="lobby.css?v=10" />
-  <link rel="stylesheet" href="lobby-polish.css?v=6" />
+  <link rel="stylesheet" href="lobby.css?v=11" />
+  <link rel="stylesheet" href="lobby-polish.css?v=7" />
   <script type="importmap">
     {
       "imports": {
@@ -66,7 +69,7 @@
 
     <!-- Left Vertical Icon Rail (Daily, Missions, Store) -->
     <aside class="ff-left-rail">
-      <button class="rail-btn" id="railDailyBtn" title="7-Day Daily Rewards">🎁<span>Daily</span></button>
+      <button class="rail-btn" id="railDailyBtn" title="Rewards, Daily Coins & Card Quests">🎁<span>Rewards</span></button>
       <button class="rail-btn" id="railMissionsBtn" title="Daily Missions">🎯<span>Missions</span></button>
       <button class="rail-btn" id="railShopBtn" title="Armory Store">🛒<span>Store</span></button>
     </aside>
@@ -351,19 +354,33 @@
     </div>
   </div>
 
-  <!-- Daily Login Coin Bonus Modal (No Streak) -->
+  <!-- Free Fire-Style Rewards Hub (Daily Coins + Card Quests + Daily Missions) -->
   <div class="modal-backdrop hidden" id="dailyLoginModal" role="dialog" aria-modal="true">
-    <div class="modal-card small-modal" style="text-align:center;">
+    <div class="modal-card rewards-modal-card">
       <div class="modal-head">
-        <h2>🎁 Daily Login Bonus</h2>
+        <h2>🎁 Rewards &amp; Card Quests</h2>
         <button class="close-btn" id="closeDailyBtn">✕</button>
       </div>
-      <div class="daily-bonus-hero">
-        <img src="assets/coin-icon.png" alt="Coin" />
-        <strong>+5 Military Coins</strong>
-        <p class="shop-balance" id="dailyStreakSub">Claim your free daily login coin reward today!</p>
+      <div class="rewards-tabs" id="rewardsTabs">
+        <button type="button" class="squad-size-btn active" data-rw-tab="daily">🪙 Daily Coins</button>
+        <button type="button" class="squad-size-btn" data-rw-tab="quests">🃏 Card Quests</button>
+        <button type="button" class="squad-size-btn" data-rw-tab="missions">🎯 Missions</button>
       </div>
-      <button class="ff-start-btn daily-claim-btn" id="claimDailyBtn">🎁 Claim +5 Coins</button>
+      <div id="rewardsTabDaily" style="text-align:center;">
+        <div class="daily-bonus-hero">
+          <img src="assets/coin-icon.png" alt="Coin" />
+          <strong>+5 Coins + 1 Random Card</strong>
+          <p class="shop-balance" id="dailyStreakSub">Claim your free daily login reward today!</p>
+        </div>
+        <div id="rewardsStatsRow" class="rewards-stats-row"></div>
+        <button class="ff-start-btn daily-claim-btn" id="claimDailyBtn">🎁 Claim Daily Reward</button>
+      </div>
+      <div id="rewardsTabQuests" class="hidden">
+        <div id="cardQuestsList" class="card-quests-list"></div>
+      </div>
+      <div id="rewardsTabMissions" class="hidden">
+        <div id="rewardsMissionsList" class="mission-list"></div>
+      </div>
     </div>
   </div>
 
@@ -556,6 +573,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=77"></script>
+  <script type="module" src="lobby.js?v=78"></script>
 </body>
 </html>

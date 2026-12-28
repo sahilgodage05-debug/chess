@@ -52,8 +52,11 @@ import {
   incrementMissionProgress,
   loadCardState,
   consumeCard,
-  recordMilestoneWinForCrate
-} from './progression.js?v=35';
+  recordMilestoneWinForCrate,
+  recordAiLoss,
+  recordSquadWin,
+  recordCaptureStat
+} from './progression.js?v=36';
 import { warzoneAudio } from './audioEngine.js?v=25';
 
 const TILE_SIZE = 1.05;
@@ -2532,6 +2535,7 @@ function checkGameEnd() {
           const winCoins = gameMode === 'squad' ? 30 : 20;
           if (isVictory) {
             progress = addCoins(winCoins);
+            if (gameMode === 'squad') recordSquadWin();
             const crateRes = recordMilestoneWinForCrate();
             if (rRes.newRank.title !== rRes.oldRank.title) {
               rankUnlockBox.classList.remove('hidden');
@@ -2570,6 +2574,7 @@ function checkGameEnd() {
             coinRewardText.textContent = '+1 Military Score Coin Earned!';
           }
         } else {
+          if (gameMode === 'ai') recordAiLoss();
           recordMatchHistory({
             mode: 'ai',
             result: 'loss',
@@ -2702,6 +2707,7 @@ function executeMove(move, isRemote = false) {
   if (captured && victimMesh) {
     if (gameMode === 'pvp' || pieceCode[0] === playerSide) {
       incrementMissionProgress('capture_5', 1);
+      recordCaptureStat(1);
     }
     runCombatElimination(pieceCode, finalMesh, victimMesh, targetPos, finishTurn);
   } else {

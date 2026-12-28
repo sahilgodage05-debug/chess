@@ -24,8 +24,10 @@ import {
   loadCardState,
   toggleCardLoadout,
   consumeCard,
-  addCardToInventory
-} from './progression.js?v=35';
+  addCardToInventory,
+  getCardQuestsStatus,
+  claimCardQuest
+} from './progression.js?v=36';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=1';
 import { analyzeGameMoves } from './chessEngine.js?v=10';
 import {
@@ -1793,10 +1795,12 @@ window.addEventListener('pointerdown', tryLockLandscape);
 function updateDailyBadges() {
   const daily = getDailyLoginStatus();
   const missions = loadDailyMissions();
+  const quests = getCardQuestsStatus();
   const hasMissionClaim = missions.some((m) => m.completed && !m.claimed);
+  const hasQuestClaim = quests.some((q) => q.ready);
   const dailyBtn = document.getElementById('railDailyBtn');
   const missionBtn = document.getElementById('railMissionsBtn');
-  if (dailyBtn) dailyBtn.classList.toggle('has-alert', daily.canClaim);
+  if (dailyBtn) dailyBtn.classList.toggle('has-alert', daily.canClaim || hasQuestClaim || hasMissionClaim);
   if (missionBtn) missionBtn.classList.toggle('has-alert', hasMissionClaim);
 }
 
@@ -1869,6 +1873,118 @@ document.getElementById('closeInspectBtn').addEventListener('click', () => {
   document.getElementById('inspectProfileModal').classList.add('hidden');
 });
 
+let activeRewardsTab = 'daily';
+
+function renderRewardsStatsRow() {
+  const row = document.getElementById('rewardsStatsRow');
+  if (!row) return;
+  const p = loadProgress();
+  row.innerHTML = `
+    <div class="rewards-stat-chip"><strong>${p.loginDays || 0}</strong>Login Days</div>
+    <div class="rewards-stat-chip"><strong>${p.bestAiWinStreak || p.aiWinStreak || 0}</strong>AI Streak</div>
+    <div class="rewards-stat-chip"><strong>${p.onlineWins || 0}</strong>Online Wins</div>
+    <div class="rewards-stat-chip"><strong>${p.squadWins || 0}</strong>Adv Wins</div>
+    <div class="rewards-stat-chip"><strong>${p.totalCaptures || 0}</strong>Captures</div>
+  `;
+}
+
+function renderCardQuestsList() {
+  const list = document.getElementById('cardQuestsList');
+  if (!list) return;
+  const quests = getCardQuestsStatus();
+  list.innerHTML = quests.map((q) => {
+    const pct = Math.min(100, Math.round((q.current / q.target) * 100));
+    let btnHtml = '';
+    if (q.claimed) {
+      btnHtml = '<button class="lobby-btn" disabled style="opacity:0.55;font-size:11px;padding:5px 8px;">✅ Claimed</button>';
+    } else if (q.ready) {
+      btnHtml = `<button class="lobby-btn" data-claim-quest="${q.id}" style="background:rgba(34,197,94,0.24);border-color:#22c55e;color:#86efac;font-size:11px;padding:5px 9px;">🎁 Claim</button>`;
+    } else {
+      btnHtml = `<button class="lobby-btn" disabled style="opacity:0.6;font-size:11px;padding:5px 8px;">${q.current}/${q.target}</button>`;
+    }
+    return `
+      <div class="cq-row rarity-${q.def?.rarity || 'common'}">
+        <div class="cq-info">
+          <div class="cq-title">${q.def?.icon || '🃏'} ${q.def?.name || q.id} <span style="font-size:10px;color:#94a3b8;text-transform:uppercase;">(${q.def?.rarity || 'common'})</span></div>
+          <div class="cq-label">Criteria: ${q.label}</div>
+          <div class="cq-bar"><div class="cq-fill" style="width:${pct}%"></div></div>
+          <div class="cq-meta">${q.current} / ${q.target}</div>
+        </div>
+        ${btnHtml}
+      </div>
+    `;
+  }).join('');
+
+  list.querySelectorAll('[data-claim-quest]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cid = btn.getAttribute('data-claim-quest');
+      const res = claimCardQuest(cid);
+      if (res.ok) {
+        renderCardQuestsList();
+        updateDailyBadges();
+        recruitTicker.textContent = `🃏 Quest Reward claimed: ${res.card.icon} ${res.card.name} Card!`;
+      }
+    });
+  });
+}
+
+function renderRewardsMissionsInto(elId) {
+  const list = document.getElementById(elId);
+  if (!list) return;
+  const missions = loadDailyMissions();
+  list.innerHTML = missions.map((m) => {
+    const pct = Math.round((m.current / m.target) * 100);
+    let actionHtml = '';
+    if (m.claimed) {
+      actionHtml = `<button class="lobby-btn" disabled style="opacity:0.55;">✅ Claimed</button>`;
+    } else if (m.completed) {
+      actionHtml = `<button class="lobby-btn" data-claim-mission="${m.id}" style="background:rgba(34,197,94,0.24);border-color:#22c55e;color:#86efac;">Claim +${m.reward} 🪙</button>`;
+    } else {
+      actionHtml = `<button class="lobby-btn" disabled style="opacity:0.65;">+${m.reward} 🪙</button>`;
+    }
+    return `
+      <div class="mission-card">
+        <div class="mission-info">
+          <div class="mission-title">${m.icon} ${m.title}</div>
+          <div class="mission-bar"><div class="mission-fill" style="width:${pct}%"></div></div>
+          <div class="mission-meta">Progress: ${m.current} / ${m.target}</div>
+        </div>
+        ${actionHtml}
+      </div>
+    `;
+  }).join('');
+  list.querySelectorAll('[data-claim-mission]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-claim-mission');
+      const res = claimDailyMission(id);
+      if (res.ok) {
+        renderHUD();
+        renderMissionsModal();
+        renderRewardsMissionsInto('rewardsMissionsList');
+        updateDailyBadges();
+        recruitTicker.textContent = `🎯 Mission complete! +${res.reward} Military Coins added!`;
+      }
+    });
+  });
+}
+
+function switchRewardsTab(tab) {
+  activeRewardsTab = (typeof tab === 'string' && (tab === 'daily' || tab === 'quests' || tab === 'missions')) ? tab : 'daily';
+  document.querySelectorAll('#rewardsTabs [data-rw-tab]').forEach((b) => {
+    b.classList.toggle('active', b.getAttribute('data-rw-tab') === activeRewardsTab);
+  });
+  document.getElementById('rewardsTabDaily')?.classList.toggle('hidden', activeRewardsTab !== 'daily');
+  document.getElementById('rewardsTabQuests')?.classList.toggle('hidden', activeRewardsTab !== 'quests');
+  document.getElementById('rewardsTabMissions')?.classList.toggle('hidden', activeRewardsTab !== 'missions');
+  if (activeRewardsTab === 'daily') renderRewardsStatsRow();
+  else if (activeRewardsTab === 'quests') renderCardQuestsList();
+  else renderRewardsMissionsInto('rewardsMissionsList');
+}
+
+document.querySelectorAll('#rewardsTabs [data-rw-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => switchRewardsTab(btn.getAttribute('data-rw-tab')));
+});
+
 function renderDailyLoginModal() {
   const status = getDailyLoginStatus();
   const sub = document.getElementById('dailyStreakSub');
@@ -1877,18 +1993,20 @@ function renderDailyLoginModal() {
 
   if (sub) {
     sub.textContent = status.canClaim
-      ? `Welcome back! Claim +${status.todayReward} Military Coins for logging in today.`
-      : `Today's +${status.todayReward} Login Coins already claimed! Come back tomorrow.`;
+      ? `Welcome back! Claim +${status.todayReward} Coins + 1 Random Power Card!`
+      : `Today's reward already claimed! Check Card Quests tab for more cards.`;
   }
 
   claimBtn.disabled = !status.canClaim;
   claimBtn.textContent = status.canClaim
-    ? `🎁 Claim +${status.todayReward} Coins`
+    ? `🎁 Claim +${status.todayReward} Coins + Card`
     : '✅ Claimed Today';
+  renderRewardsStatsRow();
 }
 
-function openDailyLoginModal() {
+function openDailyLoginModal(tab = 'daily') {
   renderDailyLoginModal();
+  switchRewardsTab(tab);
   document.getElementById('dailyLoginModal').classList.remove('hidden');
 }
 

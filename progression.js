@@ -221,9 +221,41 @@ export function recordMatchStats(mode, won = true, pointsEarned = 0) {
   const prog = loadProgress();
   prog.totalMatches = (prog.totalMatches || 0) + 1;
   prog.scorePoints = (prog.scorePoints || 0) + pointsEarned;
-  if (mode === 'ai' && won) prog.aiWins = (prog.aiWins || 0) + 1;
-  else if (mode === 'pvp') prog.pvpMatches = (prog.pvpMatches || 0) + 1;
-  else if (mode === 'online' && won) prog.onlineWins = (prog.onlineWins || 0) + 1;
+  if (mode === 'ai' && won) {
+    prog.aiWins = (prog.aiWins || 0) + 1;
+    prog.aiWinStreak = (prog.aiWinStreak || 0) + 1;
+    prog.bestAiWinStreak = Math.max(prog.bestAiWinStreak || 0, prog.aiWinStreak);
+  } else if (mode === 'ai' && !won) {
+    prog.aiWinStreak = 0;
+  } else if (mode === 'pvp') {
+    prog.pvpMatches = (prog.pvpMatches || 0) + 1;
+  } else if (mode === 'online' && won) {
+    prog.onlineWins = (prog.onlineWins || 0) + 1;
+  } else if (mode === 'squad' && won) {
+    prog.squadWins = (prog.squadWins || 0) + 1;
+  }
+  saveProgress(prog);
+  return prog;
+}
+
+export function recordAiLoss() {
+  const prog = loadProgress();
+  prog.totalMatches = (prog.totalMatches || 0) + 1;
+  prog.aiWinStreak = 0;
+  saveProgress(prog);
+  return prog;
+}
+
+export function recordSquadWin() {
+  const prog = loadProgress();
+  prog.squadWins = (prog.squadWins || 0) + 1;
+  saveProgress(prog);
+  return prog;
+}
+
+export function recordCaptureStat(count = 1) {
+  const prog = loadProgress();
+  prog.totalCaptures = (prog.totalCaptures || 0) + count;
   saveProgress(prog);
   return prog;
 }
@@ -322,8 +354,10 @@ export function claimDailyLoginReward() {
   const today = getLocalDateKey();
   localStorage.setItem(DAILY_LOGIN_KEY, JSON.stringify({ lastClaimDate: today }));
   const prog = addCoins(DAILY_LOGIN_BONUS);
+  prog.loginDays = (prog.loginDays || 0) + 1;
+  saveProgress(prog);
   const bonusCard = grantRandomCard('daily');
-  return { ok: true, amount: DAILY_LOGIN_BONUS, bonusCard, prog };
+  return { ok: true, amount: DAILY_LOGIN_BONUS, bonusCard, loginDays: prog.loginDays, prog };
 }
 
 function loadMissionsRaw() {
@@ -469,4 +503,42 @@ export function recordMilestoneWinForCrate() {
   }
   saveCardState(state);
   return { crateEarned: false, card: null, winsToNext: 5 - (state.milestoneWins % 5) };
+}
+
+// ==================== FREE FIRE-STYLE CARD QUESTS (SPECIFIC UNLOCK CRITERIA) ====================
+export const CARD_QUEST_DEFS = [
+  { id: 'turbo_pawn',    label: 'Win 1 AI Match',                    target: 1,  getVal: (p) => p.aiWins || 0 },
+  { id: 'time_drain',    label: 'Daily Login 2 Days',                target: 2,  getVal: (p) => p.loginDays || 0 },
+  { id: 'decoy_pawn',    label: 'Win 3 Online Matches',              target: 3,  getVal: (p) => p.onlineWins || 0 },
+  { id: 'freeze_piece',  label: 'Win 3 Adventure (1v1/2v2/3v3)',     target: 3,  getVal: (p) => p.squadWins || 0 },
+  { id: 'cleanse_rally', label: 'Win 5 AI Matches',                  target: 5,  getVal: (p) => p.aiWins || 0 },
+  { id: 'radar_scan',    label: 'Capture 20 Enemy Pieces',           target: 20, getVal: (p) => p.totalCaptures || 0 },
+  { id: 'fog_half',      label: 'Win 5 Online Matches',              target: 5,  getVal: (p) => p.onlineWins || 0 },
+  { id: 'ghost_piece',   label: 'Daily Login 5 Days',                target: 5,  getVal: (p) => p.loginDays || 0 },
+  { id: 'shield_piece',  label: 'Win 5 Consecutive AI Matches',      target: 5,  getVal: (p) => p.bestAiWinStreak || p.aiWinStreak || 0 },
+  { id: 'swap_allies',   label: 'Play 10 Total Matches',             target: 10, getVal: (p) => p.totalMatches || 0 }
+];
+
+export function getCardQuestsStatus() {
+  const prog = loadProgress();
+  const claimed = Array.isArray(prog.claimedCardQuests) ? prog.claimedCardQuests : [];
+  return CARD_QUEST_DEFS.map((q) => {
+    const def = getCardDef(q.id);
+    const current = Math.min(q.target, Number(q.getVal(prog)) || 0);
+    const completed = current >= q.target;
+    const isClaimed = claimed.includes(q.id);
+    return { ...q, def, current, completed, claimed: isClaimed, ready: completed && !isClaimed };
+  });
+}
+
+export function claimCardQuest(cardId) {
+  const quests = getCardQuestsStatus();
+  const q = quests.find((x) => x.id === cardId);
+  if (!q || !q.ready) return { ok: false };
+  const prog = loadProgress();
+  if (!Array.isArray(prog.claimedCardQuests)) prog.claimedCardQuests = [];
+  prog.claimedCardQuests.push(cardId);
+  saveProgress(prog);
+  const cardRes = addCardToInventory(cardId, 1);
+  return { ok: true, card: cardRes.card, quest: q, prog };
 }
