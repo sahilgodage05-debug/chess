@@ -52,6 +52,8 @@ export async function syncPlayerToCloud(profile) {
     await update(pRef, {
       name: profile.name || 'Commander',
       email: (profile.email || '').trim().toLowerCase(),
+      username: profile.username || '',
+      usernameLower: profile.username ? String(profile.username).toLowerCase() : '',
       avatar: profile.avatar || 'assets/app-icon.png',
       rank: profile.rank || '🔰 Recruit I',
       level: profile.level || 1,
@@ -671,4 +673,90 @@ export function listenLobbyChat(roomId, onMsg) {
     const val = snap.val();
     if (val) onMsg({ ...val, id: snap.key });
   });
+}
+
+// ==================== UNIQUE 8-CHARACTER USERNAME SYSTEM ====================
+export function validateUsername(raw) {
+  const clean = String(raw || '').trim().replace(/^@+/, '');
+  if (clean.length !== 8) {
+    return { ok: false, clean, lower: clean.toLowerCase(), error: 'Username must be EXACTLY 8 characters.' };
+  }
+  if (!/^[A-Za-z0-9]{8}$/.test(clean)) {
+    return { ok: false, clean, lower: clean.toLowerCase(), error: 'Use only letters (A-Z) and numbers (0-9).' };
+  }
+  if (!/[A-Za-z]/.test(clean) || !/[0-9]/.test(clean)) {
+    return { ok: false, clean, lower: clean.toLowerCase(), error: 'Must include at least 1 letter AND 1 number.' };
+  }
+  return { ok: true, clean, lower: clean.toLowerCase(), error: '' };
+}
+
+export async function isUsernameAvailable(raw) {
+  const v = validateUsername(raw);
+  if (!v.ok) return { ok: false, available: false, error: v.error };
+  try {
+    const snap = await get(ref(db, `usernames/${v.lower}`));
+    return { ok: true, available: !snap.exists(), username: v.clean, error: snap.exists() ? 'Username already taken!' : '' };
+  } catch (_) {
+    return { ok: false, available: false, error: 'Could not check availability right now.' };
+  }
+}
+
+export async function claimUniqueUsername(user, raw) {
+  const v = validateUsername(raw);
+  if (!v.ok) return { ok: false, error: v.error };
+  const email = String(user?.email || '').trim().toLowerCase();
+  const key = emailToKey(email);
+  if (!key) return { ok: false, error: 'Sign in first to claim a username.' };
+  try {
+    const uRef = ref(db, `usernames/${v.lower}`);
+    const tx = await runTransaction(uRef, (cur) => {
+      if (cur !== null && cur.email !== email) return; // already taken by another user
+      return {
+        username: v.clean,
+        email,
+        emailKey: key,
+        name: user.name || 'Commander',
+        ts: Date.now()
+      };
+    });
+    if (!tx.committed) {
+      return { ok: false, error: 'Username already taken! Choose another.' };
+    }
+    await update(ref(db, `players/${key}`), {
+      username: v.clean,
+      usernameLower: v.lower
+    });
+    return { ok: true, username: v.clean };
+  } catch (_) {
+    return { ok: false, error: 'Network error while claiming username.' };
+  }
+}
+
+export async function fetchPlayerByUsername(raw) {
+  const clean = String(raw || '').trim().replace(/^@+/, '').toLowerCase();
+  if (!clean) return null;
+  try {
+    const uSnap = await get(ref(db, `usernames/${clean}`));
+    if (!uSnap.exists()) return null;
+    const uData = uSnap.val();
+    const pKey = uData.emailKey || emailToKey(uData.email);
+    if (!pKey) return null;
+    const pSnap = await get(ref(db, `players/${pKey}`));
+    if (pSnap.exists()) {
+      return { ...pSnap.val(), username: pSnap.val().username || uData.username || clean };
+    }
+    return { name: uData.name || uData.username, email: uData.email, username: uData.username, level: 1, coins: 0, rank: '🔰 Recruit I' };
+  } catch (_) {
+    return null;
+  }
+}
+
+export async function resolvePlayerByIdentifier(identifier) {
+  const raw = String(identifier || '').trim();
+  if (!raw) return null;
+  // Direct email fallback (contains @ inside the string, not just leading @)
+  if (/.+@.+\..+/.test(raw)) {
+    return await fetchPlayerByEmail(raw.toLowerCase());
+  }
+  return await fetchPlayerByUsername(raw);
 }

@@ -76,7 +76,7 @@
 
     <!-- Right Icon Rail (Invite, Requests & Cards) -->
     <aside class="ff-right-rail">
-      <button class="rail-btn" id="railInviteBtn" title="Invite by Email">✉️<span>Invite</span></button>
+      <button class="rail-btn" id="railInviteBtn" title="Invite by Username">✉️<span>Invite</span></button>
       <button class="rail-btn" id="railInvitationsBtn" title="Friend Invitations">🔔<span id="inviteRailLabel">Requests</span></button>
       <button class="rail-btn" id="railCardsBtn" title="Adventure 2v2 Power Cards">🃏<span id="cardsRailLabel">Cards</span></button>
     </aside>
@@ -91,7 +91,7 @@
         </div>
       </div>
       <div class="friends-strip-list" id="friendsList"></div>
-      <button class="add-friend-mini" id="toggleAddFriendBtn" title="Add Friend by Email">+ Add</button>
+      <button class="add-friend-mini" id="toggleAddFriendBtn" title="Add Friend by Username">+ Add</button>
     </aside>
 
     <!-- Center-Bottom Squad Nameplates (up to 3 Kings in 3v3 Lobby) -->
@@ -104,10 +104,10 @@
     <!-- Bottom-Left Recruit / Online Invite Bar -->
     <div class="ff-bottom-left">
       <div class="recruit-ticker" id="recruitTicker">
-        🎖️ Tip: Drag to rotate 3D King • Invite friends by email for +20 Coins!
+        🎖️ Tip: Drag to rotate 3D King • Invite friends by @Username for +20 Coins!
       </div>
       <div class="quick-invite-bar">
-        <input type="text" id="quickEmailInput" placeholder="Search player by email or name..." autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" />
+        <input type="text" id="quickEmailInput" placeholder="Search @Username (8 chars)..." autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" />
         <button id="quickInviteBtn">🔍 Search</button>
         <button type="button" id="openGiftBtn" title="Send Coins or Card Gift">🎁 Gift</button>
         <button type="button" id="lobbyChatToggleBtn" title="Lobby Chat">💬 Chat <span id="lobbyChatUnread" class="lobby-chat-unread hidden">0</span></button>
@@ -156,7 +156,7 @@
           <span class="m-ico">🌐</span>
           <div>
             <h3>ONLINE MULTIPLAYER</h3>
-            <p>Random Matchmaking or Challenge Friend by Email</p>
+            <p>Random Matchmaking or Challenge Friend by @Username</p>
             <small>+20 Military Score Coins / Win</small>
           </div>
         </button>
@@ -180,7 +180,7 @@
         <div id="squadPartnerStatus" style="font-size:12px;color:#cbd5e1;margin:6px 0 8px;">2 vs 2 — Invite 1 teammate (both Kings appear in your Lobby!)</div>
         <div class="online-actions">
           <div class="invite-row" id="partnerInviteRow">
-            <input type="email" id="squadPartnerEmailInput" placeholder="teammate@gmail.com (e.g. Sarvesh)" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" />
+            <input type="text" id="squadPartnerEmailInput" placeholder="Teammate @Username (8 chars)" autocapitalize="none" autocorrect="off" spellcheck="false" />
             <button class="lobby-btn" id="sendSquadInviteBtn">🤝 Invite Teammate</button>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
@@ -189,7 +189,7 @@
             <button class="lobby-btn hidden" id="leaveSquadBtn" style="background:rgba(239,68,68,0.18);border-color:#ef4444;color:#fca5a5;">Leave Squad</button>
           </div>
           <div class="invite-row" style="margin-top:6px;">
-            <input type="email" id="teamEnemyEmailInput" placeholder="enemy-leader@gmail.com (Challenge)" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" />
+            <input type="text" id="teamEnemyEmailInput" placeholder="Enemy Leader @Username" autocapitalize="none" autocorrect="off" spellcheck="false" />
             <button class="lobby-btn" id="sendTeamInviteBtn">⚔️ Challenge</button>
           </div>
         </div>
@@ -201,7 +201,7 @@
         <div class="online-actions">
           <button class="lobby-btn" id="randomMatchBtn">🎲 Find Random Opponent</button>
           <div class="invite-row">
-            <input type="email" id="modalEmailInput" placeholder="friend@email.com" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" />
+            <input type="text" id="modalEmailInput" placeholder="Friend @Username (8 chars)" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" />
             <button class="lobby-btn" id="modalSendInviteBtn">✉️ Send Invite</button>
           </div>
         </div>
@@ -299,11 +299,11 @@
   <div class="modal-backdrop hidden" id="addFriendModal" role="dialog" aria-modal="true">
     <div class="modal-card small-modal">
       <div class="modal-head">
-        <h2>👥 Add Friend by Email</h2>
+        <h2>👥 Add Friend by @Username</h2>
         <button class="close-btn" id="closeAddFriendBtn">✕</button>
       </div>
       <div class="invite-row">
-        <input type="email" id="addFriendEmail" placeholder="friend@email.com" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" />
+        <input type="text" id="addFriendEmail" placeholder="Friend @Username (8 chars)" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" />
         <button class="lobby-btn" id="addFriendBtn">+ Add</button>
       </div>
     </div>
@@ -432,7 +432,7 @@
         <button class="close-btn" id="closeSearchModalBtn">✕</button>
       </div>
       <div class="search-modal-bar">
-        <input type="text" id="searchModalInput" readonly inputmode="none" placeholder="Type email or name using keys below..." />
+        <input type="text" id="searchModalInput" readonly inputmode="none" placeholder="Type 8-char @Username using keys below..." />
         <button class="lobby-btn" id="searchModalGoBtn">🔍 Search</button>
       </div>
       <div class="search-modal-msg" id="searchModalMsg"></div>
@@ -519,7 +519,7 @@
         <button class="close-btn" id="closeGiftBtn">✕</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <input type="email" id="giftToEmailInput" placeholder="friend@gmail.com" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" style="padding:8px;background:rgba(15,23,42,0.92);border:1px solid rgba(148,163,184,0.35);color:#f8fafc;" />
+        <input type="text" id="giftToEmailInput" placeholder="Friend @Username (8 chars)" autocapitalize="none" autocorrect="off" spellcheck="false" style="padding:8px;background:rgba(15,23,42,0.92);border:1px solid rgba(148,163,184,0.35);color:#f8fafc;" />
         <div class="gift-type-row">
           <button type="button" class="squad-size-btn active" id="giftTabCoins">🪙 Send Coins</button>
           <button type="button" class="squad-size-btn" id="giftTabCard">🃏 Send Card</button>
@@ -555,7 +555,7 @@
       <button type="button" class="lchat-tab" data-lch="dm">📩 DM</button>
     </div>
     <div class="lchat-dm-bar hidden" id="lobbyChatDmBar">
-      <input type="email" id="lobbyChatDmEmail" placeholder="friend@gmail.com" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" />
+      <input type="text" id="lobbyChatDmEmail" placeholder="Friend @Username" autocapitalize="none" autocorrect="off" spellcheck="false" />
       <button type="button" id="lobbyChatDmGoBtn" class="lobby-btn" style="padding:4px 8px;font-size:11px;">Open</button>
     </div>
     <div class="lchat-messages" id="lobbyChatMessages"></div>
@@ -573,6 +573,20 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=78"></script>
+  <!-- Mandatory Unique 8-Character Username Setup Modal -->
+  <div class="modal-backdrop hidden" id="usernameSetupModal" role="dialog" aria-modal="true" style="z-index:120;">
+    <div class="modal-card small-modal" style="text-align:center;">
+      <div class="modal-head">
+        <h2>🆔 Choose Your Unique Username</h2>
+      </div>
+      <p class="shop-balance" style="margin-bottom:8px;">Friends will find, invite &amp; gift you by this ID instead of email.</p>
+      <input type="text" id="usernameClaimInput" maxlength="8" placeholder="e.g. Sahil905" autocapitalize="none" autocorrect="off" spellcheck="false" style="width:100%;padding:10px;font-size:1.1rem;text-align:center;letter-spacing:0.12em;background:rgba(15,23,42,0.95);border:1.5px solid #facc15;color:#fef08a;" />
+      <div id="usernameRulesHint" style="font-size:11px;color:#94a3b8;margin:8px 0;">Exact 8 characters • Letters (A-Z) + Numbers (0-9) • At least 1 letter &amp; 1 number</div>
+      <div id="usernameAvailMsg" style="min-height:18px;font-size:12px;margin-bottom:8px;color:#fde047;"></div>
+      <button type="button" class="ff-start-btn" id="claimUsernameBtn" style="width:100%;padding:10px;font-size:0.95rem;">✅ Claim Username</button>
+    </div>
+  </div>
+
+  <script type="module" src="lobby.js?v=79"></script>
 </body>
 </html>

@@ -55,8 +55,12 @@ import {
   claimCloudGift,
   getDmRoomId,
   pushLobbyChat,
-  listenLobbyChat
-} from './firebaseClient.js?v=5';
+  listenLobbyChat,
+  validateUsername,
+  isUsernameAvailable,
+  claimUniqueUsername,
+  resolvePlayerByIdentifier
+} from './firebaseClient.js?v=6';
 
 function getMyMatchMeta() {
   const u = getUser();
@@ -948,11 +952,12 @@ function renderHUD() {
 
   const avatarUrl = (!user.avatar || user.avatar === 'assets/general-king.jpg') ? 'assets/app-icon.png' : user.avatar;
   lobbyAvatarImg.src = avatarUrl;
-  lobbyPlayerName.textContent = user.name;
+  const tagSuffix = user.username ? ` (@${user.username})` : '';
+  lobbyPlayerName.textContent = `${user.name}${tagSuffix}`;
   lobbyLvlTag.textContent = `Lv.${prog.currentLevel}`;
   lobbyRankSub.textContent = `${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • ${prog.onlineWins || 0} Online Wins`;
   lobbyCoinCount.textContent = String(prog.coins ?? 0);
-  kingNamePlate.textContent = `👑 ${user.name} • ${rank.title}`;
+  kingNamePlate.textContent = `👑 ${user.username ? '@' + user.username : user.name} • ${rank.title}`;
 
   const xpFill = document.getElementById('lobbyXpFill');
   const xpText = document.getElementById('lobbyXpText');
@@ -974,6 +979,7 @@ function renderHUD() {
     syncPlayerToCloud({
       name: user.name,
       email: user.email,
+      username: user.username || '',
       avatar: avatarUrl,
       rank: `${rank.badge} ${rank.title}`,
       level: prog.unlockedLevel || 1,
@@ -1058,7 +1064,7 @@ function openProfile() {
   const avatarUrl = (!user.avatar || user.avatar === 'assets/general-king.jpg') ? 'assets/app-icon.png' : user.avatar;
   document.getElementById('modalAvatarPreview').src = avatarUrl;
   document.getElementById('modalPlayerName').textContent = user.name;
-  document.getElementById('modalPlayerEmail').textContent = user.email || 'guest@soldierchess.local';
+  document.getElementById('modalPlayerEmail').textContent = user.username ? `@${user.username} • ID Verified` : (user.email || 'Set Username');
   document.getElementById('modalRankStats').textContent = `Rank: ${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • Level ${prog.unlockedLevel} / ${MAX_LEVELS} • Coins: ${prog.coins ?? 0}`;
 
   const total = prog.totalMatches || prog.wins || 0;
@@ -1547,7 +1553,8 @@ async function runPlayerSearch(rawQuery, statusEl = recruitTicker) {
   }
 
   const me = getUser();
-  if ((me.email || '').toLowerCase() === qLower || (me.name || '').toLowerCase() === qLower) {
+  const cleanNoAt = qLower.replace(/^@+/, '');
+  if ((me.username || '').toLowerCase() === cleanNoAt || (me.email || '').toLowerCase() === qLower || (me.name || '').toLowerCase() === qLower) {
     const p = loadProgress();
     const myRank = getRankForPoints(p.rankPoints || 0);
     openInspectProfile({
@@ -1566,46 +1573,27 @@ async function runPlayerSearch(rawQuery, statusEl = recruitTicker) {
     return true;
   }
 
-  if (qLower.includes('@')) {
-    statusEl.textContent = `🔍 Searching cloud for ${qLower}...`;
-    const cloudPlayer = await fetchPlayerByEmail(qLower);
-    if (cloudPlayer) {
-      openInspectProfile(cloudPlayer);
-      return true;
-    }
+  statusEl.textContent = `🔍 Searching for ${query}...`;
+  const cloudPlayer = await resolvePlayerByIdentifier(query);
+  if (cloudPlayer) {
+    openInspectProfile(cloudPlayer);
+    return true;
   }
 
   const friends = loadFriends();
   const found = friends.find(
-    (f) => (f.email || '').toLowerCase() === qLower || (f.name || '').toLowerCase().includes(qLower)
+    (f) =>
+      (f.username || '').toLowerCase() === cleanNoAt ||
+      (f.email || '').toLowerCase() === qLower ||
+      (f.name || '').toLowerCase().includes(qLower)
   );
   if (found) {
     openInspectProfile(found);
     return true;
   }
 
-  if (!qLower.includes('@')) {
-    statusEl.textContent = `🔍 No local friend named "${query}" — enter full email (e.g. name@gmail.com).`;
-    return false;
-  }
-
-  let hash = 0;
-  for (let i = 0; i < qLower.length; i++) hash = (hash * 31 + qLower.charCodeAt(i)) >>> 0;
-  const simRank = getRankForPoints((hash % 12) * 80);
-  const sampleSkins = ['skin-king-royal', 'space-queen', 'pirate-rook', 'wiz-queen', 'board-space'];
-  openInspectProfile({
-    name: qLower.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-    email: qLower,
-    rank: `${simRank.badge} ${simRank.title}`,
-    online: hash % 2 === 0,
-    level: 5 + (hash % 120),
-    wins: 4 + (hash % 60),
-    matches: 10 + (hash % 95),
-    coins: 25 + (hash % 450),
-    xp: (hash % 12) * 80,
-    equippedItems: [sampleSkins[hash % sampleSkins.length], sampleSkins[(hash + 2) % sampleSkins.length]]
-  });
-  return true;
+  statusEl.textContent = `🔍 No player found for "${query}". Enter an exact 8-char @Username!`;
+  return false;
 }
 
 const searchPlayerModal = document.getElementById('searchPlayerModal');
@@ -1742,15 +1730,23 @@ function showInviteToastIfAny() {
 }
 
 document.getElementById('modalSendInviteBtn').addEventListener('click', async () => {
-  const email = document.getElementById('modalEmailInput').value.trim();
-  if (!email || !email.includes('@')) {
-    onlineStatusMsg.textContent = '⚠️ Please enter a valid friend email.';
+  const idInput = document.getElementById('modalEmailInput').value.trim();
+  if (!idInput) {
+    onlineStatusMsg.textContent = '⚠️ Please enter friend @Username (8 chars).';
     onlineStatusMsg.classList.remove('hidden');
     return;
   }
-  recordSentInvite(email);
-  onlineStatusMsg.textContent = `✉️ Invite sent to ${email}! Waiting for them to accept...`;
+  onlineStatusMsg.textContent = `🔍 Looking up ${idInput}...`;
   onlineStatusMsg.classList.remove('hidden');
+  const target = await resolvePlayerByIdentifier(idInput);
+  if (!target || !target.email) {
+    onlineStatusMsg.textContent = `⚠️ No player found for "${idInput}".`;
+    return;
+  }
+  const email = target.email;
+  const displayTag = target.username ? `@${target.username}` : target.name || idInput;
+  recordSentInvite(displayTag);
+  onlineStatusMsg.textContent = `✉️ Invite sent to ${displayTag}! Waiting for them to accept...`;
   const res = await sendCloudInvite(getUser(), email, getMyMatchMeta());
   if (res && res.matchId) {
     listenMatchReady(res.matchId, () => {
@@ -1761,15 +1757,27 @@ document.getElementById('modalSendInviteBtn').addEventListener('click', async ()
 
 document.getElementById('toggleAddFriendBtn').addEventListener('click', () => addFriendModal.classList.remove('hidden'));
 document.getElementById('closeAddFriendBtn').addEventListener('click', () => addFriendModal.classList.add('hidden'));
-document.getElementById('addFriendBtn').addEventListener('click', () => {
-  const email = document.getElementById('addFriendEmail').value.trim();
-  if (!email || !email.includes('@')) return;
+document.getElementById('addFriendBtn').addEventListener('click', async () => {
+  const raw = document.getElementById('addFriendEmail').value.trim();
+  if (!raw) return;
+  const target = await resolvePlayerByIdentifier(raw);
+  if (!target || !target.email) {
+    recruitTicker.textContent = `⚠️ Player "${raw}" not found. Check 8-char @Username!`;
+    return;
+  }
   const friends = loadFriends();
-  friends.unshift({ name: email.split('@')[0], email, rank: '🔰 Recruit', online: true });
+  friends.unshift({
+    name: target.name || target.username || raw,
+    username: target.username || '',
+    email: target.email,
+    rank: target.rank || '🔰 Recruit',
+    online: Boolean(target.online)
+  });
   localStorage.setItem('soldierChessFriends_v1', JSON.stringify(friends));
   document.getElementById('addFriendEmail').value = '';
   addFriendModal.classList.add('hidden');
   renderFriends();
+  recruitTicker.textContent = `✅ Added ${target.username ? '@' + target.username : target.name} to Friends!`;
 });
 
 deployPlayBtn.addEventListener('click', () => {
@@ -1816,7 +1824,7 @@ function openInspectProfile(friend) {
 
   document.getElementById('inspectAvatar').src = (!friend.avatar || friend.avatar === 'assets/general-king.jpg') ? 'assets/app-icon.png' : friend.avatar;
   document.getElementById('inspectName').textContent = `${friend.name} ${friend.online ? '🟢' : '⚫'}`;
-  document.getElementById('inspectEmail').textContent = friend.email;
+  document.getElementById('inspectEmail').textContent = friend.username ? `@${friend.username}` : 'ID Hidden (No username set)';
   document.getElementById('inspectRankStats').textContent = `Rank: ${friend.rank} • Level ${lvl} / ${MAX_LEVELS} • Coins: ${coins}`;
 
   document.getElementById('inspectStatsGrid').innerHTML = `
@@ -1855,14 +1863,14 @@ function openInspectProfile(friend) {
   if (inspGiftBtn) {
     inspGiftBtn.onclick = () => {
       modal.classList.add('hidden');
-      openGiftModal(friend.email || '');
+      openGiftModal(friend.username ? `@${friend.username}` : (friend.email || ''));
     };
   }
   const inspChatBtn = document.getElementById('inspectChatBtn');
   if (inspChatBtn) {
     inspChatBtn.onclick = () => {
       modal.classList.add('hidden');
-      openLobbyChat('dm', friend.email || '');
+      openLobbyChat('dm', friend.username ? `@${friend.username}` : (friend.email || ''));
     };
   }
 
@@ -2201,12 +2209,19 @@ function bindSquadListener(squadId) {
 document.getElementById('sendSquadInviteBtn')?.addEventListener('click', async () => {
   if (selectedSquadSize < 2) return;
   const emailEl = document.getElementById('squadPartnerEmailInput');
-  const email = emailEl?.value.trim();
+  const raw = emailEl?.value.trim();
   const msgEl = document.getElementById('squadStatusMsg');
-  if (!email || !email.includes('@')) {
-    if (msgEl) { msgEl.textContent = '⚠️ Enter your teammate email.'; msgEl.classList.remove('hidden'); }
+  if (!raw) {
+    if (msgEl) { msgEl.textContent = '⚠️ Enter your teammate @Username (8 chars).'; msgEl.classList.remove('hidden'); }
     return;
   }
+  const target = await resolvePlayerByIdentifier(raw);
+  if (!target || !target.email) {
+    if (msgEl) { msgEl.textContent = `⚠️ Player "${raw}" not found! Check 8-char @Username.`; msgEl.classList.remove('hidden'); }
+    return;
+  }
+  const email = target.email;
+  const displayTag = target.username ? `@${target.username}` : (target.name || raw);
   const existingId = currentSquad?.id && !String(currentSquad.id).startsWith('sq_solo_') ? currentSquad.id : null;
   const res = await sendSquadInvite(getMyMatchMeta(), email, selectedSquadSize, existingId);
   if (res?.full) {
@@ -2217,10 +2232,10 @@ document.getElementById('sendSquadInviteBtn')?.addEventListener('click', async (
     if (emailEl) emailEl.value = '';
     bindSquadListener(res.squadId);
     if (msgEl) {
-      msgEl.textContent = `✉️ ${selectedSquadSize}v${selectedSquadSize} Squad invite sent to ${email}! Their King will join once accepted.`;
+      msgEl.textContent = `✉️ ${selectedSquadSize}v${selectedSquadSize} Squad invite sent to ${displayTag}! Their King will join once accepted.`;
       msgEl.classList.remove('hidden');
     }
-    recruitTicker.textContent = `🤝 Squad invite sent to ${email}!`;
+    recruitTicker.textContent = `🤝 Squad invite sent to ${displayTag}!`;
   }
 });
 
@@ -2257,19 +2272,26 @@ document.getElementById('findSquadMatchBtn')?.addEventListener('click', async ()
 });
 
 document.getElementById('sendTeamInviteBtn')?.addEventListener('click', async () => {
-  const enemyEmail = document.getElementById('teamEnemyEmailInput')?.value.trim();
+  const rawEnemy = document.getElementById('teamEnemyEmailInput')?.value.trim();
   const msgEl = document.getElementById('squadStatusMsg');
-  if (!enemyEmail || !enemyEmail.includes('@')) {
-    if (msgEl) { msgEl.textContent = '⚠️ Enter enemy player/leader email.'; msgEl.classList.remove('hidden'); }
+  if (!rawEnemy) {
+    if (msgEl) { msgEl.textContent = '⚠️ Enter enemy leader @Username (8 chars).'; msgEl.classList.remove('hidden'); }
     return;
   }
+  const target = await resolvePlayerByIdentifier(rawEnemy);
+  if (!target || !target.email) {
+    if (msgEl) { msgEl.textContent = `⚠️ Player "${rawEnemy}" not found!`; msgEl.classList.remove('hidden'); }
+    return;
+  }
+  const enemyEmail = target.email;
+  const enemyTag = target.username ? `@${target.username}` : (target.name || rawEnemy);
   const mySq = (selectedSquadSize > 1 && currentSquad?.id && !String(currentSquad.id).startsWith('sq_solo_'))
     ? currentSquad
     : { id: `sq_solo_${Date.now()}`, teamSize: selectedSquadSize, leader: getMyMatchMeta(), members: [getMyMatchMeta()] };
   const res = await sendTeamInvite(mySq, enemyEmail, selectedSquadSize);
   if (res?.matchId) {
     if (msgEl) {
-      msgEl.textContent = `⚔️ ${selectedSquadSize}v${selectedSquadSize} Adventure Challenge sent to ${enemyEmail}!`;
+      msgEl.textContent = `⚔️ ${selectedSquadSize}v${selectedSquadSize} Adventure Challenge sent to ${enemyTag}!`;
       msgEl.classList.remove('hidden');
     }
     listenMatchReady(res.matchId, () => {
@@ -2485,13 +2507,17 @@ document.querySelectorAll('[data-gift-amt]').forEach((btn) => {
 });
 
 document.getElementById('sendGiftConfirmBtn')?.addEventListener('click', async () => {
-  const toEmail = document.getElementById('giftToEmailInput')?.value.trim().toLowerCase();
+  const rawTo = document.getElementById('giftToEmailInput')?.value.trim();
   const msgEl = document.getElementById('giftStatusMsg');
   const me = getUser();
   const showMsg = (txt) => {
     if (msgEl) { msgEl.textContent = txt; msgEl.classList.remove('hidden'); }
   };
-  if (!toEmail || !toEmail.includes('@')) return showMsg('⚠️ Enter a valid friend email.');
+  if (!rawTo) return showMsg('⚠️ Enter friend @Username (8 chars).');
+  const target = await resolvePlayerByIdentifier(rawTo);
+  if (!target || !target.email) return showMsg(`⚠️ Player "${rawTo}" not found! Check 8-char @Username.`);
+  const toEmail = target.email.toLowerCase();
+  const toTag = target.username ? `@${target.username}` : (target.name || rawTo);
   if (toEmail === (me.email || '').toLowerCase()) return showMsg('⚠️ Cannot send gift to your own account.');
 
   if (giftMode === 'coins') {
@@ -2504,8 +2530,8 @@ document.getElementById('sendGiftConfirmBtn')?.addEventListener('click', async (
     spendCoins(amount);
     renderHUD();
     refreshGiftModal();
-    showMsg(`✅ Sent +${amount} Coins to ${toEmail}!`);
-    recruitTicker.textContent = `🎁 Gifted +${amount} Coins to ${toEmail}!`;
+    showMsg(`✅ Sent +${amount} Coins to ${toTag}!`);
+    recruitTicker.textContent = `🎁 Gifted +${amount} Coins to ${toTag}!`;
   } else {
     const cardId = document.getElementById('giftCardSelect')?.value;
     if (!cardId) return showMsg('⚠️ You have no Power Cards to send.');
@@ -2516,8 +2542,8 @@ document.getElementById('sendGiftConfirmBtn')?.addEventListener('click', async (
     if (!sent) return showMsg('⚠️ Could not send card right now. Check connection.');
     consumeCard(cardId);
     refreshGiftModal();
-    showMsg(`✅ Sent ${def ? def.icon + ' ' + def.name : cardId} to ${toEmail}!`);
-    recruitTicker.textContent = `🃏 Gifted ${def ? def.name : 'Power Card'} to ${toEmail}!`;
+    showMsg(`✅ Sent ${def ? def.icon + ' ' + def.name : cardId} to ${toTag}!`);
+    recruitTicker.textContent = `🃏 Gifted ${def ? def.name : 'Power Card'} to ${toTag}!`;
   }
 });
 
@@ -2607,8 +2633,16 @@ document.querySelectorAll('#lobbyChatTabs .lchat-tab').forEach((btn) => {
     subscribeLobbyChatRoom();
   });
 });
-document.getElementById('lobbyChatDmGoBtn')?.addEventListener('click', () => {
-  lobbyChatDmTarget = (document.getElementById('lobbyChatDmEmail')?.value || '').trim().toLowerCase();
+document.getElementById('lobbyChatDmGoBtn')?.addEventListener('click', async () => {
+  const raw = (document.getElementById('lobbyChatDmEmail')?.value || '').trim();
+  if (!raw) return;
+  const target = await resolvePlayerByIdentifier(raw);
+  if (!target || !target.email) {
+    const msgEl = document.getElementById('lobbyChatMessages');
+    if (msgEl) msgEl.innerHTML = `<div class="lchat-msg">⚠️ Player "${raw}" not found! Check 8-char @Username.</div>`;
+    return;
+  }
+  lobbyChatDmTarget = target.email.toLowerCase();
   subscribeLobbyChatRoom();
 });
 
@@ -2640,6 +2674,73 @@ document.getElementById('lobbyChatQuickRow')?.querySelectorAll('[data-lq]').forE
 });
 if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
   subscribeLobbyChatRoom();
+}
+
+// ==================== UNIQUE 8-CHAR USERNAME SETUP FLOW ====================
+const usernameSetupModal = document.getElementById('usernameSetupModal');
+const usernameClaimInput = document.getElementById('usernameClaimInput');
+const usernameAvailMsg = document.getElementById('usernameAvailMsg');
+const claimUsernameBtn = document.getElementById('claimUsernameBtn');
+let usernameCheckTimer = null;
+
+if (usernameClaimInput && usernameAvailMsg) {
+  usernameClaimInput.addEventListener('input', () => {
+    const val = usernameClaimInput.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
+    if (usernameClaimInput.value !== val) usernameClaimInput.value = val;
+    clearTimeout(usernameCheckTimer);
+    const v = validateUsername(val);
+    if (!v.ok) {
+      usernameAvailMsg.style.color = '#fbbf24';
+      usernameAvailMsg.textContent = `${val.length}/8 • ${v.error}`;
+      return;
+    }
+    usernameAvailMsg.style.color = '#94a3b8';
+    usernameAvailMsg.textContent = 'Checking availability...';
+    usernameCheckTimer = setTimeout(async () => {
+      const check = await isUsernameAvailable(val);
+      if (check.ok && check.available) {
+        usernameAvailMsg.style.color = '#4ade80';
+        usernameAvailMsg.textContent = `🟢 @${val} is available!`;
+      } else {
+        usernameAvailMsg.style.color = '#f87171';
+        usernameAvailMsg.textContent = `🔴 ${check.error || 'Already taken!'}`;
+      }
+    }, 300);
+  });
+}
+
+claimUsernameBtn?.addEventListener('click', async () => {
+  const val = (usernameClaimInput?.value || '').trim();
+  const me = getUser();
+  const v = validateUsername(val);
+  if (!v.ok) {
+    if (usernameAvailMsg) {
+      usernameAvailMsg.style.color = '#f87171';
+      usernameAvailMsg.textContent = v.error;
+    }
+    return;
+  }
+  claimUsernameBtn.disabled = true;
+  claimUsernameBtn.textContent = 'Claiming...';
+  const res = await claimUniqueUsername(me, val);
+  claimUsernameBtn.disabled = false;
+  claimUsernameBtn.textContent = '✅ Claim Username';
+  if (!res.ok) {
+    if (usernameAvailMsg) {
+      usernameAvailMsg.style.color = '#f87171';
+      usernameAvailMsg.textContent = `🔴 ${res.error}`;
+    }
+    return;
+  }
+  me.username = res.username;
+  localStorage.setItem('soldierChessUser', JSON.stringify(me));
+  usernameSetupModal?.classList.add('hidden');
+  renderHUD();
+  recruitTicker.textContent = `🆔 Username @${res.username} claimed! Share it with friends to play & gift.`;
+});
+
+if (curUser.email && curUser.email !== 'guest@soldierchess.local' && !curUser.username && usernameSetupModal) {
+  usernameSetupModal.classList.remove('hidden');
 }
 try {
   const loginMsg = localStorage.getItem('soldierChessLoginToast');

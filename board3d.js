@@ -36,7 +36,7 @@ import {
   listenMatchChat,
   pushCardPlay,
   listenCardPlays
-} from './firebaseClient.js?v=5';
+} from './firebaseClient.js?v=6';
 import { getCardDef } from './cards.js?v=1';
 import {
   MAX_LEVELS,
