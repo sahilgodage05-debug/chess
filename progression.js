@@ -136,7 +136,9 @@ export function loadProgress() {
         totalMatches: raw.totalMatches || (raw.wins || 0),
         unlockedItems: Array.isArray(raw.unlockedItems) ? raw.unlockedItems : [],
         equippedItems: Array.isArray(raw.equippedItems) ? raw.equippedItems : [],
-        claimedLevelMilestones: Array.isArray(raw.claimedLevelMilestones) ? raw.claimedLevelMilestones : []
+        claimedLevelMilestones: Array.isArray(raw.claimedLevelMilestones) ? raw.claimedLevelMilestones : [],
+        playerXP: typeof raw.playerXP === 'number' ? Math.max(0, raw.playerXP) : estimateLegacyXP(raw),
+        lastNotifiedPlayerLevel: typeof raw.lastNotifiedPlayerLevel === 'number' ? raw.lastNotifiedPlayerLevel : 0
       };
     }
   } catch (_) {}
@@ -144,7 +146,78 @@ export function loadProgress() {
     unlockedLevel: 1, currentLevel: 1, wins: 0, coins: 0,
     scorePoints: 0, rankPoints: 0, aiWins: 0, pvpMatches: 0,
     onlineWins: 0, onlineLosses: 0, totalMatches: 0,
-    unlockedItems: [], equippedItems: [], claimedLevelMilestones: []
+    unlockedItems: [], equippedItems: [], claimedLevelMilestones: [],
+    playerXP: 0, lastNotifiedPlayerLevel: 1
+  };
+}
+
+function estimateLegacyXP(raw = {}) {
+  return (
+    (raw.aiWins || 0) * 60 +
+    (raw.onlineWins || 0) * 100 +
+    (raw.squadWins || 0) * 120 +
+    (raw.pvpMatches || 0) * 40 +
+    (raw.totalCaptures || 0) * 4 +
+    Math.max(0, (raw.unlockedLevel || 1) - 1) * 40
+  );
+}
+
+// ==================== UNIVERSAL PLAYER XP & LEVEL SYSTEM ====================
+export function getXpForNextPlayerLevel(level) {
+  const lvl = Math.max(1, Math.floor(Number(level) || 1));
+  return Math.min(600, 100 + (lvl - 1) * 20);
+}
+
+export function getPlayerLevelInfo(progOrXp = loadProgress()) {
+  const totalXP = typeof progOrXp === 'number'
+    ? Math.max(0, Math.floor(progOrXp))
+    : Math.max(0, Math.floor(progOrXp?.playerXP || 0));
+  let level = 1;
+  let remaining = totalXP;
+  let xpForNext = getXpForNextPlayerLevel(level);
+  while (remaining >= xpForNext && level < 500) {
+    remaining -= xpForNext;
+    level++;
+    xpForNext = getXpForNextPlayerLevel(level);
+  }
+  const progressPct = level >= 500
+    ? 100
+    : Math.max(4, Math.min(100, Math.round((remaining / Math.max(1, xpForNext)) * 100)));
+  return {
+    level,
+    totalXP,
+    xpIntoLevel: remaining,
+    xpForNext,
+    progressPct
+  };
+}
+
+export function awardPlayerXP(amount, checkMilestones = true) {
+  const gain = Math.max(0, Math.floor(Number(amount) || 0));
+  const prog = loadProgress();
+  const oldInfo = getPlayerLevelInfo(prog);
+  const prevNotified = prog.lastNotifiedPlayerLevel || oldInfo.level;
+  prog.playerXP = (prog.playerXP || 0) + gain;
+  const newInfo = getPlayerLevelInfo(prog);
+  if (checkMilestones) {
+    prog.lastNotifiedPlayerLevel = newInfo.level;
+  }
+  syncLevelKingUnlocks(prog);
+  saveProgress(prog);
+
+  let milestone = { claimed: false, level: newInfo.level, coins: 0, bonusCard: null, unlockedBundles: [], unlockedKings: [], prog };
+  if (checkMilestones && newInfo.level > prevNotified) {
+    milestone = claimCrossedPlayerMilestones(prevNotified, newInfo.level);
+  }
+
+  return {
+    xpGained: gain,
+    oldLevel: oldInfo.level,
+    newLevel: newInfo.level,
+    leveledUp: newInfo.level > oldInfo.level,
+    info: newInfo,
+    milestone,
+    prog: milestone.claimed ? milestone.prog : prog
   };
 }
 
@@ -166,28 +239,28 @@ export function saveProgress(prog) {
 }
 
 export const KING_LEVEL_UNLOCKS = [
-  { id: 'skin-king-royal', level: 20,  name: 'Royal Armored King',     icon: '👑' },
-  { id: 'space-king',      level: 40,  name: 'Mech Finn (King)',       icon: '🤖' },
-  { id: 'pirate-king',     level: 60,  name: 'Captain Barbarossa',     icon: '🏴‍☠️' },
-  { id: 'cube-king',       level: 100, name: 'Giant Troll (King)',     icon: '👹' },
-  { id: 'blocky-king',     level: 130, name: 'Blocky Knight (King)',   icon: '⚔️' },
-  { id: 'zombie-king',     level: 200, name: 'Commander Matt (King)',  icon: '🔫' },
-  { id: 'adv-king',        level: 250, name: 'Barbarian Warlord',      icon: '🪓' },
-  { id: 'rpg-king',        level: 350, name: 'Arcane Wizard (King)',   icon: '🧙' },
-  { id: 'wiz-king',        level: 600, name: 'Archmage (King)',        icon: '🔮' }
+  { id: 'skin-king-royal', level: 10,  name: 'Royal Armored King',     icon: '👑' },
+  { id: 'space-king',      level: 15,  name: 'Mech Finn (King)',       icon: '🤖' },
+  { id: 'pirate-king',     level: 25,  name: 'Captain Barbarossa',     icon: '🏴‍☠️' },
+  { id: 'cube-king',       level: 35,  name: 'Giant Troll (King)',     icon: '👹' },
+  { id: 'blocky-king',     level: 45,  name: 'Blocky Knight (King)',   icon: '⚔️' },
+  { id: 'zombie-king',     level: 60,  name: 'Commander Matt (King)',  icon: '🔫' },
+  { id: 'adv-king',        level: 80,  name: 'Barbarian Warlord',      icon: '🪓' },
+  { id: 'rpg-king',        level: 100, name: 'Arcane Wizard (King)',   icon: '🧙' },
+  { id: 'wiz-king',        level: 125, name: 'Archmage (King)',        icon: '🔮' }
 ];
 
-// ==================== PROFESSIONAL COIN ECONOMY & LEVEL-GATED BUNDLES ====================
+// ==================== PROFESSIONAL COIN ECONOMY & PLAYER-LEVEL-GATED BUNDLES ====================
 export const THEME_BUNDLES = [
-  { id: 'tactical', icon: '⚔️',  name: 'Tactical Urban City',   unlockLevel: 1,   boardId: 'board-tactical', boardCost: 180, pieceCost: 20, freeKingId: 'skin-king-royal', freeKingLevel: 20 },
-  { id: 'space',    icon: '🚀',  name: 'Lunar Space Base',      unlockLevel: 10,  boardId: 'board-space',    boardCost: 210, pieceCost: 25, freeKingId: 'space-king',      freeKingLevel: 40 },
-  { id: 'pirate',   icon: '🏴‍☠️', name: 'Pirate Cove',           unlockLevel: 20,  boardId: 'board-pirate',   boardCost: 240, pieceCost: 30, freeKingId: 'pirate-king',     freeKingLevel: 60 },
-  { id: 'cube',     icon: '🧊',  name: 'Cube World Valley',     unlockLevel: 40,  boardId: 'board-cube',     boardCost: 280, pieceCost: 35, freeKingId: 'cube-king',       freeKingLevel: 100 },
-  { id: 'blocky',   icon: '🧱',  name: 'Blocky Citadel',        unlockLevel: 60,  boardId: 'board-blocky',   boardCost: 320, pieceCost: 40, freeKingId: 'blocky-king',     freeKingLevel: 130 },
-  { id: 'zombie',   icon: '🧟',  name: 'Zombie Wasteland',      unlockLevel: 100, boardId: 'board-zombie',   boardCost: 380, pieceCost: 45, freeKingId: 'zombie-king',     freeKingLevel: 200 },
-  { id: 'adv',      icon: '🏹',  name: 'Dungeon Citadel',       unlockLevel: 150, boardId: 'board-adv',      boardCost: 440, pieceCost: 50, freeKingId: 'adv-king',        freeKingLevel: 250 },
-  { id: 'rpg',      icon: '🧙',  name: 'Fantasy Kingdom',       unlockLevel: 250, boardId: 'board-rpg',      boardCost: 520, pieceCost: 60, freeKingId: 'rpg-king',        freeKingLevel: 350 },
-  { id: 'wiz',      icon: '🔮',  name: 'Transylvania Citadel',  unlockLevel: 400, boardId: 'board-wiz',      boardCost: 650, pieceCost: 75, freeKingId: 'wiz-king',        freeKingLevel: 600 }
+  { id: 'tactical', icon: '⚔️',  name: 'Tactical Urban City',   unlockLevel: 1,   boardId: 'board-tactical', boardCost: 180, pieceCost: 20, freeKingId: 'skin-king-royal', freeKingLevel: 10 },
+  { id: 'space',    icon: '🚀',  name: 'Lunar Space Base',      unlockLevel: 5,   boardId: 'board-space',    boardCost: 210, pieceCost: 25, freeKingId: 'space-king',      freeKingLevel: 15 },
+  { id: 'pirate',   icon: '🏴‍☠️', name: 'Pirate Cove',           unlockLevel: 10,  boardId: 'board-pirate',   boardCost: 240, pieceCost: 30, freeKingId: 'pirate-king',     freeKingLevel: 25 },
+  { id: 'cube',     icon: '🧊',  name: 'Cube World Valley',     unlockLevel: 20,  boardId: 'board-cube',     boardCost: 280, pieceCost: 35, freeKingId: 'cube-king',       freeKingLevel: 35 },
+  { id: 'blocky',   icon: '🧱',  name: 'Blocky Citadel',        unlockLevel: 30,  boardId: 'board-blocky',   boardCost: 320, pieceCost: 40, freeKingId: 'blocky-king',     freeKingLevel: 45 },
+  { id: 'zombie',   icon: '🧟',  name: 'Zombie Wasteland',      unlockLevel: 45,  boardId: 'board-zombie',   boardCost: 380, pieceCost: 45, freeKingId: 'zombie-king',     freeKingLevel: 60 },
+  { id: 'adv',      icon: '🏹',  name: 'Dungeon Citadel',       unlockLevel: 60,  boardId: 'board-adv',      boardCost: 440, pieceCost: 50, freeKingId: 'adv-king',        freeKingLevel: 80 },
+  { id: 'rpg',      icon: '🧙',  name: 'Fantasy Kingdom',       unlockLevel: 80,  boardId: 'board-rpg',      boardCost: 520, pieceCost: 60, freeKingId: 'rpg-king',        freeKingLevel: 100 },
+  { id: 'wiz',      icon: '🔮',  name: 'Transylvania Citadel',  unlockLevel: 100, boardId: 'board-wiz',      boardCost: 650, pieceCost: 75, freeKingId: 'wiz-king',        freeKingLevel: 125 }
 ];
 
 export const BUNDLE_DISCOUNT_RATE = 0.10; // 10% off when buying remaining bundle items together
@@ -208,7 +281,8 @@ export function getBundleItemCost(item) {
 export function isBundleUnlocked(bundleId, prog = loadProgress(), allItems = []) {
   const bundle = getThemeBundle(bundleId);
   if (!bundle) return true;
-  if ((prog.unlockedLevel || 1) >= bundle.unlockLevel) return true;
+  const pLevel = getPlayerLevelInfo(prog).level;
+  if (pLevel >= bundle.unlockLevel) return true;
   // Backward compatibility: never hide a theme if the player already owns any item from it
   const owned = Array.isArray(prog.unlockedItems) ? prog.unlockedItems : [];
   if (owned.includes(bundle.boardId) || owned.includes(bundle.freeKingId)) return true;
@@ -217,7 +291,7 @@ export function isBundleUnlocked(bundleId, prog = loadProgress(), allItems = [])
 }
 
 export function getNextLockedBundle(prog = loadProgress(), allItems = []) {
-  const lvl = prog.unlockedLevel || 1;
+  const lvl = getPlayerLevelInfo(prog).level;
   const next = THEME_BUNDLES.find((b) => !isBundleUnlocked(b.id, prog, allItems)) || null;
   if (!next) return null;
   const prevUnlock = [...THEME_BUNDLES]
@@ -253,39 +327,57 @@ export function getLevelMilestoneReward(milestoneLevel) {
   return { level: lvl, baseCoins, centuryBonus, totalCoins, grantsCard };
 }
 
-export function claimLevelMilestoneReward(wonLevel) {
-  const lvl = Math.floor(Number(wonLevel) || 0);
-  if (lvl < 10 || lvl % 10 !== 0) {
-    return { claimed: false, level: lvl, coins: 0, bonusCard: null, unlockedBundles: [], unlockedKings: [], prog: loadProgress() };
-  }
+export function claimCrossedPlayerMilestones(oldLevel, newLevel) {
   const prog = loadProgress();
   if (!Array.isArray(prog.claimedLevelMilestones)) prog.claimedLevelMilestones = [];
-  if (prog.claimedLevelMilestones.includes(lvl)) {
-    return { claimed: false, level: lvl, coins: 0, bonusCard: null, unlockedBundles: [], unlockedKings: [], prog };
+  let totalCoins = 0;
+  let totalCenturyBonus = 0;
+  let topMilestoneLevel = 0;
+  let bonusCard = null;
+
+  for (let lvl = Math.floor(oldLevel / 10) * 10 + 10; lvl <= newLevel; lvl += 10) {
+    if (lvl < 10 || prog.claimedLevelMilestones.includes(lvl)) continue;
+    const reward = getLevelMilestoneReward(lvl);
+    prog.claimedLevelMilestones.push(lvl);
+    totalCoins += reward.totalCoins;
+    totalCenturyBonus += reward.centuryBonus;
+    topMilestoneLevel = lvl;
+    if (reward.grantsCard) bonusCard = reward;
   }
 
-  const reward = getLevelMilestoneReward(lvl);
-  prog.claimedLevelMilestones.push(lvl);
-  prog.coins = Math.max(0, (prog.coins || 0) + reward.totalCoins);
+  // Also detect any non-multiple-of-10 bundle/king unlocks crossed (e.g. Lv. 5 Space, Lv. 15 Mech Finn)
+  const unlockedBundles = THEME_BUNDLES.filter((b) => b.unlockLevel > oldLevel && b.unlockLevel <= newLevel);
+  const unlockedKings = KING_LEVEL_UNLOCKS.filter((k) => k.level > oldLevel && k.level <= newLevel);
+
+  if (topMilestoneLevel === 0 && unlockedBundles.length === 0 && unlockedKings.length === 0) {
+    return { claimed: false, level: newLevel, coins: 0, centuryBonus: 0, bonusCard: null, unlockedBundles: [], unlockedKings: [], prog };
+  }
+
+  prog.coins = Math.max(0, (prog.coins || 0) + totalCoins);
   syncLevelKingUnlocks(prog);
   saveProgress(prog);
 
-  const bonusCard = reward.grantsCard ? grantRandomCard(`level-${lvl}-milestone`) : null;
-  // Detect Store theme bundles whose unlock level was just crossed (e.g. L10 -> Space, L20 -> Pirate)
-  const unlockedBundles = THEME_BUNDLES.filter((b) => b.unlockLevel > lvl - 10 && b.unlockLevel <= lvl);
-  const unlockedKings = KING_LEVEL_UNLOCKS.filter((k) => k.level > lvl - 10 && k.level <= lvl);
-
+  const grantedCard = bonusCard ? grantRandomCard(`player-level-${bonusCard.level}-milestone`) : null;
   return {
     claimed: true,
-    level: lvl,
-    coins: reward.totalCoins,
-    baseCoins: reward.baseCoins,
-    centuryBonus: reward.centuryBonus,
-    bonusCard,
+    level: topMilestoneLevel || newLevel,
+    isTenMilestone: topMilestoneLevel > 0,
+    coins: totalCoins,
+    centuryBonus: totalCenturyBonus,
+    bonusCard: grantedCard,
     unlockedBundles,
     unlockedKings,
     prog
   };
+}
+
+export function claimLevelMilestoneReward(wonLevel) {
+  // Kept for compatibility; delegates to player-level check
+  const pLevel = getPlayerLevelInfo(loadProgress()).level;
+  if (pLevel >= 10 && pLevel % 10 === 0) {
+    return claimCrossedPlayerMilestones(pLevel - 1, pLevel);
+  }
+  return { claimed: false, level: wonLevel, coins: 0, bonusCard: null, unlockedBundles: [], unlockedKings: [], prog: loadProgress() };
 }
 
 export function buyBundlePack(itemIds, discountedCost) {
@@ -306,7 +398,7 @@ export function buyBundlePack(itemIds, discountedCost) {
 
 export function syncLevelKingUnlocks(prog) {
   let changed = false;
-  const lvl = prog.unlockedLevel || 1;
+  const lvl = getPlayerLevelInfo(prog).level;
   if (!Array.isArray(prog.unlockedItems)) prog.unlockedItems = [];
   for (const k of KING_LEVEL_UNLOCKS) {
     if (lvl >= k.level && !prog.unlockedItems.includes(k.id)) {

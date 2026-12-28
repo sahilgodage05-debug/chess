@@ -66,8 +66,9 @@ import {
   recordSquadWin,
   recordCaptureStat,
   getAiLevelCoinReward,
-  claimLevelMilestoneReward
-} from './progression.js?v=37';
+  awardPlayerXP,
+  getPlayerLevelInfo
+} from './progression.js?v=38';
 import { warzoneAudio } from './audioEngine.js?v=26';
 
 const TILE_SIZE = 1.05;
@@ -2422,30 +2423,31 @@ function checkGameEnd() {
         const winCoins = getAiLevelCoinReward(wonLvl);
         progress = unlockNextLevel(wonLvl);
         progress = addCoins(winCoins);
-        const milestone = claimLevelMilestoneReward(wonLvl);
-        if (milestone.claimed) progress = milestone.prog;
+        const xpRes = awardPlayerXP(60, true);
+        progress = xpRes.prog;
+        const milestone = xpRes.milestone;
         progress = recordMatchStats('ai', true, 20);
         incrementMissionProgress('win_ai', 1);
         recordMatchHistory({
           mode: 'ai',
           result: 'win',
-          detail: `Cleared Level ${wonLvl}${milestone.claimed ? ` (+${milestone.coins} Milestone!)` : ''}`,
+          detail: `Cleared AI Stage ${wonLvl} (+${xpRes.xpGained} XP${xpRes.leveledUp ? ` → Lv.${xpRes.newLevel}` : ''})`,
           coinsEarned: winCoins + (milestone.claimed ? milestone.coins : 0),
           moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
         });
         playSound('win');
 
         resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-victory.png" alt="Victory" />';
-        resultTitleEl.textContent = `Level ${wonLvl} Cleared!`;
-        resultDescEl.textContent = wonLvl < MAX_LEVELS
-          ? `Checkmate! Level ${wonLvl + 1} is now unlocked!`
-          : 'You conquered all 2000 Levels! Supreme Field Marshal!';
+        resultTitleEl.textContent = `AI Stage ${wonLvl} Cleared!`;
+        resultDescEl.textContent = xpRes.leveledUp
+          ? `LEVEL UP! Player Lv.${xpRes.newLevel} • +${xpRes.xpGained} XP`
+          : `Checkmate! +${xpRes.xpGained} XP (Player Lv.${xpRes.newLevel})`;
 
         rankUnlockBox.classList.add('hidden');
         const crateRes = recordMilestoneWinForCrate();
         if (coinRewardBox && coinRewardText) {
           coinRewardBox.classList.remove('hidden');
-          const mExtra = milestone.claimed ? ` + 🏆 ${milestone.coins} Milestone` : '';
+          const mExtra = milestone.claimed && milestone.coins > 0 ? ` + 🏆 ${milestone.coins} Milestone` : '';
           coinRewardText.textContent = crateRes.crateEarned && crateRes.card
             ? `+${winCoins} Coins${mExtra} + 🎁 ${crateRes.card.icon} ${crateRes.card.name}!`
             : `+${winCoins} Coins${mExtra} • Crate in ${crateRes.winsToNext} wins`;
@@ -2469,6 +2471,8 @@ function checkGameEnd() {
           const rRes = updateOnlineRank(isVictory);
           progress = rRes.prog;
           const winCoins = gameMode === 'squad' ? 35 : 25;
+          const xpRes = awardPlayerXP(isVictory ? (gameMode === 'squad' ? 120 : 100) : (gameMode === 'squad' ? 40 : 35), true);
+          progress = xpRes.prog;
           if (isVictory) {
             progress = addCoins(winCoins);
             if (gameMode === 'squad') recordSquadWin();
@@ -2480,13 +2484,17 @@ function checkGameEnd() {
             }
             if (coinRewardBox && coinRewardText) {
               coinRewardBox.classList.remove('hidden');
+              const mExtra = xpRes.milestone.claimed && xpRes.milestone.coins > 0 ? ` + 🏆 ${xpRes.milestone.coins}` : '';
               coinRewardText.textContent = crateRes.crateEarned && crateRes.card
-                ? `+${winCoins} Coins + 🎁 ${crateRes.card.icon} ${crateRes.card.name} Card!`
-                : `+${winCoins} Coins & +25 RP • Crate in ${crateRes.winsToNext} wins`;
+                ? `+${winCoins} Coins${mExtra} +${xpRes.xpGained} XP + 🎁 ${crateRes.card.icon}!`
+                : `+${winCoins} Coins${mExtra} & +${xpRes.xpGained} XP • Crate in ${crateRes.winsToNext}`;
             }
           } else {
-            resultDescEl.textContent = `Checkmate! ${winner} wins. (${rRes.delta} Rank RP)`;
+            resultDescEl.textContent = `Checkmate! ${winner} wins. (${rRes.delta} RP • +${xpRes.xpGained} XP)`;
             if (coinRewardBox) coinRewardBox.classList.add('hidden');
+          }
+          if (xpRes.milestone.claimed && milestoneModal) {
+            showMilestonePopup(xpRes.milestone);
           }
           recordMatchHistory({
             mode: gameMode,
@@ -2497,20 +2505,33 @@ function checkGameEnd() {
           });
         } else if (gameMode === 'pvp') {
           progress = addCoins(2);
+          const xpRes = awardPlayerXP(40, true);
+          progress = xpRes.prog;
           progress = recordMatchStats('pvp', true, 5);
           recordMatchHistory({
             mode: 'pvp',
             result: 'win',
-            detail: `${winner} won 2-Player match`,
+            detail: `${winner} won 2-Player match (+${xpRes.xpGained} XP)`,
             coinsEarned: 2,
             moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
           });
           if (coinRewardBox && coinRewardText) {
             coinRewardBox.classList.remove('hidden');
-            coinRewardText.textContent = '+2 Military Score Coins Earned!';
+            coinRewardText.textContent = `+2 Coins & +${xpRes.xpGained} XP (Lv.${xpRes.newLevel})!`;
+          }
+          if (xpRes.milestone.claimed && milestoneModal) {
+            showMilestonePopup(xpRes.milestone);
           }
         } else {
-          if (gameMode === 'ai') recordAiLoss();
+          if (gameMode === 'ai') {
+            recordAiLoss();
+            const xpRes = awardPlayerXP(20, true);
+            progress = xpRes.prog;
+            resultDescEl.textContent = `Checkmate! ${winner} wins. (+${xpRes.xpGained} XP • Lv.${xpRes.newLevel})`;
+            if (xpRes.milestone.claimed && milestoneModal) {
+              showMilestonePopup(xpRes.milestone);
+            }
+          }
           recordMatchHistory({
             mode: 'ai',
             result: 'loss',
@@ -2646,6 +2667,7 @@ function executeMove(move, isRemote = false) {
     if (gameMode === 'pvp' || pieceCode[0] === playerSide) {
       incrementMissionProgress('capture_5', 1);
       recordCaptureStat(1);
+      awardPlayerXP(4, false);
     }
     runCombatElimination(pieceCode, finalMesh, victimMesh, targetPos, finishTurn);
   } else {
@@ -2994,13 +3016,21 @@ nextLevelBtn.addEventListener('click', () => startLevel(Math.min(MAX_LEVELS, cur
 
 function showMilestonePopup(milestone) {
   if (!milestoneModal || !milestone) return;
-  if (milestoneTitleEl) milestoneTitleEl.textContent = `LEVEL ${milestone.level} MILESTONE!`;
+  if (milestoneTitleEl) {
+    milestoneTitleEl.textContent = milestone.isTenMilestone
+      ? `PLAYER LV.${milestone.level} MILESTONE!`
+      : `PLAYER LV.${milestone.level} UNLOCK!`;
+  }
   if (milestoneSubEl) {
     milestoneSubEl.textContent = milestone.centuryBonus > 0
-      ? `Bonus +${milestone.centuryBonus} included for reaching Level ${milestone.level}!`
-      : `You completed ${milestone.level} campaign levels — rewards claimed!`;
+      ? `Bonus +${milestone.centuryBonus} included for reaching Player Level ${milestone.level}!`
+      : (milestone.isTenMilestone
+          ? `You reached Player Level ${milestone.level} — milestone rewards claimed!`
+          : `New Store content unlocked at Player Level ${milestone.level}!`);
   }
-  if (milestoneCoinTextEl) {
+  const coinBox = document.getElementById('milestoneCoinBox');
+  if (coinBox) coinBox.classList.toggle('hidden', !milestone.coins);
+  if (milestoneCoinTextEl && milestone.coins > 0) {
     milestoneCoinTextEl.textContent = `+${milestone.coins} Milestone Bonus Coins!`;
   }
 

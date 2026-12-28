@@ -43,8 +43,10 @@ import {
   isBundleUnlocked,
   getNextLockedBundle,
   getAiLevelCoinReward,
-  buyBundlePack
-} from './progression.js?v=37';
+  buyBundlePack,
+  getPlayerLevelInfo,
+  KING_LEVEL_UNLOCKS
+} from './progression.js?v=38';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=1';
 import { analyzeGameMoves } from './chessEngine.js?v=10';
 import {
@@ -996,20 +998,21 @@ function renderHUD() {
   const prog = loadProgress();
   const rp = getRankProgress(prog.rankPoints || 0);
   const rank = rp.currentRank;
+  const pLvl = getPlayerLevelInfo(prog);
 
   const avatarUrl = (!user.avatar || user.avatar === 'assets/general-king.jpg') ? 'assets/app-icon.png' : user.avatar;
   lobbyAvatarImg.src = avatarUrl;
   const tagSuffix = user.username ? ` (@${user.username})` : '';
   lobbyPlayerName.textContent = `${user.name}${tagSuffix}`;
-  lobbyLvlTag.textContent = `Lv.${prog.currentLevel}`;
-  lobbyRankSub.textContent = `${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • ${prog.onlineWins || 0} Online Wins`;
+  lobbyLvlTag.textContent = `Lv.${pLvl.level}`;
+  lobbyRankSub.textContent = `${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • AI Stage ${prog.unlockedLevel || 1}`;
   lobbyCoinCount.textContent = String(prog.coins ?? 0);
-  kingNamePlate.textContent = `👑 ${user.username ? '@' + user.username : user.name} • ${rank.title}`;
+  kingNamePlate.textContent = `👑 ${user.username ? '@' + user.username : user.name} • Lv.${pLvl.level}`;
 
   const xpFill = document.getElementById('lobbyXpFill');
   const xpText = document.getElementById('lobbyXpText');
-  if (xpFill) xpFill.style.width = `${rp.progressPct}%`;
-  if (xpText) xpText.textContent = rp.nextRank ? `${rp.currentPts}/${rp.nextPts} RP` : 'MAX RANK';
+  if (xpFill) xpFill.style.width = `${pLvl.progressPct}%`;
+  if (xpText) xpText.textContent = `${pLvl.xpIntoLevel}/${pLvl.xpForNext} XP`;
 
   const equipped = prog.equippedItems || [];
   const profileBtn = document.getElementById('openProfileBtn');
@@ -1029,7 +1032,8 @@ function renderHUD() {
       username: user.username || '',
       avatar: avatarUrl,
       rank: `${rank.badge} ${rank.title}`,
-      level: prog.unlockedLevel || 1,
+      level: pLvl.level,
+      xp: pLvl.totalXP,
       coins: prog.coins ?? 0,
       wins,
       matches: prog.totalMatches || wins,
@@ -1441,7 +1445,7 @@ function openShop() {
     if (nextInfo) {
       const nb = nextInfo.bundle;
       teaserEl.innerHTML = `
-        <span>🔒 Next Store Theme: <strong>${nb.icon} ${nb.name}</strong> unlocks at <strong>Level ${nb.unlockLevel}</strong> (${nextInfo.levelsRemaining} lvl left)</span>
+        <span>🔒 Next Store Theme: <strong>${nb.icon} ${nb.name}</strong> unlocks at <strong>Player Lv.${nb.unlockLevel}</strong> (${nextInfo.levelsRemaining} lvl left)</span>
         <div class="teaser-progress"><div class="teaser-fill" style="width:${nextInfo.progressPct}%;"></div></div>
       `;
       teaserEl.classList.remove('hidden');
@@ -1537,7 +1541,9 @@ function openShop() {
     } else if (isOwned) {
       btnHtml = `<button class="lobby-btn" style="background:rgba(56,189,248,0.16);border-color:#38bdf8;color:#bae6fd;" data-equip="${item.id}">⚔️ Use / Equip</button>`;
     } else if (item.unlockLevel) {
-      btnHtml = `<button class="lobby-btn" disabled style="opacity:0.65;">🔒 Free at Level ${item.unlockLevel}</button>`;
+      const kDef = KING_LEVEL_UNLOCKS.find((k) => k.id === item.id);
+      const reqLvl = kDef ? kDef.level : item.unlockLevel;
+      btnHtml = `<button class="lobby-btn" disabled style="opacity:0.65;">🔒 Free at Player Lv.${reqLvl}</button>`;
     } else if (coins >= itemCost) {
       btnHtml = itemCost === 0
         ? `<button class="lobby-btn" data-buy="${item.id}" data-cost="0">🎁 Claim Free (0 🪙)</button>`
