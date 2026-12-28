@@ -20,7 +20,8 @@ import {
   claimDailyLoginReward,
   loadDailyMissions,
   claimDailyMission
-} from './progression.js?v=32';
+} from './progression.js?v=33';
+import { analyzeGameMoves } from './chessEngine.js?v=10';
 
 // ==================== 1. FULLSCREEN 3D KING STAGE ====================
 const stageEl = document.getElementById('lobby3d');
@@ -944,17 +945,169 @@ function openProfile() {
   }
 
   const hist = loadMatchHistory();
-  document.getElementById('historyList').innerHTML = hist.length
-    ? hist.map((h) => `
-        <div class="history-item">
-          <span>${h.mode.toUpperCase()} • ${h.detail || h.result}</span>
-          <strong>+${h.coinsEarned} Coins</strong>
-        </div>
-      `).join('')
+  const histEl = document.getElementById('historyList');
+  histEl.innerHTML = hist.length
+    ? hist.map((h, idx) => {
+        const hasMoves = Array.isArray(h.moves) && h.moves.length > 0;
+        const btnHtml = hasMoves
+          ? `<button type="button" class="lobby-btn" data-analyze-idx="${idx}" style="padding:4px 9px;font-size:11px;margin-left:8px;">📊 Analyze &amp; Replay (${h.moves.length})</button>`
+          : '<span style="font-size:10px;color:#64748b;margin-left:8px;">No replay</span>';
+        return `
+          <div class="history-item">
+            <span>${(h.mode || 'ai').toUpperCase()} • ${h.detail || h.result}</span>
+            <div style="display:flex;align-items:center;">
+              <strong>+${h.coinsEarned || 0} Coins</strong>
+              ${btnHtml}
+            </div>
+          </div>
+        `;
+      }).join('')
     : '<div class="history-item"><span>No matches yet. Tap START to play!</span></div>';
+
+  histEl.querySelectorAll('[data-analyze-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const entry = hist[Number(btn.getAttribute('data-analyze-idx'))];
+      if (entry) openMatchAnalysis(entry);
+    });
+  });
 
   profileModal.classList.remove('hidden');
 }
+
+const PIECE_UNICODE = {
+  wK: '♔', wQ: '♕', wR: '♖', wB: '♗', wN: '♘', wP: '♙',
+  bK: '♚', bQ: '♛', bR: '♜', bB: '♝', bN: '♞', bP: '♟'
+};
+let replayTimerId = null;
+
+function stopReplayAutoPlay() {
+  if (replayTimerId) {
+    clearInterval(replayTimerId);
+    replayTimerId = null;
+  }
+  const playBtn = document.getElementById('replayPlayBtn');
+  if (playBtn) playBtn.textContent = '▶️ Play';
+}
+
+function openMatchAnalysis(entry) {
+  const modal = document.getElementById('analysisModal');
+  if (!modal) return;
+  stopReplayAutoPlay();
+
+  const { boards, analyzedMoves, summary } = analyzeGameMoves(entry.moves || []);
+  document.getElementById('analysisTitle').textContent = `📊 ${entry.detail || 'Match Analysis'} (${summary.total} Moves)`;
+
+  document.getElementById('analysisSummaryBar').innerHTML = `
+    <span style="padding:4px 10px;border-radius:999px;background:rgba(250,204,21,0.2);border:1px solid rgba(250,204,21,0.5);color:#fef08a;font-size:12px;font-weight:700;">🎯 Accuracy: ${summary.accuracyPct}%</span>
+    <span style="padding:4px 10px;border-radius:999px;background:rgba(34,197,94,0.18);color:#86efac;font-size:12px;font-weight:700;">✅ Best: ${summary.best}</span>
+    <span style="padding:4px 10px;border-radius:999px;background:rgba(56,189,248,0.18);color:#bae6fd;font-size:12px;font-weight:700;">👍 Good: ${summary.good}</span>
+    <span style="padding:4px 10px;border-radius:999px;background:rgba(245,158,11,0.18);color:#fde68a;font-size:12px;font-weight:700;">⚠️ Inaccuracy: ${summary.inaccuracy}</span>
+    <span style="padding:4px 10px;border-radius:999px;background:rgba(249,115,22,0.2);color:#fdba74;font-size:12px;font-weight:700;">❌ Mistake: ${summary.mistake}</span>
+    <span style="padding:4px 10px;border-radius:999px;background:rgba(239,68,68,0.22);color:#fca5a5;font-size:12px;font-weight:700;">💥 Blunder: ${summary.blunder}</span>
+  `;
+
+  let stepIdx = 0;
+  const boardEl = document.getElementById('replayBoardGrid');
+  const captionEl = document.getElementById('replayMoveCaption');
+  const movesEl = document.getElementById('analysisMovesList');
+
+  function renderStep(idx) {
+    stepIdx = Math.max(0, Math.min(boards.length - 1, idx));
+    const b = boards[stepIdx];
+    const mv = stepIdx > 0 ? analyzedMoves[stepIdx - 1] : null;
+
+    let cells = '';
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const isLight = (r + c) % 2 === 0;
+        let bg = isLight ? '#d6d3c9' : '#4a5d43';
+        let outline = 'none';
+        if (mv && ((mv.fromR === r && mv.fromC === c) || (mv.toR === r && mv.toC === c))) {
+          bg = (mv.tag === 'Blunder' || mv.tag === 'Mistake') ? '#b91c1c' : '#ca8a04';
+        }
+        if (mv && (mv.tag === 'Blunder' || mv.tag === 'Mistake' || mv.tag === 'Inaccuracy') &&
+            ((mv.bestFromR === r && mv.bestFromC === c) || (mv.bestToR === r && mv.bestToC === c))) {
+          outline = '2px solid #22c55e';
+        }
+        const p = b[r][c];
+        const sym = p ? (PIECE_UNICODE[p] || '') : '';
+        const color = p && p[0] === 'w' ? '#ffffff' : '#111827';
+        const shadow = p && p[0] === 'w' ? '0 1px 2px #000' : '0 1px 1px rgba(255,255,255,0.4)';
+        cells += `<div style="display:flex;align-items:center;justify-content:center;background:${bg};outline:${outline};outline-offset:-2px;font-size:20px;line-height:1;color:${color};text-shadow:${shadow};">${sym}</div>`;
+      }
+    }
+    boardEl.innerHTML = cells;
+
+    if (!mv) {
+      captionEl.innerHTML = 'Start Position • Tap <strong>▶️ Play</strong> for Video Replay';
+    } else {
+      const side = mv.turn === 'w' ? 'White' : 'Black';
+      const bestHint = mv.tag !== 'Best' ? ` <span style="color:#4ade80;">(Best: ${mv.bestNotation})</span>` : '';
+      captionEl.innerHTML = `Move ${mv.idx} (${side}): <strong>${mv.notation}</strong> • ${mv.icon} ${mv.tag}${bestHint}`;
+    }
+
+    movesEl.querySelectorAll('[data-step-idx]').forEach((row) => {
+      const active = Number(row.getAttribute('data-step-idx')) === stepIdx;
+      row.style.borderColor = active ? '#facc15' : 'rgba(255,255,255,0.1)';
+      row.style.background = active ? 'rgba(250,204,21,0.16)' : 'rgba(15,23,42,0.72)';
+    });
+  }
+
+  movesEl.innerHTML = analyzedMoves.length
+    ? analyzedMoves.map((mv) => {
+        const tagColor =
+          mv.tag === 'Best' ? '#4ade80' :
+          mv.tag === 'Good' ? '#38bdf8' :
+          mv.tag === 'Inaccuracy' ? '#fbbf24' :
+          mv.tag === 'Mistake' ? '#fb923c' : '#f87171';
+        const bestTip = mv.tag !== 'Best' ? `<div style="font-size:11px;color:#86efac;">Best Move: ${mv.bestNotation}</div>` : '';
+        return `
+          <button type="button" data-step-idx="${mv.idx}" style="text-align:left;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(15,23,42,0.72);color:#f1f5f9;cursor:pointer;">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;">
+              <span>${mv.idx}. ${mv.turn === 'w' ? '⬜' : '⬛'} ${mv.notation}</span>
+              <span style="color:${tagColor};">${mv.icon} ${mv.tag}</span>
+            </div>
+            ${bestTip}
+          </button>
+        `;
+      }).join('')
+    : '<div style="color:#94a3b8;font-size:12px;">No moves recorded for this match.</div>';
+
+  movesEl.querySelectorAll('[data-step-idx]').forEach((row) => {
+    row.addEventListener('click', () => {
+      stopReplayAutoPlay();
+      renderStep(Number(row.getAttribute('data-step-idx')));
+    });
+  });
+
+  document.getElementById('replayStartBtn').onclick = () => { stopReplayAutoPlay(); renderStep(0); };
+  document.getElementById('replayPrevBtn').onclick = () => { stopReplayAutoPlay(); renderStep(stepIdx - 1); };
+  document.getElementById('replayNextBtn').onclick = () => { stopReplayAutoPlay(); renderStep(stepIdx + 1); };
+  document.getElementById('replayEndBtn').onclick = () => { stopReplayAutoPlay(); renderStep(boards.length - 1); };
+  document.getElementById('replayPlayBtn').onclick = () => {
+    if (replayTimerId) {
+      stopReplayAutoPlay();
+      return;
+    }
+    if (stepIdx >= boards.length - 1) renderStep(0);
+    document.getElementById('replayPlayBtn').textContent = '⏸ Pause';
+    replayTimerId = setInterval(() => {
+      if (stepIdx >= boards.length - 1) {
+        stopReplayAutoPlay();
+        return;
+      }
+      renderStep(stepIdx + 1);
+    }, 800);
+  };
+
+  renderStep(0);
+  modal.classList.remove('hidden');
+}
+
+document.getElementById('closeAnalysisBtn')?.addEventListener('click', () => {
+  stopReplayAutoPlay();
+  document.getElementById('analysisModal')?.classList.add('hidden');
+});
 
 const COIN_PACKS = [
   { sku: 'coins_25',    coins: 25,    inr: 2,   badge: 'Starter' },
@@ -1141,13 +1294,63 @@ document.getElementById('railInvitationsBtn').addEventListener('click', () => {
 document.getElementById('closeInvitationsBtn').addEventListener('click', () => invitationsModal.classList.add('hidden'));
 
 document.getElementById('quickInviteBtn').addEventListener('click', () => {
-  const email = document.getElementById('quickEmailInput').value.trim();
-  if (!email || !email.includes('@')) {
-    recruitTicker.textContent = '⚠️ Enter a valid friend email to send invite.';
+  const query = document.getElementById('quickEmailInput').value.trim();
+  const qLower = query.toLowerCase();
+  if (!qLower || qLower.length < 2) {
+    recruitTicker.textContent = '⚠️ Enter an email or commander name to search.';
     return;
   }
-  recordSentInvite(email);
-  recruitTicker.textContent = `✉️ Invite queued for ${email} (Part 4 multiplayer backend will notify them!)`;
+
+  const me = getUser();
+  if ((me.email || '').toLowerCase() === qLower || (me.name || '').toLowerCase() === qLower) {
+    const p = loadProgress();
+    const myRank = getRankForPoints(p.rankPoints || 0);
+    openInspectProfile({
+      name: me.name,
+      email: me.email,
+      avatar: me.avatar,
+      rank: `${myRank.badge} ${myRank.title}`,
+      online: true,
+      level: p.unlockedLevel || 1,
+      wins: (p.aiWins || 0) + (p.onlineWins || 0) || p.wins || 0,
+      matches: p.totalMatches || p.wins || 0,
+      coins: p.coins ?? 0,
+      xp: p.rankPoints || 0,
+      equippedItems: p.equippedItems || []
+    });
+    return;
+  }
+
+  const friends = loadFriends();
+  const found = friends.find(
+    (f) => (f.email || '').toLowerCase() === qLower || (f.name || '').toLowerCase().includes(qLower)
+  );
+  if (found) {
+    openInspectProfile(found);
+    return;
+  }
+
+  if (!qLower.includes('@')) {
+    recruitTicker.textContent = `🔍 No local friend named "${query}" — enter full email (e.g. name@gmail.com) to inspect.`;
+    return;
+  }
+
+  let hash = 0;
+  for (let i = 0; i < qLower.length; i++) hash = (hash * 31 + qLower.charCodeAt(i)) >>> 0;
+  const simRank = getRankForPoints((hash % 12) * 80);
+  const sampleSkins = ['skin-king-royal', 'space-queen', 'pirate-rook', 'wiz-queen', 'board-space'];
+  openInspectProfile({
+    name: qLower.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+    email: qLower,
+    rank: `${simRank.badge} ${simRank.title}`,
+    online: hash % 2 === 0,
+    level: 5 + (hash % 120),
+    wins: 4 + (hash % 60),
+    matches: 10 + (hash % 95),
+    coins: 25 + (hash % 450),
+    xp: (hash % 12) * 80,
+    equippedItems: [sampleSkins[hash % sampleSkins.length], sampleSkins[(hash + 2) % sampleSkins.length]]
+  });
 });
 
 let searchTimerId = null;
@@ -1448,6 +1651,11 @@ try {
     recruitTicker.textContent = `🎁 ${loginMsg}`;
   }
 } catch (_) {}
-if (getDailyLoginStatus().canClaim) {
-  setTimeout(openDailyLoginModal, 450);
+if (window.location.search.indexOf('analyzeLatest=1') !== -1) {
+  const hist = loadMatchHistory();
+  if (hist.length && Array.isArray(hist[0].moves) && hist[0].moves.length > 0) {
+    setTimeout(() => openMatchAnalysis(hist[0]), 600);
+  }
+} else if (getDailyLoginStatus().canClaim) {
+  setTimeout(openDailyLoginModal, 1450);
 }

@@ -1887,9 +1887,19 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
 
 // ==================== GAMEPLAY & 2000-LEVEL PROGRESSION ====================
 let gameState = createInitialState();
-let gameMode = urlParams.get('mode') === 'pvp' ? 'pvp' : 'ai';
+let gameMode = urlParams.get('mode') === 'online' ? 'online' : (urlParams.get('mode') === 'pvp' ? 'pvp' : 'ai');
 if (modeToggleBtn) {
-  modeToggleBtn.textContent = gameMode === 'ai' ? '🤖 vs AI' : '👥 2 Players';
+  modeToggleBtn.textContent = gameMode === 'online' ? '🌐 Online' : (gameMode === 'ai' ? '🤖 vs AI' : '👥 2 Players');
+}
+if (hintBtn) {
+  const analyzeResultBtn = document.getElementById('analyzeResultBtn');
+  if (analyzeResultBtn) {
+    analyzeResultBtn.addEventListener('click', () => {
+      window.location.href = 'lobby.html?analyzeLatest=1';
+    });
+  }
+  hintBtn.textContent = gameMode === 'online' ? '💡 Hint (50🪙)' : '💡 Hint (Free)';
+  hintBtn.title = gameMode === 'online' ? 'Best Move Hint (50 Coins)' : 'Best Move Hint (Free)';
 }
 let playerSide = 'w';
 let isPaused = false;
@@ -2069,7 +2079,8 @@ function checkGameEnd() {
           mode: 'ai',
           result: 'win',
           detail: `Cleared Level ${currentLevelCfg.level}`,
-          coinsEarned: 10
+          coinsEarned: 10,
+          moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
         });
         playSound('win');
 
@@ -2117,7 +2128,8 @@ function checkGameEnd() {
             mode: 'online',
             result: isVictory ? 'win' : 'loss',
             detail: `Online ${isVictory ? 'Win (+25 RP)' : 'Loss (-15 RP)'}`,
-            coinsEarned: isVictory ? 20 : 0
+            coinsEarned: isVictory ? 20 : 0,
+            moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
           });
         } else if (gameMode === 'pvp') {
           progress = addCoins(1);
@@ -2126,14 +2138,22 @@ function checkGameEnd() {
             mode: 'pvp',
             result: 'win',
             detail: `${winner} won 2-Player match`,
-            coinsEarned: 1
+            coinsEarned: 1,
+            moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
           });
           if (coinRewardBox && coinRewardText) {
             coinRewardBox.classList.remove('hidden');
             coinRewardText.textContent = '+1 Military Score Coin Earned!';
           }
-        } else if (coinRewardBox) {
-          coinRewardBox.classList.add('hidden');
+        } else {
+          recordMatchHistory({
+            mode: 'ai',
+            result: 'loss',
+            detail: `Defeat on Level ${currentLevelCfg.level}`,
+            coinsEarned: 0,
+            moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
+          });
+          if (coinRewardBox) coinRewardBox.classList.add('hidden');
         }
         nextLevelBtn.style.display = 'none';
         resultModal.classList.remove('hidden');
@@ -2182,7 +2202,13 @@ function executeMove(move) {
     if (pieceCode[0] === 'w') capturedByWhite.push(captured);
     else capturedByBlack.push(captured);
   }
-  moveHistory.push({ label, snapshot, capWBefore, capBBefore });
+  moveHistory.push({
+    label,
+    snapshot,
+    capWBefore,
+    capBBefore,
+    move: { fromR: move.fromR, fromC: move.fromC, toR: move.toR, toC: move.toC, promo: move.promo || null }
+  });
   renderCapturedAndLog();
 
   const attackerMesh = pieceGrid[move.fromR][move.fromC];
@@ -2407,15 +2433,24 @@ undoBtn.addEventListener('click', () => {
 });
 
 if (hintBtn) {
+  const analyzeResultBtn = document.getElementById('analyzeResultBtn');
+  if (analyzeResultBtn) {
+    analyzeResultBtn.addEventListener('click', () => {
+      window.location.href = 'lobby.html?analyzeLatest=1';
+    });
+  }
   hintBtn.addEventListener('click', () => {
     if (isPaused || isAnimating || aiThinking || gameState.gameOver) return;
     if (gameMode === 'ai' && gameState.turn !== playerSide) return;
-    const res = spendCoins(5);
-    if (!res.ok) {
-      statusEl.textContent = '⚠️ Need 5 Coins for Hint! Win matches to earn Coins.';
-      return;
+    const hintCost = gameMode === 'online' ? 50 : 0;
+    if (hintCost > 0) {
+      const res = spendCoins(hintCost);
+      if (!res.ok) {
+        statusEl.textContent = `⚠️ Need ${hintCost} Coins for Hint in Online Match!`;
+        return;
+      }
+      progress = res.prog;
     }
-    progress = res.prog;
     incrementMissionProgress('use_hint', 1);
     updateHUD();
     const best = chooseAIMove(gameState, { aiDepth: 2, blunderChance: 0 });
@@ -2424,7 +2459,9 @@ if (hintBtn) {
       hintRingTo.position.set((best.toC - 3.5) * TILE_SIZE, 0.098, (best.toR - 3.5) * TILE_SIZE);
       hintRingFrom.visible = true;
       hintRingTo.visible = true;
-      statusEl.textContent = '💡 Hint active (Blue Rings) — -5 Coins';
+      statusEl.textContent = hintCost > 0
+        ? `💡 Hint active (Blue Rings) — -${hintCost} Coins`
+        : '💡 Hint active (Blue Rings) — Free!';
     }
   });
 }

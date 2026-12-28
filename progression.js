@@ -274,9 +274,10 @@ export function recordMatchHistory(entry) {
     result: entry.result || 'win',
     detail: entry.detail || '',
     coinsEarned: entry.coinsEarned || 0,
+    moves: Array.isArray(entry.moves) ? entry.moves : [],
     date: new Date().toISOString()
   });
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 40)));
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 25)));
   return list;
 }
 

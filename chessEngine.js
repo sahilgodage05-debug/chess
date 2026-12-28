@@ -395,4 +395,93 @@ export function chooseAIMove(s, levelConfig) {
   return bestMoves[Math.floor(Math.random() * bestMoves.length)];
 }
 
+function moveToSimpleNotation(board, m) {
+  const files = 'abcdefgh';
+  const piece = board[m.fromR][m.fromC];
+  const pChar = piece && piece[1] !== 'P' ? piece[1] : '';
+  const cap = board[m.toR][m.toC] || m.enPassant ? 'x' : '';
+  const toSq = `${files[m.toC]}${8 - m.toR}`;
+  const fromSq = `${files[m.fromC]}${8 - m.fromR}`;
+  const promo = m.promo ? `=${m.promo}` : '';
+  return `${pChar}${fromSq}${cap || '→'}${toSq}${promo}`;
+}
+
+export function analyzeGameMoves(savedMoves) {
+  let state = createInitialState();
+  const boards = [state.board.map((r) => r.slice())];
+  const analyzedMoves = [];
+  const summary = { total: 0, best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0, accuracyPct: 100 };
+
+  if (!Array.isArray(savedMoves) || savedMoves.length === 0) {
+    return { boards, analyzedMoves, summary };
+  }
+
+  for (let i = 0; i < savedMoves.length; i++) {
+    const sm = savedMoves[i];
+    const turn = state.turn;
+    const legal = getLegalMoves(state, turn);
+    const matched = legal.find(
+      (m) => m.fromR === sm.fromR && m.fromC === sm.fromC && m.toR === sm.toR && m.toC === sm.toC && (!sm.promo || m.promo === sm.promo)
+    );
+    if (!matched) break;
+
+    const bestMove = chooseAIMove(state, { aiDepth: 2, blunderChance: 0 }) || matched;
+    const bestNotation = moveToSimpleNotation(state.board, bestMove);
+    const playedNotation = sm.label || moveToSimpleNotation(state.board, matched);
+
+    const { next: nextBest } = applyMove(state, bestMove);
+    const { next: nextPlayed } = applyMove(state, matched);
+
+    const isSame =
+      matched.fromR === bestMove.fromR &&
+      matched.fromC === bestMove.fromC &&
+      matched.toR === bestMove.toR &&
+      matched.toC === bestMove.toC &&
+      (matched.promo || null) === (bestMove.promo || null);
+
+    let cpLoss = 0;
+    if (!isSame) {
+      const dl = performance.now() + 30;
+      const bestEval = minimax(nextBest, 1, -Infinity, Infinity, turn !== 'w', dl);
+      const playedEval = minimax(nextPlayed, 1, -Infinity, Infinity, turn !== 'w', dl);
+      cpLoss = Math.max(0, turn === 'w' ? bestEval - playedEval : playedEval - bestEval);
+    }
+
+    let tag = 'Best';
+    let icon = '✅';
+    if (cpLoss <= 30) { tag = 'Best'; icon = '✅'; summary.best++; }
+    else if (cpLoss <= 110) { tag = 'Good'; icon = '👍'; summary.good++; }
+    else if (cpLoss <= 220) { tag = 'Inaccuracy'; icon = '⚠️'; summary.inaccuracy++; }
+    else if (cpLoss <= 420) { tag = 'Mistake'; icon = '❌'; summary.mistake++; }
+    else { tag = 'Blunder'; icon = '💥'; summary.blunder++; }
+
+    summary.total++;
+    state = nextPlayed;
+    boards.push(state.board.map((r) => r.slice()));
+    analyzedMoves.push({
+      idx: i + 1,
+      turn,
+      notation: playedNotation,
+      bestNotation,
+      fromR: matched.fromR,
+      fromC: matched.fromC,
+      toR: matched.toR,
+      toC: matched.toC,
+      bestFromR: bestMove.fromR,
+      bestFromC: bestMove.fromC,
+      bestToR: bestMove.toR,
+      bestToC: bestMove.toC,
+      tag,
+      icon,
+      cpLoss
+    });
+  }
+
+  if (summary.total > 0) {
+    const weighted = (summary.best * 100 + summary.good * 85 + summary.inaccuracy * 60 + summary.mistake * 30 + summary.blunder * 5) / summary.total;
+    summary.accuracyPct = Math.round(weighted);
+  }
+  return { boards, analyzedMoves, summary };
+}
+
 export function squareName(r, c) { return FILES[c] + (8 - r); }
