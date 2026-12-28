@@ -915,6 +915,7 @@ function openProfile() {
       : `🟢 ACTIVE • ${rank.title.toUpperCase()}`;
   }
 
+  dedupeEquippedBySlot(prog);
   const unlocked = prog.unlockedItems || [];
   const equipped = prog.equippedItems || [];
   const countBadge = document.getElementById('collectionCountBadge');
@@ -1159,9 +1160,40 @@ const COIN_PACKS = [
   { sku: 'coins_10000', coins: 10000, inr: 100, badge: '👑 Mega Pack' }
 ];
 
+function getSkinSlotMatcher(id) {
+  if (!id) return null;
+  if (id.startsWith('board-')) return (x) => x.startsWith('board-');
+  if (id.endsWith('-king') || id === 'skin-king-royal') return (x) => x.endsWith('-king') || x === 'skin-king-royal';
+  if (id.endsWith('-queen') || id === 'skin-queen-suit') return (x) => x.endsWith('-queen') || x === 'skin-queen-suit';
+  if (id.endsWith('-rook') || id === 'skin-rook-swat') return (x) => x.endsWith('-rook') || x === 'skin-rook-swat';
+  if (id.endsWith('-bishop') || id === 'skin-bishop-space') return (x) => x.endsWith('-bishop') || x === 'skin-bishop-space';
+  if (id.endsWith('-knight') || id === 'skin-knight-horse') return (x) => x.endsWith('-knight') || x === 'skin-knight-horse';
+  if (id.endsWith('-pawn') || id === 'skin-pawn-adventurer') return (x) => x.endsWith('-pawn') || x === 'skin-pawn-adventurer';
+  return null;
+}
+
+function dedupeEquippedBySlot(prog) {
+  const arr = Array.isArray(prog.equippedItems) ? prog.equippedItems : [];
+  const kept = [];
+  for (let i = arr.length - 1; i >= 0; i--) {
+    const id = arr[i];
+    const matcher = getSkinSlotMatcher(id);
+    if (!matcher || !kept.some((k) => matcher(k))) {
+      kept.push(id);
+    }
+  }
+  kept.reverse();
+  if (kept.length !== arr.length) {
+    prog.equippedItems = kept;
+    saveProgress(prog);
+  }
+  return prog;
+}
+
 function openShop() {
-  const prog = syncLevelKingUnlocks(loadProgress());
+  const prog = dedupeEquippedBySlot(syncLevelKingUnlocks(loadProgress()));
   const coins = prog.coins ?? 0;
+  dedupeEquippedBySlot(prog);
   const unlocked = prog.unlockedItems || [];
   const equipped = prog.equippedItems || [];
 
@@ -1209,9 +1241,9 @@ function openShop() {
     const isEquipped = equipped.includes(item.id);
     let btnHtml = '';
     if (isEquipped) {
-      btnHtml = `<button class="lobby-btn" style="background:rgba(34,197,94,0.22);border-color:#22c55e;color:#86efac;" data-equip="${item.id}">✅ Equipped (Tap to Unequip)</button>`;
+      btnHtml = `<button class="lobby-btn" style="background:rgba(34,197,94,0.22);border-color:#22c55e;color:#86efac;" data-equip="${item.id}">✅ Active (Tap for Default)</button>`;
     } else if (isOwned) {
-      btnHtml = `<button class="lobby-btn" data-equip="${item.id}">⚔️ Equip</button>`;
+      btnHtml = `<button class="lobby-btn" style="background:rgba(56,189,248,0.16);border-color:#38bdf8;color:#bae6fd;" data-equip="${item.id}">⚔️ Use / Equip</button>`;
     } else if (item.unlockLevel) {
       btnHtml = `<button class="lobby-btn" disabled style="opacity:0.65;">🔒 Unlocks at Level ${item.unlockLevel}</button>`;
     } else if (coins >= item.cost) {
@@ -1235,19 +1267,11 @@ function openShop() {
   }).join('');
 
   function ensureExclusiveSlot(id) {
-    const slotMatch =
-      id.startsWith('board-') ? (x) => x.startsWith('board-') :
-      (id.endsWith('-king') || id === 'skin-king-royal') ? (x) => x.endsWith('-king') || x === 'skin-king-royal' :
-      (id.endsWith('-queen') || id === 'skin-queen-suit') ? (x) => x.endsWith('-queen') || x === 'skin-queen-suit' :
-      (id.endsWith('-rook') || id === 'skin-rook-swat') ? (x) => x.endsWith('-rook') || x === 'skin-rook-swat' :
-      (id.endsWith('-bishop') || id === 'skin-bishop-space') ? (x) => x.endsWith('-bishop') || x === 'skin-bishop-space' :
-      (id.endsWith('-knight') || id === 'skin-knight-horse') ? (x) => x.endsWith('-knight') || x === 'skin-knight-horse' :
-      (id.endsWith('-pawn') || id === 'skin-pawn-adventurer') ? (x) => x.endsWith('-pawn') || x === 'skin-pawn-adventurer' :
-      null;
+    const slotMatch = getSkinSlotMatcher(id);
     if (!slotMatch) return;
     const p = loadProgress();
     p.equippedItems = (p.equippedItems || []).filter((x) => x === id || !slotMatch(x));
-    localStorage.setItem('soldierChessProgress_v1', JSON.stringify(p));
+    saveProgress(p);
   }
 
   grid.querySelectorAll('[data-buy]').forEach((btn) => {
@@ -1279,6 +1303,15 @@ function openShop() {
 
   shopModal.classList.remove('hidden');
 }
+
+document.getElementById('resetDefaultSkinsBtn')?.addEventListener('click', () => {
+  const p = loadProgress();
+  p.equippedItems = (p.equippedItems || []).filter((id) => !getSkinSlotMatcher(id));
+  saveProgress(p);
+  renderHUD();
+  openShop();
+  recruitTicker.textContent = '🪖 Switched back to Default Army & Warzone Board! Owned skins stay unlocked.';
+});
 
 document.getElementById('openProfileBtn').addEventListener('click', openProfile);
 document.getElementById('closeProfileBtn').addEventListener('click', () => profileModal.classList.add('hidden'));

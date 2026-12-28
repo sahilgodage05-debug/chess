@@ -245,7 +245,10 @@
         <button class="shop-tab" data-shop-cat="rpg">🧙 RPG</button>
         <button class="shop-tab" data-shop-cat="wiz">🔮 Wizards</button>
       </div>
-      <p class="shop-balance">Balance: <strong id="shopCoinBalance">0</strong> Military Score Coins</p>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <p class="shop-balance" style="margin:0;">Balance: <strong id="shopCoinBalance">0</strong> Military Score Coins</p>
+        <button type="button" class="lobby-btn" id="resetDefaultSkinsBtn" style="padding:5px 10px;font-size:11px;background:rgba(148,163,184,0.16);border-color:rgba(148,163,184,0.45);color:#e2e8f0;">🪖 Use Default Army</button>
+      </div>
       <div class="shop-grid" id="shopGrid"></div>
     </div>
   </div>
@@ -433,6 +436,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=72"></script>
+  <script type="module" src="lobby.js?v=73"></script>
 </body>
 </html>
