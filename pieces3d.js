@@ -5,6 +5,34 @@ import { createCamoTexture } from './textures3d.js';
 
 const gltfLoader = new GLTFLoader();
 const cachedModels = {};
+const enemyMaterialCache = new Map();
+const contactShadowGeoCache = new Map();
+const teamRingGeoCache = new Map();
+const teamRingMats = {
+  w: new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.72, side: THREE.DoubleSide }),
+  b: new THREE.MeshBasicMaterial({ color: '#ef4444', transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+};
+
+const isMobilePieces =
+  /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+  (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+  Math.min(window.innerWidth, window.innerHeight) <= 520;
+
+export function disposePieceInstance(group) {
+  if (!group) return;
+  const mixer = group.userData?.mixer;
+  if (mixer) {
+    mixer.stopAllAction();
+    const root = mixer.getRoot?.();
+    if (root) mixer.uncacheRoot(root);
+    group.userData.mixer = null;
+  }
+  group.userData.idleAction = null;
+  group.userData.walkAction = null;
+  group.userData.shootAction = null;
+  group.userData.deathAction = null;
+  group.parent?.remove(group);
+}
 
 const MODEL_PATHS = {
   K: './models/king.glb',
@@ -198,15 +226,12 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
   const radius = type === 'P' ? 0.34 : 0.4;
   addContactShadow(group, radius);
   if (isOnline) {
-    const teamRing = new THREE.Mesh(
-      new THREE.RingGeometry(radius * 0.72, radius * 0.92, 24),
-      new THREE.MeshBasicMaterial({
-        color: isPlayer ? '#fde047' : '#ef4444',
-        transparent: true,
-        opacity: 0.72,
-        side: THREE.DoubleSide
-      })
-    );
+    let ringGeo = teamRingGeoCache.get(radius);
+    if (!ringGeo) {
+      ringGeo = new THREE.RingGeometry(radius * 0.72, radius * 0.92, 24);
+      teamRingGeoCache.set(radius, ringGeo);
+    }
+    const teamRing = new THREE.Mesh(ringGeo, isPlayer ? teamRingMats.w : teamRingMats.b);
     teamRing.rotation.x = -Math.PI / 2;
     teamRing.position.y = 0.012;
     group.add(teamRing);
@@ -237,9 +262,6 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
   centerBox.getCenter(center);
   model.position.set(-center.x, -scaledBox.min.y, -center.z);
 
-  const baseYUniform = { value: 0.08 };
-
-  const isMobilePieces = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   model.traverse((child) => {
     if (child.isMesh) {
       child.castShadow = !isMobilePieces;
@@ -254,33 +276,37 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
           (child.material.emissiveIntensity || 0) > 0.1;
 
         if (!isGlowing) {
-          child.material = child.material.clone();
-          // Keep natural face/hand skin tone, turn uniform/helmet/vest/boots pure tactical black!
-          child.material.onBeforeCompile = (shader) => {
-            shader.uniforms.uTargetH = { value: targetHeight };
-            shader.uniforms.uBaseY = baseYUniform;
-            shader.vertexShader = 'varying float vWorldY;\n' + shader.vertexShader.replace(
-              '#include <worldpos_vertex>',
-              `#include <worldpos_vertex>
-              vWorldY = (modelMatrix * vec4(transformed, 1.0)).y;`
-            );
-            shader.fragmentShader = 'uniform float uTargetH;\nuniform float uBaseY;\nvarying float vWorldY;\n' + shader.fragmentShader.replace(
-              '#include <map_fragment>',
-              `
-              #include <map_fragment>
-              float relY = (vWorldY - uBaseY) / max(0.5, uTargetH);
-              // Black uniform from boots up to neck/collar; keep face, helmet & beret original
-              if (relY < 0.835) {
-                float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-                diffuseColor.rgb = vec3(0.02, 0.022, 0.026) + vec3(luma * 0.18);
-              }
-              `
-            );
-          };
-          child.material.customProgramCacheKey = () => 'enemy-black-uniform-v7-' + targetHeight;
-          child.onBeforeRender = () => {
-            baseYUniform.value = group.matrixWorld.elements[13];
-          };
+          // Reuse cached enemy-tinted material per (sourceMaterial, targetHeight) to avoid
+          // duplicate shader compiles and per-piece material clones on mobile GPUs.
+          const matCacheKey = `${child.material.uuid}_${targetHeight}`;
+          let sharedEnemyMat = enemyMaterialCache.get(matCacheKey);
+          if (!sharedEnemyMat) {
+            sharedEnemyMat = child.material.clone();
+            sharedEnemyMat.onBeforeCompile = (shader) => {
+              shader.uniforms.uTargetH = { value: targetHeight };
+              shader.uniforms.uBaseY = { value: 0.08 };
+              shader.vertexShader = 'varying float vWorldY;\n' + shader.vertexShader.replace(
+                '#include <worldpos_vertex>',
+                `#include <worldpos_vertex>
+                vWorldY = (modelMatrix * vec4(transformed, 1.0)).y;`
+              );
+              shader.fragmentShader = 'uniform float uTargetH;\nuniform float uBaseY;\nvarying float vWorldY;\n' + shader.fragmentShader.replace(
+                '#include <map_fragment>',
+                `
+                #include <map_fragment>
+                float relY = (vWorldY - uBaseY) / max(0.5, uTargetH);
+                // Black uniform from boots up to neck/collar; keep face, helmet & beret original
+                if (relY < 0.835) {
+                  float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+                  diffuseColor.rgb = vec3(0.02, 0.022, 0.026) + vec3(luma * 0.18);
+                }
+                `
+              );
+            };
+            sharedEnemyMat.customProgramCacheKey = () => 'enemy-black-uniform-v8-' + targetHeight;
+            enemyMaterialCache.set(matCacheKey, sharedEnemyMat);
+          }
+          child.material = sharedEnemyMat;
         }
       }
     }
@@ -361,7 +387,12 @@ const contactShadowMat = new THREE.MeshBasicMaterial({
 });
 
 function addContactShadow(group, radius = 0.48) {
-  const disc = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), contactShadowMat);
+  let geo = contactShadowGeoCache.get(radius);
+  if (!geo) {
+    geo = new THREE.PlaneGeometry(radius * 2, radius * 2);
+    contactShadowGeoCache.set(radius, geo);
+  }
+  const disc = new THREE.Mesh(geo, contactShadowMat);
   disc.rotation.x = -Math.PI / 2;
   disc.position.y = 0.004;
   group.add(disc);

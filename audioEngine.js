@@ -15,7 +15,10 @@ class WarzoneAudioEngine {
     this.musicVolume = 0.04;
     this.sfxVolume = 1.0;
     this.paused = false;
+    this.appBackgrounded = false;
     this.started = false;
+    this.sfxQueueStarted = false;
+    this.sfxStaggerTimers = [];
     this.drumTimer = null;
     this.stepIndex = 0;
     this.sfxBuffers = {};
@@ -24,17 +27,39 @@ class WarzoneAudioEngine {
   }
 
   async _loadSfxBuffer(name, url) {
+    if (!this.ctx || this.sfxBuffers[name]) return;
     try {
       const res = await fetch(url);
-      if (!res.ok) return;
+      if (!res.ok || !this.ctx) return;
       const arr = await res.arrayBuffer();
+      if (!this.ctx) return;
       this.sfxBuffers[name] = await this.ctx.decodeAudioData(arr);
     } catch (_) {}
   }
 
+  _startStaggeredSfxPreload() {
+    if (this.sfxQueueStarted) return;
+    this.sfxQueueStarted = true;
+    const queue = [
+      ['pistol', './audio/pistol.mp3', 0],
+      ['ak47', './audio/ak47.mp3', 280],
+      ['sniper', './audio/sniper.mp3', 600],
+      ['boom', './audio/boom.mp3', 920]
+    ];
+    for (const [name, url, delay] of queue) {
+      if (delay === 0) {
+        this._loadSfxBuffer(name, url);
+      } else {
+        this.sfxStaggerTimers.push(setTimeout(() => this._loadSfxBuffer(name, url), delay));
+      }
+    }
+  }
+
   init() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      if (this.ctx.state === 'suspended' && !this.appBackgrounded) {
+        this.ctx.resume().catch(() => {});
+      }
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -42,11 +67,11 @@ class WarzoneAudioEngine {
 
     this.ctx = new AC();
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = (this.musicEnabled && !this.paused) ? this.musicVolume : 0;
+    this.musicGain.gain.value = (this.musicEnabled && !this.paused && !this.appBackgrounded) ? this.musicVolume : 0;
     this.musicGain.connect(this.ctx.destination);
 
     this.sfxGain = this.ctx.createGain();
-    this.sfxGain.gain.value = (this.sfxEnabled && !this.paused) ? this.sfxVolume * 1.65 : 0;
+    this.sfxGain.gain.value = (this.sfxEnabled && !this.paused && !this.appBackgrounded) ? this.sfxVolume * 1.65 : 0;
     this.sfxGain.connect(this.ctx.destination);
 
     const sampleRate = this.ctx.sampleRate;
@@ -57,11 +82,8 @@ class WarzoneAudioEngine {
       data[i] = Math.random() * 2 - 1;
     }
 
-    // Preload real weapon & explosion MP3s into AudioBuffers for zero-lag rapid fire
-    this._loadSfxBuffer('pistol', './audio/pistol.mp3');
-    this._loadSfxBuffer('ak47', './audio/ak47.mp3');
-    this._loadSfxBuffer('sniper', './audio/sniper.mp3');
-    this._loadSfxBuffer('boom', './audio/boom.mp3');
+    // Stagger MP3 fetch+decode so the first tap doesn't stall mobile CPUs
+    this._startStaggeredSfxPreload();
   }
 
   startAmbienceAndMusic() {
@@ -95,7 +117,7 @@ class WarzoneAudioEngine {
   }
 
   _syncMusicOutput() {
-    const active = this.musicEnabled && !this.paused;
+    const active = this.musicEnabled && !this.paused && !this.appBackgrounded;
     if (this.bgmAudio) {
       this.bgmAudio.volume = this.musicVolume;
       if (active) this.bgmAudio.play().catch(() => {});
@@ -113,7 +135,7 @@ class WarzoneAudioEngine {
 
   _syncSfxOutput() {
     if (this.sfxGain && this.ctx) {
-      const target = (this.sfxEnabled && !this.paused) ? this.sfxVolume * 1.65 : 0;
+      const target = (this.sfxEnabled && !this.paused && !this.appBackgrounded) ? this.sfxVolume * 1.65 : 0;
       this.sfxGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.05);
     }
   }
@@ -137,6 +159,19 @@ class WarzoneAudioEngine {
     this.paused = p;
     this._syncMusicOutput();
     this._syncSfxOutput();
+  }
+
+  setBackgrounded(hidden) {
+    this.appBackgrounded = Boolean(hidden);
+    this._syncMusicOutput();
+    this._syncSfxOutput();
+    if (this.ctx) {
+      if (this.appBackgrounded && this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      } else if (!this.appBackgrounded && !this.paused && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
   }
 
   _startDesertWind() {
@@ -243,7 +278,7 @@ class WarzoneAudioEngine {
     ];
 
     this.drumTimer = setInterval(() => {
-      if (!this.musicEnabled || this.usingMp3 || !this.ctx || this.ctx.state !== 'running') return;
+      if (!this.musicEnabled || this.paused || this.appBackgrounded || this.usingMp3 || !this.ctx || this.ctx.state !== 'running') return;
       const step = this.stepIndex % 16;
 
       if (drumPat[step] === 1) this._playWarDrum(false);
@@ -255,9 +290,9 @@ class WarzoneAudioEngine {
   }
 
   play(kind) {
-    if (!this.sfxEnabled) return;
-    this.init();
-    if (!this.ctx) return;
+    if (!this.sfxEnabled || this.paused || this.appBackgrounded) return;
+    if (!this.ctx) this.init();
+    if (!this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
 
     // Play real decoded MP3 buffer if loaded
