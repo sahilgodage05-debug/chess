@@ -989,9 +989,97 @@ body {
   animation: drawZoomIn 0.6s cubic-bezier(0.2, 1.25, 0.35, 1) forwards, victoryFloat 3s 0.6s ease-in-out infinite;
 }
 
-/* Modal Card subtle pop when opening */
+/* Modal Card & Staggered Win / Lose / Draw Banner Animations */
 #resultModal:not(.hidden) .modal-card {
   animation: resultCardPop 0.38s cubic-bezier(0.18, 1.22, 0.34, 1);
+  overflow: hidden;
+  position: relative;
+}
+#resultModal.res-victory .modal-card {
+  border: 1.5px solid rgba(250, 204, 21, 0.65);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68), 0 0 42px rgba(250, 204, 21, 0.24);
+}
+#resultModal.res-defeat .modal-card {
+  border: 1.5px solid rgba(239, 68, 68, 0.6);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 38px rgba(220, 38, 38, 0.24);
+}
+#resultModal.res-draw .modal-card {
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68), 0 0 34px rgba(56, 189, 248, 0.2);
+}
+
+#resultModal:not(.hidden) #resultTitle {
+  font-size: 1.55rem;
+  font-weight: 900 !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 6px 14px;
+  margin-top: 4px;
+  will-change: transform, opacity;
+}
+#resultModal.res-victory:not(.hidden) #resultTitle {
+  background: linear-gradient(90deg, #fef08a 0%, #f59e0b 45%, #fffbeb 50%, #facc15 58%, #ca8a04 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 12px rgba(234, 179, 8, 0.45));
+  animation: bannerTitleVictory 0.52s 0.14s cubic-bezier(0.16, 1.38, 0.28, 1) both, titleGoldShimmer 2.8s 0.65s linear infinite;
+}
+#resultModal.res-defeat:not(.hidden) #resultTitle {
+  color: #fca5a5;
+  text-shadow: 0 3px 18px rgba(220, 38, 38, 0.65);
+  animation: bannerTitleDefeat 0.58s 0.16s cubic-bezier(0.22, 1.08, 0.36, 1) both;
+}
+#resultModal.res-draw:not(.hidden) #resultTitle {
+  background: linear-gradient(90deg, #e0f2fe 0%, #38bdf8 50%, #cbd5e1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 12px rgba(56, 189, 248, 0.4));
+  animation: bannerTitleDraw 0.5s 0.14s cubic-bezier(0.2, 1.25, 0.35, 1) both;
+}
+
+#resultModal:not(.hidden) #resultDesc {
+  animation: resultSlideUp 0.42s 0.28s cubic-bezier(0.2, 1.1, 0.32, 1) both;
+}
+#resultModal:not(.hidden) #rankUnlockBox:not(.hidden),
+#resultModal:not(.hidden) #coinRewardBox:not(.hidden) {
+  animation: resultRewardPop 0.44s 0.38s cubic-bezier(0.18, 1.35, 0.32, 1) both;
+}
+#resultModal:not(.hidden) .modal-btn-row {
+  animation: resultSlideUp 0.4s 0.48s ease-out both;
+}
+
+@keyframes bannerTitleVictory {
+  0%   { opacity: 0; transform: scale(0.5) translateY(18px) rotate(-3deg); letter-spacing: 0.18em; }
+  60%  { opacity: 1; transform: scale(1.1) translateY(-3px) rotate(1deg); }
+  100% { opacity: 1; transform: scale(1) translateY(0) rotate(0deg); letter-spacing: 0.04em; }
+}
+@keyframes bannerTitleDefeat {
+  0%   { opacity: 0; transform: scale(1.55) translateY(-20px); }
+  45%  { opacity: 1; transform: scale(0.95) translateX(-6px); }
+  62%  { opacity: 1; transform: scale(1.03) translateX(5px); }
+  78%  { opacity: 1; transform: scale(0.99) translateX(-3px); }
+  100% { opacity: 1; transform: scale(1) translate(0, 0); }
+}
+@keyframes bannerTitleDraw {
+  0%   { opacity: 0; transform: scaleX(0.35) scaleY(1.25); letter-spacing: 0.24em; }
+  65%  { opacity: 1; transform: scaleX(1.05) scaleY(0.96); }
+  100% { opacity: 1; transform: scale(1); letter-spacing: 0.04em; }
+}
+@keyframes titleGoldShimmer {
+  0%   { background-position: 100% 0; }
+  100% { background-position: -120% 0; }
+}
+@keyframes resultSlideUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes resultRewardPop {
+  0%   { opacity: 0; transform: scale(0.75) translateY(12px); }
+  65%  { opacity: 1; transform: scale(1.06) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 @keyframes victoryBadgePop {

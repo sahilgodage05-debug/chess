@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=12" />
-  <link rel="stylesheet" href="lobby-polish.css?v=14" />
+  <link rel="stylesheet" href="lobby-polish.css?v=15" />
   <script type="importmap">
     {
       "imports": {
@@ -317,25 +317,33 @@
 
   <!-- Game Analysis & Video Replay Modal -->
   <div class="modal-backdrop hidden" id="analysisModal" role="dialog" aria-modal="true">
-    <div class="modal-card" style="max-width:760px;width:94vw;">
+    <div class="modal-card analysis-modal-card">
       <div class="modal-head">
         <h2 id="analysisTitle">📊 Match Analysis &amp; Replay</h2>
         <button class="close-btn" id="closeAnalysisBtn">✕</button>
       </div>
-      <div id="analysisSummaryBar" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;"></div>
-      <div style="display:grid;grid-template-columns:minmax(230px,280px) 1fr;gap:14px;align-items:start;">
-        <div>
-          <div id="replayBoardGrid" style="display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1/1;border:2px solid rgba(250,204,21,0.45);border-radius:8px;overflow:hidden;user-select:none;"></div>
-          <div style="display:flex;gap:6px;margin-top:8px;justify-content:center;">
-            <button type="button" class="lobby-btn" id="replayStartBtn" style="padding:6px 10px;font-size:12px;">⏮</button>
-            <button type="button" class="lobby-btn" id="replayPrevBtn" style="padding:6px 10px;font-size:12px;">◀</button>
-            <button type="button" class="lobby-btn" id="replayPlayBtn" style="padding:6px 14px;font-size:12px;background:rgba(250,204,21,0.2);border-color:#facc15;color:#fef08a;">▶️ Play</button>
-            <button type="button" class="lobby-btn" id="replayNextBtn" style="padding:6px 10px;font-size:12px;">▶</button>
-            <button type="button" class="lobby-btn" id="replayEndBtn" style="padding:6px 10px;font-size:12px;">⏭</button>
+      <div id="analysisSummaryBar" class="analysis-summary-bar"></div>
+      <div id="analysisFilterHint" class="analysis-filter-hint hidden"></div>
+      <div class="analysis-body-grid">
+        <div class="analysis-board-col">
+          <div id="replayBoardGrid" class="analysis-board-grid"></div>
+          <div class="analysis-progress-track"><div id="analysisProgressFill" class="analysis-progress-fill"></div></div>
+          <div class="analysis-controls">
+            <button type="button" class="lobby-btn analysis-ctrl-btn" id="replayStartBtn" title="Start">⏮</button>
+            <button type="button" class="lobby-btn analysis-ctrl-btn" id="replayPrevBtn" title="Previous Move (←)">◀</button>
+            <button type="button" class="lobby-btn analysis-play-btn" id="replayPlayBtn">▶️ Play</button>
+            <button type="button" class="lobby-btn analysis-ctrl-btn" id="replayNextBtn" title="Next Move (→)">▶</button>
+            <button type="button" class="lobby-btn analysis-ctrl-btn" id="replayEndBtn" title="End">⏭</button>
           </div>
-          <div id="replayMoveCaption" style="margin-top:8px;font-size:12px;text-align:center;color:#e2e8f0;min-height:32px;background:rgba(15,23,42,0.7);padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);"></div>
+          <div id="replayMoveCaption" class="analysis-caption"></div>
         </div>
-        <div id="analysisMovesList" style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px;"></div>
+        <div class="analysis-moves-col">
+          <div class="analysis-moves-head">
+            <span>Move Timeline</span>
+            <small id="analysisStepCounter">0 / 0</small>
+          </div>
+          <div id="analysisMovesList" class="analysis-moves-list"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -757,6 +765,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=90"></script>
+  <script type="module" src="lobby.js?v=91"></script>
 </body>
 </html>

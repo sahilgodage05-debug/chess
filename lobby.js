@@ -1760,98 +1760,197 @@ function openMatchAnalysis(entry) {
   const { boards, analyzedMoves, summary } = analyzeGameMoves(entry.moves || []);
   document.getElementById('analysisTitle').textContent = `📊 ${entry.detail || 'Match Analysis'} (${summary.total} Moves)`;
 
-  document.getElementById('analysisSummaryBar').innerHTML = `
-    <span style="padding:4px 10px;border-radius:999px;background:rgba(250,204,21,0.2);border:1px solid rgba(250,204,21,0.5);color:#fef08a;font-size:12px;font-weight:700;">🎯 Accuracy: ${summary.accuracyPct}%</span>
-    <span style="padding:4px 10px;border-radius:999px;background:rgba(34,197,94,0.18);color:#86efac;font-size:12px;font-weight:700;">✅ Best: ${summary.best}</span>
-    <span style="padding:4px 10px;border-radius:999px;background:rgba(56,189,248,0.18);color:#bae6fd;font-size:12px;font-weight:700;">👍 Good: ${summary.good}</span>
-    <span style="padding:4px 10px;border-radius:999px;background:rgba(245,158,11,0.18);color:#fde68a;font-size:12px;font-weight:700;">⚠️ Inaccuracy: ${summary.inaccuracy}</span>
-    <span style="padding:4px 10px;border-radius:999px;background:rgba(249,115,22,0.2);color:#fdba74;font-size:12px;font-weight:700;">❌ Mistake: ${summary.mistake}</span>
-    <span style="padding:4px 10px;border-radius:999px;background:rgba(239,68,68,0.22);color:#fca5a5;font-size:12px;font-weight:700;">💥 Blunder: ${summary.blunder}</span>
+  const acc = Math.max(0, Math.min(100, Number(summary.accuracyPct) || 0));
+  const accColor = acc >= 80 ? '#22c55e' : (acc >= 60 ? '#facc15' : (acc >= 40 ? '#fb923c' : '#ef4444'));
+  const accRating = acc >= 90 ? 'Elite Tactical' : (acc >= 75 ? 'Sharp Play' : (acc >= 55 ? 'Solid Game' : (acc >= 35 ? 'Needs Focus' : 'Rough Battle')));
+  const ringCirc = 2 * Math.PI * 24;
+  const ringOffset = ringCirc * (1 - acc / 100);
+
+  const cats = [
+    { key: 'Best',       icon: '✅', count: summary.best,       cls: 'cat-best' },
+    { key: 'Good',       icon: '👍', count: summary.good,       cls: 'cat-good' },
+    { key: 'Inaccuracy', icon: '⚠️', count: summary.inaccuracy, cls: 'cat-inacc' },
+    { key: 'Mistake',    icon: '❌', count: summary.mistake,    cls: 'cat-mistake' },
+    { key: 'Blunder',    icon: '💥', count: summary.blunder,    cls: 'cat-blunder' }
+  ];
+
+  const catIndexes = {};
+  cats.forEach((c) => {
+    catIndexes[c.key] = analyzedMoves.filter((m) => m.tag === c.key).map((m) => m.idx);
+  });
+
+  const summaryBar = document.getElementById('analysisSummaryBar');
+  const filterHint = document.getElementById('analysisFilterHint');
+  summaryBar.innerHTML = `
+    <div class="analysis-acc-card">
+      <svg class="analysis-acc-ring" viewBox="0 0 60 60" aria-hidden="true">
+        <circle class="acc-track" cx="30" cy="30" r="24" />
+        <circle class="acc-fill" cx="30" cy="30" r="24" style="stroke:${accColor};stroke-dasharray:${ringCirc.toFixed(2)};stroke-dashoffset:${ringOffset.toFixed(2)};" />
+      </svg>
+      <div class="analysis-acc-meta">
+        <strong style="color:${accColor};">${acc}%</strong>
+        <span>${accRating}</span>
+      </div>
+    </div>
+    <div class="analysis-cat-grid">
+      ${cats.map((c) => `
+        <button type="button" class="analysis-cat-pill ${c.cls}" data-cat-jump="${c.key}" ${c.count === 0 ? 'disabled' : ''} title="${c.count ? `Tap to jump to ${c.key} move (${c.count})` : `No ${c.key} moves`}">
+          <span class="cat-top">${c.icon} ${c.key}</span>
+          <strong class="cat-count">${c.count}</strong>
+          <small class="cat-cycle" data-cat-cycle="${c.key}"></small>
+        </button>
+      `).join('')}
+    </div>
   `;
 
   let stepIdx = 0;
+  let activeCatKey = null;
+  let activeCatPos = -1;
   const boardEl = document.getElementById('replayBoardGrid');
   const captionEl = document.getElementById('replayMoveCaption');
   const movesEl = document.getElementById('analysisMovesList');
+  const stepCounterEl = document.getElementById('analysisStepCounter');
+  const progressFillEl = document.getElementById('analysisProgressFill');
+  const FILES_ARR = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
-  function renderStep(idx) {
+  function syncCatPills() {
+    summaryBar.querySelectorAll('[data-cat-jump]').forEach((btn) => {
+      const k = btn.getAttribute('data-cat-jump');
+      const isActive = k === activeCatKey;
+      btn.classList.toggle('is-active', isActive);
+      const cycEl = btn.querySelector(`[data-cat-cycle="${k}"]`);
+      if (cycEl) {
+        const list = catIndexes[k] || [];
+        cycEl.textContent = isActive && list.length ? `${activeCatPos + 1}/${list.length} ▸` : (list.length ? 'Tap ▸' : '');
+      }
+    });
+    if (filterHint) {
+      if (activeCatKey && (catIndexes[activeCatKey] || []).length) {
+        const list = catIndexes[activeCatKey];
+        const nextHint = list.length > 1 ? ' — tap again for next' : '';
+        filterHint.textContent = `Showing ${activeCatKey} ${activeCatPos + 1} of ${list.length} (Move #${stepIdx})${nextHint}`;
+        filterHint.classList.remove('hidden');
+      } else {
+        filterHint.classList.add('hidden');
+      }
+    }
+  }
+
+  function renderStep(idx, autoScroll = true) {
     stepIdx = Math.max(0, Math.min(boards.length - 1, idx));
     const b = boards[stepIdx];
     const mv = stepIdx > 0 ? analyzedMoves[stepIdx - 1] : null;
+    const totalSteps = Math.max(1, boards.length - 1);
+
+    if (stepCounterEl) stepCounterEl.textContent = `${stepIdx} / ${boards.length - 1}`;
+    if (progressFillEl) progressFillEl.style.width = `${(stepIdx / totalSteps) * 100}%`;
 
     let cells = '';
     for (let r = 0; r < 8; r++) {
       for (let c = 0; c < 8; c++) {
         const isLight = (r + c) % 2 === 0;
-        let bg = isLight ? '#d6d3c9' : '#4a5d43';
+        let bg = isLight ? '#d8d2c3' : '#4b5d44';
+        let boxShadow = 'none';
         let outline = 'none';
         if (mv && ((mv.fromR === r && mv.fromC === c) || (mv.toR === r && mv.toC === c))) {
-          bg = (mv.tag === 'Blunder' || mv.tag === 'Mistake') ? '#b91c1c' : '#ca8a04';
+          bg = (mv.tag === 'Blunder' || mv.tag === 'Mistake')
+            ? '#b91c1c'
+            : (mv.tag === 'Inaccuracy' ? '#b45309' : (mv.tag === 'Good' ? '#0369a1' : '#ca8a04'));
+          boxShadow = 'inset 0 0 0 1px rgba(255,255,255,0.45)';
         }
         if (mv && (mv.tag === 'Blunder' || mv.tag === 'Mistake' || mv.tag === 'Inaccuracy') &&
             ((mv.bestFromR === r && mv.bestFromC === c) || (mv.bestToR === r && mv.bestToC === c))) {
-          outline = '2px solid #22c55e';
+          outline = '2.5px dashed #4ade80';
         }
         const p = b[r][c];
         const sym = p ? (PIECE_UNICODE[p] || '') : '';
         const color = p && p[0] === 'w' ? '#ffffff' : '#111827';
-        const shadow = p && p[0] === 'w' ? '0 1px 2px #000' : '0 1px 1px rgba(255,255,255,0.4)';
-        cells += `<div style="display:flex;align-items:center;justify-content:center;background:${bg};outline:${outline};outline-offset:-2px;font-size:20px;line-height:1;color:${color};text-shadow:${shadow};">${sym}</div>`;
+        const shadow = p && p[0] === 'w' ? '0 1px 3px rgba(0,0,0,0.95)' : '0 1px 1px rgba(255,255,255,0.45)';
+        const rLbl = c === 0 ? `<span class="sq-coord-r">${8 - r}</span>` : '';
+        const fLbl = r === 7 ? `<span class="sq-coord-f">${FILES_ARR[c]}</span>` : '';
+        cells += `<div class="analysis-sq" style="background:${bg};box-shadow:${boxShadow};outline:${outline};outline-offset:-3px;color:${color};text-shadow:${shadow};">${rLbl}${fLbl}${sym}</div>`;
       }
     }
     boardEl.innerHTML = cells;
 
     if (!mv) {
-      captionEl.innerHTML = 'Start Position • Tap <strong>▶️ Play</strong> for Video Replay';
+      captionEl.innerHTML = 'Start Position • Tap <strong>Play</strong> or any <strong>stat pill</strong> above to jump straight there!';
     } else {
       const side = mv.turn === 'w' ? 'White' : 'Black';
-      const bestHint = mv.tag !== 'Best' ? ` <span style="color:#4ade80;">(Best: ${mv.bestNotation})</span>` : '';
-      captionEl.innerHTML = `Move ${mv.idx} (${side}): <strong>${mv.notation}</strong> • ${mv.icon} ${mv.tag}${bestHint}`;
+      const tagCol = mv.tag === 'Best' ? '#4ade80' : (mv.tag === 'Good' ? '#38bdf8' : (mv.tag === 'Inaccuracy' ? '#fbbf24' : (mv.tag === 'Mistake' ? '#fb923c' : '#f87171')));
+      const bestHint = mv.tag !== 'Best' ? `<div class="cap-best-tip">✨ Better move: <strong>${mv.bestNotation}</strong></div>` : '';
+      captionEl.innerHTML = `<div>Move <strong>#${mv.idx}</strong> (${side}): <strong>${mv.notation}</strong> • <span style="color:${tagCol};font-weight:800;">${mv.icon} ${mv.tag}</span></div>${bestHint}`;
     }
 
     movesEl.querySelectorAll('[data-step-idx]').forEach((row) => {
       const active = Number(row.getAttribute('data-step-idx')) === stepIdx;
-      row.style.borderColor = active ? '#facc15' : 'rgba(255,255,255,0.1)';
-      row.style.background = active ? 'rgba(250,204,21,0.16)' : 'rgba(15,23,42,0.72)';
+      row.classList.toggle('is-active', active);
+      if (active && autoScroll) {
+        row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
     });
+    syncCatPills();
   }
+
+  summaryBar.querySelectorAll('[data-cat-jump]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.getAttribute('data-cat-jump');
+      const list = catIndexes[key] || [];
+      if (!list.length) return;
+      stopReplayAutoPlay();
+      if (activeCatKey === key) {
+        activeCatPos = (activeCatPos + 1) % list.length;
+      } else {
+        activeCatKey = key;
+        activeCatPos = 0;
+      }
+      renderStep(list[activeCatPos], true);
+    });
+  });
+
+  const tagAccentMap = {
+    Best: '#22c55e',
+    Good: '#38bdf8',
+    Inaccuracy: '#f59e0b',
+    Mistake: '#f97316',
+    Blunder: '#ef4444'
+  };
 
   movesEl.innerHTML = analyzedMoves.length
     ? analyzedMoves.map((mv) => {
-        const tagColor =
-          mv.tag === 'Best' ? '#4ade80' :
-          mv.tag === 'Good' ? '#38bdf8' :
-          mv.tag === 'Inaccuracy' ? '#fbbf24' :
-          mv.tag === 'Mistake' ? '#fb923c' : '#f87171';
-        const bestTip = mv.tag !== 'Best' ? `<div style="font-size:11px;color:#86efac;">Best Move: ${mv.bestNotation}</div>` : '';
+        const tagColor = tagAccentMap[mv.tag] || '#94a3b8';
+        const bestTip = mv.tag !== 'Best' ? `<div class="mv-best-tip">Try: <strong>${mv.bestNotation}</strong></div>` : '';
         return `
-          <button type="button" data-step-idx="${mv.idx}" style="text-align:left;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(15,23,42,0.72);color:#f1f5f9;cursor:pointer;">
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;">
-              <span>${mv.idx}. ${mv.turn === 'w' ? '⬜' : '⬛'} ${mv.notation}</span>
-              <span style="color:${tagColor};">${mv.icon} ${mv.tag}</span>
+          <button type="button" class="analysis-move-row" data-step-idx="${mv.idx}" style="--mv-accent:${tagColor};">
+            <div class="mv-top-line">
+              <span class="mv-label"><em>#${mv.idx}</em> ${mv.turn === 'w' ? '⬜' : '⬛'} <strong>${mv.notation}</strong></span>
+              <span class="mv-badge" style="color:${tagColor};border-color:${tagColor}55;background:${tagColor}1a;">${mv.icon} ${mv.tag}</span>
             </div>
             ${bestTip}
           </button>
         `;
       }).join('')
-    : '<div style="color:#94a3b8;font-size:12px;">No moves recorded for this match.</div>';
+    : '<div style="color:#94a3b8;font-size:12px;padding:10px;">No moves recorded for this match.</div>';
 
   movesEl.querySelectorAll('[data-step-idx]').forEach((row) => {
     row.addEventListener('click', () => {
       stopReplayAutoPlay();
-      renderStep(Number(row.getAttribute('data-step-idx')));
+      activeCatKey = null;
+      activeCatPos = -1;
+      renderStep(Number(row.getAttribute('data-step-idx')), false);
     });
   });
 
-  document.getElementById('replayStartBtn').onclick = () => { stopReplayAutoPlay(); renderStep(0); };
-  document.getElementById('replayPrevBtn').onclick = () => { stopReplayAutoPlay(); renderStep(stepIdx - 1); };
-  document.getElementById('replayNextBtn').onclick = () => { stopReplayAutoPlay(); renderStep(stepIdx + 1); };
-  document.getElementById('replayEndBtn').onclick = () => { stopReplayAutoPlay(); renderStep(boards.length - 1); };
+  document.getElementById('replayStartBtn').onclick = () => { stopReplayAutoPlay(); activeCatKey = null; renderStep(0); };
+  document.getElementById('replayPrevBtn').onclick = () => { stopReplayAutoPlay(); activeCatKey = null; renderStep(stepIdx - 1); };
+  document.getElementById('replayNextBtn').onclick = () => { stopReplayAutoPlay(); activeCatKey = null; renderStep(stepIdx + 1); };
+  document.getElementById('replayEndBtn').onclick = () => { stopReplayAutoPlay(); activeCatKey = null; renderStep(boards.length - 1); };
   document.getElementById('replayPlayBtn').onclick = () => {
     if (replayTimerId) {
       stopReplayAutoPlay();
       return;
     }
+    activeCatKey = null;
     if (stepIdx >= boards.length - 1) renderStep(0);
     document.getElementById('replayPlayBtn').textContent = '⏸ Pause';
     replayTimerId = setInterval(() => {
@@ -1863,7 +1962,16 @@ function openMatchAnalysis(entry) {
     }, 800);
   };
 
-  renderStep(0);
+  window._analysisKeyHandler = (e) => {
+    if (modal.classList.contains('hidden')) return;
+    if (e.key === 'ArrowRight') { stopReplayAutoPlay(); activeCatKey = null; renderStep(stepIdx + 1); }
+    else if (e.key === 'ArrowLeft') { stopReplayAutoPlay(); activeCatKey = null; renderStep(stepIdx - 1); }
+  };
+  document.removeEventListener('keydown', window._analysisKeyRef || (() => {}));
+  window._analysisKeyRef = window._analysisKeyHandler;
+  document.addEventListener('keydown', window._analysisKeyRef);
+
+  renderStep(0, false);
   modal.classList.remove('hidden');
 }
 

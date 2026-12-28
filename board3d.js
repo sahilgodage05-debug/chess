@@ -1558,6 +1558,14 @@ function renderResultStickerHtml(kind, src, alt) {
   return `<div class="result-fx-wrap fx-${kind}"><span class="result-fx-halo" aria-hidden="true"></span><span class="result-fx-ring" aria-hidden="true"></span><img class="result-sticker-img" src="${src}" alt="${alt}" /></div>`;
 }
 
+function openResultModal(kind = 'victory') {
+  if (!resultModal) return;
+  resultModal.classList.remove('hidden', 'res-victory', 'res-defeat', 'res-draw');
+  void resultModal.offsetWidth;
+  const cls = kind === 'defeat' ? 'res-defeat' : (kind === 'draw' ? 'res-draw' : 'res-victory');
+  resultModal.classList.add(cls);
+}
+
 function showEventSticker(src = 'assets/sticker-first-blood.png', durationMs = 2100) {
   if (!firstBloodStickerEl || !eventStickerImgEl) return;
   const fxClass = src.includes('check')
@@ -2503,7 +2511,7 @@ function checkGameEnd() {
             : `+${winCoins} Coins${mExtra} • Crate in ${crateRes.winsToNext} wins`;
         }
         nextLevelBtn.style.display = wonLvl < MAX_LEVELS ? 'inline-block' : 'none';
-        resultModal.classList.remove('hidden');
+        openResultModal('victory');
 
         if (milestone.claimed && milestoneModal) {
           showMilestonePopup(milestone);
@@ -2592,7 +2600,7 @@ function checkGameEnd() {
           if (coinRewardBox) coinRewardBox.classList.add('hidden');
         }
         nextLevelBtn.style.display = 'none';
-        resultModal.classList.remove('hidden');
+        openResultModal(isVictory ? 'victory' : 'defeat');
       }
       statusEl.textContent = `Checkmate! ${gameState.turn === 'b' ? 'White' : 'Black'} wins!`;
     } else {
@@ -2612,7 +2620,7 @@ function checkGameEnd() {
       rankUnlockBox.classList.add('hidden');
       if (coinRewardBox) coinRewardBox.classList.add('hidden');
       nextLevelBtn.style.display = 'none';
-      resultModal.classList.remove('hidden');
+      openResultModal('draw');
       if (drawXp.milestone.claimed && milestoneModal) showMilestonePopup(drawXp.milestone);
     }
     updateHUD();
@@ -2636,7 +2644,7 @@ function checkGameEnd() {
     rankUnlockBox.classList.add('hidden');
     if (coinRewardBox) coinRewardBox.classList.add('hidden');
     nextLevelBtn.style.display = 'none';
-    resultModal.classList.remove('hidden');
+    openResultModal('draw');
     if (drawXp.milestone.claimed && milestoneModal) showMilestonePopup(drawXp.milestone);
     return true;
   }
