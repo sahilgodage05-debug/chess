@@ -67,9 +67,11 @@ camera.position.copy(initCamPreset.pos);
 const isMobileDevice = isCoarsePointer || isMobileLandscape();
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(isMobileDevice ? 1 : Math.min(window.devicePixelRatio, 1.8));
+renderer.setPixelRatio(isMobileDevice ? Math.min(window.devicePixelRatio, 1.35) : Math.min(window.devicePixelRatio, 1.8));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = isMobileDevice ? THREE.BasicShadowMap : THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = !isMobileDevice;
+if (isMobileDevice) renderer.shadowMap.needsUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 stageEl.appendChild(renderer.domElement);
@@ -553,7 +555,7 @@ function handleLobbyViewportChange() {
       setFriendsDrawerOpen(false);
     }
   }
-  renderer.setPixelRatio((isCoarsePointer || nowMobile) ? 1 : Math.min(window.devicePixelRatio, 1.8));
+  renderer.setPixelRatio((isCoarsePointer || nowMobile) ? Math.min(window.devicePixelRatio, 1.35) : Math.min(window.devicePixelRatio, 1.8));
   renderer.setSize(w, h);
 }
 window.addEventListener('resize', handleLobbyViewportChange);

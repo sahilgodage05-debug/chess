@@ -146,9 +146,11 @@ camera.position.copy(DEFAULT_CAM_POS);
 
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobilePerf, powerPreference: 'high-performance' });
 renderer.setSize(width, height);
-renderer.setPixelRatio(isMobilePerf ? 1 : Math.min(window.devicePixelRatio, 1.85));
+renderer.setPixelRatio(isMobilePerf ? Math.min(window.devicePixelRatio, 1.35) : Math.min(window.devicePixelRatio, 1.85));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = isMobilePerf ? THREE.BasicShadowMap : THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = !isMobilePerf;
+if (isMobilePerf) renderer.shadowMap.needsUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 renderer.domElement.style.display = 'block';
@@ -156,16 +158,18 @@ renderer.domElement.style.width = '100%';
 renderer.domElement.style.height = '100%';
 container.appendChild(renderer.domElement);
 
-// Pre-filtered PMREM Sky Environment for crisp metallic/visor PBR reflections
-const pmremGen = new THREE.PMREMGenerator(renderer);
-pmremGen.compileEquirectangularShader();
-new THREE.TextureLoader().load('./assets/pbr/sunset_sky.jpg', (skyTex) => {
-  skyTex.mapping = THREE.EquirectangularReflectionMapping;
-  skyTex.colorSpace = THREE.SRGBColorSpace;
-  scene.environment = pmremGen.fromEquirectangular(skyTex).texture;
-  scene.environmentIntensity = 0.85;
-  pmremGen.dispose();
-});
+// Pre-filtered PMREM Sky Environment for crisp metallic/visor PBR reflections (desktop only to keep mobile 60 FPS)
+if (!isMobilePerf) {
+  const pmremGen = new THREE.PMREMGenerator(renderer);
+  pmremGen.compileEquirectangularShader();
+  new THREE.TextureLoader().load('./assets/pbr/sunset_sky.jpg', (skyTex) => {
+    skyTex.mapping = THREE.EquirectangularReflectionMapping;
+    skyTex.colorSpace = THREE.SRGBColorSpace;
+    scene.environment = pmremGen.fromEquirectangular(skyTex).texture;
+    scene.environmentIntensity = 0.85;
+    pmremGen.dispose();
+  });
+}
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -180,7 +184,7 @@ controls.addEventListener('start', () => {
 });
 
 // Lighting
-const hemiLight = new THREE.HemisphereLight('#d6cbb8', '#33291e', 0.9);
+const hemiLight = new THREE.HemisphereLight('#d6cbb8', '#33291e', isMobilePerf ? 1.18 : 0.9);
 scene.add(hemiLight);
 
 const sunLight = new THREE.DirectionalLight('#ffe4b5', 2.6);
@@ -200,10 +204,12 @@ scene.add(sunLight);
 
 const fireLightLeft = new THREE.PointLight('#ff6b1a', 3.5, 16);
 fireLightLeft.position.set(-7, 2.2, -5.5);
+fireLightLeft.visible = !isMobilePerf;
 scene.add(fireLightLeft);
 
 const fireLightRight = new THREE.PointLight('#ff8822', 2.8, 15);
 fireLightRight.position.set(6.5, 1.8, -6.5);
+fireLightRight.visible = !isMobilePerf;
 scene.add(fireLightRight);
 
 // Slab & Tiles
@@ -265,7 +271,7 @@ for (let r = 0; r < 8; r++) {
     );
     tile.position.set((c - 3.5) * TILE_SIZE, 0.02, (r - 3.5) * TILE_SIZE);
     tile.receiveShadow = true;
-    tile.castShadow = true;
+    tile.castShadow = !isMobilePerf;
     tile.userData = { row: r, col: c, coord: FILES[c] + (8 - r) };
     slabGroup.add(tile);
     tileMeshes.push(tile);
@@ -2615,8 +2621,10 @@ function animate() {
     }
   }
 
-  fireLightLeft.intensity = 3.2 + Math.sin(t * 9) * 0.6;
-  fireLightRight.intensity = 2.6 + Math.cos(t * 8) * 0.5;
+  if (!isMobilePerf) {
+    fireLightLeft.intensity = 3.2 + Math.sin(t * 9) * 0.6;
+    fireLightRight.intensity = 2.6 + Math.cos(t * 8) * 0.5;
+  }
 
   const activeCombatSet = new Set();
   for (let i = 0; i < activeCombatAnims.length; i++) {
@@ -2632,6 +2640,11 @@ function animate() {
         const acc = piece.userData.idleDtAccum || 0;
         piece.userData.idleDtAccum = 0;
         piece.userData.mixer.update(dt + acc);
+      } else if (isMobilePerf) {
+        if (!piece.userData.idleInited) {
+          piece.userData.idleInited = true;
+          piece.userData.mixer.update(0.016);
+        }
       } else {
         piece.userData.idleDtAccum = (piece.userData.idleDtAccum || 0) + dt;
         if ((renderFrame + idx) % 3 === 0) {
@@ -2639,7 +2652,7 @@ function animate() {
           piece.userData.idleDtAccum = 0;
         }
       }
-    } else if (!piece.userData.rig && !piece.userData.isDying) {
+    } else if (!piece.userData.rig && !piece.userData.isDying && !isMobilePerf) {
       const baseY = piece.userData.baseScaleY || 1;
       piece.scale.y = baseY * (1 + Math.sin(t * 2.4 + idx * 0.7) * 0.012);
     }
@@ -3257,6 +3270,9 @@ function animate() {
   }
 
   controls.update();
+  if (isMobilePerf && (activeWalkAnims.length > 0 || activeCombatAnims.length > 0 || renderFrame <= 5 || renderFrame % 45 === 0)) {
+    renderer.shadowMap.needsUpdate = true;
+  }
   renderer.render(scene, camera);
 }
 
