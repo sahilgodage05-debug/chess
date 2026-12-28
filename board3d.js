@@ -27,7 +27,17 @@ import {
   isInsufficientMaterial,
   chooseAIMove
 } from './chessEngine.js?v=21';
-import { pushOnlineMove, listenOnlineMoves, fetchMatchData } from './firebaseClient.js?v=2';
+import {
+  pushOnlineMove,
+  listenOnlineMoves,
+  fetchMatchData,
+  claimTurnLock,
+  pushMatchChat,
+  listenMatchChat,
+  pushCardPlay,
+  listenCardPlays
+} from './firebaseClient.js?v=3';
+import { getCardDef } from './cards.js?v=1';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -39,8 +49,11 @@ import {
   spendCoins,
   recordMatchStats,
   recordMatchHistory,
-  incrementMissionProgress
-} from './progression.js?v=30';
+  incrementMissionProgress,
+  loadCardState,
+  consumeCard,
+  recordMilestoneWinForCrate
+} from './progression.js?v=34';
 import { warzoneAudio } from './audioEngine.js?v=25';
 
 const TILE_SIZE = 1.05;
@@ -533,9 +546,11 @@ function addMountainRing(count, minR, maxR, minH, maxH, minW, maxW) {
   }
 }
 const urlParams = new URLSearchParams(window.location.search);
-const _earlyMode = urlParams.get('mode') === 'online' ? 'online' : (urlParams.get('mode') === 'pvp' ? 'pvp' : 'ai');
+const _earlyMode = urlParams.get('mode') === 'squad'
+  ? 'squad'
+  : (urlParams.get('mode') === 'online' ? 'online' : (urlParams.get('mode') === 'pvp' ? 'pvp' : 'ai'));
 const _earlyMatchId = urlParams.get('matchId') || urlParams.get('match') || null;
-const onlineMatchMeta = (_earlyMode === 'online' && _earlyMatchId)
+const onlineMatchMeta = ((_earlyMode === 'online' || _earlyMode === 'squad') && _earlyMatchId)
   ? await fetchMatchData(_earlyMatchId)
   : null;
 const boardEquippedForTheme = onlineMatchMeta
@@ -1903,9 +1918,21 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
 
 // ==================== GAMEPLAY & 2000-LEVEL PROGRESSION ====================
 let gameState = createInitialState();
-let gameMode = urlParams.get('mode') === 'online' ? 'online' : (urlParams.get('mode') === 'pvp' ? 'pvp' : 'ai');
+let gameMode = _earlyMode;
+const isOnlineMatch = gameMode === 'online' || gameMode === 'squad';
+let localUserEmail = '';
+let localUserName = 'Commander';
+try {
+  const _u = JSON.parse(localStorage.getItem('soldierChessUser') || 'null');
+  if (_u) {
+    localUserEmail = String(_u.email || '').trim().toLowerCase();
+    localUserName = String(_u.name || 'Commander');
+  }
+} catch (_) {}
 if (modeToggleBtn) {
-  modeToggleBtn.textContent = gameMode === 'online' ? '🌐 Online' : (gameMode === 'ai' ? '🤖 vs AI' : '👥 2 Players');
+  modeToggleBtn.textContent = gameMode === 'squad'
+    ? '🤝 2v2 Squad'
+    : (gameMode === 'online' ? '🌐 Online' : (gameMode === 'ai' ? '🤖 vs AI' : '👥 2 Players'));
 }
 if (hintBtn) {
   const analyzeResultBtn = document.getElementById('analyzeResultBtn');
@@ -1914,12 +1941,377 @@ if (hintBtn) {
       window.location.href = 'lobby.html?analyzeLatest=1';
     });
   }
-  hintBtn.textContent = gameMode === 'online' ? '💡 Hint (50🪙)' : '💡 Hint (Free)';
-  hintBtn.title = gameMode === 'online' ? 'Best Move Hint (50 Coins)' : 'Best Move Hint (Free)';
+  hintBtn.textContent = isOnlineMatch ? '💡 Hint (50🪙)' : '💡 Hint (Free)';
+  hintBtn.title = isOnlineMatch ? 'Best Move Hint (50 Coins)' : 'Best Move Hint (Free)';
 }
 const onlineMatchId = _earlyMatchId;
-let playerSide = (gameMode === 'online' && urlParams.get('side') === 'b') ? 'b' : 'w';
+let playerSide = (isOnlineMatch && urlParams.get('side') === 'b') ? 'b' : 'w';
 let lastOnlineMoveIdx = 0;
+
+// ==================== ADVENTURE 2v2 POWER CARDS STATE ====================
+const cardEffectsGroup = new THREE.Group();
+scene.add(cardEffectsGroup);
+const activeCardEffects = {
+  fog: null,         // { byTeam, expiresAt }
+  ghosts: [],        // { r, c, byTeam, expiresAt }
+  shields: [],       // { r, c, byTeam, expiresAt }
+  freezes: [],       // { r, c, byTeam, expiresAt }
+  decoys: [],        // { r, c, byTeam, expiresAt, mesh }
+  rallySq: null      // { r, c, expiresAt }
+};
+let activeCardCastId = null;
+let swapFirstSq = null;
+let myMatchCards = gameMode === 'squad' ? (loadCardState().loadout || []).slice(0, 2) : [];
+const usedMatchCards = new Set();
+let teamCardUsedTurnIdx = -1;
+
+function clearCardVisualsOnly() {
+  while (cardEffectsGroup.children.length > 0) {
+    cardEffectsGroup.remove(cardEffectsGroup.children[0]);
+  }
+}
+
+function setMeshOpacityRecursive(obj, opacity) {
+  if (!obj) return;
+  obj.traverse((c) => {
+    if (c.isMesh && c.material) {
+      if (opacity < 0.99) {
+        c.material.transparent = true;
+        c.material.opacity = opacity;
+      } else {
+        c.material.opacity = 1;
+        c.material.transparent = false;
+      }
+    }
+  });
+}
+
+function refreshCardVisuals() {
+  clearCardVisualsOnly();
+  const curIdx = moveHistory.length;
+  if (activeCardEffects.fog && activeCardEffects.fog.expiresAt <= curIdx) activeCardEffects.fog = null;
+  activeCardEffects.ghosts = activeCardEffects.ghosts.filter((g) => g.expiresAt > curIdx);
+  activeCardEffects.shields = activeCardEffects.shields.filter((s) => s.expiresAt > curIdx);
+  activeCardEffects.freezes = activeCardEffects.freezes.filter((f) => f.expiresAt > curIdx);
+  activeCardEffects.decoys = activeCardEffects.decoys.filter((d) => d.expiresAt > curIdx);
+  if (activeCardEffects.rallySq && activeCardEffects.rallySq.expiresAt <= curIdx) activeCardEffects.rallySq = null;
+
+  // Reset piece visibility/opacity first
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const m = pieceGrid[r][c];
+      if (!m) continue;
+      m.visible = true;
+      setMeshOpacityRecursive(m, 1);
+    }
+  }
+
+  // Half-Board Fog cloud plane
+  if (activeCardEffects.fog) {
+    const fTeam = activeCardEffects.fog.byTeam;
+    const isEnemyFog = fTeam !== playerSide;
+    const fogGeo = new THREE.BoxGeometry(BOARD_SPAN + 0.25, 1.35, BOARD_SPAN / 2 + 0.15);
+    const fogMat = new THREE.MeshBasicMaterial({
+      color: '#1e293b',
+      transparent: true,
+      opacity: isEnemyFog ? 0.96 : 0.16,
+      depthWrite: isEnemyFog
+    });
+    const fogMesh = new THREE.Mesh(fogGeo, fogMat);
+    fogMesh.position.set(0, 0.72, fTeam === 'w' ? BOARD_SPAN / 4 : -BOARD_SPAN / 4);
+    cardEffectsGroup.add(fogMesh);
+  }
+
+  // Ghost pieces (invisible to enemy, translucent to ally)
+  for (const g of activeCardEffects.ghosts) {
+    const m = pieceGrid[g.r]?.[g.c];
+    if (!m) continue;
+    if (g.byTeam !== playerSide) {
+      m.visible = false;
+    } else {
+      setMeshOpacityRecursive(m, 0.34);
+    }
+  }
+
+  // Shield rings (golden forcefield)
+  for (const s of activeCardEffects.shields) {
+    const pos = squareToWorld(s.r, s.c);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.42, 0.055, 8, 24),
+      new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.92 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(pos.x, 0.42, pos.z);
+    cardEffectsGroup.add(ring);
+  }
+
+  // Freeze rings (icy blue)
+  for (const f of activeCardEffects.freezes) {
+    const pos = squareToWorld(f.r, f.c);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.28, 0.46, 16),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(pos.x, 0.11, pos.z);
+    cardEffectsGroup.add(ring);
+  }
+
+  // Decoy Pawns (illusion on empty square)
+  for (const d of activeCardEffects.decoys) {
+    const pos = squareToWorld(d.r, d.c);
+    const fake = buildPieceMesh(`${d.byTeam}P`);
+    if (fake) {
+      fake.position.copy(pos);
+      fake.rotation.y = d.byTeam === 'w' ? Math.PI : 0;
+      if (d.byTeam === playerSide) setMeshOpacityRecursive(fake, 0.55);
+      cardEffectsGroup.add(fake);
+    }
+  }
+
+  // Rally highlight (enemy last move)
+  if (activeCardEffects.rallySq) {
+    const pos = squareToWorld(activeCardEffects.rallySq.r, activeCardEffects.rallySq.c);
+    const rMesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.32, 0.48, 24),
+      new THREE.MeshBasicMaterial({ color: '#22c55e', side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+    );
+    rMesh.rotation.x = -Math.PI / 2;
+    rMesh.position.set(pos.x, 0.12, pos.z);
+    cardEffectsGroup.add(rMesh);
+  }
+}
+
+function shiftCardCoordsOnMove(move) {
+  for (const arr of [activeCardEffects.ghosts, activeCardEffects.shields, activeCardEffects.freezes]) {
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const it = arr[i];
+      if (it.r === move.toR && it.c === move.toC && (it.r !== move.fromR || it.c !== move.fromC)) {
+        arr.splice(i, 1); // captured piece loses effect
+      } else if (it.r === move.fromR && it.c === move.fromC) {
+        it.r = move.toR;
+        it.c = move.toC;
+      }
+    }
+  }
+  // Stepping on a decoy reveals & removes it
+  activeCardEffects.decoys = activeCardEffects.decoys.filter((d) => !(d.r === move.toR && d.c === move.toC));
+}
+
+function applyCardEventLocal(ev) {
+  if (!ev || !ev.cardId) return;
+  const def = getCardDef(ev.cardId);
+  if (!def) return;
+  const curIdx = moveHistory.length;
+  const dur = (def.durationTurns || 0) * 2;
+  const byTeam = ev.byTeam === 'b' ? 'b' : 'w';
+  if (byTeam === playerSide) teamCardUsedTurnIdx = curIdx;
+
+  if (ev.cardId === 'fog_half') {
+    activeCardEffects.fog = { byTeam, expiresAt: curIdx + dur };
+  } else if (ev.cardId === 'ghost_piece' && ev.target) {
+    activeCardEffects.ghosts.push({ r: ev.target.r, c: ev.target.c, byTeam, expiresAt: curIdx + dur });
+  } else if (ev.cardId === 'shield_piece' && ev.target) {
+    activeCardEffects.shields.push({ r: ev.target.r, c: ev.target.c, byTeam, expiresAt: curIdx + dur });
+  } else if (ev.cardId === 'freeze_piece' && ev.target) {
+    activeCardEffects.freezes.push({ r: ev.target.r, c: ev.target.c, byTeam, expiresAt: curIdx + dur });
+  } else if (ev.cardId === 'radar_scan') {
+    if (activeCardEffects.fog && activeCardEffects.fog.byTeam !== byTeam) activeCardEffects.fog = null;
+    activeCardEffects.ghosts = activeCardEffects.ghosts.filter((g) => g.byTeam === byTeam);
+  } else if (ev.cardId === 'time_drain') {
+    if (byTeam === 'w') blackSeconds += 15;
+    else whiteSeconds += 15;
+    updateTimersUI();
+  } else if (ev.cardId === 'decoy_pawn' && ev.target) {
+    activeCardEffects.decoys.push({ r: ev.target.r, c: ev.target.c, byTeam, expiresAt: curIdx + dur });
+  } else if (ev.cardId === 'cleanse_rally') {
+    activeCardEffects.freezes = activeCardEffects.freezes.filter((f) => f.byTeam !== byTeam);
+    const last = moveHistory[moveHistory.length - 1];
+    if (last?.move) {
+      activeCardEffects.rallySq = { r: last.move.toR, c: last.move.toC, expiresAt: curIdx + 2 };
+    }
+  } else if (ev.cardId === 'swap_allies' && ev.target && ev.target2) {
+    const { r: r1, c: c1 } = ev.target;
+    const { r: r2, c: c2 } = ev.target2;
+    const p1 = gameState.board[r1][c1];
+    const p2 = gameState.board[r2][c2];
+    if (p1 && p2) {
+      gameState.board[r1][c1] = p2;
+      gameState.board[r2][c2] = p1;
+      const m1 = pieceGrid[r1][c1];
+      const m2 = pieceGrid[r2][c2];
+      pieceGrid[r1][c1] = m2;
+      pieceGrid[r2][c2] = m1;
+      if (m1) m1.position.copy(squareToWorld(r2, c2));
+      if (m2) m2.position.copy(squareToWorld(r1, c1));
+    }
+  } else if (ev.cardId === 'turbo_pawn' && ev.target && ev.target2) {
+    const { r: fr, c: fc } = ev.target;
+    const { r: tr, c: tc } = ev.target2;
+    const code = gameState.board[fr][fc];
+    if (code && !gameState.board[tr][tc]) {
+      gameState.board[tr][tc] = code;
+      gameState.board[fr][fc] = null;
+      const m = pieceGrid[fr][fc];
+      pieceGrid[tr][tc] = m;
+      pieceGrid[fr][fc] = null;
+      if (m) m.position.copy(squareToWorld(tr, tc));
+      shiftCardCoordsOnMove({ fromR: fr, fromC: fc, toR: tr, toC: tc });
+    }
+  }
+
+  refreshCardVisuals();
+  showKillBanner(`${def.icon} ${byTeam === 'w' ? 'White' : 'Black'}: ${def.name}!`);
+}
+
+function renderCardTray() {
+  const tray = document.getElementById('cardTray');
+  if (!tray) return;
+  if (gameMode !== 'squad') {
+    tray.classList.add('hidden');
+    return;
+  }
+  tray.classList.remove('hidden');
+  if (!myMatchCards.length) {
+    tray.innerHTML = '<span class="card-play-btn" style="opacity:0.65;">No Cards Loaded</span>';
+    return;
+  }
+  const html = myMatchCards.map((cid) => {
+    const def = getCardDef(cid);
+    if (!def) return '';
+    const used = usedMatchCards.has(cid);
+    const active = activeCardCastId === cid;
+    return `<button type="button" class="card-play-btn ${active ? 'active' : ''}" data-cast-card="${cid}" ${used ? 'disabled' : ''}>${def.icon} ${def.name}${used ? ' (Used)' : ''}</button>`;
+  }).join('');
+  const cancelBtn = activeCardCastId
+    ? `<button type="button" class="card-play-btn" id="cancelCardCastBtn">✕</button>`
+    : '';
+  tray.innerHTML = html + cancelBtn;
+
+  tray.querySelectorAll('[data-cast-card]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const cid = btn.getAttribute('data-cast-card');
+      const def = getCardDef(cid);
+      if (!def || usedMatchCards.has(cid)) return;
+      if (gameState.turn !== playerSide) {
+        statusEl.textContent = 'Cards can only be played on your team turn!';
+        return;
+      }
+      if (teamCardUsedTurnIdx === moveHistory.length) {
+        statusEl.textContent = 'Only 1 card per team turn!';
+        return;
+      }
+      if (def.target === 'none') {
+        await fireCardPlay(cid, null, null);
+      } else {
+        activeCardCastId = cid;
+        swapFirstSq = null;
+        renderCardTray();
+        statusEl.textContent = `${def.icon} ${def.name}: Tap target square on board!`;
+      }
+    });
+  });
+  document.getElementById('cancelCardCastBtn')?.addEventListener('click', () => {
+    activeCardCastId = null;
+    swapFirstSq = null;
+    renderCardTray();
+    updateHUD();
+  });
+}
+
+async function fireCardPlay(cardId, target, target2) {
+  usedMatchCards.add(cardId);
+  consumeCard(cardId);
+  teamCardUsedTurnIdx = moveHistory.length;
+  activeCardCastId = null;
+  swapFirstSq = null;
+  const ev = { cardId, byTeam: playerSide, byEmail: localUserEmail, target: target || null, target2: target2 || null };
+  applyCardEventLocal(ev);
+  if (onlineMatchId) {
+    pushCardPlay(onlineMatchId, ev).catch(() => {});
+  }
+  renderCardTray();
+}
+
+// ==================== LIVE IN-MATCH CHAT (1v1 ONLINE + 2v2 SQUAD) ====================
+let activeChatChannel = gameMode === 'squad' ? 'team' : 'all';
+let chatUnreadCount = 0;
+
+function initMatchChatUI() {
+  const toggleBtn = document.getElementById('chatToggleBtn');
+  const drawer = document.getElementById('chatDrawer');
+  const tabsEl = document.getElementById('chatChannelTabs');
+  const unreadEl = document.getElementById('chatUnreadBadge');
+  const listEl = document.getElementById('chatMessages');
+  const inputEl = document.getElementById('chatInput');
+  const sendBtn = document.getElementById('chatSendBtn');
+  if (!toggleBtn || !drawer) return;
+
+  if (!isOnlineMatch || !onlineMatchId) {
+    toggleBtn.classList.add('hidden');
+    return;
+  }
+  toggleBtn.classList.remove('hidden');
+  if (gameMode === 'squad' && tabsEl) tabsEl.classList.remove('hidden');
+
+  toggleBtn.addEventListener('click', () => {
+    drawer.classList.toggle('hidden');
+    if (!drawer.classList.contains('hidden')) {
+      chatUnreadCount = 0;
+      if (unreadEl) { unreadEl.classList.add('hidden'); unreadEl.textContent = '0'; }
+    }
+  });
+  document.getElementById('closeChatBtn')?.addEventListener('click', () => drawer.classList.add('hidden'));
+
+  tabsEl?.querySelectorAll('[data-chat-ch]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeChatChannel = btn.getAttribute('data-chat-ch');
+      tabsEl.querySelectorAll('[data-chat-ch]').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  const sendChatText = (text) => {
+    const clean = (text || '').trim();
+    if (!clean) return;
+    pushMatchChat(onlineMatchId, {
+      text: clean,
+      senderName: localUserName,
+      senderEmail: localUserEmail,
+      team: playerSide,
+      channel: gameMode === 'squad' ? activeChatChannel : 'all'
+    }).catch(() => {});
+  };
+
+  sendBtn?.addEventListener('click', () => {
+    sendChatText(inputEl?.value || '');
+    if (inputEl) inputEl.value = '';
+  });
+  inputEl?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      sendChatText(inputEl.value);
+      inputEl.value = '';
+    }
+  });
+  document.getElementById('chatQuickRow')?.querySelectorAll('[data-qmsg]').forEach((btn) => {
+    btn.addEventListener('click', () => sendChatText(btn.getAttribute('data-qmsg')));
+  });
+
+  listenMatchChat(onlineMatchId, (msg) => {
+    if (msg.channel === 'team' && msg.team !== playerSide) return; // keep Team chat secret!
+    const isMine = (msg.senderEmail || '').toLowerCase() === localUserEmail && localUserEmail !== '';
+    const row = document.createElement('div');
+    row.className = `chat-msg ${msg.channel === 'team' ? 'team' : ''} ${isMine ? 'mine' : ''}`;
+    const tag = msg.channel === 'team' ? '[TEAM]' : `[${msg.team === 'w' ? 'W' : 'B'}]`;
+    row.textContent = `${tag} ${msg.senderName}: ${msg.text}`;
+    listEl?.appendChild(row);
+    if (listEl) listEl.scrollTop = listEl.scrollHeight;
+    if (drawer.classList.contains('hidden') && !isMine) {
+      chatUnreadCount++;
+      if (unreadEl) { unreadEl.textContent = String(chatUnreadCount); unreadEl.classList.remove('hidden'); }
+    }
+  });
+}
 let isPaused = false;
 let whiteSeconds = 0;
 let blackSeconds = 0;
@@ -2015,9 +2407,11 @@ function updateHUD() {
   rankChipEl.textContent = `${rank.badge} ${rank.title} (${progress.rankPoints || 0} RP)`;
   if (coinCountEl) coinCountEl.textContent = String(progress.coins ?? 0);
 
-  greetingEl.textContent = gameMode === 'online'
-    ? `Online (${playerSide === 'w' ? 'White' : 'Black'})`
-    : (gameMode === 'ai' ? `Level ${currentLevelCfg.level}` : '2 Players');
+  greetingEl.textContent = gameMode === 'squad'
+    ? `2v2 Squad (${playerSide === 'w' ? 'White' : 'Black'})`
+    : (gameMode === 'online'
+        ? `Online (${playerSide === 'w' ? 'White' : 'Black'})`
+        : (gameMode === 'ai' ? `Level ${currentLevelCfg.level}` : '2 Players'));
 
   if (gameState.gameOver) return;
   if (isPaused) {
@@ -2113,9 +2507,12 @@ function checkGameEnd() {
           : 'You conquered all 2000 Levels! Supreme Field Marshal!';
 
         rankUnlockBox.classList.add('hidden');
+        const crateRes = recordMilestoneWinForCrate();
         if (coinRewardBox && coinRewardText) {
           coinRewardBox.classList.remove('hidden');
-          coinRewardText.textContent = '+10 Military Score Coins Earned!';
+          coinRewardText.textContent = crateRes.crateEarned && crateRes.card
+            ? `+10 Coins + 🎁 ${crateRes.card.icon} ${crateRes.card.name} Card!`
+            : `+10 Coins • Crate in ${crateRes.winsToNext} wins`;
         }
         nextLevelBtn.style.display = currentLevelCfg.level < MAX_LEVELS ? 'inline-block' : 'none';
         resultModal.classList.remove('hidden');
@@ -2128,11 +2525,13 @@ function checkGameEnd() {
         resultTitleEl.textContent = isVictory ? 'Victory!' : 'Mission Failed';
         resultDescEl.textContent = `Checkmate! ${winner} wins.`;
         rankUnlockBox.classList.add('hidden');
-        if (gameMode === 'online') {
+        if (isOnlineMatch) {
           const rRes = updateOnlineRank(isVictory);
           progress = rRes.prog;
+          const winCoins = gameMode === 'squad' ? 30 : 20;
           if (isVictory) {
-            progress = addCoins(20);
+            progress = addCoins(winCoins);
+            const crateRes = recordMilestoneWinForCrate();
             if (rRes.newRank.title !== rRes.oldRank.title) {
               rankUnlockBox.classList.remove('hidden');
               newRankBadgeEl.textContent = rRes.newRank.badge;
@@ -2140,17 +2539,19 @@ function checkGameEnd() {
             }
             if (coinRewardBox && coinRewardText) {
               coinRewardBox.classList.remove('hidden');
-              coinRewardText.textContent = '+20 Coins & +25 Rank RP!';
+              coinRewardText.textContent = crateRes.crateEarned && crateRes.card
+                ? `+${winCoins} Coins + 🎁 ${crateRes.card.icon} ${crateRes.card.name} Card!`
+                : `+${winCoins} Coins & +25 RP • Crate in ${crateRes.winsToNext} wins`;
             }
           } else {
             resultDescEl.textContent = `Checkmate! ${winner} wins. (${rRes.delta} Rank RP)`;
             if (coinRewardBox) coinRewardBox.classList.add('hidden');
           }
           recordMatchHistory({
-            mode: 'online',
+            mode: gameMode,
             result: isVictory ? 'win' : 'loss',
-            detail: `Online ${isVictory ? 'Win (+25 RP)' : 'Loss (-15 RP)'}`,
-            coinsEarned: isVictory ? 20 : 0,
+            detail: `${gameMode === 'squad' ? '2v2 Squad' : 'Online'} ${isVictory ? 'Win (+25 RP)' : 'Loss (-15 RP)'}`,
+            coinsEarned: isVictory ? winCoins : 0,
             moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
           });
         } else if (gameMode === 'pvp') {
@@ -2231,7 +2632,7 @@ function executeMove(move, isRemote = false) {
     capBBefore,
     move: { fromR: move.fromR, fromC: move.fromC, toR: move.toR, toC: move.toC, promo: move.promo || null }
   });
-  if (gameMode === 'online' && onlineMatchId && !isRemote) {
+  if (isOnlineMatch && onlineMatchId && !isRemote) {
     lastOnlineMoveIdx = moveHistory.length;
     pushOnlineMove(onlineMatchId, {
       fromR: move.fromR,
@@ -2240,10 +2641,13 @@ function executeMove(move, isRemote = false) {
       toC: move.toC,
       promo: move.promo || null,
       by: playerSide,
+      byEmail: localUserEmail,
       idx: lastOnlineMoveIdx
     }).catch((err) => console.warn('pushOnlineMove failed:', err));
   }
+  shiftCardCoordsOnMove(move);
   renderCapturedAndLog();
+  setTimeout(refreshCardVisuals, 10);
 
   const attackerMesh = pieceGrid[move.fromR][move.fromC];
   const victimMesh = capCoords ? pieceGrid[capCoords.r][capCoords.c] : null;
@@ -2319,10 +2723,10 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   downPos = { x: e.clientX, y: e.clientY };
 });
 
-renderer.domElement.addEventListener('pointerup', (e) => {
+renderer.domElement.addEventListener('pointerup', async (e) => {
   if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) return;
   if (isPaused || gameState.gameOver || isAnimating || aiThinking) return;
-  if ((gameMode === 'ai' || gameMode === 'online') && gameState.turn !== playerSide) return;
+  if ((gameMode === 'ai' || isOnlineMatch) && gameState.turn !== playerSide) return;
 
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -2333,9 +2737,74 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (tileHits.length === 0) return;
   const { row, col } = tileHits[0].object.userData;
 
+  // Handle Power Card targeting in Adventure 2v2 mode
+  if (activeCardCastId && gameMode === 'squad') {
+    const def = getCardDef(activeCardCastId);
+    const code = gameState.board[row][col];
+    if (def?.target === 'friendly' && code && code[0] === playerSide) {
+      await fireCardPlay(activeCardCastId, { r: row, c: col }, null);
+      return;
+    }
+    if (def?.target === 'enemy_non_king' && code && code[0] !== playerSide && code[1] !== 'K') {
+      await fireCardPlay(activeCardCastId, { r: row, c: col }, null);
+      return;
+    }
+    if (def?.target === 'empty_half' && !code) {
+      const inOwnHalf = playerSide === 'w' ? row >= 4 : row <= 3;
+      if (inOwnHalf) {
+        await fireCardPlay(activeCardCastId, { r: row, c: col }, null);
+        return;
+      }
+      statusEl.textContent = 'Pick an empty square on YOUR half!';
+      return;
+    }
+    if (def?.target === 'friendly_pair' && code && code[0] === playerSide && code[1] !== 'K') {
+      if (!swapFirstSq) {
+        swapFirstSq = { r: row, c: col };
+        statusEl.textContent = '🔄 Swap: Now tap 2nd friendly piece (not King)!';
+        return;
+      }
+      if (swapFirstSq.r !== row || swapFirstSq.c !== col) {
+        await fireCardPlay(activeCardCastId, swapFirstSq, { r: row, c: col });
+        return;
+      }
+    }
+    if (def?.target === 'friendly_pawn' && code === `${playerSide}P`) {
+      const dir = playerSide === 'w' ? -1 : 1;
+      const r1 = row + dir;
+      const r2 = row + dir * 2;
+      const destR = (r2 >= 0 && r2 < 8 && !gameState.board[r1]?.[col] && !gameState.board[r2]?.[col])
+        ? r2
+        : ((r1 >= 0 && r1 < 8 && !gameState.board[r1]?.[col]) ? r1 : -1);
+      if (destR >= 0) {
+        await fireCardPlay(activeCardCastId, { r: row, c: col }, { r: destR, c: col });
+        return;
+      }
+      statusEl.textContent = 'That Pawn is blocked!';
+      return;
+    }
+    return;
+  }
+
   if (selectedSq) {
     const match = legalMovesForSelected.find(m => m.toR === row && m.toC === col);
     if (match) {
+      // Block capture if target square has an active Iron Shield card!
+      const isShielded = activeCardEffects.shields.some((s) => s.r === row && s.c === col && s.byTeam !== gameState.turn);
+      if (isShielded && gameState.board[row][col]) {
+        statusEl.textContent = '🛡️ That piece is protected by Iron Shield!';
+        return;
+      }
+      const runWithSquadLock = async (mv) => {
+        if (gameMode === 'squad' && onlineMatchId) {
+          const gotLock = await claimTurnLock(onlineMatchId, moveHistory.length + 1, localUserEmail);
+          if (!gotLock) {
+            statusEl.textContent = '🤝 Teammate already played this turn!';
+            return;
+          }
+        }
+        executeMove(mv);
+      };
       if (match.promo) {
         promoModal.classList.remove('hidden');
         const onPick = (ev) => {
@@ -2343,18 +2812,23 @@ renderer.domElement.addEventListener('pointerup', (e) => {
           if (!btn) return;
           promoModal.classList.add('hidden');
           promoGrid.removeEventListener('click', onPick);
-          executeMove({ ...match, promo: btn.dataset.promo });
+          runWithSquadLock({ ...match, promo: btn.dataset.promo });
         };
         promoGrid.addEventListener('click', onPick);
         return;
       }
-      executeMove(match);
+      await runWithSquadLock(match);
       return;
     }
   }
 
   const clickedCode = gameState.board[row][col];
   if (clickedCode && clickedCode[0] === gameState.turn) {
+    const isFrozen = activeCardEffects.freezes.some((f) => f.r === row && f.c === col && f.byTeam !== gameState.turn);
+    if (isFrozen) {
+      statusEl.textContent = '🧊 This piece is Frozen for 1 turn!';
+      return;
+    }
     selectedSq = { r: row, c: col };
     legalMovesForSelected = getLegalMoves(gameState, gameState.turn).filter(
       m => m.fromR === row && m.fromC === col
@@ -2475,8 +2949,8 @@ if (hintBtn) {
   }
   hintBtn.addEventListener('click', () => {
     if (isPaused || isAnimating || aiThinking || gameState.gameOver) return;
-    if ((gameMode === 'ai' || gameMode === 'online') && gameState.turn !== playerSide) return;
-    const hintCost = gameMode === 'online' ? 50 : 0;
+    if ((gameMode === 'ai' || isOnlineMatch) && gameState.turn !== playerSide) return;
+    const hintCost = isOnlineMatch ? 50 : 0;
     if (hintCost > 0) {
       const res = spendCoins(hintCost);
       if (!res.ok) {
@@ -3303,7 +3777,7 @@ const previewSkinsList = urlParams.get('previewWiz') === '1'
         : urlParams.get('previewSkins') === '1'
           ? ['board-tactical', 'skin-king-royal', 'skin-queen-suit', 'skin-rook-swat', 'skin-bishop-space', 'skin-knight-horse', 'skin-pawn-adventurer']
           : [];
-const onlineTeamSkins = (gameMode === 'online' && onlineMatchMeta)
+const onlineTeamSkins = (isOnlineMatch && onlineMatchMeta)
   ? {
       w: Array.isArray(onlineMatchMeta.whiteMeta?.equippedItems) ? onlineMatchMeta.whiteMeta.equippedItems : [],
       b: Array.isArray(onlineMatchMeta.blackMeta?.equippedItems) ? onlineMatchMeta.blackMeta.equippedItems : []
@@ -3318,15 +3792,23 @@ preloadModels((loaded, total) => {
   if (loadingBarFill) loadingBarFill.style.width = `${pct}%`;
 }, preloadEquipped, onlineTeamSkins).then(() => {
   startLevel(progress.currentLevel);
-  if (gameMode === 'online' && playerSide === 'b') {
+  if (isOnlineMatch && playerSide === 'b') {
     const camY = isMobilePerf ? 6.5 : 8.6;
     const camZ = isMobilePerf ? 7.8 : 10.2;
     camera.position.set(0, camY, -camZ);
     controls.update();
   }
-  if (gameMode === 'online' && onlineMatchId) {
+  initMatchChatUI();
+  renderCardTray();
+  if (isOnlineMatch && onlineMatchId) {
     listenOnlineMoves(onlineMatchId, (rm) => {
-      if (!rm || rm.by === playerSide || !rm.idx || rm.idx <= lastOnlineMoveIdx) return;
+      if (!rm || !rm.idx || rm.idx <= lastOnlineMoveIdx) return;
+      // Ignore our own move; accept opponent AND teammate moves in 2v2!
+      if (gameMode === 'squad') {
+        if ((rm.byEmail || '').toLowerCase() === localUserEmail && localUserEmail !== '') return;
+      } else if (rm.by === playerSide) {
+        return;
+      }
       lastOnlineMoveIdx = rm.idx;
       executeMove({
         fromR: rm.fromR,
@@ -3336,6 +3818,12 @@ preloadModels((loaded, total) => {
         promo: rm.promo || null
       }, true);
     });
+    if (gameMode === 'squad') {
+      listenCardPlays(onlineMatchId, (ev) => {
+        if ((ev.byEmail || '').toLowerCase() === localUserEmail && localUserEmail !== '') return;
+        applyCardEventLocal(ev);
+      });
+    }
   }
   animate();
   if (loadingOverlay) {

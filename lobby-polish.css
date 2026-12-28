@@ -340,8 +340,76 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sc-gold-bri
   .ff-bottom-right { width: min(310px,27vw); }
 }
 
+.ff-center-tag {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+.partner-plate {
+  border-color: rgba(56, 189, 248, 0.65) !important;
+  color: #bae6fd !important;
+}
+
+.cards-modal-card {
+  width: min(760px, 95vw);
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+.cards-meta-row {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.78rem;
+  color: #fde047;
+}
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.tcard-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #e2e8f0;
+  font-size: 0.73rem;
+}
+.tcard-item.equipped {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.14);
+}
+.tcard-item.rarity-epic { border-left: 3px solid #c084fc; }
+.tcard-item.rarity-rare { border-left: 3px solid #38bdf8; }
+.tcard-item.rarity-common { border-left: 3px solid #94a3b8; }
+.tcard-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+  color: #f8fafc;
+}
+.tcard-count {
+  font-size: 0.7rem;
+  padding: 1px 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fde047;
+}
+.tcard-desc {
+  color: #cbd5e1;
+  line-height: 1.3;
+  flex: 1;
+}
+
 /* Mobile landscape: keep the battlefield visible and controls reachable */
 @media (max-width: 950px), (max-height: 520px) {
+  .cards-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px; }
+  .tcard-item { padding: 7px; font-size: 0.68rem; }
   .ff-top { top: max(8px,env(safe-area-inset-top)); left: max(9px,env(safe-area-inset-left)); right: max(9px,env(safe-area-inset-right)); }
   .ff-profile-card { min-width: 0; min-height: 57px; padding: 5px 9px 5px 5px; gap: 7px; }
   .ff-profile-card img { width: 40px; height: 40px; }

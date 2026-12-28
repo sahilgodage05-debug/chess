@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=10" />
-  <link rel="stylesheet" href="lobby-polish.css?v=3" />
+  <link rel="stylesheet" href="lobby-polish.css?v=4" />
   <script type="importmap">
     {
       "imports": {
@@ -71,10 +71,11 @@
       <button class="rail-btn" id="railShopBtn" title="Armory Store">🛒<span>Store</span></button>
     </aside>
 
-    <!-- Right Icon Rail (Invite & Requests) -->
+    <!-- Right Icon Rail (Invite, Requests & Cards) -->
     <aside class="ff-right-rail">
       <button class="rail-btn" id="railInviteBtn" title="Invite by Email">✉️<span>Invite</span></button>
       <button class="rail-btn" id="railInvitationsBtn" title="Friend Invitations">🔔<span id="inviteRailLabel">Requests</span></button>
+      <button class="rail-btn" id="railCardsBtn" title="Adventure 2v2 Power Cards">🃏<span id="cardsRailLabel">Cards</span></button>
     </aside>
 
     <!-- Right Vertical Friends Strip -->
@@ -90,9 +91,10 @@
       <button class="add-friend-mini" id="toggleAddFriendBtn" title="Add Friend by Email">+ Add</button>
     </aside>
 
-    <!-- Center-Bottom Squad Nameplates (under King & Holograms) -->
+    <!-- Center-Bottom Squad Nameplates (under King & Partner King) -->
     <div class="ff-center-tag">
       <span class="king-plate" id="kingNamePlate">👑 Commander • King</span>
+      <span class="king-plate partner-plate hidden" id="partnerNamePlate">🤝 Partner</span>
     </div>
 
     <!-- Bottom-Left Recruit / Online Invite Bar -->
@@ -152,6 +154,35 @@
             <small>+20 Military Score Coins / Win</small>
           </div>
         </button>
+        <button class="mode-opt" data-mode="squad">
+          <span class="m-ico">🤝</span>
+          <div>
+            <h3>ADVENTURE 2v2 (SQUAD)</h3>
+            <p>Team up (2 Kings Lobby) • Shared Board • Power Cards + Chat</p>
+            <small>+30 Coins &amp; Card Crate Progress</small>
+          </div>
+        </button>
+      </div>
+
+      <div class="online-box hidden" id="squadBox">
+        <h4>🤝 Adventure 2v2 Squad Setup</h4>
+        <div id="squadPartnerStatus" style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">Solo — Invite a teammate (both Kings appear in your Lobby!)</div>
+        <div class="online-actions">
+          <div class="invite-row">
+            <input type="email" id="squadPartnerEmailInput" placeholder="teammate@gmail.com (e.g. Sarvesh)" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" />
+            <button class="lobby-btn" id="sendSquadInviteBtn">🤝 Invite Partner</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+            <button class="lobby-btn" id="findSquadMatchBtn" style="flex:1;background:rgba(250,204,21,0.18);border-color:#facc15;color:#fef08a;">🎲 Find Random 2v2 Match</button>
+            <button class="lobby-btn" id="openCardsFromSquadBtn" style="background:rgba(56,189,248,0.18);border-color:#38bdf8;color:#bae6fd;">🃏 Pick 2 Cards</button>
+            <button class="lobby-btn hidden" id="leaveSquadBtn" style="background:rgba(239,68,68,0.18);border-color:#ef4444;color:#fca5a5;">Leave Squad</button>
+          </div>
+          <div class="invite-row" style="margin-top:6px;">
+            <input type="email" id="teamEnemyEmailInput" placeholder="enemy-leader@gmail.com (Challenge Team)" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" />
+            <button class="lobby-btn" id="sendTeamInviteBtn">⚔️ Challenge Team</button>
+          </div>
+        </div>
+        <p class="online-msg hidden" id="squadStatusMsg"></p>
       </div>
 
       <div class="online-box hidden" id="onlineBox">
@@ -436,6 +467,21 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=74"></script>
+  <!-- Tactical Power Cards Loadout Modal (Adventure 2v2) -->
+  <div class="modal-backdrop hidden" id="cardsModal" role="dialog" aria-modal="true">
+    <div class="modal-card cards-modal-card">
+      <div class="modal-head">
+        <h2>🃏 Adventure 2v2 Power Cards</h2>
+        <button class="close-btn" id="closeCardsBtn">✕</button>
+      </div>
+      <div class="cards-meta-row">
+        <span id="cardsLoadoutStatus">Loadout: 0 / 2 Equipped</span>
+        <span id="cardsMilestoneStatus">🎁 Next Crate: 5 wins</span>
+      </div>
+      <div class="cards-grid" id="cardsGrid"></div>
+    </div>
+  </div>
+
+  <script type="module" src="lobby.js?v=75"></script>
 </body>
 </html>

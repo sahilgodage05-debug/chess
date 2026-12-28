@@ -1,3 +1,5 @@
+import { rollRandomCard, getCardDef, MAX_CARD_LOADOUT } from './cards.js?v=1';
+
 /**
  * 2000-Level Tactical Campaign & Military Rank System
  */
@@ -320,7 +322,8 @@ export function claimDailyLoginReward() {
   const today = getLocalDateKey();
   localStorage.setItem(DAILY_LOGIN_KEY, JSON.stringify({ lastClaimDate: today }));
   const prog = addCoins(DAILY_LOGIN_BONUS);
-  return { ok: true, amount: DAILY_LOGIN_BONUS, prog };
+  const bonusCard = grantRandomCard('daily');
+  return { ok: true, amount: DAILY_LOGIN_BONUS, bonusCard, prog };
 }
 
 function loadMissionsRaw() {
@@ -370,4 +373,88 @@ export function claimDailyMission(missionId) {
   localStorage.setItem(DAILY_MISSIONS_KEY, JSON.stringify(raw));
   const prog = addCoins(def.reward);
   return { ok: true, reward: def.reward, prog };
+}
+
+// ==================== TACTICAL CARDS INVENTORY & 5-WIN MILESTONE CRATES ====================
+const CARDS_KEY = 'soldierChessCards_v1';
+
+export function loadCardState() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CARDS_KEY) || 'null');
+    if (raw && raw.inventory && typeof raw.inventory === 'object') {
+      const loadout = Array.isArray(raw.loadout)
+        ? raw.loadout.filter((id) => getCardDef(id) && (raw.inventory[id] || 0) > 0).slice(0, MAX_CARD_LOADOUT)
+        : [];
+      return {
+        inventory: raw.inventory,
+        loadout,
+        milestoneWins: Number(raw.milestoneWins) || 0,
+        lastCrateCard: raw.lastCrateCard || null
+      };
+    }
+  } catch (_) {}
+  const starter = {
+    inventory: { fog_half: 1, ghost_piece: 1, shield_piece: 1, time_drain: 1 },
+    loadout: ['fog_half', 'ghost_piece'],
+    milestoneWins: 0,
+    lastCrateCard: null
+  };
+  localStorage.setItem(CARDS_KEY, JSON.stringify(starter));
+  return starter;
+}
+
+export function saveCardState(state) {
+  localStorage.setItem(CARDS_KEY, JSON.stringify(state));
+  return state;
+}
+
+export function toggleCardLoadout(cardId) {
+  const def = getCardDef(cardId);
+  if (!def) return loadCardState();
+  const state = loadCardState();
+  if ((state.inventory[cardId] || 0) <= 0) return state;
+  if (state.loadout.includes(cardId)) {
+    state.loadout = state.loadout.filter((id) => id !== cardId);
+  } else {
+    if (state.loadout.length >= MAX_CARD_LOADOUT) {
+      state.loadout.shift();
+    }
+    state.loadout.push(cardId);
+  }
+  return saveCardState(state);
+}
+
+export function grantRandomCard(source = 'crate') {
+  const state = loadCardState();
+  const card = rollRandomCard();
+  state.inventory[card.id] = (state.inventory[card.id] || 0) + 1;
+  state.lastCrateCard = { id: card.id, source, ts: Date.now() };
+  if (state.loadout.length < MAX_CARD_LOADOUT && !state.loadout.includes(card.id)) {
+    state.loadout.push(card.id);
+  }
+  saveCardState(state);
+  return card;
+}
+
+export function consumeCard(cardId) {
+  const state = loadCardState();
+  if ((state.inventory[cardId] || 0) <= 0) return { ok: false, state };
+  state.inventory[cardId] = Math.max(0, state.inventory[cardId] - 1);
+  if (state.inventory[cardId] === 0) {
+    state.loadout = state.loadout.filter((id) => id !== cardId);
+  }
+  saveCardState(state);
+  return { ok: true, state };
+}
+
+export function recordMilestoneWinForCrate() {
+  const state = loadCardState();
+  state.milestoneWins = (state.milestoneWins || 0) + 1;
+  if (state.milestoneWins % 5 === 0) {
+    saveCardState(state);
+    const card = grantRandomCard('5-win-milestone');
+    return { crateEarned: true, card, winsToNext: 5 };
+  }
+  saveCardState(state);
+  return { crateEarned: false, card: null, winsToNext: 5 - (state.milestoneWins % 5) };
 }

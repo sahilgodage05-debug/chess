@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=35" />
+  <link rel="stylesheet" href="style.css?v=36" />
   <script type="importmap">
     {
       "imports": {
@@ -54,6 +54,12 @@
         </div>
       </div>
 
+      <!-- Always-visible White / Black Turn Timers (Mobile + Desktop) -->
+      <div class="timers-row" id="battleTimersBar">
+        <span class="timer-pill active" id="whiteTimerPill">⬜ W: <strong id="whiteTimeText">00:00</strong></span>
+        <span class="timer-pill" id="blackTimerPill">⬛ B: <strong id="blackTimeText">00:00</strong></span>
+      </div>
+
       <!-- Captured Pieces Counter -->
       <div class="captured-hud" id="capturedHud">
         <div class="cap-line">
@@ -66,10 +72,6 @@
           <span class="cap-icons" id="blackCapIcons">—</span>
           <span class="cap-diff" id="blackMatDiff"></span>
         </div>
-        <div class="timers-row">
-          <span class="timer-pill active" id="whiteTimerPill">White: <strong id="whiteTimeText">00:00</strong></span>
-          <span class="timer-pill" id="blackTimerPill">Black: <strong id="blackTimeText">00:00</strong></span>
-        </div>
       </div>
     </div>
 
@@ -79,6 +81,7 @@
       <button id="hintBtn" class="hud-btn" title="Best Move Hint (Free)">💡 Hint (Free)</button>
       <button id="movesToggleBtn" class="hud-btn" title="Move Log">📜 Moves</button>
       <button id="topViewBtn" class="hud-btn" title="Top View">🦅 Top</button>
+      <button id="chatToggleBtn" class="hud-btn hidden" title="Match Chat">💬 Chat <span id="chatUnreadBadge" class="chat-unread hidden">0</span></button>
       <button id="pauseBtn" class="hud-btn" title="Pause / Resume">⏸️ Pause</button>
       <button id="settingsBtn" class="hud-btn" title="Game Settings">⚙️ Settings</button>
       <button id="restartBtn" class="hud-btn" title="Restart Level">🔄</button>
@@ -95,6 +98,34 @@
   <!-- Bottom Tactical Status Pill -->
   <div class="hud-bottom">
     <div class="coord-pill" id="hoverCoord">Your Turn (White) — Tap a piece to move</div>
+  </div>
+
+  <!-- Adventure 2v2 Power Cards Tray (Shown only in mode=squad) -->
+  <div id="cardTray" class="card-tray hidden"></div>
+
+  <!-- Online / 2v2 Live Messaging Drawer -->
+  <div id="chatDrawer" class="chat-drawer hidden">
+    <div class="chat-head">
+      <span>💬 Live Match Chat</span>
+      <button type="button" id="closeChatBtn" class="hud-btn" style="padding:2px 7px;font-size:11px;">✕</button>
+    </div>
+    <div class="chat-tabs hidden" id="chatChannelTabs">
+      <button type="button" class="chat-tab active" data-chat-ch="team">🤝 Team</button>
+      <button type="button" class="chat-tab" data-chat-ch="all">🌐 All</button>
+    </div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-quick-row" id="chatQuickRow">
+      <button type="button" data-qmsg="Watch Queen!">Watch Q!</button>
+      <button type="button" data-qmsg="Defend King!">Defend K!</button>
+      <button type="button" data-qmsg="Use Fog!">Use Fog!</button>
+      <button type="button" data-qmsg="Radar!">Radar!</button>
+      <button type="button" data-qmsg="Nice move!">Nice!</button>
+      <button type="button" data-qmsg="GG!">GG!</button>
+    </div>
+    <div class="chat-input-row">
+      <input type="text" id="chatInput" maxlength="120" placeholder="Type message..." enterkeyhint="send" />
+      <button type="button" id="chatSendBtn" class="hud-btn accent-btn">Send</button>
+    </div>
   </div>
 
   <!-- Moves History Popup Modal (Pauses game while open) -->
@@ -221,6 +252,6 @@
     </div>
   </div>
 
-  <script type="module" src="board3d.js?v=124"></script>
+  <script type="module" src="board3d.js?v=125"></script>
 </body>
 </html>
