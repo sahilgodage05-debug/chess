@@ -1212,8 +1212,12 @@ html[data-gfx="low"] .hud-btn::after {
   display: flex;
   gap: 6px;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  max-width: calc(100vw - 16px);
+  overflow-x: auto;
+  padding-bottom: 2px;
 }
+.card-tray .card-play-btn { white-space: nowrap; flex-shrink: 0; }
 .card-tray.hidden { display: none; }
 .card-play-btn {
   display: flex;

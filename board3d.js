@@ -47,7 +47,7 @@ import {
   pushCardPlay,
   listenCardPlays
 } from './firebaseClient.js?v=7';
-import { getCardDef } from './cards.js?v=1';
+import { CARD_DEFS, getCardDef } from './cards.js?v=1';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -1934,7 +1934,11 @@ const activeCardEffects = {
 };
 let activeCardCastId = null;
 let swapFirstSq = null;
-let myMatchCards = gameMode === 'squad' ? (loadCardState().loadout || []).slice(0, 2) : [];
+const isTestCardsMode = urlParams.get('testCards') === '1';
+let cardViewPerspective = playerSide;
+let myMatchCards = isTestCardsMode
+  ? CARD_DEFS.map((c) => c.id)
+  : (gameMode === 'squad' ? (loadCardState().loadout || []).slice(0, 2) : []);
 const usedMatchCards = new Set();
 let teamCardUsedTurnIdx = -1;
 
@@ -1995,7 +1999,7 @@ function refreshCardVisuals() {
   // Half-Board Fog cloud plane
   if (activeCardEffects.fog) {
     const fTeam = activeCardEffects.fog.byTeam;
-    const isEnemyFog = fTeam !== playerSide;
+    const isEnemyFog = fTeam !== cardViewPerspective;
     const fogGeo = new THREE.BoxGeometry(BOARD_SPAN + 0.25, 1.35, BOARD_SPAN / 2 + 0.15);
     const fogMat = new THREE.MeshBasicMaterial({
       color: '#1e293b',
@@ -2012,7 +2016,7 @@ function refreshCardVisuals() {
   for (const g of activeCardEffects.ghosts) {
     const m = pieceGrid[g.r]?.[g.c];
     if (!m) continue;
-    if (g.byTeam !== playerSide) {
+    if (g.byTeam !== cardViewPerspective) {
       m.visible = false;
     } else {
       setMeshOpacityRecursive(m, 0.34);
@@ -2050,7 +2054,7 @@ function refreshCardVisuals() {
     if (fake) {
       fake.position.copy(pos);
       fake.rotation.y = d.byTeam === 'w' ? Math.PI : 0;
-      if (d.byTeam === playerSide) setMeshOpacityRecursive(fake, 0.55);
+      if (d.byTeam === cardViewPerspective) setMeshOpacityRecursive(fake, 0.55);
       cardEffectsGroup.add(fake);
     }
   }
@@ -2153,7 +2157,7 @@ function applyCardEventLocal(ev) {
 function renderCardTray() {
   const tray = document.getElementById('cardTray');
   if (!tray) return;
-  if (gameMode !== 'squad') {
+  if (gameMode !== 'squad' && !isTestCardsMode) {
     tray.classList.add('hidden');
     return;
   }
@@ -2162,28 +2166,52 @@ function renderCardTray() {
     tray.innerHTML = '<span class="card-play-btn" style="opacity:0.65;">No Cards Loaded</span>';
     return;
   }
+  const testControls = isTestCardsMode
+    ? `<button type="button" class="card-play-btn ${cardViewPerspective !== playerSide ? 'active' : ''}" id="toggleCardViewBtn">${cardViewPerspective === playerSide ? '👁️ Enemy View' : '👁️ My View'}</button><button type="button" class="card-play-btn" id="clearCardFxBtn">♻️ Clear</button>`
+    : '';
   const html = myMatchCards.map((cid) => {
     const def = getCardDef(cid);
     if (!def) return '';
-    const used = usedMatchCards.has(cid);
+    const used = !isTestCardsMode && usedMatchCards.has(cid);
     const active = activeCardCastId === cid;
     return `<button type="button" class="card-play-btn ${active ? 'active' : ''}" data-cast-card="${cid}" ${used ? 'disabled' : ''}>${def.icon} ${def.name}${used ? ' (Used)' : ''}</button>`;
   }).join('');
   const cancelBtn = activeCardCastId
     ? `<button type="button" class="card-play-btn" id="cancelCardCastBtn">✕</button>`
     : '';
-  tray.innerHTML = html + cancelBtn;
+  tray.innerHTML = testControls + html + cancelBtn;
+
+  document.getElementById('toggleCardViewBtn')?.addEventListener('click', () => {
+    cardViewPerspective = cardViewPerspective === 'w' ? 'b' : 'w';
+    refreshCardVisuals();
+    renderCardTray();
+    statusEl.textContent = cardViewPerspective === playerSide
+      ? '👁️ Ally View (your Fog/Ghost are transparent)'
+      : '👁️ Enemy View (Fog hides board & Ghost is invisible!)';
+  });
+  document.getElementById('clearCardFxBtn')?.addEventListener('click', () => {
+    activeCardEffects.fog = null;
+    activeCardEffects.ghosts = [];
+    activeCardEffects.shields = [];
+    activeCardEffects.freezes = [];
+    activeCardEffects.decoys = [];
+    activeCardEffects.rallySq = null;
+    activeCardCastId = null;
+    swapFirstSq = null;
+    refreshCardVisuals();
+    renderCardTray();
+  });
 
   tray.querySelectorAll('[data-cast-card]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const cid = btn.getAttribute('data-cast-card');
       const def = getCardDef(cid);
-      if (!def || usedMatchCards.has(cid)) return;
+      if (!def || (!isTestCardsMode && usedMatchCards.has(cid))) return;
       if (gameState.turn !== playerSide) {
         statusEl.textContent = 'Cards can only be played on your team turn!';
         return;
       }
-      if (teamCardUsedTurnIdx === moveHistory.length) {
+      if (!isTestCardsMode && teamCardUsedTurnIdx === moveHistory.length) {
         statusEl.textContent = 'Only 1 card per team turn!';
         return;
       }
@@ -2206,9 +2234,11 @@ function renderCardTray() {
 }
 
 async function fireCardPlay(cardId, target, target2) {
-  usedMatchCards.add(cardId);
-  consumeCard(cardId);
-  teamCardUsedTurnIdx = moveHistory.length;
+  if (!isTestCardsMode) {
+    usedMatchCards.add(cardId);
+    consumeCard(cardId);
+    teamCardUsedTurnIdx = moveHistory.length;
+  }
   activeCardCastId = null;
   swapFirstSq = null;
   const ev = { cardId, byTeam: playerSide, byEmail: localUserEmail, target: target || null, target2: target2 || null };
@@ -2429,7 +2459,16 @@ function triggerAIIfNeeded() {
   setTimeout(() => {
     aiThinking = false;
     if (isPaused || gameState.gameOver || gameState.turn === playerSide) return;
-    const aiMove = chooseAIMove(gameState, currentLevelCfg);
+    let aiMove = chooseAIMove(gameState, currentLevelCfg);
+    if (isTestCardsMode && aiMove) {
+      const isBadMove = (m) =>
+        activeCardEffects.freezes.some((f) => f.r === m.fromR && f.c === m.fromC && f.byTeam === playerSide) ||
+        activeCardEffects.shields.some((s) => s.r === m.toR && s.c === m.toC && s.byTeam === playerSide && gameState.board[m.toR][m.toC]);
+      if (isBadMove(aiMove)) {
+        const alt = getLegalMoves(gameState, gameState.turn).find((m) => !isBadMove(m));
+        if (alt) aiMove = alt;
+      }
+    }
     if (aiMove) executeMove(aiMove);
   }, 80);
 }
@@ -2788,7 +2827,7 @@ renderer.domElement.addEventListener('pointerup', async (e) => {
   const { row, col } = tileHits[0].object.userData;
 
   // Handle Power Card targeting in Adventure 2v2 mode
-  if (activeCardCastId && gameMode === 'squad') {
+  if (activeCardCastId && (gameMode === 'squad' || isTestCardsMode)) {
     const def = getCardDef(activeCardCastId);
     const code = gameState.board[row][col];
     if (def?.target === 'friendly' && code && code[0] === playerSide) {
