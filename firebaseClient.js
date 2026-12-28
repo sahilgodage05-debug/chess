@@ -250,11 +250,12 @@ export async function pushOnlineMove(matchId, moveData) {
   if (!matchId) return;
   try {
     await set(ref(db, `matches/${matchId}/moves/${moveData.idx}`), {
-      fromR: moveData.fromR,
-      fromC: moveData.fromC,
-      toR: moveData.toR,
-      toC: moveData.toC,
+      fromR: moveData.fromR ?? -1,
+      fromC: moveData.fromC ?? -1,
+      toR: moveData.toR ?? -1,
+      toC: moveData.toC ?? -1,
       promo: moveData.promo || null,
+      resign: Boolean(moveData.resign),
       by: moveData.by,
       byEmail: moveData.byEmail || '',
       ts: Date.now()
@@ -449,47 +450,17 @@ export async function leaveSquad(squadId, myEmail) {
     if (!snap.exists()) return;
     const sq = snap.val();
     const em = (myEmail || '').toLowerCase();
-    const mems = getSquadMembers(sq).filter((m) => (m.email || '').toLowerCase() !== em);
-    if (mems.length === 0) {
+    if ((sq.leader?.email || '').toLowerCase() === em) {
       await remove(ref(db, `squads/${squadId}`));
-      return;
+    } else {
+      const mems = getSquadMembers(sq).filter((m) => (m.email || '').toLowerCase() !== em);
+      await update(ref(db, `squads/${squadId}`), {
+        members: mems,
+        partner: mems[1] || null,
+        status: 'forming'
+      });
     }
-    const newLeader = ((sq.leader?.email || '').toLowerCase() === em) ? mems[0] : sq.leader;
-    await update(ref(db, `squads/${squadId}`), {
-      leader: newLeader,
-      members: mems,
-      partner: mems[1] || null,
-      status: 'forming'
-    });
   } catch (_) {}
-}
-
-export async function transferSquadLeader(squadId, fromEmail, targetEmail) {
-  if (!squadId || !fromEmail || !targetEmail) return { ok: false, error: 'Missing details' };
-  try {
-    const sqRef = ref(db, `squads/${squadId}`);
-    const snap = await get(sqRef);
-    if (!snap.exists()) return { ok: false, error: 'Squad not found' };
-    const sq = snap.val();
-    const curLeadEmail = (sq.leader?.email || '').toLowerCase();
-    if (curLeadEmail !== String(fromEmail).trim().toLowerCase()) {
-      return { ok: false, error: 'Only Team Lead can shift leadership!' };
-    }
-    const tEmail = String(targetEmail).trim().toLowerCase();
-    const mems = getSquadMembers(sq);
-    const targetIdx = mems.findIndex((m) => (m.email || '').toLowerCase() === tEmail);
-    if (targetIdx === -1) return { ok: false, error: 'Teammate not in squad' };
-    const [newLeader] = mems.splice(targetIdx, 1);
-    mems.unshift(newLeader);
-    await update(sqRef, {
-      leader: newLeader,
-      members: mems,
-      partner: mems[1] || null
-    });
-    return { ok: true, leader: newLeader };
-  } catch (_) {
-    return { ok: false, error: 'Network error' };
-  }
 }
 
 // ==================== 1v1 / 2v2 / 3v3 ADVENTURE TEAM INVITES & MATCHMAKING ====================

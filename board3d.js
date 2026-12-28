@@ -11,6 +11,7 @@ import {
 } from './textures3d.js?v=20';
 import {
   loadGraphicsQuality,
+  saveGraphicsQuality,
   getGraphicsConfig,
   applyGraphicsDomFlag,
   loadAudioSettings,
@@ -45,7 +46,7 @@ import {
   listenMatchChat,
   pushCardPlay,
   listenCardPlays
-} from './firebaseClient.js?v=7';
+} from './firebaseClient.js?v=8';
 import { getCardDef } from './cards.js?v=1';
 import {
   MAX_LEVELS,
@@ -203,7 +204,7 @@ const currentGfxQuality = loadGraphicsQuality();
 const gfxCfg = getGraphicsConfig(currentGfxQuality);
 applyGraphicsDomFlag(currentGfxQuality);
 const isMobilePerf = gfxCfg.isMobile;
-const getTargetPixelRatio = () => getGraphicsConfig(currentGfxQuality).pixelRatio;
+const getTargetPixelRatio = () => getGraphicsConfig().pixelRatio;
 
 const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 160);
 const DEFAULT_CAM_POS = isMobilePerf ? new THREE.Vector3(0, 6.5, 7.8) : new THREE.Vector3(0, 8.6, 10.2);
@@ -1849,6 +1850,14 @@ if (modeToggleBtn) {
     ? '🤝 2v2 Squad'
     : (gameMode === 'online' ? '🌐 Online' : (gameMode === 'ai' ? '🤖 vs AI' : '👥 2 Players'));
 }
+const resignOnlineBtn = document.getElementById('resignOnlineBtn');
+if (isOnlineMatch) {
+  if (undoBtn) undoBtn.classList.add('hidden');
+  if (restartBtn) restartBtn.classList.add('hidden');
+  if (pauseBtn) pauseBtn.classList.add('hidden');
+  if (modeToggleBtn) modeToggleBtn.disabled = true;
+  if (resignOnlineBtn) resignOnlineBtn.classList.remove('hidden');
+}
 if (hintBtn) {
   const analyzeResultBtn = document.getElementById('analyzeResultBtn');
   if (analyzeResultBtn) {
@@ -2403,7 +2412,7 @@ function startLevel(levelNum) {
   updateCheckIndicator(false);
   renderCapturedAndLog();
   resultModal.classList.add('hidden');
-  camera.position.set(0, 8.6, playerSide === 'w' ? 10.2 : -10.2);
+  camera.position.set(0, DEFAULT_CAM_POS.y, playerSide === 'w' ? DEFAULT_CAM_POS.z : -DEFAULT_CAM_POS.z);
   controls.target.set(0, 0.2, 0);
   controls.update();
   updateHUD();
@@ -2547,13 +2556,23 @@ function checkGameEnd() {
       statusEl.textContent = `Checkmate! ${gameState.turn === 'b' ? 'White' : 'Black'} wins!`;
     } else {
       gameState.gameOver = true;
+      const drawXp = awardPlayerXP(30, true);
+      progress = drawXp.prog;
+      recordMatchHistory({
+        mode: gameMode,
+        result: 'draw',
+        detail: `Stalemate (+${drawXp.xpGained} XP)`,
+        coinsEarned: 0,
+        moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
+      });
       resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-draw.png" alt="Match Draw" />';
       resultTitleEl.textContent = 'Stalemate';
-      resultDescEl.textContent = 'Draw — No legal moves remaining.';
+      resultDescEl.textContent = `Draw — No legal moves remaining. (+${drawXp.xpGained} XP • Lv.${drawXp.newLevel})`;
       rankUnlockBox.classList.add('hidden');
       if (coinRewardBox) coinRewardBox.classList.add('hidden');
       nextLevelBtn.style.display = 'none';
       resultModal.classList.remove('hidden');
+      if (drawXp.milestone.claimed && milestoneModal) showMilestonePopup(drawXp.milestone);
     }
     updateHUD();
     return true;
@@ -2561,12 +2580,23 @@ function checkGameEnd() {
 
   if (gameState.halfMoveClock >= 100 || isInsufficientMaterial(gameState.board)) {
     gameState.gameOver = true;
+    const drawXp = awardPlayerXP(30, true);
+    progress = drawXp.prog;
+    recordMatchHistory({
+      mode: gameMode,
+      result: 'draw',
+      detail: `Draw (+${drawXp.xpGained} XP)`,
+      coinsEarned: 0,
+      moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
+    });
     resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-draw.png" alt="Match Draw" />';
     resultTitleEl.textContent = 'Draw';
-    resultDescEl.textContent = 'Insufficient material or 50-move draw.';
+    resultDescEl.textContent = `Insufficient material or 50-move draw. (+${drawXp.xpGained} XP • Lv.${drawXp.newLevel})`;
     rankUnlockBox.classList.add('hidden');
+    if (coinRewardBox) coinRewardBox.classList.add('hidden');
     nextLevelBtn.style.display = 'none';
     resultModal.classList.remove('hidden');
+    if (drawXp.milestone.claimed && milestoneModal) showMilestonePopup(drawXp.milestone);
     return true;
   }
   return false;
@@ -2864,7 +2894,7 @@ if (levelsBtn) {
 if (closeLevelsBtn) closeLevelsBtn.addEventListener('click', () => levelsModal.classList.add('hidden'));
 
 modeToggleBtn.addEventListener('click', () => {
-  if (isAnimating || aiThinking) return;
+  if (isOnlineMatch || isAnimating || aiThinking) return;
   gameMode = gameMode === 'ai' ? 'pvp' : 'ai';
   modeToggleBtn.textContent = gameMode === 'ai' ? '🤖 vs AI' : '👥 2 Players';
   selectedSq = null;
@@ -2879,10 +2909,13 @@ modeToggleBtn.addEventListener('click', () => {
   }
 });
 
-restartBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
+restartBtn.addEventListener('click', () => {
+  if (isOnlineMatch) return;
+  startLevel(currentLevelCfg.level);
+});
 
 undoBtn.addEventListener('click', () => {
-  if (isPaused || isAnimating || aiThinking || moveHistory.length === 0) return;
+  if (isOnlineMatch || isPaused || isAnimating || aiThinking || moveHistory.length === 0) return;
   let steps = 1;
   if (gameMode === 'ai' && gameState.turn === playerSide && moveHistory.length >= 2) {
     steps = 2;
@@ -2969,8 +3002,60 @@ function togglePause() {
   if (!isPaused) triggerAIIfNeeded();
 }
 
-pauseBtn.addEventListener('click', togglePause);
-modalPauseBtn.addEventListener('click', togglePause);
+pauseBtn.addEventListener('click', () => { if (!isOnlineMatch) togglePause(); });
+modalPauseBtn.addEventListener('click', () => { if (!isOnlineMatch) togglePause(); });
+
+if (resignOnlineBtn) {
+  resignOnlineBtn.addEventListener('click', () => {
+    if (!isOnlineMatch || gameState.gameOver) return;
+    if (!window.confirm('Resign this online match? You will forfeit the game.')) return;
+    gameState.gameOver = true;
+    if (onlineMatchId) {
+      pushOnlineMove(onlineMatchId, {
+        fromR: -1, fromC: -1, toR: -1, toC: -1, resign: true,
+        by: playerSide, byEmail: localUserEmail, idx: Math.max(lastOnlineMoveIdx + 1, moveHistory.length + 1)
+      }).catch(() => {});
+    }
+    const rRes = updateOnlineRank(false);
+    progress = rRes.prog;
+    const xpRes = awardPlayerXP(20, true);
+    progress = xpRes.prog;
+    recordMatchHistory({
+      mode: gameMode, result: 'loss', detail: `Resigned (${rRes.delta} RP)`, coinsEarned: 0,
+      moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
+    });
+    resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-defeat.png" alt="Defeat" />';
+    resultTitleEl.textContent = 'You Resigned';
+    resultDescEl.textContent = `Match forfeited. (${rRes.delta} RP • +${xpRes.xpGained} XP)`;
+    rankUnlockBox.classList.add('hidden');
+    if (coinRewardBox) coinRewardBox.classList.add('hidden');
+    nextLevelBtn.style.display = 'none';
+    resultModal.classList.remove('hidden');
+    updateHUD();
+  });
+}
+
+// In-match Graphics Quality quick toggle (synced with Lobby)
+const matchGfxRow = document.getElementById('matchGfxRow');
+function syncMatchGfxButtons() {
+  const q = loadGraphicsQuality();
+  matchGfxRow?.querySelectorAll('[data-match-gfx]').forEach((btn) => {
+    btn.classList.toggle('accent-btn', btn.getAttribute('data-match-gfx') === q);
+  });
+}
+syncMatchGfxButtons();
+matchGfxRow?.querySelectorAll('[data-match-gfx]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const q = saveGraphicsQuality(btn.getAttribute('data-match-gfx'));
+    const nextCfg = getGraphicsConfig(q);
+    renderer.setPixelRatio(nextCfg.pixelRatio);
+    renderer.shadowMap.enabled = nextCfg.shadows;
+    sunLight.castShadow = nextCfg.shadows;
+    if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
+    syncMatchGfxButtons();
+    statusEl.textContent = `⚙️ Graphics: ${nextCfg.label} (full AA/maps apply on reload)`;
+  });
+});
 
 settingsBtn.addEventListener('click', () => settingsModal.classList.remove('hidden'));
 closeSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
@@ -3894,6 +3979,35 @@ preloadModels((loaded, total) => {
         return;
       }
       lastOnlineMoveIdx = rm.idx;
+      if (rm.resign) {
+        if (!gameState.gameOver) {
+          gameState.gameOver = true;
+          const rRes = updateOnlineRank(true);
+          progress = rRes.prog;
+          const winCoins = gameMode === 'squad' ? 35 : 25;
+          progress = addCoins(winCoins);
+          if (gameMode === 'squad') recordSquadWin();
+          const xpRes = awardPlayerXP(gameMode === 'squad' ? 120 : 100, true);
+          progress = xpRes.prog;
+          recordMatchHistory({
+            mode: gameMode, result: 'win', detail: 'Opponent resigned (+25 RP)', coinsEarned: winCoins,
+            moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
+          });
+          resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-victory.png" alt="Victory" />';
+          resultTitleEl.textContent = 'Opponent Resigned!';
+          resultDescEl.textContent = `Victory by forfeit! (+25 RP • +${xpRes.xpGained} XP)`;
+          rankUnlockBox.classList.add('hidden');
+          if (coinRewardBox && coinRewardText) {
+            coinRewardBox.classList.remove('hidden');
+            coinRewardText.textContent = `+${winCoins} Coins & +${xpRes.xpGained} XP!`;
+          }
+          nextLevelBtn.style.display = 'none';
+          resultModal.classList.remove('hidden');
+          if (xpRes.milestone.claimed && milestoneModal) showMilestonePopup(xpRes.milestone);
+          updateHUD();
+        }
+        return;
+      }
       executeMove({
         fromR: rm.fromR,
         fromC: rm.fromC,

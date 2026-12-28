@@ -788,76 +788,72 @@ window.addEventListener('resize', handleLobbyViewportChange);
 window.addEventListener('orientationchange', () => setTimeout(handleLobbyViewportChange, 120));
 
 // ==================== 2. FREE-FIRE LOBBY HUD & MODALS ====================
-const DEFAULT_FRIENDS = [
-  { name: 'Sarvesh', email: 'sarvesh@warzone.com', rank: '🎖️ Corporal', online: true,  level: 68,  wins: 42, matches: 58, coins: 240, xp: 840, equippedItems: ['gold-king', 'ak-tracer'] },
-  { name: 'Rohan',   email: 'rohan@warzone.com',   rank: '🪖 Private',  online: true,  level: 25,  wins: 14, matches: 24, coins: 95,  xp: 280, equippedItems: ['chowki-flag'] },
-  { name: 'Aarav',   email: 'aarav@warzone.com',   rank: '⚔️ Sergeant', online: false, level: 132, wins: 89, matches: 118, coins: 510, xp: 1780, equippedItems: ['night-ops', 'sniper-cyan', 'badge-elite'] }
-];
+const DEFAULT_FRIENDS = [];
 
 const SHOP_ITEMS = [
-  { id: 'board-tactical',       img: 'assets/shop/tactical_board.png',  title: '🏙️ Tactical Urban City Board', desc: 'City Buildings, Houses & Urban Warzone Surroundings!', cost: 200 },
+  { id: 'board-tactical',       img: 'assets/shop/tactical_board.png',  title: '🏙️ Tactical Urban City Board', desc: 'City Buildings, Houses & Urban Warzone Surroundings!', cost: 180 },
   { id: 'skin-pawn-adventurer', img: 'assets/shop/pawn_adventurer.png', title: '🎒 Scout Adventurer Pawn', desc: 'Pawn Skin + Pistol • Full Idle/Walk/Shoot/Death', cost: 20 },
-  { id: 'skin-king-royal',      img: 'assets/shop/king_royal.png',      title: '👑 Royal Armored King',    desc: 'King Skin + Pistol • Free at Level 20!', cost: 0, unlockLevel: 20 },
+  { id: 'skin-king-royal',      img: 'assets/shop/king_royal.png',      title: '👑 Royal Armored King',    desc: 'King Skin + Pistol • Free at Player Lv.10!', cost: 0, unlockLevel: 10 },
   { id: 'skin-queen-suit',   img: 'assets/shop/queen_suit.png',   title: '🕶️ Agent Suit Queen',     desc: 'Queen Skin + Rifle • Full Idle/Walk/Shoot/Death', cost: 20 },
   { id: 'skin-rook-swat',    img: 'assets/shop/rook_swat.png',    title: '🛡️ SWAT Heavy Rook',      desc: 'Rook Skin + Launcher • Full Idle/Walk/Shoot/Death', cost: 20 },
   { id: 'skin-bishop-space', img: 'assets/shop/bishop_space.png', title: '🚀 Cyber Space Bishop',   desc: 'Bishop Skin + Sniper • Full Idle/Walk/Shoot/Death', cost: 20 },
   { id: 'skin-knight-horse', img: 'assets/shop/knight_horse.png', title: '🐴 Horse-Mask Commando',  desc: 'Knight Skin + SMG • Full Idle/Walk/Shoot/Death', cost: 20 },
-  { id: 'board-pirate',      category: 'pirate', img: 'assets/shop/pirate_board.png',  title: '🏴‍☠️ Pirate Cove Chessboard', desc: 'Ships, Palm Trees, Dock, Cannons & Gold Chests!', cost: 220 },
-  { id: 'pirate-king',       category: 'pirate', img: 'assets/shop/pirate_king.png',   title: '🏴‍☠️ Captain Barbarossa (King)', desc: 'King Skin • Unlocks at Level 60!', cost: 0, unlockLevel: 60 },
-  { id: 'pirate-queen',      category: 'pirate', img: 'assets/shop/pirate_queen.png',  title: '⚔️ Pirate Warrior Anne (Queen)', desc: 'Queen Skin • Cutlass sword slash!', cost: 25 },
-  { id: 'pirate-rook',       category: 'pirate', img: 'assets/shop/pirate_rook.png',   title: '🦈 Great White Shark (Rook)', desc: 'Rook Skin • Bites & devours enemies!', cost: 25 },
-  { id: 'pirate-bishop',     category: 'pirate', img: 'assets/shop/pirate_bishop.png', title: '💀 Bone Skeleton (Bishop)', desc: 'Bishop Skin • Pirate sword slash!', cost: 25 },
-  { id: 'pirate-knight',     category: 'pirate', img: 'assets/shop/pirate_knight.png', title: '🎸 Lute Pirate Henry (Knight)', desc: 'Knight Skin • Throws spinning guitar!', cost: 25 },
-  { id: 'pirate-pawn',       category: 'pirate', img: 'assets/shop/pirate_pawn.png',   title: '🦴 Headless Skeleton (Pawn)',   desc: 'Pawn Skin • Headless sword slash!', cost: 25 },
-  { id: 'board-zombie',      category: 'zombie', img: 'assets/shop/zombie_board.png',  title: '🧟 Zombie Wasteland Board',     desc: 'Armored Pickup/Truck, Container, Water Tower & Barriers!', cost: 250 },
-  { id: 'zombie-pawn',       category: 'zombie', img: 'assets/shop/zombie_pawn.png',   title: '🐶 Pug Survivor (Pawn)',        desc: 'Pawn Skin • Jaw/Collar Lunge!', cost: 30 },
-  { id: 'zombie-knight',     category: 'zombie', img: 'assets/shop/zombie_knight.png', title: '🐕 Shepherd + Spear (Knight)',  desc: 'Knight Skin • Vaulting L-jump + slam!', cost: 30 },
-  { id: 'zombie-bishop',     category: 'zombie', img: 'assets/shop/zombie_bishop.png', title: '🔪 Sam + Knife (Bishop)',       desc: 'Bishop Skin • Diagonal dash + slash!', cost: 30 },
-  { id: 'zombie-rook',       category: 'zombie', img: 'assets/shop/zombie_rook.png',   title: '🪚 Shaun + Saw Bat (Rook)',     desc: 'Rook Skin • Overhead cleave + debris!', cost: 30 },
-  { id: 'zombie-queen',      category: 'zombie', img: 'assets/shop/zombie_queen.png',  title: '🎸 Lis + Guitar (Queen)',       desc: 'Queen Skin • Spin-up slam + shockwave!', cost: 30 },
-  { id: 'zombie-king',       category: 'zombie', img: 'assets/shop/zombie_king.png',   title: '🔫 Commander Matt (King)',      desc: 'King Skin • Unlocks at Level 200!', cost: 0, unlockLevel: 200 },
+  { id: 'board-pirate',      category: 'pirate', img: 'assets/shop/pirate_board.png',  title: '🏴‍☠️ Pirate Cove Chessboard', desc: 'Ships, Palm Trees, Dock, Cannons & Gold Chests!', cost: 240 },
+  { id: 'pirate-king',       category: 'pirate', img: 'assets/shop/pirate_king.png',   title: '🏴‍☠️ Captain Barbarossa (King)', desc: 'King Skin • Free at Player Lv.25!', cost: 0, unlockLevel: 25 },
+  { id: 'pirate-queen',      category: 'pirate', img: 'assets/shop/pirate_queen.png',  title: '⚔️ Pirate Warrior Anne (Queen)', desc: 'Queen Skin • Cutlass sword slash!', cost: 30 },
+  { id: 'pirate-rook',       category: 'pirate', img: 'assets/shop/pirate_rook.png',   title: '🦈 Great White Shark (Rook)', desc: 'Rook Skin • Bites & devours enemies!', cost: 30 },
+  { id: 'pirate-bishop',     category: 'pirate', img: 'assets/shop/pirate_bishop.png', title: '💀 Bone Skeleton (Bishop)', desc: 'Bishop Skin • Pirate sword slash!', cost: 30 },
+  { id: 'pirate-knight',     category: 'pirate', img: 'assets/shop/pirate_knight.png', title: '🎸 Lute Pirate Henry (Knight)', desc: 'Knight Skin • Throws spinning guitar!', cost: 30 },
+  { id: 'pirate-pawn',       category: 'pirate', img: 'assets/shop/pirate_pawn.png',   title: '🦴 Headless Skeleton (Pawn)',   desc: 'Pawn Skin • Headless sword slash!', cost: 30 },
+  { id: 'board-zombie',      category: 'zombie', img: 'assets/shop/zombie_board.png',  title: '🧟 Zombie Wasteland Board',     desc: 'Armored Pickup/Truck, Container, Water Tower & Barriers!', cost: 380 },
+  { id: 'zombie-pawn',       category: 'zombie', img: 'assets/shop/zombie_pawn.png',   title: '🐶 Pug Survivor (Pawn)',        desc: 'Pawn Skin • Jaw/Collar Lunge!', cost: 45 },
+  { id: 'zombie-knight',     category: 'zombie', img: 'assets/shop/zombie_knight.png', title: '🐕 Shepherd + Spear (Knight)',  desc: 'Knight Skin • Vaulting L-jump + slam!', cost: 45 },
+  { id: 'zombie-bishop',     category: 'zombie', img: 'assets/shop/zombie_bishop.png', title: '🔪 Sam + Knife (Bishop)',       desc: 'Bishop Skin • Diagonal dash + slash!', cost: 45 },
+  { id: 'zombie-rook',       category: 'zombie', img: 'assets/shop/zombie_rook.png',   title: '🪚 Shaun + Saw Bat (Rook)',     desc: 'Rook Skin • Overhead cleave + debris!', cost: 45 },
+  { id: 'zombie-queen',      category: 'zombie', img: 'assets/shop/zombie_queen.png',  title: '🎸 Lis + Guitar (Queen)',       desc: 'Queen Skin • Spin-up slam + shockwave!', cost: 45 },
+  { id: 'zombie-king',       category: 'zombie', img: 'assets/shop/zombie_king.png',   title: '🔫 Commander Matt (King)',      desc: 'King Skin • Free at Player Lv.60!', cost: 0, unlockLevel: 60 },
   { id: 'board-space',       category: 'space',  img: 'assets/shop/space_board.png',   title: '🌌 Lunar Space Base Board',     desc: 'Spaceships, Moon Rover, Dome, Solar Panels & Planets!', cost: 210 },
-  { id: 'space-pawn',        category: 'space',  img: 'assets/shop/space_pawn.png',    title: '🛸 Arc Drone (Pawn)',           desc: 'Pawn Skin • Arc nip low rush + shock-tap!', cost: 20 },
-  { id: 'space-knight',      category: 'space',  img: 'assets/shop/space_knight.png',  title: '🐸 Astronaut Finn (Knight)',    desc: 'Knight Skin • Pulse jar thruster jump + shockwave!', cost: 20 },
-  { id: 'space-bishop',      category: 'space',  img: 'assets/shop/space_bishop.png',  title: '🦊 Red Panda Rae (Bishop)',     desc: 'Bishop Skin • Rail lance beam hit!', cost: 20 },
-  { id: 'space-rook',        category: 'space',  img: 'assets/shop/space_rook.png',    title: '🦩 Mech Flamingo (Rook)',       desc: 'Rook Skin • Mech slam shoulder charge + pound!', cost: 20 },
-  { id: 'space-queen',       category: 'space',  img: 'assets/shop/space_queen.png',   title: '🐝 Astronaut Barbara (Queen)',  desc: 'Queen Skin • Nova burst multi-hit energy volley!', cost: 20 },
-  { id: 'space-king',        category: 'space',  img: 'assets/shop/space_king.png',    title: '🤖 Mech Finn (King)',           desc: 'King Skin • Unlocks at Level 40!', cost: 0, unlockLevel: 40 },
-  { id: 'board-rpg',         category: 'rpg',    img: 'assets/shop/rpg_board.png',     title: '🏰 Fantasy Kingdom Board',      desc: 'Castle Barracks, Archery, Temple, Towers & Gold Mine!', cost: 400 },
-  { id: 'rpg-pawn',          category: 'rpg',    img: 'assets/shop/rpg_pawn.png',      title: '🗡️ Rogue Dagger (Pawn)',        desc: 'Pawn Skin • Quick lunge + dagger stab!', cost: 40 },
-  { id: 'rpg-knight',        category: 'rpg',    img: 'assets/shop/rpg_knight.png',    title: '🏹 Ranger Bow (Knight)',        desc: 'Knight Skin • Vaulting leap + precision bow shot!', cost: 40 },
-  { id: 'rpg-bishop',        category: 'rpg',    img: 'assets/shop/rpg_bishop.png',    title: '🪄 Cleric Staff (Bishop)',      desc: 'Bishop Skin • Diagonal dash + staff shockwave!', cost: 40 },
-  { id: 'rpg-rook',          category: 'rpg',    img: 'assets/shop/rpg_rook.png',      title: '⚔️ Warrior Sword (Rook)',       desc: 'Rook Skin • Heavy overhead cleave!', cost: 40 },
-  { id: 'rpg-queen',         category: 'rpg',    img: 'assets/shop/rpg_queen.png',     title: '🥋 Martial Monk (Queen)',       desc: 'Queen Skin • Spin strike + multi-hit flurry!', cost: 40 },
-  { id: 'rpg-king',          category: 'rpg',    img: 'assets/shop/rpg_king.png',      title: '🧙 Arcane Wizard (King)',       desc: 'King Skin • Unlocks at Level 350!', cost: 0, unlockLevel: 350 },
-  { id: 'board-adv',         category: 'adv',    img: 'assets/shop/adv_board.png',     title: '🏛️ Dungeon Citadel Board',      desc: 'Castle Arches, Horse Statues, Woodfires & Gold Chests!', cost: 300 },
-  { id: 'adv-pawn',          category: 'adv',    img: 'assets/shop/adv_pawn.png',      title: '🏹 Archer (Pawn)',              desc: 'Pawn Skin • Wooden bow quick draw + arrow snap!', cost: 30 },
-  { id: 'adv-knight',        category: 'adv',    img: 'assets/shop/adv_knight.png',    title: '🎯 Crossbow Ranger (Knight)',   desc: 'Knight Skin • Vaulting L-jump + bolt snap!', cost: 30 },
-  { id: 'adv-bishop',        category: 'adv',    img: 'assets/shop/adv_bishop.png',    title: '🌿 Forest Ranger (Bishop)',     desc: 'Bishop Skin • Antler/nature staff + shockwave!', cost: 30 },
-  { id: 'adv-rook',          category: 'adv',    img: 'assets/shop/adv_rook.png',      title: '🛡️ Steel Knight (Rook)',        desc: 'Rook Skin • Sword & shield heavy bash!', cost: 30 },
-  { id: 'adv-queen',         category: 'adv',    img: 'assets/shop/adv_queen.png',     title: '🔮 Witch / Mage (Queen)',       desc: 'Queen Skin • Wand & spellbook arcane barrage!', cost: 30 },
-  { id: 'adv-king',          category: 'adv',    img: 'assets/shop/adv_king.png',      title: '🪓 Barbarian Warlord (King)',   desc: 'King Skin • Unlocks at Level 250!', cost: 0, unlockLevel: 250 },
-  { id: 'board-cube',        category: 'cube',   img: 'assets/shop/cube_board.png',    title: '🧊 Cube World Valley',          desc: 'Voxel Trees, Big Crystals, Minecart, Chest & Sheep!', cost: 230 },
-  { id: 'cube-pawn',         category: 'cube',   img: 'assets/shop/cube_pawn.png',     title: '💀 Cube Skeleton (Pawn)',       desc: 'Pawn Skin • Diamond shovel quick voxel rush!', cost: 25 },
-  { id: 'cube-knight',       category: 'cube',   img: 'assets/shop/cube_knight.png',   title: '👹 Red Demon (Knight)',         desc: 'Knight Skin • Gold pickaxe L-jump mining slam!', cost: 25 },
-  { id: 'cube-bishop',       category: 'cube',   img: 'assets/shop/cube_bishop.png',   title: '🔮 Crystal Mage (Bishop)',      desc: 'Bishop Skin • Arcane crystal diagonal blast!', cost: 25 },
-  { id: 'cube-rook',         category: 'cube',   img: 'assets/shop/cube_rook.png',     title: '❄️ Ice Yeti (Rook)',            desc: 'Rook Skin • Diamond axe heavy frost cleave!', cost: 25 },
-  { id: 'cube-queen',        category: 'cube',   img: 'assets/shop/cube_queen.png',    title: '🗡️ Cube Adventurer (Queen)',   desc: 'Queen Skin • Diamond sword & key voxel flurry!', cost: 25 },
-  { id: 'cube-king',         category: 'cube',   img: 'assets/shop/cube_king.png',     title: '👹 Giant Troll (King)',         desc: 'King Skin • Unlocks at Level 100!', cost: 0, unlockLevel: 100 },
-  { id: 'board-blocky',      category: 'blocky', img: 'assets/shop/blocky_board.png',  title: '🏰 Blocky Citadel Board',       desc: 'Blocky Towers, Wall Gate, Bridge, Well & Targets!', cost: 240 },
-  { id: 'blocky-pawn',       category: 'blocky', img: 'assets/shop/blocky_pawn.png',   title: '🧑 Blocky Hero (Pawn)',         desc: 'Pawn Skin • Quick dash + punch knockback!', cost: 25 },
-  { id: 'blocky-knight',     category: 'blocky', img: 'assets/shop/blocky_knight.png', title: '🏴‍☠️ Blocky Pirate (Knight)',   desc: 'Knight Skin • Vaulting L-jump + cutlass slash!', cost: 25 },
-  { id: 'blocky-bishop',     category: 'blocky', img: 'assets/shop/blocky_bishop.png', title: '🧙 Blocky Wizard (Bishop)',     desc: 'Bishop Skin • Diagonal dash + wand bolt!', cost: 25 },
-  { id: 'blocky-rook',       category: 'blocky', img: 'assets/shop/blocky_king.png',   title: '👩‍🚀 Blocky Astronaut (Rook)',   desc: 'Rook Skin • Jetpack slam + shockwave!', cost: 25 },
-  { id: 'blocky-queen',      category: 'blocky', img: 'assets/shop/blocky_queen.png',  title: '👸 Blocky Princess (Queen)',    desc: 'Queen Skin • Spin cast + royal sparkle volley!', cost: 25 },
-  { id: 'blocky-king',       category: 'blocky', img: 'assets/shop/blocky_rook.png',   title: '⚔️ Blocky Knight (King)',       desc: 'King Skin • Unlocks at Level 130!', cost: 0, unlockLevel: 130 },
-  { id: 'board-wiz',         category: 'wiz',    img: 'assets/shop/wiz_board.png',     title: '🧛 Transylvania Citadel Board', desc: 'Gothic Houses, Clock Towers, Cemetery & Cross Lights!', cost: 500 },
-  { id: 'wiz-pawn',          category: 'wiz',    img: 'assets/shop/wiz_pawn.png',      title: '🌿 Nature Wizard (Pawn)',       desc: 'Pawn Skin • Quick dash + vine root-snap hit!', cost: 50 },
-  { id: 'wiz-knight',        category: 'wiz',    img: 'assets/shop/wiz_king.png',      title: '🌑 Shadow Wizard (Knight)',     desc: 'Knight Skin • Vaulting L-jump + void shockwave!', cost: 50 },
-  { id: 'wiz-bishop',        category: 'wiz',    img: 'assets/shop/wiz_bishop.png',    title: '🌪️ Air Wizard (Bishop)',        desc: 'Bishop Skin • Diagonal dash + wind gale beam!', cost: 50 },
-  { id: 'wiz-rook',          category: 'wiz',    img: 'assets/shop/wiz_rook.png',      title: '✨ Light Wizard (Rook)',        desc: 'Rook Skin • Heavy charge + solar pillar slam!', cost: 50 },
-  { id: 'wiz-queen',         category: 'wiz',    img: 'assets/shop/wiz_knight.png',    title: '🔥 Fire Wizard (Queen)',       desc: 'Queen Skin • Spin cast + fiery fireball volley!', cost: 50 },
-  { id: 'wiz-king',          category: 'wiz',    img: 'assets/shop/wiz_queen.png',     title: '🧙 Arcane Wizard (King)',       desc: 'King Skin • Unlocks at Level 600!', cost: 0, unlockLevel: 600 }
+  { id: 'space-pawn',        category: 'space',  img: 'assets/shop/space_pawn.png',    title: '🛸 Arc Drone (Pawn)',           desc: 'Pawn Skin • Arc nip low rush + shock-tap!', cost: 25 },
+  { id: 'space-knight',      category: 'space',  img: 'assets/shop/space_knight.png',  title: '🐸 Astronaut Finn (Knight)',    desc: 'Knight Skin • Pulse jar thruster jump + shockwave!', cost: 25 },
+  { id: 'space-bishop',      category: 'space',  img: 'assets/shop/space_bishop.png',  title: '🦊 Red Panda Rae (Bishop)',     desc: 'Bishop Skin • Rail lance beam hit!', cost: 25 },
+  { id: 'space-rook',        category: 'space',  img: 'assets/shop/space_rook.png',    title: '🦩 Mech Flamingo (Rook)',       desc: 'Rook Skin • Mech slam shoulder charge + pound!', cost: 25 },
+  { id: 'space-queen',       category: 'space',  img: 'assets/shop/space_queen.png',   title: '🐝 Astronaut Barbara (Queen)',  desc: 'Queen Skin • Nova burst multi-hit energy volley!', cost: 25 },
+  { id: 'space-king',        category: 'space',  img: 'assets/shop/space_king.png',    title: '🤖 Mech Finn (King)',           desc: 'King Skin • Free at Player Lv.15!', cost: 0, unlockLevel: 15 },
+  { id: 'board-rpg',         category: 'rpg',    img: 'assets/shop/rpg_board.png',     title: '🏰 Fantasy Kingdom Board',      desc: 'Castle Barracks, Archery, Temple, Towers & Gold Mine!', cost: 520 },
+  { id: 'rpg-pawn',          category: 'rpg',    img: 'assets/shop/rpg_pawn.png',      title: '🗡️ Rogue Dagger (Pawn)',        desc: 'Pawn Skin • Quick lunge + dagger stab!', cost: 60 },
+  { id: 'rpg-knight',        category: 'rpg',    img: 'assets/shop/rpg_knight.png',    title: '🏹 Ranger Bow (Knight)',        desc: 'Knight Skin • Vaulting leap + precision bow shot!', cost: 60 },
+  { id: 'rpg-bishop',        category: 'rpg',    img: 'assets/shop/rpg_bishop.png',    title: '🪄 Cleric Staff (Bishop)',      desc: 'Bishop Skin • Diagonal dash + staff shockwave!', cost: 60 },
+  { id: 'rpg-rook',          category: 'rpg',    img: 'assets/shop/rpg_rook.png',      title: '⚔️ Warrior Sword (Rook)',       desc: 'Rook Skin • Heavy overhead cleave!', cost: 60 },
+  { id: 'rpg-queen',         category: 'rpg',    img: 'assets/shop/rpg_queen.png',     title: '🥋 Martial Monk (Queen)',       desc: 'Queen Skin • Spin strike + multi-hit flurry!', cost: 60 },
+  { id: 'rpg-king',          category: 'rpg',    img: 'assets/shop/rpg_king.png',      title: '🧙 Arcane Wizard (King)',       desc: 'King Skin • Free at Player Lv.100!', cost: 0, unlockLevel: 100 },
+  { id: 'board-adv',         category: 'adv',    img: 'assets/shop/adv_board.png',     title: '🏛️ Dungeon Citadel Board',      desc: 'Castle Arches, Horse Statues, Woodfires & Gold Chests!', cost: 440 },
+  { id: 'adv-pawn',          category: 'adv',    img: 'assets/shop/adv_pawn.png',      title: '🏹 Archer (Pawn)',              desc: 'Pawn Skin • Wooden bow quick draw + arrow snap!', cost: 50 },
+  { id: 'adv-knight',        category: 'adv',    img: 'assets/shop/adv_knight.png',    title: '🎯 Crossbow Ranger (Knight)',   desc: 'Knight Skin • Vaulting L-jump + bolt snap!', cost: 50 },
+  { id: 'adv-bishop',        category: 'adv',    img: 'assets/shop/adv_bishop.png',    title: '🌿 Forest Ranger (Bishop)',     desc: 'Bishop Skin • Antler/nature staff + shockwave!', cost: 50 },
+  { id: 'adv-rook',          category: 'adv',    img: 'assets/shop/adv_rook.png',      title: '🛡️ Steel Knight (Rook)',        desc: 'Rook Skin • Sword & shield heavy bash!', cost: 50 },
+  { id: 'adv-queen',         category: 'adv',    img: 'assets/shop/adv_queen.png',     title: '🔮 Witch / Mage (Queen)',       desc: 'Queen Skin • Wand & spellbook arcane barrage!', cost: 50 },
+  { id: 'adv-king',          category: 'adv',    img: 'assets/shop/adv_king.png',      title: '🪓 Barbarian Warlord (King)',   desc: 'King Skin • Free at Player Lv.80!', cost: 0, unlockLevel: 80 },
+  { id: 'board-cube',        category: 'cube',   img: 'assets/shop/cube_board.png',    title: '🧊 Cube World Valley',          desc: 'Voxel Trees, Big Crystals, Minecart, Chest & Sheep!', cost: 280 },
+  { id: 'cube-pawn',         category: 'cube',   img: 'assets/shop/cube_pawn.png',     title: '💀 Cube Skeleton (Pawn)',       desc: 'Pawn Skin • Diamond shovel quick voxel rush!', cost: 35 },
+  { id: 'cube-knight',       category: 'cube',   img: 'assets/shop/cube_knight.png',   title: '👹 Red Demon (Knight)',         desc: 'Knight Skin • Gold pickaxe L-jump mining slam!', cost: 35 },
+  { id: 'cube-bishop',       category: 'cube',   img: 'assets/shop/cube_bishop.png',   title: '🔮 Crystal Mage (Bishop)',      desc: 'Bishop Skin • Arcane crystal diagonal blast!', cost: 35 },
+  { id: 'cube-rook',         category: 'cube',   img: 'assets/shop/cube_rook.png',     title: '❄️ Ice Yeti (Rook)',            desc: 'Rook Skin • Diamond axe heavy frost cleave!', cost: 35 },
+  { id: 'cube-queen',        category: 'cube',   img: 'assets/shop/cube_queen.png',    title: '🗡️ Cube Adventurer (Queen)',   desc: 'Queen Skin • Diamond sword & key voxel flurry!', cost: 35 },
+  { id: 'cube-king',         category: 'cube',   img: 'assets/shop/cube_king.png',     title: '👹 Giant Troll (King)',         desc: 'King Skin • Free at Player Lv.35!', cost: 0, unlockLevel: 35 },
+  { id: 'board-blocky',      category: 'blocky', img: 'assets/shop/blocky_board.png',  title: '🏰 Blocky Citadel Board',       desc: 'Blocky Towers, Wall Gate, Bridge, Well & Targets!', cost: 320 },
+  { id: 'blocky-pawn',       category: 'blocky', img: 'assets/shop/blocky_pawn.png',   title: '🧑 Blocky Hero (Pawn)',         desc: 'Pawn Skin • Quick dash + punch knockback!', cost: 40 },
+  { id: 'blocky-knight',     category: 'blocky', img: 'assets/shop/blocky_knight.png', title: '🏴‍☠️ Blocky Pirate (Knight)',   desc: 'Knight Skin • Vaulting L-jump + cutlass slash!', cost: 40 },
+  { id: 'blocky-bishop',     category: 'blocky', img: 'assets/shop/blocky_bishop.png', title: '🧙 Blocky Wizard (Bishop)',     desc: 'Bishop Skin • Diagonal dash + wand bolt!', cost: 40 },
+  { id: 'blocky-rook',       category: 'blocky', img: 'assets/shop/blocky_king.png',   title: '👩‍🚀 Blocky Astronaut (Rook)',   desc: 'Rook Skin • Jetpack slam + shockwave!', cost: 40 },
+  { id: 'blocky-queen',      category: 'blocky', img: 'assets/shop/blocky_queen.png',  title: '👸 Blocky Princess (Queen)',    desc: 'Queen Skin • Spin cast + royal sparkle volley!', cost: 40 },
+  { id: 'blocky-king',       category: 'blocky', img: 'assets/shop/blocky_rook.png',   title: '⚔️ Blocky Knight (King)',       desc: 'King Skin • Free at Player Lv.45!', cost: 0, unlockLevel: 45 },
+  { id: 'board-wiz',         category: 'wiz',    img: 'assets/shop/wiz_board.png',     title: '🧛 Transylvania Citadel Board', desc: 'Gothic Houses, Clock Towers, Cemetery & Cross Lights!', cost: 650 },
+  { id: 'wiz-pawn',          category: 'wiz',    img: 'assets/shop/wiz_pawn.png',      title: '🌿 Nature Wizard (Pawn)',       desc: 'Pawn Skin • Quick dash + vine root-snap hit!', cost: 75 },
+  { id: 'wiz-knight',        category: 'wiz',    img: 'assets/shop/wiz_king.png',      title: '🌑 Shadow Wizard (Knight)',     desc: 'Knight Skin • Vaulting L-jump + void shockwave!', cost: 75 },
+  { id: 'wiz-bishop',        category: 'wiz',    img: 'assets/shop/wiz_bishop.png',    title: '🌪️ Air Wizard (Bishop)',        desc: 'Bishop Skin • Diagonal dash + wind gale beam!', cost: 75 },
+  { id: 'wiz-rook',          category: 'wiz',    img: 'assets/shop/wiz_rook.png',      title: '✨ Light Wizard (Rook)',        desc: 'Rook Skin • Heavy charge + solar pillar slam!', cost: 75 },
+  { id: 'wiz-queen',         category: 'wiz',    img: 'assets/shop/wiz_knight.png',    title: '🔥 Fire Wizard (Queen)',       desc: 'Queen Skin • Spin cast + fiery fireball volley!', cost: 75 },
+  { id: 'wiz-king',          category: 'wiz',    img: 'assets/shop/wiz_queen.png',     title: '🔮 Archmage (King)',            desc: 'King Skin • Free at Player Lv.125!', cost: 0, unlockLevel: 125 }
 ];
 
 let activeShopCategory = 'tactical';
@@ -887,9 +883,7 @@ const addFriendModal = document.getElementById('addFriendModal');
 const invitationsModal = document.getElementById('invitationsModal');
 
 const DEFAULT_INVITES = {
-  incoming: [
-    { id: 1, name: 'Sarvesh', email: 'sarvesh@warzone.com', type: 'Match Invite (+20 Coins)' }
-  ],
+  incoming: [],
   sent: []
 };
 
@@ -949,7 +943,7 @@ function renderInvitationsModal() {
       saveInvites(data);
       updateInviteBadge();
       invitationsModal.classList.add('hidden');
-      recruitTicker.textContent = `✅ Accepted invite from ${target ? target.name : 'Friend'}! (Part 4 online sync will launch match)`;
+      recruitTicker.textContent = `✅ Accepted invite from ${target ? target.name : 'Friend'}!`;
     });
   });
 
@@ -1052,7 +1046,7 @@ function updateModePill() {
   } else if (selectedMode === 'pvp') {
     modePillIcon.textContent = '👥';
     modePillTitle.textContent = '2 PLAYERS (LOCAL)';
-    modePillSub.textContent = 'Pass & Play • +1 Coin/Match';
+    modePillSub.textContent = 'Pass & Play • +2 Coins/Match';
   } else if (selectedMode === 'squad') {
     modePillIcon.textContent = '🤝';
     modePillTitle.textContent = `ADVENTURE ${selectedSquadSize}v${selectedSquadSize}`;
@@ -1075,7 +1069,8 @@ function renderFriends() {
   const toggleCountEl = document.getElementById('friendsToggleCount');
   if (toggleCountEl) toggleCountEl.textContent = onlineCount;
 
-  listEl.innerHTML = friends.map((f, idx) => `
+  listEl.innerHTML = friends.length
+    ? friends.map((f, idx) => `
     <div class="f-item">
       <div class="f-left" data-inspect-idx="${idx}" title="Tap to inspect profile">
         <span class="f-dot ${f.online ? 'on' : ''}"></span>
@@ -1086,7 +1081,8 @@ function renderFriends() {
       </div>
       <button class="f-inv-btn" data-email="${f.email}" title="Challenge">+</button>
     </div>
-  `).join('');
+  `).join('')
+    : '<div class="f-item"><span class="f-rank" style="color:#94a3b8;">No friends yet. Tap + Add!</span></div>';
 
   listEl.querySelectorAll('[data-inspect-idx]').forEach((el) => {
     el.addEventListener('click', () => {
@@ -1100,7 +1096,7 @@ function renderFriends() {
       e.stopPropagation();
       const email = btn.getAttribute('data-email');
       recordSentInvite(email);
-      recruitTicker.textContent = `✉️ Invite sent to ${email} (Part 4 backend hook ready!)`;
+      recruitTicker.textContent = `✉️ Invite sent to ${email}!`;
       document.getElementById('quickEmailInput').value = email;
     });
   });
@@ -1116,7 +1112,8 @@ function openProfile() {
   document.getElementById('modalAvatarPreview').src = avatarUrl;
   document.getElementById('modalPlayerName').textContent = user.name;
   document.getElementById('modalPlayerEmail').textContent = user.username ? `@${user.username} • ID Verified` : (user.email || 'Set Username');
-  document.getElementById('modalRankStats').textContent = `Rank: ${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • Level ${prog.unlockedLevel} / ${MAX_LEVELS} • Coins: ${prog.coins ?? 0}`;
+  const pLvl = getPlayerLevelInfo(prog);
+  document.getElementById('modalRankStats').textContent = `Player Lv.${pLvl.level} • ${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • AI Stage ${prog.unlockedLevel}/${MAX_LEVELS} • Coins: ${prog.coins ?? 0}`;
 
   const total = prog.totalMatches || prog.wins || 0;
   const totalWins = (prog.aiWins || 0) + (prog.onlineWins || 0) || prog.wins || 0;

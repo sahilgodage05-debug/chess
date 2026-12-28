@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=40" />
+  <link rel="stylesheet" href="style.css?v=41" />
   <script type="importmap">
     {
       "imports": {
@@ -86,6 +86,7 @@
       <button id="topViewBtn" class="hud-btn" title="Top View">🦅 Top</button>
       <button id="chatToggleBtn" class="hud-btn hidden" title="Match Chat">💬 Chat <span id="chatUnreadBadge" class="chat-unread hidden">0</span></button>
       <button id="pauseBtn" class="hud-btn" title="Pause / Resume">⏸️ Pause</button>
+      <button id="resignOnlineBtn" class="hud-btn hidden" title="Resign Match">🏳️ Resign</button>
       <button id="settingsBtn" class="hud-btn" title="Game Settings">⚙️ Settings</button>
       <button id="restartBtn" class="hud-btn" title="Restart Level">🔄</button>
       <a href="lobby.html" class="hud-btn link-btn" id="authLink" title="Back to Home">🏠 Home</a>
@@ -201,6 +202,15 @@
       </div>
 
       <div class="setting-group">
+        <label>Graphics Quality</label>
+        <div class="gfx-mini-row" id="matchGfxRow">
+          <button type="button" class="hud-btn" data-match-gfx="low">⚡ Low</button>
+          <button type="button" class="hud-btn" data-match-gfx="medium">⚖️ Med</button>
+          <button type="button" class="hud-btn" data-match-gfx="high">🔥 High</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
         <div class="slider-head">
           <label for="musicVolSlider">🎵 Music Volume</label>
           <span id="musicVolVal">4%</span>
@@ -293,6 +303,6 @@
     </div>
   </div>
 
-  <script type="module" src="board3d.js?v=136"></script>
+  <script type="module" src="board3d.js?v=137"></script>
 </body>
 </html>
