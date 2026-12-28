@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
   createCamoTexture,
   createSandTexture,
@@ -735,14 +736,17 @@ function placeCachedGLBProps(loader, props, opts = {}) {
   const loadOnce = (file) => {
     if (!propGltfCache.has(file)) {
       propGltfCache.set(file, new Promise((resolve, reject) => {
-        loader.load(file, resolve, undefined, reject);
+        loader.load(file, (gltf) => resolve({ gltf, used: false }), undefined, reject);
       }));
     }
     return propGltfCache.get(file);
   };
   props.forEach((cfg) => {
-    loadOnce(cfg.file).then((gltf) => {
-      const obj = gltf.scene.clone(true);
+    loadOnce(cfg.file).then((entry) => {
+      // Use gltf.scene directly on first placement, and SkeletonUtils.clone on repeats
+      // so SkinnedMesh rigs (e.g. tank1.glb / tank2.glb) never detach from their parent transform.
+      const obj = entry.used ? SkeletonUtils.clone(entry.gltf.scene) : entry.gltf.scene;
+      entry.used = true;
       obj.scale.setScalar(cfg.s);
       obj.position.set(cfg.x, cfg.y ?? -0.82, cfg.z);
       obj.rotation.y = cfg.ry;
