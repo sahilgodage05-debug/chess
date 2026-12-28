@@ -802,7 +802,7 @@ function getKingModelUrl(equipped = []) {
           ? './models/skins/pirate_king.glb'
           : eq.includes('skin-king-royal')
             ? './models/skins/king_royal.glb'
-            : './models/king.glb';
+            : './models/lobby_king.glb';
 }
 
 function loadLobbyKingModel() {
