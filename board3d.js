@@ -1551,23 +1551,49 @@ let killStreakCount = 0;
 let killBannerTimer = null;
 let firstBloodTimer = null;
 
-function showEventSticker(src = 'assets/sticker-first-blood.png', durationMs = 2000) {
+let killBannerExitTimer = null;
+let firstBloodExitTimer = null;
+
+function renderResultStickerHtml(kind, src, alt) {
+  return `<div class="result-fx-wrap fx-${kind}"><span class="result-fx-halo" aria-hidden="true"></span><span class="result-fx-ring" aria-hidden="true"></span><img class="result-sticker-img" src="${src}" alt="${alt}" /></div>`;
+}
+
+function showEventSticker(src = 'assets/sticker-first-blood.png', durationMs = 2100) {
   if (!firstBloodStickerEl || !eventStickerImgEl) return;
+  const fxClass = src.includes('check')
+    ? 'fx-check'
+    : (src.includes('castling') || src.includes('en-passant') ? 'fx-special' : 'fx-first-blood');
   eventStickerImgEl.src = src;
-  firstBloodStickerEl.classList.remove('hidden');
+  firstBloodStickerEl.classList.remove('hidden', 'is-active', 'is-exit', 'fx-first-blood', 'fx-check', 'fx-special');
+  // Force reflow so rapid consecutive stickers always replay the full slam animation
+  void firstBloodStickerEl.offsetWidth;
+  firstBloodStickerEl.classList.add(fxClass, 'is-active');
   clearTimeout(firstBloodTimer);
+  clearTimeout(firstBloodExitTimer);
+  const exitDelay = Math.max(400, durationMs - 300);
+  firstBloodExitTimer = setTimeout(() => {
+    firstBloodStickerEl.classList.remove('is-active');
+    firstBloodStickerEl.classList.add('is-exit');
+  }, exitDelay);
   firstBloodTimer = setTimeout(() => {
     firstBloodStickerEl.classList.add('hidden');
+    firstBloodStickerEl.classList.remove('is-exit', 'is-active');
   }, durationMs);
 }
 
 function showKillBanner(text) {
   if (!killBannerEl) return;
   killBannerEl.textContent = text;
-  killBannerEl.classList.remove('hidden');
+  killBannerEl.classList.remove('hidden', 'is-exit');
+  void killBannerEl.offsetWidth;
   clearTimeout(killBannerTimer);
+  clearTimeout(killBannerExitTimer);
+  killBannerExitTimer = setTimeout(() => {
+    killBannerEl.classList.add('is-exit');
+  }, 1620);
   killBannerTimer = setTimeout(() => {
     killBannerEl.classList.add('hidden');
+    killBannerEl.classList.remove('is-exit');
   }, 1900);
 }
 
@@ -2461,7 +2487,7 @@ function checkGameEnd() {
         });
         playSound('win');
 
-        resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-victory.png" alt="Victory" />';
+        resultIconEl.innerHTML = renderResultStickerHtml('victory', 'assets/sticker-victory.png', 'Victory');
         resultTitleEl.textContent = `AI Stage ${wonLvl} Cleared!`;
         resultDescEl.textContent = xpRes.leveledUp
           ? `LEVEL UP! Player Lv.${xpRes.newLevel} • +${xpRes.xpGained} XP`
@@ -2486,8 +2512,8 @@ function checkGameEnd() {
         const winner = whiteWon ? 'White' : 'Black';
         const isVictory = gameMode === 'pvp' || whiteWon === (playerSide === 'w');
         resultIconEl.innerHTML = isVictory
-          ? '<img class="result-sticker-img" src="assets/sticker-victory.png" alt="Victory" />'
-          : '<img class="result-sticker-img" src="assets/sticker-defeat.png" alt="Defeat" />';
+          ? renderResultStickerHtml('victory', 'assets/sticker-victory.png', 'Victory')
+          : renderResultStickerHtml('defeat', 'assets/sticker-defeat.png', 'Defeat');
         resultTitleEl.textContent = isVictory ? 'Victory!' : 'Mission Failed';
         resultDescEl.textContent = `Checkmate! ${winner} wins.`;
         rankUnlockBox.classList.add('hidden');
@@ -2580,7 +2606,7 @@ function checkGameEnd() {
         coinsEarned: 0,
         moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
       });
-      resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-draw.png" alt="Match Draw" />';
+      resultIconEl.innerHTML = renderResultStickerHtml('draw', 'assets/sticker-draw.png', 'Match Draw');
       resultTitleEl.textContent = 'Stalemate';
       resultDescEl.textContent = `Draw — No legal moves remaining. (+${drawXp.xpGained} XP • Lv.${drawXp.newLevel})`;
       rankUnlockBox.classList.add('hidden');
@@ -2604,7 +2630,7 @@ function checkGameEnd() {
       coinsEarned: 0,
       moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
     });
-    resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-draw.png" alt="Match Draw" />';
+    resultIconEl.innerHTML = renderResultStickerHtml('draw', 'assets/sticker-draw.png', 'Match Draw');
     resultTitleEl.textContent = 'Draw';
     resultDescEl.textContent = `Insufficient material or 50-move draw. (+${drawXp.xpGained} XP • Lv.${drawXp.newLevel})`;
     rankUnlockBox.classList.add('hidden');
