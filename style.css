@@ -825,6 +825,26 @@ button::after, .hud-btn::after {
   }
 }
 
+/* Explicit Graphics Quality: Low (Smooth) disables blurs & sheen even on desktop */
+html[data-gfx="low"] .brand,
+html[data-gfx="low"] .coord-pill,
+html[data-gfx="low"] .captured-hud,
+html[data-gfx="low"] .loading-card,
+html[data-gfx="low"] .hud-panel,
+html[data-gfx="low"] .hud-btn,
+html[data-gfx="low"] .turn-pill,
+html[data-gfx="low"] .move-drawer,
+html[data-gfx="low"] .modal-backdrop,
+html[data-gfx="low"] .loading-overlay,
+html[data-gfx="low"] .brand-badge {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-gfx="low"] button::after,
+html[data-gfx="low"] .hud-btn::after {
+  display: none !important;
+}
+
 /* Always-visible compact timers bar on mobile */
 #battleTimersBar {
   display: grid;

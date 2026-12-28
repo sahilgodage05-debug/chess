@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=12" />
-  <link rel="stylesheet" href="lobby-polish.css?v=8" />
+  <link rel="stylesheet" href="lobby-polish.css?v=9" />
   <script type="importmap">
     {
       "imports": {
@@ -63,6 +63,7 @@
       <div class="ff-top-right">
         <div class="ff-brand-badge">SOLDIER CHESS 3D <span>• BATTLE REALMS</span></div>
         <button id="toggleFriendsDrawerBtn" class="ff-mini-btn ff-friends-toggle" type="button" aria-expanded="false" title="Friends List">👥 <span id="friendsToggleCount">2</span></button>
+        <button id="openLobbySettingsBtn" class="ff-mini-btn" type="button" title="Graphics & Settings">⚙️ Settings</button>
         <button id="logoutBtn" class="ff-mini-btn" title="Log Out">Log Out</button>
       </div>
     </header>
@@ -588,6 +589,45 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=80"></script>
+  <!-- Lobby Settings Modal (Graphics Quality Presets) -->
+  <div class="modal-backdrop hidden" id="lobbySettingsModal" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="modal-card gfx-settings-modal">
+      <div class="modal-head">
+        <h2>⚙️ Graphics &amp; Settings</h2>
+        <button class="close-btn" id="closeLobbySettingsBtn" type="button">✕</button>
+      </div>
+      <div class="gfx-section-head">
+        <span>🎮 Graphics Quality</span>
+        <small id="gfxAutoHint">Recommended for your device: Balanced</small>
+      </div>
+      <div class="gfx-grid" id="gfxQualityGrid">
+        <button type="button" class="gfx-card" data-gfx-opt="low">
+          <span class="gfx-icon">⚡</span>
+          <strong>Smooth</strong>
+          <span class="gfx-tag">LOW</span>
+          <small>Max FPS &amp; cool phone • No shadows or blur</small>
+        </button>
+        <button type="button" class="gfx-card" data-gfx-opt="medium">
+          <span class="gfx-icon">⚖️</span>
+          <strong>Balanced</strong>
+          <span class="gfx-tag">MEDIUM</span>
+          <small>Sharp visuals &amp; smooth frame pacing</small>
+        </button>
+        <button type="button" class="gfx-card" data-gfx-opt="high">
+          <span class="gfx-icon">🔥</span>
+          <strong>Ultra</strong>
+          <span class="gfx-tag">HIGH</span>
+          <small>Full shadows, PBR maps, lights &amp; effects</small>
+        </button>
+      </div>
+      <p class="gfx-note" id="gfxStatusNote">Applied to Lobby right away. Full AA/texture changes apply when entering a match.</p>
+      <div class="gfx-actions">
+        <button type="button" class="lobby-btn" id="resetGfxAutoBtn">↺ Auto Detect</button>
+        <button type="button" class="ff-start-btn gfx-done-btn" id="saveLobbySettingsBtn">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="lobby.js?v=81"></script>
 </body>
 </html>

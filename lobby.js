@@ -2,6 +2,13 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
+  loadGraphicsQuality,
+  saveGraphicsQuality,
+  getDefaultGraphicsQuality,
+  getGraphicsConfig,
+  applyGraphicsDomFlag
+} from './graphicsSettings.js?v=1';
+import {
   createCamoTexture,
   createSandTexture,
   loadPolyHavenTexture
@@ -109,17 +116,21 @@ const camera = new THREE.PerspectiveCamera(initCamPreset.fov, window.innerWidth 
 camera.position.copy(initCamPreset.pos);
 
 const isMobileDevice = isCoarsePointer || isMobileLandscape();
-const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'high-performance' });
+let currentGfxQuality = loadGraphicsQuality();
+let gfxCfg = getGraphicsConfig(currentGfxQuality);
+applyGraphicsDomFlag(currentGfxQuality);
+
+const renderer = new THREE.WebGLRenderer({ antialias: gfxCfg.antialias, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(isMobileDevice ? Math.min(window.devicePixelRatio, 1.25) : Math.min(window.devicePixelRatio, 1.8));
-renderer.shadowMap.enabled = !isMobileDevice;
+renderer.setPixelRatio(gfxCfg.pixelRatio);
+renderer.shadowMap.enabled = gfxCfg.shadows;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 stageEl.appendChild(renderer.domElement);
 
 const skyTexLoader = new THREE.TextureLoader();
-if (isMobileDevice) {
+if (!gfxCfg.pmrem) {
   skyTexLoader.load('./assets/pbr/sunset_sky.jpg', (tex) => {
     tex.mapping = THREE.EquirectangularReflectionMapping;
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -147,26 +158,41 @@ controls.minPolarAngle = 0.7;
 controls.maxPolarAngle = Math.PI / 2 - 0.05;
 controls.target.copy(initCamPreset.target);
 
-// Warzone Stage Lighting (lightweight 2-light rig on mobile; full 5-light rig on desktop)
-scene.add(new THREE.HemisphereLight('#fff3e0', '#1e293b', isMobileDevice ? 1.55 : 1.25));
-const keyLight = new THREE.DirectionalLight('#fff5e4', isMobileDevice ? 2.1 : 1.85);
+// Warzone Stage Lighting (adapts live to selected Graphics Quality preset)
+const lobbyHemiLight = new THREE.HemisphereLight('#fff3e0', '#1e293b', gfxCfg.extraLights ? 1.25 : 1.55);
+scene.add(lobbyHemiLight);
+const keyLight = new THREE.DirectionalLight('#fff5e4', gfxCfg.extraLights ? 1.85 : 2.1);
 keyLight.position.set(2.2, 4.2, 4.8);
-keyLight.castShadow = !isMobileDevice;
-keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.castShadow = gfxCfg.shadows;
+keyLight.shadow.mapSize.set(gfxCfg.shadowMapSize, gfxCfg.shadowMapSize);
 scene.add(keyLight);
 
-if (!isMobileDevice) {
-  const faceFillLight = new THREE.PointLight('#fff2dc', 2.4, 7);
-  faceFillLight.position.set(-0.6, 1.75, 2.4);
-  scene.add(faceFillLight);
+const lobbyExtraLightsGroup = new THREE.Group();
+const faceFillLight = new THREE.PointLight('#fff2dc', 2.4, 7);
+faceFillLight.position.set(-0.6, 1.75, 2.4);
+lobbyExtraLightsGroup.add(faceFillLight);
 
-  const rimLight = new THREE.PointLight('#38bdf8', 3.5, 10);
-  rimLight.position.set(-2.5, 2.5, -2.5);
-  scene.add(rimLight);
+const rimLight = new THREE.PointLight('#38bdf8', 3.5, 10);
+rimLight.position.set(-2.5, 2.5, -2.5);
+lobbyExtraLightsGroup.add(rimLight);
 
-  const goldLight = new THREE.PointLight('#f59e0b', 3.0, 10);
-  goldLight.position.set(2.5, 2.2, -2.0);
-  scene.add(goldLight);
+const goldLight = new THREE.PointLight('#f59e0b', 3.0, 10);
+goldLight.position.set(2.5, 2.2, -2.0);
+lobbyExtraLightsGroup.add(goldLight);
+
+lobbyExtraLightsGroup.visible = gfxCfg.extraLights;
+scene.add(lobbyExtraLightsGroup);
+
+function applyLobbyGraphicsQuality(quality) {
+  currentGfxQuality = saveGraphicsQuality(quality);
+  gfxCfg = getGraphicsConfig(currentGfxQuality);
+  renderer.setPixelRatio(gfxCfg.pixelRatio);
+  renderer.shadowMap.enabled = gfxCfg.shadows;
+  keyLight.castShadow = gfxCfg.shadows;
+  lobbyHemiLight.intensity = gfxCfg.extraLights ? 1.25 : 1.55;
+  keyLight.intensity = gfxCfg.extraLights ? 1.85 : 2.1;
+  lobbyExtraLightsGroup.visible = gfxCfg.extraLights;
+  if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
 }
 
 // Tactical Warzone Chessboard, Chowkis & 360° Mountains in Background
@@ -688,20 +714,29 @@ function updateLobbySquadKings(partnerMetas = []) {
   }
 }
 
+let lobbyIdleAccumDt = 0;
 const clock = new THREE.Clock();
 function animate3D() {
   requestAnimationFrame(animate3D);
-  const dt = Math.min(0.05, clock.getDelta());
+  if (document.hidden) return;
+  const rawDt = Math.min(0.05, clock.getDelta());
+  if (gfxCfg.idleThrottleMs > 0) {
+    lobbyIdleAccumDt += rawDt * 1000;
+    if (lobbyIdleAccumDt < gfxCfg.idleThrottleMs) return;
+    lobbyIdleAccumDt = 0;
+  } else {
+    lobbyIdleAccumDt = 0;
+  }
   const t = clock.elapsedTime;
   if (kingMixer) {
-    kingMixer.update(dt);
-  } else if (kingRoot) {
+    if (!gfxCfg.freezeIdleMixers) kingMixer.update(rawDt);
+  } else if (kingRoot && gfxCfg.quality !== 'low') {
     kingRoot.scale.y = kingBaseScaleY * (1 + Math.sin(t * 2.2) * 0.012);
   }
   partnerSlots.forEach((slot, i) => {
     if (slot.mixer) {
-      slot.mixer.update(dt);
-    } else if (slot.root) {
+      if (!gfxCfg.freezeIdleMixers) slot.mixer.update(rawDt);
+    } else if (slot.root && gfxCfg.quality !== 'low') {
       slot.root.scale.y = slot.baseScaleY * (1 + Math.sin(t * 2.2 + (i + 1) * 1.1) * 0.012);
     }
     if (slot.ring.visible) {
@@ -733,7 +768,8 @@ function handleLobbyViewportChange() {
       setFriendsDrawerOpen(false);
     }
   }
-  renderer.setPixelRatio((isCoarsePointer || nowMobile) ? Math.min(window.devicePixelRatio, 1.25) : Math.min(window.devicePixelRatio, 1.8));
+  gfxCfg = getGraphicsConfig(currentGfxQuality);
+  renderer.setPixelRatio(gfxCfg.pixelRatio);
   renderer.setSize(w, h);
 }
 window.addEventListener('resize', handleLobbyViewportChange);
@@ -2803,3 +2839,59 @@ if (window.location.search.indexOf('analyzeLatest=1') !== -1) {
 } else if (getDailyLoginStatus().canClaim) {
   setTimeout(openDailyLoginModal, 1450);
 }
+
+// ==================== LOBBY SETTINGS (GRAPHICS QUALITY PRESETS) ====================
+const openLobbySettingsBtn = document.getElementById('openLobbySettingsBtn');
+const lobbySettingsModal = document.getElementById('lobbySettingsModal');
+const closeLobbySettingsBtn = document.getElementById('closeLobbySettingsBtn');
+const saveLobbySettingsBtn = document.getElementById('saveLobbySettingsBtn');
+const resetGfxAutoBtn = document.getElementById('resetGfxAutoBtn');
+const gfxQualityGrid = document.getElementById('gfxQualityGrid');
+const gfxAutoHint = document.getElementById('gfxAutoHint');
+const gfxStatusNote = document.getElementById('gfxStatusNote');
+
+function renderGfxSettingsUI() {
+  const rec = getDefaultGraphicsQuality();
+  const recName = rec === 'low' ? 'Smooth (Low)' : (rec === 'high' ? 'Ultra (High)' : 'Balanced (Medium)');
+  if (gfxAutoHint) gfxAutoHint.textContent = `Recommended for your device: ${recName}`;
+  gfxQualityGrid?.querySelectorAll('[data-gfx-opt]').forEach((btn) => {
+    const isSel = btn.getAttribute('data-gfx-opt') === currentGfxQuality;
+    btn.classList.toggle('active', isSel);
+    btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+  });
+}
+
+function openLobbySettingsModal() {
+  renderGfxSettingsUI();
+  if (gfxStatusNote) {
+    gfxStatusNote.textContent = `Active: ${gfxCfg.label} • Full AA/texture changes apply when entering a match.`;
+  }
+  lobbySettingsModal?.classList.remove('hidden');
+}
+
+openLobbySettingsBtn?.addEventListener('click', openLobbySettingsModal);
+closeLobbySettingsBtn?.addEventListener('click', () => lobbySettingsModal?.classList.add('hidden'));
+saveLobbySettingsBtn?.addEventListener('click', () => lobbySettingsModal?.classList.add('hidden'));
+
+gfxQualityGrid?.querySelectorAll('[data-gfx-opt]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const opt = btn.getAttribute('data-gfx-opt');
+    applyLobbyGraphicsQuality(opt);
+    renderGfxSettingsUI();
+    if (gfxStatusNote) {
+      gfxStatusNote.textContent = `✅ Saved: ${gfxCfg.label} • Applied to Lobby now & next match!`;
+    }
+    if (recruitTicker) {
+      recruitTicker.textContent = `⚙️ Graphics Quality set to ${gfxCfg.label}!`;
+    }
+  });
+});
+
+resetGfxAutoBtn?.addEventListener('click', () => {
+  const rec = getDefaultGraphicsQuality();
+  applyLobbyGraphicsQuality(rec);
+  renderGfxSettingsUI();
+  if (gfxStatusNote) {
+    gfxStatusNote.textContent = `↺ Auto-selected: ${gfxCfg.label} for this device.`;
+  }
+});

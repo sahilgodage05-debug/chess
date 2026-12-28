@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { createCamoTexture } from './textures3d.js';
+import { getGraphicsConfig } from './graphicsSettings.js?v=1';
 
 const gltfLoader = new GLTFLoader();
 const cachedModels = {};
@@ -13,10 +14,7 @@ const teamRingMats = {
   b: new THREE.MeshBasicMaterial({ color: '#ef4444', transparent: true, opacity: 0.72, side: THREE.DoubleSide })
 };
 
-const isMobilePieces =
-  /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
-  (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
-  Math.min(window.innerWidth, window.innerHeight) <= 520;
+const piecesGfxCfg = getGraphicsConfig();
 
 export function disposePieceInstance(group) {
   if (!group) return;
@@ -264,10 +262,10 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
 
   model.traverse((child) => {
     if (child.isMesh) {
-      child.castShadow = !isMobilePieces;
+      child.castShadow = piecesGfxCfg.shadows;
       child.receiveShadow = false;
       if (child.material && child.material.map) {
-        child.material.map.anisotropy = isMobilePieces ? 1 : 4;
+        child.material.map.anisotropy = piecesGfxCfg.anisotropy;
       }
       if (!isPlayer && child.material && !(isOnline && hasCustomSkin)) {
         const isGlowing =

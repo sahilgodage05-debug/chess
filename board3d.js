@@ -9,6 +9,11 @@ import {
   loadPolyHavenTexture
 } from './textures3d.js?v=20';
 import {
+  loadGraphicsQuality,
+  getGraphicsConfig,
+  applyGraphicsDomFlag
+} from './graphicsSettings.js?v=1';
+import {
   preloadModels,
   createGeneralKing,
   createGeneralQueen,
@@ -18,7 +23,7 @@ import {
   createSoldierPawn,
   getCachedLuteMesh,
   disposePieceInstance
-} from './pieces3d.js?v=69';
+} from './pieces3d.js?v=70';
 import {
   createInitialState,
   cloneState,
@@ -156,27 +161,24 @@ scene.background = polySkyTex;
 const width = container.clientWidth || window.innerWidth;
 const height = container.clientHeight || window.innerHeight;
 
-const isMobilePerf = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || Math.min(window.innerWidth, window.innerHeight) <= 520;
-const isLowEndMobile = isMobilePerf && ((navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 4) <= 4);
-const getTargetPixelRatio = () => {
-  const dpr = window.devicePixelRatio || 1;
-  if (isLowEndMobile) return Math.min(dpr, 1.0);
-  if (isMobilePerf) return Math.min(dpr, 1.15);
-  return Math.min(dpr, 1.75);
-};
+const currentGfxQuality = loadGraphicsQuality();
+const gfxCfg = getGraphicsConfig(currentGfxQuality);
+applyGraphicsDomFlag(currentGfxQuality);
+const isMobilePerf = gfxCfg.isMobile;
+const getTargetPixelRatio = () => getGraphicsConfig(currentGfxQuality).pixelRatio;
 
 const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 160);
 const DEFAULT_CAM_POS = isMobilePerf ? new THREE.Vector3(0, 6.5, 7.8) : new THREE.Vector3(0, 8.6, 10.2);
 camera.position.copy(DEFAULT_CAM_POS);
 
 const renderer = new THREE.WebGLRenderer({
-  antialias: !isMobilePerf,
+  antialias: gfxCfg.antialias,
   stencil: false,
   powerPreference: 'high-performance'
 });
 renderer.setSize(width, height);
-renderer.setPixelRatio(getTargetPixelRatio());
-renderer.shadowMap.enabled = !isMobilePerf;
+renderer.setPixelRatio(gfxCfg.pixelRatio);
+renderer.shadowMap.enabled = gfxCfg.shadows;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -195,8 +197,8 @@ function markSceneActive() {
   lastInteractionAt = performance.now();
 }
 
-// Pre-filtered PMREM Sky Environment for crisp metallic/visor PBR reflections (desktop only to keep mobile 60 FPS)
-if (!isMobilePerf) {
+// Pre-filtered PMREM Sky Environment for crisp metallic/visor PBR reflections (Ultra quality on desktop)
+if (gfxCfg.pmrem) {
   const pmremGen = new THREE.PMREMGenerator(renderer);
   pmremGen.compileEquirectangularShader();
   new THREE.TextureLoader().load('./assets/pbr/sunset_sky.jpg', (skyTex) => {
@@ -223,13 +225,13 @@ controls.addEventListener('start', () => {
 controls.addEventListener('change', markSceneActive);
 
 // Lighting
-const hemiLight = new THREE.HemisphereLight('#d6cbb8', '#33291e', isMobilePerf ? 1.18 : 0.9);
+const hemiLight = new THREE.HemisphereLight('#d6cbb8', '#33291e', gfxCfg.extraLights ? 0.9 : 1.18);
 scene.add(hemiLight);
 
 const sunLight = new THREE.DirectionalLight('#ffe4b5', 2.6);
 sunLight.position.set(10, 14, 6);
-sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(isMobilePerf ? 512 : 1024, isMobilePerf ? 512 : 1024);
+sunLight.castShadow = gfxCfg.shadows;
+sunLight.shadow.mapSize.set(gfxCfg.shadowMapSize, gfxCfg.shadowMapSize);
 sunLight.shadow.radius = 1.3;
 sunLight.shadow.camera.near = 2;
 sunLight.shadow.camera.far = 35;
@@ -245,7 +247,7 @@ const fireLightLeft = new THREE.PointLight('#ff6b1a', 3.5, 16);
 fireLightLeft.position.set(-7, 2.2, -5.5);
 const fireLightRight = new THREE.PointLight('#ff8822', 2.8, 15);
 fireLightRight.position.set(6.5, 1.8, -6.5);
-if (!isMobilePerf) {
+if (gfxCfg.extraLights) {
   scene.add(fireLightLeft);
   scene.add(fireLightRight);
 }
@@ -255,10 +257,10 @@ const slabGroup = new THREE.Group();
 scene.add(slabGroup);
 
 const soilDiff = loadPolyHavenTexture('./assets/pbr/soil_diff.jpg', true, 2, 2);
-const soilNor = isMobilePerf ? null : loadPolyHavenTexture('./assets/pbr/soil_nor.jpg', false, 2, 2);
+const soilNor = gfxCfg.pbrMaps ? loadPolyHavenTexture('./assets/pbr/soil_nor.jpg', false, 2, 2) : null;
 const concreteDiff = loadPolyHavenTexture('./assets/pbr/concrete_diff.jpg', true, 1, 1);
-const concreteNor = isMobilePerf ? null : loadPolyHavenTexture('./assets/pbr/concrete_nor.jpg', false, 1, 1);
-const pbrDetailMap = isMobilePerf ? null : createPBRDetailMap();
+const concreteNor = gfxCfg.pbrMaps ? loadPolyHavenTexture('./assets/pbr/concrete_nor.jpg', false, 1, 1) : null;
+const pbrDetailMap = gfxCfg.pbrMaps ? createPBRDetailMap() : null;
 
 const slabMat = new THREE.MeshStandardMaterial({
   map: soilDiff,
@@ -270,8 +272,8 @@ const slabMat = new THREE.MeshStandardMaterial({
 const slabWidth = BOARD_SPAN + 1.5;
 const slabMesh = new THREE.Mesh(new THREE.BoxGeometry(slabWidth, 0.72, slabWidth), slabMat);
 slabMesh.position.y = -0.38;
-slabMesh.receiveShadow = !isMobilePerf;
-slabMesh.castShadow = !isMobilePerf;
+slabMesh.receiveShadow = gfxCfg.shadows;
+slabMesh.castShadow = gfxCfg.shadows;
 slabGroup.add(slabMesh);
 
 const rimMesh = new THREE.Mesh(
@@ -279,7 +281,7 @@ const rimMesh = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ color: '#3b3329', roughness: 0.9 })
 );
 rimMesh.position.y = -0.04;
-rimMesh.receiveShadow = !isMobilePerf;
+rimMesh.receiveShadow = gfxCfg.shadows;
 slabGroup.add(rimMesh);
 
 const camoVariations = [createCamoTexture(1), createCamoTexture(2), createCamoTexture(3)];
@@ -313,8 +315,8 @@ for (let r = 0; r < 8; r++) {
       isLight ? lightTileMat : darkTileMats[(r * 3 + c) % darkTileMats.length]
     );
     tile.position.set((c - 3.5) * TILE_SIZE, 0.02, (r - 3.5) * TILE_SIZE);
-    tile.receiveShadow = !isMobilePerf;
-    tile.castShadow = !isMobilePerf;
+    tile.receiveShadow = gfxCfg.shadows;
+    tile.castShadow = gfxCfg.shadows && !isMobilePerf;
     tile.userData = { row: r, col: c, coord: FILES[c] + (8 - r) };
     slabGroup.add(tile);
     tileMeshes.push(tile);
@@ -498,9 +500,9 @@ slabGroup.add(tower);
 
 // Valley Ground & 360° Mountains (Pahad)
 const groundSoilDiff = loadPolyHavenTexture('./assets/pbr/soil_diff.jpg', true, 16, 16);
-const groundSoilNor = isMobilePerf ? null : loadPolyHavenTexture('./assets/pbr/soil_nor.jpg', false, 16, 16);
+const groundSoilNor = gfxCfg.pbrMaps ? loadPolyHavenTexture('./assets/pbr/soil_nor.jpg', false, 16, 16) : null;
 const groundMesh = new THREE.Mesh(
-  new THREE.CircleGeometry(65, isMobilePerf ? 28 : 48),
+  new THREE.CircleGeometry(65, gfxCfg.pbrMaps ? 48 : 28),
   new THREE.MeshStandardMaterial({
     map: groundSoilDiff,
     normalMap: groundSoilNor,
@@ -510,7 +512,7 @@ const groundMesh = new THREE.Mesh(
 );
 groundMesh.rotation.x = -Math.PI / 2;
 groundMesh.position.y = -0.82;
-groundMesh.receiveShadow = !isMobilePerf;
+groundMesh.receiveShadow = gfxCfg.shadows;
 scene.add(groundMesh);
 
 const mountainMats = [
@@ -526,14 +528,14 @@ const snowMat = new THREE.MeshStandardMaterial({
 });
 
 function addMountainRing(count, minR, maxR, minH, maxH, minW, maxW) {
-  const actualCount = isMobilePerf ? Math.max(12, Math.round(count * 0.65)) : count;
-  const hSegs = isMobilePerf ? 2 : 4;
+  const actualCount = Math.max(10, Math.round(count * gfxCfg.mountainScale));
+  const hSegs = gfxCfg.mountainHSegs;
   for (let i = 0; i < actualCount; i++) {
     const angle = (i / actualCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
     const radius = minR + Math.random() * (maxR - minR);
     const height = minH + Math.random() * (maxH - minH);
     const width = minW + Math.random() * (maxW - minW);
-    const sides = isMobilePerf ? (8 + (i % 3)) : (14 + (i % 5));
+    const sides = gfxCfg.mountainSidesBase + (i % 3);
 
     const mGeo = new THREE.ConeGeometry(width, height, sides, hSegs);
     const mPos = mGeo.attributes.position;
@@ -729,8 +731,8 @@ function placeCachedGLBProps(loader, props, opts = {}) {
       obj.rotation.y = cfg.ry;
       obj.traverse((c) => {
         if (!c.isMesh) return;
-        c.castShadow = !isMobilePerf;
-        c.receiveShadow = !isMobilePerf;
+        c.castShadow = gfxCfg.shadows;
+        c.receiveShadow = gfxCfg.shadows;
         if (forceOpaque) {
           const mats = Array.isArray(c.material) ? c.material : [c.material];
           mats.forEach((m) => {
@@ -1161,7 +1163,7 @@ function buildChowki(x, z, rotY, flagColor) {
   flag.position.set(0.98, 1.85, -0.55);
   chowki.add(flag);
 
-  if (!isMobilePerf) {
+  if (gfxCfg.extraLights) {
     const lantern = new THREE.PointLight('#ffb347', 1.8, 5);
     lantern.position.set(0, 0.45, 0.1);
     chowki.add(lantern);
@@ -1223,7 +1225,7 @@ function applyBattlefieldTheme() {
   sunLight.color.set(nightOps ? '#93c5fd' : '#ffe4b5');
   sunLight.intensity = nightOps ? 1.05 : 2.6;
   hemiLight.color.set(nightOps ? '#475569' : '#d6cbb8');
-  hemiLight.intensity = nightOps ? 0.55 : (isMobilePerf ? 1.18 : 0.9);
+  hemiLight.intensity = nightOps ? 0.55 : (gfxCfg.extraLights ? 0.9 : 1.18);
   if (scene.fog) scene.fog.color.set(nightOps ? '#070d1a' : '#261d17');
   markSceneActive();
 }
@@ -1246,7 +1248,7 @@ function createFlashTexture() {
 
 const MUZZLE_FLASH_TEX = createFlashTexture();
 const gunFlashLight = new THREE.PointLight('#ffaa33', 0, 6);
-if (!isMobilePerf) scene.add(gunFlashLight);
+if (gfxCfg.extraLights) scene.add(gunFlashLight);
 let gunFlashTimer = 0;
 let gunFlashDuration = 0.09;
 let gunFlashPeak = 5.5;
@@ -1342,7 +1344,7 @@ function spawnMuzzleSpark(origin, targetPoint, isSniper = false) {
   scene.add(sprite);
   activeFlashes.push({ sprite, life: 0.09, maxLife: 0.09 });
 
-  if (!isMobilePerf) {
+  if (gfxCfg.extraLights) {
     gunFlashLight.position.copy(origin);
     gunFlashLight.color.set(isSniper ? '#7dd3fc' : '#ffaa33');
     gunFlashPeak = isSniper ? 7.5 : 5.5;
@@ -1352,7 +1354,8 @@ function spawnMuzzleSpark(origin, targetPoint, isSniper = false) {
   }
 
   const forward = new THREE.Vector3().subVectors(targetPoint, origin).normalize();
-  const count = isMobilePerf ? (isSniper ? 8 : 6) : (isSniper ? 20 : 14);
+  const baseSparks = isSniper ? 20 : 14;
+  const count = Math.max(4, Math.round(baseSparks * gfxCfg.particleScale));
   const positions = new Float32Array(count * 3);
   const velocities = [];
   for (let i = 0; i < count; i++) {
@@ -1386,7 +1389,7 @@ function spawnMuzzleSpark(origin, targetPoint, isSniper = false) {
 }
 
 function spawnSmokeAndDebris(pos, count = 12, isBig = false) {
-  const actualCount = isMobilePerf ? Math.min(count, isBig ? 7 : 4) : count;
+  const actualCount = Math.max(2, Math.round(count * gfxCfg.particleScale));
   const geo = isBig ? SHARED_DEBRIS_GEO_LG : SHARED_DEBRIS_GEO_SM;
   for (let i = 0; i < actualCount; i++) {
     const p = new THREE.Mesh(
@@ -1409,7 +1412,7 @@ function spawnSmokeAndDebris(pos, count = 12, isBig = false) {
 }
 
 function spawnBloodSplatter(pos) {
-  const actualCount = isMobilePerf ? 6 : 14;
+  const actualCount = Math.max(3, Math.round(14 * gfxCfg.particleScale));
   for (let i = 0; i < actualCount; i++) {
     const drop = new THREE.Mesh(
       SHARED_BLOOD_GEO,
@@ -3021,11 +3024,10 @@ function animate() {
     desiredCamPos !== null ||
     (performance.now() - lastInteractionAt) < 1200;
 
-  // Adaptive frame pacing on mobile: full FPS when interacting/animating, ~24 FPS when idle
-  // so phones stay cool and avoid mid-match thermal throttling.
-  if (isMobilePerf && !hasDynamicActivity) {
+  // Adaptive idle frame pacing driven by selected Graphics Quality preset
+  if (gfxCfg.idleThrottleMs > 0 && !hasDynamicActivity) {
     idleAccumDt += rawDt;
-    if (idleAccumDt < 0.042) return;
+    if (idleAccumDt < gfxCfg.idleThrottleMs / 1000) return;
     idleAccumDt = 0;
   } else {
     idleAccumDt = 0;
@@ -3039,7 +3041,7 @@ function animate() {
     }
   }
 
-  if (!isMobilePerf) {
+  if (gfxCfg.extraLights) {
     fireLightLeft.intensity = 3.2 + Math.sin(t * 9) * 0.6;
     fireLightRight.intensity = 2.6 + Math.cos(t * 8) * 0.5;
   }
@@ -3060,19 +3062,19 @@ function animate() {
         const acc = piece.userData.idleDtAccum || 0;
         piece.userData.idleDtAccum = 0;
         piece.userData.mixer.update(dt + acc);
-      } else if (isMobilePerf) {
+      } else if (gfxCfg.freezeIdleMixers) {
         if (!piece.userData.idleInited) {
           piece.userData.idleInited = true;
           piece.userData.mixer.update(0.016);
         }
       } else {
         piece.userData.idleDtAccum = (piece.userData.idleDtAccum || 0) + dt;
-        if ((renderFrame + idx) % 3 === 0) {
+        if ((renderFrame + idx) % gfxCfg.mixerThrottleMod === 0) {
           piece.userData.mixer.update(piece.userData.idleDtAccum);
           piece.userData.idleDtAccum = 0;
         }
       }
-    } else if (!piece.userData.rig && !piece.userData.isDying && !isMobilePerf) {
+    } else if (!piece.userData.rig && !piece.userData.isDying && gfxCfg.quality !== 'low') {
       const baseY = piece.userData.baseScaleY || 1;
       piece.scale.y = baseY * (1 + Math.sin(t * 2.4 + idx * 0.7) * 0.012);
     }
