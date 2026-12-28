@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=12" />
-  <link rel="stylesheet" href="lobby-polish.css?v=11" />
+  <link rel="stylesheet" href="lobby-polish.css?v=12" />
   <script type="importmap">
     {
       "imports": {
@@ -45,6 +45,7 @@
             <div class="ff-name-row">
               <span id="lobbyPlayerName">Commander</span>
               <span class="ff-lvl-tag" id="lobbyLvlTag">Lv.1</span>
+              <span class="ach-dot-badge hidden" id="lobbyAchBadge">0</span>
             </div>
             <div class="ff-rank-sub" id="lobbyRankSub">🔰 Recruit • Tap for Profile</div>
             <div class="ff-xp-row">
@@ -212,35 +213,95 @@
     </div>
   </div>
 
-  <!-- Battle Profile, Account Status, Loadout & Match History Modal -->
+  <!-- Battle Profile, Mood Avatars, Bio, Banners, Achievements & Match History Modal -->
   <div class="modal-backdrop hidden" id="profileModal" role="dialog" aria-modal="true">
-    <div class="modal-card">
+    <div class="modal-card profile-modal-wide">
       <div class="modal-head">
-        <h2>⚔️ Battle Profile &amp; Arsenal</h2>
+        <h2>⚔️ Battle Profile &amp; Achievements</h2>
         <button class="close-btn" id="closeProfileBtn">✕</button>
       </div>
-      <div class="account-summary">
+      <div class="account-summary profile-banner-head banner-olive" id="profileBannerHead">
         <img id="modalAvatarPreview" src="assets/app-icon.png" alt="Avatar" />
         <div style="flex:1;min-width:0;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <h3 id="modalPlayerName">Commander</h3>
-            <span id="modalAccountStatus" style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(34,197,94,0.18);border:1px solid rgba(34,197,94,0.5);color:#86efac;">🟢 ACTIVE • VERIFIED</span>
+            <span id="modalAccountStatus" style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(34,197,94,0.2);border:1px solid rgba(34,197,94,0.55);color:#86efac;">🟢 ACTIVE</span>
           </div>
           <p id="modalPlayerEmail">commander@warzone.com</p>
-          <p id="modalRankStats">Rank: 🔰 Recruit • Level 1 / 2000 • Coins: 0</p>
+          <p id="modalRankStats">Player Lv.1 • 🔰 Recruit • Coins: 0</p>
+          <p id="modalPlayerBio" class="profile-bio-line hidden"></p>
         </div>
       </div>
-      <div class="career-stats-grid" id="careerStatsGrid"></div>
-      <div class="arsenal-section" style="margin-top:14px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-          <h4 style="margin:0;color:#facc15;font-size:13px;letter-spacing:0.6px;text-transform:uppercase;">🎒 My Loadout &amp; Collection</h4>
-          <span id="collectionCountBadge" style="font-size:11px;color:#94a3b8;font-weight:600;">0 Unlocked</span>
-        </div>
-        <div id="profileLoadoutGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;"></div>
+
+      <div class="profile-tabs" id="profileTabs">
+        <button type="button" class="prof-tab active" data-prof-tab="overview">📊 Overview</button>
+        <button type="button" class="prof-tab" data-prof-tab="avatars">🎭 Avatars (20)</button>
+        <button type="button" class="prof-tab" data-prof-tab="banners">🚩 Banners</button>
+        <button type="button" class="prof-tab" data-prof-tab="achievements">🏆 Achievements <span id="profAchTabBadge" class="ach-tab-badge hidden">0</span></button>
       </div>
-      <div class="history-section" style="margin-top:14px;">
-        <h4>Match History</h4>
-        <div class="history-list" id="historyList"></div>
+
+      <!-- Tab 1: Overview -->
+      <div id="profTabOverview">
+        <div class="bio-editor-box">
+          <label for="profileBioInput">✍️ Optional Bio / Tactical Motto</label>
+          <div class="bio-input-row">
+            <input type="text" id="profileBioInput" maxlength="100" placeholder="Write your bio (e.g. Never blunder a Queen)..." />
+            <button type="button" class="lobby-btn" id="saveBioBtn" style="min-height:36px;padding:6px 12px;font-size:12px;">Save Bio</button>
+          </div>
+          <small id="bioSaveMsg" class="bio-save-msg"></small>
+        </div>
+
+        <div class="career-stats-grid" id="careerStatsGrid"></div>
+        <div class="arsenal-section" style="margin-top:14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <h4 style="margin:0;color:#facc15;font-size:13px;letter-spacing:0.6px;text-transform:uppercase;">🎒 My Loadout &amp; Collection</h4>
+            <span id="collectionCountBadge" style="font-size:11px;color:#94a3b8;font-weight:600;">0 Unlocked</span>
+          </div>
+          <div id="profileLoadoutGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;"></div>
+        </div>
+        <div class="history-section" style="margin-top:14px;">
+          <h4>Match History</h4>
+          <div class="history-list" id="historyList"></div>
+        </div>
+      </div>
+
+      <!-- Tab 2: 20 Mood Avatars + User's Own Photo -->
+      <div id="profTabAvatars" class="hidden">
+        <div class="avatar-toolbar">
+          <span id="avatarUnlockedCount">4 / 20 Mood Stickers Unlocked</span>
+          <button type="button" class="lobby-btn" id="useOwnPhotoBtn" style="min-height:34px;padding:5px 11px;font-size:11px;">📷 Use My Photo</button>
+        </div>
+        <div class="mood-avatar-grid" id="moodAvatarGrid"></div>
+      </div>
+
+      <!-- Tab 3: Progressively Cooler Banners -->
+      <div id="profTabBanners" class="hidden">
+        <div class="avatar-toolbar">
+          <span id="bannerUnlockedCount">2 / 13 Banners Unlocked</span>
+          <small style="color:#94a3b8;">Harder achievements unlock cooler animated banners!</small>
+        </div>
+        <div class="banner-picker-grid" id="bannerPickerGrid"></div>
+      </div>
+
+      <!-- Tab 4: 50 Tiered Achievements -->
+      <div id="profTabAchievements" class="hidden">
+        <div class="ach-summary-bar">
+          <div>
+            <strong id="achCompletedText">0 / 50 Completed</strong>
+            <small id="achReadyText" style="display:block;color:#fde047;font-size:11px;"></small>
+          </div>
+          <button type="button" class="lobby-btn hidden" id="claimAllAchBtn" style="min-height:36px;padding:6px 12px;font-size:12px;">🎁 Claim All</button>
+        </div>
+        <div class="ach-filter-row" id="achFilterRow">
+          <button type="button" class="ach-filter active" data-ach-filter="all">All (50)</button>
+          <button type="button" class="ach-filter" data-ach-filter="ready">Ready</button>
+          <button type="button" class="ach-filter" data-ach-filter="easy">Easy</button>
+          <button type="button" class="ach-filter" data-ach-filter="medium">Medium</button>
+          <button type="button" class="ach-filter" data-ach-filter="hard">Hard</button>
+          <button type="button" class="ach-filter" data-ach-filter="extreme">Extreme</button>
+          <button type="button" class="ach-filter" data-ach-filter="mythic">Mythic</button>
+        </div>
+        <div class="ach-list" id="achList"></div>
       </div>
     </div>
   </div>
@@ -395,12 +456,13 @@
         <h2>👁️ Inspect Commander Profile</h2>
         <button class="close-btn" id="closeInspectBtn">✕</button>
       </div>
-      <div class="account-summary">
+      <div class="account-summary" id="inspectBannerHead">
         <img id="inspectAvatar" src="assets/app-icon.png" alt="Commander" />
         <div>
           <h3 id="inspectName">Commander</h3>
           <p id="inspectEmail">player@warzone.com</p>
           <p id="inspectRankStats">Rank: 🔰 Recruit • Level 1 • Coins: 0</p>
+          <p id="inspectBio" class="profile-bio-line hidden"></p>
         </div>
       </div>
       <div class="career-stats-grid" id="inspectStatsGrid"></div>
@@ -658,6 +720,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=85"></script>
+  <script type="module" src="lobby.js?v=86"></script>
 </body>
 </html>

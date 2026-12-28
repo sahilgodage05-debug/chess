@@ -55,6 +55,8 @@ export async function syncPlayerToCloud(profile) {
       username: profile.username || '',
       usernameLower: profile.username ? String(profile.username).toLowerCase() : '',
       avatar: profile.avatar || 'assets/app-icon.png',
+      bio: typeof profile.bio === 'string' ? profile.bio.slice(0, 100) : '',
+      bannerId: typeof profile.bannerId === 'string' ? profile.bannerId : 'banner_olive',
       rank: profile.rank || '🔰 Recruit I',
       level: profile.level || 1,
       coins: profile.coins ?? 0,

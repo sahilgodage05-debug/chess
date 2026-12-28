@@ -70,6 +70,7 @@ import {
   awardPlayerXP,
   getPlayerLevelInfo
 } from './progression.js?v=38';
+import { incrementAchievementStat } from './achievements.js?v=1';
 import { warzoneAudio } from './audioEngine.js?v=26';
 
 const TILE_SIZE = 1.05;
@@ -2651,6 +2652,7 @@ function executeMove(move, isRemote = false) {
 
   let finalMesh = attackerMesh;
   if (move.promo) {
+    incrementAchievementStat('promotions', 1);
     const prevPos = attackerMesh.position.clone();
     const prevRotY = attackerMesh.rotation.y;
     disposePieceInstance(attackerMesh);
@@ -2664,6 +2666,7 @@ function executeMove(move, isRemote = false) {
   pieceGrid[move.toR][move.toC] = finalMesh;
 
   if (rookMove) {
+    incrementAchievementStat('castles', 1);
     const rookMesh = pieceGrid[rookMove.fromR][rookMove.fromC];
     pieceGrid[rookMove.fromR][rookMove.fromC] = null;
     pieceGrid[rookMove.toR][rookMove.toC] = rookMesh;
@@ -2956,6 +2959,7 @@ if (hintBtn) {
       progress = res.prog;
     }
     incrementMissionProgress('use_hint', 1);
+    incrementAchievementStat('hintsUsed', 1);
     updateHUD();
     const best = chooseAIMove(gameState, { aiDepth: 2, blunderChance: 0 });
     if (best) {

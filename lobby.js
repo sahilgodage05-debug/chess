@@ -47,6 +47,22 @@ import {
   getPlayerLevelInfo,
   KING_LEVEL_UNLOCKS
 } from './progression.js?v=38';
+import {
+  TIER_META,
+  MOOD_AVATARS,
+  PROFILE_BANNERS,
+  ACHIEVEMENTS,
+  getBannerById,
+  loadProfileExtras,
+  saveProfileExtras,
+  getEffectiveAvatarUrl,
+  isAvatarUnlocked,
+  isBannerUnlocked,
+  getAchievementUnlockSource,
+  evaluateAchievements,
+  claimAchievement,
+  claimAllReadyAchievements
+} from './achievements.js?v=1';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=1';
 import { analyzeGameMoves } from './chessEngine.js?v=10';
 import {
@@ -80,7 +96,7 @@ import {
   isUsernameAvailable,
   claimUniqueUsername,
   resolvePlayerByIdentifier
-} from './firebaseClient.js?v=7';
+} from './firebaseClient.js?v=8';
 
 function getMyMatchMeta() {
   const u = getUser();
@@ -993,12 +1009,19 @@ function renderHUD() {
   const rp = getRankProgress(prog.rankPoints || 0);
   const rank = rp.currentRank;
   const pLvl = getPlayerLevelInfo(prog);
+  const extras = loadProfileExtras();
 
-  const avatarUrl = (!user.avatar || user.avatar === 'assets/general-king.jpg') ? 'assets/app-icon.png' : user.avatar;
+  const avatarUrl = getEffectiveAvatarUrl(user);
   lobbyAvatarImg.src = avatarUrl;
   const tagSuffix = user.username ? ` (@${user.username})` : '';
   lobbyPlayerName.textContent = `${user.name}${tagSuffix}`;
   lobbyLvlTag.textContent = `Lv.${pLvl.level}`;
+  const achReadyCount = evaluateAchievements(prog).filter((a) => a.ready).length;
+  const lobbyAchBadge = document.getElementById('lobbyAchBadge');
+  if (lobbyAchBadge) {
+    lobbyAchBadge.textContent = String(achReadyCount);
+    lobbyAchBadge.classList.toggle('hidden', achReadyCount === 0);
+  }
   lobbyRankSub.textContent = `${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • AI Stage ${prog.unlockedLevel || 1}`;
   lobbyCoinCount.textContent = String(prog.coins ?? 0);
   kingNamePlate.textContent = `👑 ${user.username ? '@' + user.username : user.name} • Lv.${pLvl.level}`;
@@ -1025,6 +1048,8 @@ function renderHUD() {
       email: user.email,
       username: user.username || '',
       avatar: avatarUrl,
+      bio: extras.bio || '',
+      bannerId: extras.selectedBannerId || 'banner_olive',
       rank: `${rank.badge} ${rank.title}`,
       level: pLvl.level,
       xp: pLvl.totalXP,
@@ -1102,18 +1127,209 @@ function renderFriends() {
   });
 }
 
+let activeProfileTab = 'overview';
+let activeAchFilter = 'all';
+
+function setProfileTab(tab) {
+  activeProfileTab = tab;
+  document.querySelectorAll('#profileTabs .prof-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-prof-tab') === tab);
+  });
+  document.getElementById('profTabOverview')?.classList.toggle('hidden', tab !== 'overview');
+  document.getElementById('profTabAvatars')?.classList.toggle('hidden', tab !== 'avatars');
+  document.getElementById('profTabBanners')?.classList.toggle('hidden', tab !== 'banners');
+  document.getElementById('profTabAchievements')?.classList.toggle('hidden', tab !== 'achievements');
+}
+
+function applyBannerClass(el, bannerId) {
+  if (!el) return;
+  PROFILE_BANNERS.forEach((b) => el.classList.remove(b.css));
+  el.classList.add(getBannerById(bannerId).css);
+}
+
+function renderMoodAvatarsPicker() {
+  const grid = document.getElementById('moodAvatarGrid');
+  if (!grid) return;
+  const extras = loadProfileExtras();
+  const unlockedCount = MOOD_AVATARS.filter((a) => isAvatarUnlocked(a.id)).length;
+  const cntEl = document.getElementById('avatarUnlockedCount');
+  if (cntEl) cntEl.textContent = `${unlockedCount} / ${MOOD_AVATARS.length} Mood Stickers Unlocked`;
+
+  const photoBtn = document.getElementById('useOwnPhotoBtn');
+  if (photoBtn) {
+    photoBtn.textContent = extras.avatarMode === 'photo' ? '✅ Using My Photo' : '📷 Use My Photo';
+  }
+
+  grid.innerHTML = MOOD_AVATARS.map((a) => {
+    const unlocked = isAvatarUnlocked(a.id);
+    const active = extras.avatarMode === 'mood' && extras.selectedMoodId === a.id;
+    const srcAch = !unlocked ? getAchievementUnlockSource('avatar', a.id) : null;
+    const tm = TIER_META[a.tier] || TIER_META.easy;
+    return `
+      <button type="button" class="mood-card ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-mood-id="${a.id}" ${unlocked ? '' : 'disabled'}>
+        <img src="${a.dataUri}" alt="${a.name}" />
+        <strong>${active ? '✅ ' : (unlocked ? '' : '🔒 ')}${a.name}</strong>
+        <small style="color:${unlocked ? tm.color : '#94a3b8'};">${unlocked ? tm.label : (srcAch ? srcAch.title : 'Locked')}</small>
+      </button>
+    `;
+  }).join('');
+
+  grid.querySelectorAll('[data-mood-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-mood-id');
+      if (!isAvatarUnlocked(id)) return;
+      saveProfileExtras({ avatarMode: 'mood', selectedMoodId: id });
+      renderHUD();
+      openProfile();
+      recruitTicker.textContent = '🎭 Mood avatar updated!';
+    });
+  });
+}
+
+function renderBannersPicker() {
+  const grid = document.getElementById('bannerPickerGrid');
+  if (!grid) return;
+  const extras = loadProfileExtras();
+  const unlockedCount = PROFILE_BANNERS.filter((b) => isBannerUnlocked(b.id)).length;
+  const cntEl = document.getElementById('bannerUnlockedCount');
+  if (cntEl) cntEl.textContent = `${unlockedCount} / ${PROFILE_BANNERS.length} Banners Unlocked`;
+
+  grid.innerHTML = PROFILE_BANNERS.map((b) => {
+    const unlocked = isBannerUnlocked(b.id);
+    const active = extras.selectedBannerId === b.id;
+    const srcAch = !unlocked ? getAchievementUnlockSource('banner', b.id) : null;
+    const tm = TIER_META[b.tier] || TIER_META.easy;
+    return `
+      <button type="button" class="banner-pick-card ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-banner-id="${b.id}" ${unlocked ? '' : 'disabled'}>
+        <div class="banner-swatch ${b.css}"></div>
+        <div class="banner-pick-meta">
+          <strong>${active ? '✅ ' : (unlocked ? '' : '🔒 ')}${b.name}</strong>
+          <span style="color:${tm.color};border-color:${tm.border};background:${tm.bg};">${tm.label}</span>
+        </div>
+        <small>${unlocked ? (active ? 'Equipped' : 'Tap to equip') : (srcAch ? `Unlock: ${srcAch.title}` : 'Achievement required')}</small>
+      </button>
+    `;
+  }).join('');
+
+  grid.querySelectorAll('[data-banner-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-banner-id');
+      if (!isBannerUnlocked(id)) return;
+      saveProfileExtras({ selectedBannerId: id });
+      renderHUD();
+      openProfile();
+      recruitTicker.textContent = `🚩 Equipped banner: ${getBannerById(id).name}!`;
+    });
+  });
+}
+
+function renderAchievementsTab() {
+  const prog = loadProgress();
+  const all = evaluateAchievements(prog);
+  const completedCount = all.filter((a) => a.completed).length;
+  const readyList = all.filter((a) => a.ready);
+
+  const compEl = document.getElementById('achCompletedText');
+  if (compEl) compEl.textContent = `${completedCount} / ${all.length} Completed`;
+  const rdyEl = document.getElementById('achReadyText');
+  if (rdyEl) rdyEl.textContent = readyList.length ? `${readyList.length} reward(s) ready to claim!` : 'Keep playing to unlock rewards & rare banners!';
+  const claimAllBtn = document.getElementById('claimAllAchBtn');
+  if (claimAllBtn) {
+    claimAllBtn.classList.toggle('hidden', readyList.length === 0);
+    claimAllBtn.textContent = `🎁 Claim All (${readyList.length})`;
+  }
+  const tabBadge = document.getElementById('profAchTabBadge');
+  if (tabBadge) {
+    tabBadge.textContent = String(readyList.length);
+    tabBadge.classList.toggle('hidden', readyList.length === 0);
+  }
+
+  document.querySelectorAll('#achFilterRow .ach-filter').forEach((b) => {
+    b.classList.toggle('active', b.getAttribute('data-ach-filter') === activeAchFilter);
+  });
+
+  const shown = all.filter((a) => {
+    if (activeAchFilter === 'all') return true;
+    if (activeAchFilter === 'ready') return a.ready;
+    return a.tier === activeAchFilter;
+  });
+
+  const listEl = document.getElementById('achList');
+  if (!listEl) return;
+  if (!shown.length) {
+    listEl.innerHTML = '<div class="ach-row"><span class="ach-desc" style="margin:0;">No achievements in this filter yet.</span></div>';
+    return;
+  }
+
+  listEl.innerHTML = shown.map((a) => {
+    const tm = TIER_META[a.tier] || TIER_META.easy;
+    const rewardBits = [`+${a.coins} 🪙`];
+    if (a.avatarDef) rewardBits.push(`${a.avatarDef.glyph} Avatar`);
+    if (a.bannerDef) rewardBits.push(`🚩 ${a.bannerDef.name}`);
+    const actionHtml = a.claimed
+      ? '<span style="font-size:0.7rem;color:#86efac;">✅ Claimed</span>'
+      : (a.ready
+          ? `<button type="button" class="lobby-btn" data-claim-ach="${a.id}" style="min-height:32px;padding:4px 10px;font-size:11px;">Claim</button>`
+          : `<span style="font-size:0.7rem;color:#94a3b8;">${a.current}/${a.target}</span>`);
+    return `
+      <div class="ach-row ${a.ready ? 'ready' : ''} ${a.claimed ? 'claimed' : ''}">
+        <div class="ach-ico">${a.icon}</div>
+        <div class="ach-body">
+          <div class="ach-title-line">
+            <strong>${a.title}</strong>
+            <span class="ach-tier-pill" style="color:${tm.color};border-color:${tm.border};background:${tm.bg};">${tm.label}</span>
+          </div>
+          <div class="ach-desc">${a.desc}</div>
+          <div class="ach-bar"><div class="ach-fill" style="width:${a.pct}%;"></div></div>
+          <div class="ach-meta">
+            <span>${a.current} / ${a.target} (${a.pct}%)</span>
+            <span class="ach-rewards">${rewardBits.join(' • ')}</span>
+          </div>
+        </div>
+        <div class="ach-action">${actionHtml}</div>
+      </div>
+    `;
+  }).join('');
+
+  listEl.querySelectorAll('[data-claim-ach]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-claim-ach');
+      const res = claimAchievement(id, addCoins);
+      if (res.ok) {
+        const extrasMsg = [
+          res.unlockedAvatar ? `${res.unlockedAvatar.glyph} ${res.unlockedAvatar.name} Avatar` : '',
+          res.unlockedBanner ? `🚩 ${res.unlockedBanner.name} Banner` : ''
+        ].filter(Boolean).join(' + ');
+        recruitTicker.textContent = `🏆 ${res.achievement.title}: +${res.coins} Coins${extrasMsg ? ' + ' + extrasMsg : ''}!`;
+        renderHUD();
+        openProfile();
+      }
+    });
+  });
+}
+
 function openProfile() {
   const user = getUser();
   const prog = loadProgress();
   const rank = getRankForPoints(prog.rankPoints || 0);
   const friends = loadFriends();
+  const extras = loadProfileExtras();
 
-  const avatarUrl = (!user.avatar || user.avatar === 'assets/general-king.jpg') ? 'assets/app-icon.png' : user.avatar;
+  const avatarUrl = getEffectiveAvatarUrl(user);
   document.getElementById('modalAvatarPreview').src = avatarUrl;
+  applyBannerClass(document.getElementById('profileBannerHead'), extras.selectedBannerId);
   document.getElementById('modalPlayerName').textContent = user.name;
   document.getElementById('modalPlayerEmail').textContent = user.username ? `@${user.username} • ID Verified` : (user.email || 'Set Username');
   const pLvl = getPlayerLevelInfo(prog);
   document.getElementById('modalRankStats').textContent = `Player Lv.${pLvl.level} • ${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • AI Stage ${prog.unlockedLevel}/${MAX_LEVELS} • Coins: ${prog.coins ?? 0}`;
+
+  const bioLine = document.getElementById('modalPlayerBio');
+  if (bioLine) {
+    bioLine.textContent = extras.bio ? `"${extras.bio}"` : '';
+    bioLine.classList.toggle('hidden', !extras.bio);
+  }
+  const bioInput = document.getElementById('profileBioInput');
+  if (bioInput) bioInput.value = extras.bio || '';
 
   const total = prog.totalMatches || prog.wins || 0;
   const totalWins = (prog.aiWins || 0) + (prog.onlineWins || 0) || prog.wins || 0;
@@ -1236,8 +1452,49 @@ function openProfile() {
     });
   });
 
+  setProfileTab(activeProfileTab);
+  renderMoodAvatarsPicker();
+  renderBannersPicker();
+  renderAchievementsTab();
+
   profileModal.classList.remove('hidden');
 }
+
+document.querySelectorAll('#profileTabs .prof-tab').forEach((btn) => {
+  btn.addEventListener('click', () => setProfileTab(btn.getAttribute('data-prof-tab') || 'overview'));
+});
+
+document.querySelectorAll('#achFilterRow .ach-filter').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activeAchFilter = btn.getAttribute('data-ach-filter') || 'all';
+    renderAchievementsTab();
+  });
+});
+
+document.getElementById('claimAllAchBtn')?.addEventListener('click', () => {
+  const res = claimAllReadyAchievements(addCoins);
+  if (res.count > 0) {
+    recruitTicker.textContent = `🎁 Claimed ${res.count} achievement(s): +${res.coins} Coins${res.avatars.length ? ` + ${res.avatars.length} Avatar(s)` : ''}${res.banners.length ? ` + ${res.banners.length} Banner(s)` : ''}!`;
+    renderHUD();
+    openProfile();
+  }
+});
+
+document.getElementById('useOwnPhotoBtn')?.addEventListener('click', () => {
+  saveProfileExtras({ avatarMode: 'photo' });
+  renderHUD();
+  openProfile();
+  recruitTicker.textContent = '📷 Switched back to your profile photo!';
+});
+
+document.getElementById('saveBioBtn')?.addEventListener('click', () => {
+  const inp = document.getElementById('profileBioInput');
+  const msg = document.getElementById('bioSaveMsg');
+  const next = saveProfileExtras({ bio: inp?.value || '' });
+  if (msg) msg.textContent = next.bio ? '✅ Bio saved!' : 'Bio cleared.';
+  renderHUD();
+  openProfile();
+});
 
 const PIECE_UNICODE = {
   wK: '♔', wQ: '♕', wR: '♖', wB: '♗', wN: '♘', wP: '♙',
@@ -1935,6 +2192,12 @@ function openInspectProfile(friend) {
   const xp = friend.xp ?? 0;
 
   document.getElementById('inspectAvatar').src = (!friend.avatar || friend.avatar === 'assets/general-king.jpg') ? 'assets/app-icon.png' : friend.avatar;
+  applyBannerClass(document.getElementById('inspectBannerHead'), friend.bannerId || 'banner_olive');
+  const inspectBioEl = document.getElementById('inspectBio');
+  if (inspectBioEl) {
+    inspectBioEl.textContent = friend.bio ? `"${friend.bio}"` : '';
+    inspectBioEl.classList.toggle('hidden', !friend.bio);
+  }
   document.getElementById('inspectName').textContent = `${friend.name} ${friend.online ? '🟢' : '⚫'}`;
   document.getElementById('inspectEmail').textContent = friend.username ? `@${friend.username}` : 'ID Hidden (No username set)';
   document.getElementById('inspectRankStats').textContent = `Rank: ${friend.rank} • Level ${lvl} / ${MAX_LEVELS} • Coins: ${coins}`;
