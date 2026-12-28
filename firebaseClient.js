@@ -55,8 +55,6 @@ export async function syncPlayerToCloud(profile) {
       username: profile.username || '',
       usernameLower: profile.username ? String(profile.username).toLowerCase() : '',
       avatar: profile.avatar || 'assets/app-icon.png',
-      bio: typeof profile.bio === 'string' ? profile.bio.slice(0, 100) : '',
-      bannerId: typeof profile.bannerId === 'string' ? profile.bannerId : 'banner_olive',
       rank: profile.rank || '🔰 Recruit I',
       level: profile.level || 1,
       coins: profile.coins ?? 0,
@@ -252,12 +250,11 @@ export async function pushOnlineMove(matchId, moveData) {
   if (!matchId) return;
   try {
     await set(ref(db, `matches/${matchId}/moves/${moveData.idx}`), {
-      fromR: moveData.fromR ?? -1,
-      fromC: moveData.fromC ?? -1,
-      toR: moveData.toR ?? -1,
-      toC: moveData.toC ?? -1,
+      fromR: moveData.fromR,
+      fromC: moveData.fromC,
+      toR: moveData.toR,
+      toC: moveData.toC,
       promo: moveData.promo || null,
-      resign: Boolean(moveData.resign),
       by: moveData.by,
       byEmail: moveData.byEmail || '',
       ts: Date.now()

@@ -46,7 +46,7 @@ import {
   listenMatchChat,
   pushCardPlay,
   listenCardPlays
-} from './firebaseClient.js?v=9';
+} from './firebaseClient.js?v=7';
 import { getCardDef } from './cards.js?v=1';
 import {
   MAX_LEVELS,
@@ -1851,13 +1851,11 @@ if (modeToggleBtn) {
     ? '🤝 2v2 Squad'
     : (gameMode === 'online' ? '🌐 Online' : (gameMode === 'ai' ? '🤖 vs AI' : '👥 2 Players'));
 }
-const resignOnlineBtn = document.getElementById('resignOnlineBtn');
 if (isOnlineMatch) {
   if (undoBtn) undoBtn.classList.add('hidden');
   if (restartBtn) restartBtn.classList.add('hidden');
   if (pauseBtn) pauseBtn.classList.add('hidden');
   if (modeToggleBtn) modeToggleBtn.disabled = true;
-  if (resignOnlineBtn) resignOnlineBtn.classList.remove('hidden');
 }
 if (hintBtn) {
   const analyzeResultBtn = document.getElementById('analyzeResultBtn');
@@ -3009,36 +3007,6 @@ function togglePause() {
 pauseBtn.addEventListener('click', () => { if (!isOnlineMatch) togglePause(); });
 modalPauseBtn.addEventListener('click', () => { if (!isOnlineMatch) togglePause(); });
 
-if (resignOnlineBtn) {
-  resignOnlineBtn.addEventListener('click', () => {
-    if (!isOnlineMatch || gameState.gameOver) return;
-    if (!window.confirm('Resign this online match? You will forfeit the game.')) return;
-    gameState.gameOver = true;
-    if (onlineMatchId) {
-      pushOnlineMove(onlineMatchId, {
-        fromR: -1, fromC: -1, toR: -1, toC: -1, resign: true,
-        by: playerSide, byEmail: localUserEmail, idx: Math.max(lastOnlineMoveIdx + 1, moveHistory.length + 1)
-      }).catch(() => {});
-    }
-    const rRes = updateOnlineRank(false);
-    progress = rRes.prog;
-    const xpRes = awardPlayerXP(20, true);
-    progress = xpRes.prog;
-    recordMatchHistory({
-      mode: gameMode, result: 'loss', detail: `Resigned (${rRes.delta} RP)`, coinsEarned: 0,
-      moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
-    });
-    resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-defeat.png" alt="Defeat" />';
-    resultTitleEl.textContent = 'You Resigned';
-    resultDescEl.textContent = `Match forfeited. (${rRes.delta} RP • +${xpRes.xpGained} XP)`;
-    rankUnlockBox.classList.add('hidden');
-    if (coinRewardBox) coinRewardBox.classList.add('hidden');
-    nextLevelBtn.style.display = 'none';
-    resultModal.classList.remove('hidden');
-    updateHUD();
-  });
-}
-
 // In-match Graphics Quality quick toggle (synced with Lobby)
 const matchGfxRow = document.getElementById('matchGfxRow');
 function syncMatchGfxButtons() {
@@ -3983,35 +3951,6 @@ preloadModels((loaded, total) => {
         return;
       }
       lastOnlineMoveIdx = rm.idx;
-      if (rm.resign) {
-        if (!gameState.gameOver) {
-          gameState.gameOver = true;
-          const rRes = updateOnlineRank(true);
-          progress = rRes.prog;
-          const winCoins = gameMode === 'squad' ? 35 : 25;
-          progress = addCoins(winCoins);
-          if (gameMode === 'squad') recordSquadWin();
-          const xpRes = awardPlayerXP(gameMode === 'squad' ? 120 : 100, true);
-          progress = xpRes.prog;
-          recordMatchHistory({
-            mode: gameMode, result: 'win', detail: 'Opponent resigned (+25 RP)', coinsEarned: winCoins,
-            moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
-          });
-          resultIconEl.innerHTML = '<img class="result-sticker-img" src="assets/sticker-victory.png" alt="Victory" />';
-          resultTitleEl.textContent = 'Opponent Resigned!';
-          resultDescEl.textContent = `Victory by forfeit! (+25 RP • +${xpRes.xpGained} XP)`;
-          rankUnlockBox.classList.add('hidden');
-          if (coinRewardBox && coinRewardText) {
-            coinRewardBox.classList.remove('hidden');
-            coinRewardText.textContent = `+${winCoins} Coins & +${xpRes.xpGained} XP!`;
-          }
-          nextLevelBtn.style.display = 'none';
-          resultModal.classList.remove('hidden');
-          if (xpRes.milestone.claimed && milestoneModal) showMilestonePopup(xpRes.milestone);
-          updateHUD();
-        }
-        return;
-      }
       executeMove({
         fromR: rm.fromR,
         fromC: rm.fromC,

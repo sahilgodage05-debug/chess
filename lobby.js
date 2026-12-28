@@ -96,7 +96,7 @@ import {
   isUsernameAvailable,
   claimUniqueUsername,
   resolvePlayerByIdentifier
-} from './firebaseClient.js?v=9';
+} from './firebaseClient.js?v=7';
 
 function getMyMatchMeta() {
   const u = getUser();
@@ -1009,7 +1009,6 @@ function renderHUD() {
   const rp = getRankProgress(prog.rankPoints || 0);
   const rank = rp.currentRank;
   const pLvl = getPlayerLevelInfo(prog);
-  const extras = loadProfileExtras();
 
   const avatarUrl = getEffectiveAvatarUrl(user);
   lobbyAvatarImg.src = avatarUrl;
@@ -1048,8 +1047,6 @@ function renderHUD() {
       email: user.email,
       username: user.username || '',
       avatar: avatarUrl,
-      bio: extras.bio || '',
-      bannerId: extras.selectedBannerId || 'banner_olive',
       rank: `${rank.badge} ${rank.title}`,
       level: pLvl.level,
       xp: pLvl.totalXP,
