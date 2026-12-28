@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=12" />
-  <link rel="stylesheet" href="lobby-polish.css?v=9" />
+  <link rel="stylesheet" href="lobby-polish.css?v=10" />
   <script type="importmap">
     {
       "imports": {
@@ -589,11 +589,11 @@
     </div>
   </div>
 
-  <!-- Lobby Settings Modal (Graphics Quality Presets) -->
+  <!-- Lobby Settings Modal (Graphics Quality + Sound & Music) -->
   <div class="modal-backdrop hidden" id="lobbySettingsModal" role="dialog" aria-modal="true" aria-label="Settings">
     <div class="modal-card gfx-settings-modal">
       <div class="modal-head">
-        <h2>⚙️ Graphics &amp; Settings</h2>
+        <h2>⚙️ Settings</h2>
         <button class="close-btn" id="closeLobbySettingsBtn" type="button">✕</button>
       </div>
       <div class="gfx-section-head">
@@ -620,6 +620,34 @@
           <small>Full shadows, PBR maps, lights &amp; effects</small>
         </button>
       </div>
+
+      <div class="audio-settings-box">
+        <div class="gfx-section-head" style="margin-top:0;">
+          <span>🔊 Sound &amp; Music</span>
+          <small>Synced with matches</small>
+        </div>
+        <div class="audio-row">
+          <button type="button" class="audio-toggle-btn" id="lobbyMusicToggleBtn" title="Toggle Music">🎵</button>
+          <div class="audio-slider-wrap">
+            <div class="audio-label-line">
+              <label for="lobbyMusicVolSlider">Background Music</label>
+              <span id="lobbyMusicVolVal">4%</span>
+            </div>
+            <input type="range" id="lobbyMusicVolSlider" min="0" max="100" value="4" />
+          </div>
+        </div>
+        <div class="audio-row">
+          <button type="button" class="audio-toggle-btn" id="lobbySfxToggleBtn" title="Toggle Weapon & SFX">🔫</button>
+          <div class="audio-slider-wrap">
+            <div class="audio-label-line">
+              <label for="lobbySfxVolSlider">Weapon &amp; SFX</label>
+              <span id="lobbySfxVolVal">100%</span>
+            </div>
+            <input type="range" id="lobbySfxVolSlider" min="0" max="100" value="100" />
+          </div>
+        </div>
+      </div>
+
       <p class="gfx-note" id="gfxStatusNote">Applied to Lobby right away. Full AA/texture changes apply when entering a match.</p>
       <div class="gfx-actions">
         <button type="button" class="lobby-btn" id="resetGfxAutoBtn">↺ Auto Detect</button>
@@ -628,6 +656,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=81"></script>
+  <script type="module" src="lobby.js?v=82"></script>
 </body>
 </html>

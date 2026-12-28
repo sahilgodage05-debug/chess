@@ -153,3 +153,48 @@ export function getGraphicsConfig(quality = loadGraphicsQuality()) {
     uiBlur: !isMobile
   };
 }
+
+// ==================== SHARED AUDIO (MUSIC & SFX) SETTINGS ====================
+export const AUDIO_STORAGE_KEY = 'soldierChessAudioSettings_v1';
+
+const DEFAULT_AUDIO_SETTINGS = {
+  musicEnabled: true,
+  sfxEnabled: true,
+  musicVolume: 0.04,
+  sfxVolume: 1.0
+};
+
+function clampUnit(n, fallback) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return fallback;
+  return Math.max(0, Math.min(1, v));
+}
+
+export function loadAudioSettings() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(AUDIO_STORAGE_KEY) || 'null');
+    if (raw && typeof raw === 'object') {
+      return {
+        musicEnabled: raw.musicEnabled !== false,
+        sfxEnabled: raw.sfxEnabled !== false,
+        musicVolume: clampUnit(raw.musicVolume, DEFAULT_AUDIO_SETTINGS.musicVolume),
+        sfxVolume: clampUnit(raw.sfxVolume, DEFAULT_AUDIO_SETTINGS.sfxVolume)
+      };
+    }
+  } catch (_) {}
+  return { ...DEFAULT_AUDIO_SETTINGS };
+}
+
+export function saveAudioSettings(patch = {}) {
+  const cur = loadAudioSettings();
+  const next = {
+    musicEnabled: typeof patch.musicEnabled === 'boolean' ? patch.musicEnabled : cur.musicEnabled,
+    sfxEnabled: typeof patch.sfxEnabled === 'boolean' ? patch.sfxEnabled : cur.sfxEnabled,
+    musicVolume: patch.musicVolume !== undefined ? clampUnit(patch.musicVolume, cur.musicVolume) : cur.musicVolume,
+    sfxVolume: patch.sfxVolume !== undefined ? clampUnit(patch.sfxVolume, cur.sfxVolume) : cur.sfxVolume
+  };
+  try {
+    localStorage.setItem(AUDIO_STORAGE_KEY, JSON.stringify(next));
+  } catch (_) {}
+  return next;
+}

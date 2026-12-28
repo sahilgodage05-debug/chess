@@ -6,8 +6,10 @@ import {
   saveGraphicsQuality,
   getDefaultGraphicsQuality,
   getGraphicsConfig,
-  applyGraphicsDomFlag
-} from './graphicsSettings.js?v=1';
+  applyGraphicsDomFlag,
+  loadAudioSettings,
+  saveAudioSettings
+} from './graphicsSettings.js?v=2';
 import {
   createCamoTexture,
   createSandTexture,
@@ -2840,7 +2842,7 @@ if (window.location.search.indexOf('analyzeLatest=1') !== -1) {
   setTimeout(openDailyLoginModal, 1450);
 }
 
-// ==================== LOBBY SETTINGS (GRAPHICS QUALITY PRESETS) ====================
+// ==================== LOBBY SETTINGS (GRAPHICS QUALITY + SOUND & MUSIC) ====================
 const openLobbySettingsBtn = document.getElementById('openLobbySettingsBtn');
 const lobbySettingsModal = document.getElementById('lobbySettingsModal');
 const closeLobbySettingsBtn = document.getElementById('closeLobbySettingsBtn');
@@ -2849,6 +2851,31 @@ const resetGfxAutoBtn = document.getElementById('resetGfxAutoBtn');
 const gfxQualityGrid = document.getElementById('gfxQualityGrid');
 const gfxAutoHint = document.getElementById('gfxAutoHint');
 const gfxStatusNote = document.getElementById('gfxStatusNote');
+const lobbyMusicToggleBtn = document.getElementById('lobbyMusicToggleBtn');
+const lobbyMusicVolSlider = document.getElementById('lobbyMusicVolSlider');
+const lobbyMusicVolVal = document.getElementById('lobbyMusicVolVal');
+const lobbySfxToggleBtn = document.getElementById('lobbySfxToggleBtn');
+const lobbySfxVolSlider = document.getElementById('lobbySfxVolSlider');
+const lobbySfxVolVal = document.getElementById('lobbySfxVolVal');
+
+let audioSettings = loadAudioSettings();
+
+function renderAudioSettingsUI() {
+  const mPct = audioSettings.musicEnabled ? Math.round(audioSettings.musicVolume * 100) : 0;
+  const sPct = audioSettings.sfxEnabled ? Math.round(audioSettings.sfxVolume * 100) : 0;
+  if (lobbyMusicVolSlider) lobbyMusicVolSlider.value = String(mPct);
+  if (lobbyMusicVolVal) lobbyMusicVolVal.textContent = audioSettings.musicEnabled ? `${mPct}%` : 'Muted';
+  if (lobbyMusicToggleBtn) {
+    lobbyMusicToggleBtn.textContent = audioSettings.musicEnabled ? '🎵' : '🔇';
+    lobbyMusicToggleBtn.classList.toggle('muted', !audioSettings.musicEnabled);
+  }
+  if (lobbySfxVolSlider) lobbySfxVolSlider.value = String(sPct);
+  if (lobbySfxVolVal) lobbySfxVolVal.textContent = audioSettings.sfxEnabled ? `${sPct}%` : 'Muted';
+  if (lobbySfxToggleBtn) {
+    lobbySfxToggleBtn.textContent = audioSettings.sfxEnabled ? '🔫' : '🔇';
+    lobbySfxToggleBtn.classList.toggle('muted', !audioSettings.sfxEnabled);
+  }
+}
 
 function renderGfxSettingsUI() {
   const rec = getDefaultGraphicsQuality();
@@ -2862,9 +2889,11 @@ function renderGfxSettingsUI() {
 }
 
 function openLobbySettingsModal() {
+  audioSettings = loadAudioSettings();
   renderGfxSettingsUI();
+  renderAudioSettingsUI();
   if (gfxStatusNote) {
-    gfxStatusNote.textContent = `Active: ${gfxCfg.label} • Full AA/texture changes apply when entering a match.`;
+    gfxStatusNote.textContent = `Graphics: ${gfxCfg.label} • Full AA/texture changes apply when entering a match.`;
   }
   lobbySettingsModal?.classList.remove('hidden');
 }
@@ -2885,6 +2914,36 @@ gfxQualityGrid?.querySelectorAll('[data-gfx-opt]').forEach((btn) => {
       recruitTicker.textContent = `⚙️ Graphics Quality set to ${gfxCfg.label}!`;
     }
   });
+});
+
+lobbyMusicVolSlider?.addEventListener('input', () => {
+  const pct = parseInt(lobbyMusicVolSlider.value, 10) || 0;
+  audioSettings = saveAudioSettings({ musicVolume: pct / 100, musicEnabled: pct > 0 });
+  renderAudioSettingsUI();
+  if (gfxStatusNote) gfxStatusNote.textContent = `🎵 Music set to ${pct}% (synced with matches).`;
+});
+
+lobbyMusicToggleBtn?.addEventListener('click', () => {
+  const nextEnabled = !audioSettings.musicEnabled;
+  const vol = nextEnabled && audioSettings.musicVolume <= 0 ? 0.15 : audioSettings.musicVolume;
+  audioSettings = saveAudioSettings({ musicEnabled: nextEnabled, musicVolume: vol });
+  renderAudioSettingsUI();
+  if (gfxStatusNote) gfxStatusNote.textContent = nextEnabled ? `🎵 Music ON (${Math.round(vol * 100)}%)` : '🔇 Music Muted';
+});
+
+lobbySfxVolSlider?.addEventListener('input', () => {
+  const pct = parseInt(lobbySfxVolSlider.value, 10) || 0;
+  audioSettings = saveAudioSettings({ sfxVolume: pct / 100, sfxEnabled: pct > 0 });
+  renderAudioSettingsUI();
+  if (gfxStatusNote) gfxStatusNote.textContent = `🔊 Weapon & SFX set to ${pct}% (synced with matches).`;
+});
+
+lobbySfxToggleBtn?.addEventListener('click', () => {
+  const nextEnabled = !audioSettings.sfxEnabled;
+  const vol = nextEnabled && audioSettings.sfxVolume <= 0 ? 1.0 : audioSettings.sfxVolume;
+  audioSettings = saveAudioSettings({ sfxEnabled: nextEnabled, sfxVolume: vol });
+  renderAudioSettingsUI();
+  if (gfxStatusNote) gfxStatusNote.textContent = nextEnabled ? `🔊 Weapon & SFX ON (${Math.round(vol * 100)}%)` : '🔇 Weapon & SFX Muted';
 });
 
 resetGfxAutoBtn?.addEventListener('click', () => {

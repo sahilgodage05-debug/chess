@@ -11,8 +11,10 @@ import {
 import {
   loadGraphicsQuality,
   getGraphicsConfig,
-  applyGraphicsDomFlag
-} from './graphicsSettings.js?v=1';
+  applyGraphicsDomFlag,
+  loadAudioSettings,
+  saveAudioSettings
+} from './graphicsSettings.js?v=2';
 import {
   preloadModels,
   createGeneralKing,
@@ -23,7 +25,7 @@ import {
   createSoldierPawn,
   getCachedLuteMesh,
   disposePieceInstance
-} from './pieces3d.js?v=70';
+} from './pieces3d.js?v=71';
 import {
   createInitialState,
   cloneState,
@@ -136,8 +138,23 @@ const retryLevelBtn = document.getElementById('retryLevelBtn');
 const nextLevelBtn = document.getElementById('nextLevelBtn');
 
 // ==================== WEB AUDIO SOUND EFFECTS ====================
-let musicEnabled = true;
-let sfxEnabled = true;
+const initialAudio = loadAudioSettings();
+let musicEnabled = initialAudio.musicEnabled;
+let sfxEnabled = initialAudio.sfxEnabled;
+warzoneAudio.setMusicEnabled(musicEnabled);
+warzoneAudio.setSfxEnabled(sfxEnabled);
+warzoneAudio.setMusicVolume(initialAudio.musicVolume);
+warzoneAudio.setSfxVolume(initialAudio.sfxVolume);
+if (musicVolSlider && musicVolVal) {
+  const mp = musicEnabled ? Math.round(initialAudio.musicVolume * 100) : 0;
+  musicVolSlider.value = String(mp);
+  musicVolVal.textContent = `${mp}%`;
+}
+if (sfxVolSlider && sfxVolVal) {
+  const sp = sfxEnabled ? Math.round(initialAudio.sfxVolume * 100) : 0;
+  sfxVolSlider.value = String(sp);
+  sfxVolVal.textContent = `${sp}%`;
+}
 
 function playSound(kind) {
   if (!sfxEnabled) return;
@@ -2927,14 +2944,18 @@ musicVolSlider.addEventListener('input', () => {
   const pct = parseInt(musicVolSlider.value, 10);
   musicVolVal.textContent = `${pct}%`;
   musicEnabled = pct > 0;
+  warzoneAudio.setMusicEnabled(musicEnabled);
   warzoneAudio.setMusicVolume(pct / 100);
+  saveAudioSettings({ musicEnabled, musicVolume: pct / 100 });
 });
 
 sfxVolSlider.addEventListener('input', () => {
   const pct = parseInt(sfxVolSlider.value, 10);
   sfxVolVal.textContent = `${pct}%`;
   sfxEnabled = pct > 0;
+  warzoneAudio.setSfxEnabled(sfxEnabled);
   warzoneAudio.setSfxVolume(pct / 100);
+  saveAudioSettings({ sfxEnabled, sfxVolume: pct / 100 });
 });
 retryLevelBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
 nextLevelBtn.addEventListener('click', () => startLevel(Math.min(MAX_LEVELS, currentLevelCfg.level + 1)));
