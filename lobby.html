@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=12" />
-  <link rel="stylesheet" href="lobby-polish.css?v=12" />
+  <link rel="stylesheet" href="lobby-polish.css?v=13" />
   <script type="importmap">
     {
       "imports": {
@@ -74,6 +74,7 @@
       <button class="rail-btn" id="railDailyBtn" title="Rewards, Daily Coins & Card Quests">🎁<span>Rewards</span></button>
       <button class="rail-btn" id="railMissionsBtn" title="Daily Missions">🎯<span>Missions</span></button>
       <button class="rail-btn" id="railShopBtn" title="Armory Store">🛒<span>Store</span></button>
+      <button class="rail-btn" id="railStageBtn" title="Customize 3D Lobby Stage">🏠<span>Stage</span></button>
     </aside>
 
     <!-- Right Icon Rail (Invite, Requests & Cards) -->
@@ -98,9 +99,17 @@
 
     <!-- Center-Bottom Squad Nameplates (up to 3 Kings in 3v3 Lobby) -->
     <div class="ff-center-tag">
+      <span class="lobby-stage-badge hidden" id="lobbyStageBadge">👑 Team Lead's Lobby</span>
       <span class="king-plate partner-plate hidden" id="partnerNamePlate">🤝 Partner 1</span>
       <span class="king-plate" id="kingNamePlate">👑 Commander • King</span>
       <span class="king-plate partner-plate hidden" id="partner2NamePlate">🤝 Partner 2</span>
+    </div>
+
+    <!-- Live Store Theme Preview Floating Bar -->
+    <div class="lobby-preview-bar hidden" id="lobbyPreviewBar">
+      <span id="lobbyPreviewText">👁️ Previewing Theme</span>
+      <button type="button" class="lobby-btn" id="lobbyPreviewBackBtn">🛒 Back to Store</button>
+      <button type="button" class="close-btn" id="lobbyPreviewExitBtn">✕</button>
     </div>
 
     <!-- Bottom-Left Recruit / Online Invite Bar -->
@@ -720,6 +729,34 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=88"></script>
+  <!-- Lobby Stage Customizer Modal (Boards, 360° Sky, Decor & Podium Ring FX) -->
+  <div class="modal-backdrop hidden" id="lobbyStageModal" role="dialog" aria-modal="true">
+    <div class="modal-card lobby-stage-card">
+      <div class="modal-head">
+        <h2>🏠 Customize 3D Lobby Stage</h2>
+        <button class="close-btn" id="closeLobbyStageBtn">✕</button>
+      </div>
+      <div class="stage-sync-row">
+        <label class="stage-sync-toggle">
+          <input type="checkbox" id="stageSyncWithBoardChk" checked />
+          <span>Auto-match my equipped battle board theme</span>
+        </label>
+        <label class="stage-sync-toggle">
+          <input type="checkbox" id="stageParticlesChk" checked />
+          <span>Ambient embers / dust FX</span>
+        </label>
+      </div>
+      <p class="stage-leader-note hidden" id="stageLeaderNote">👑 You are in a Squad — teammates see the Team Lead's board lobby behind the Kings!</p>
+      <div class="profile-tabs stage-tabs">
+        <button type="button" class="stage-tab active" data-stage-tab="boards">♟️ Boards</button>
+        <button type="button" class="stage-tab" data-stage-tab="sky">🌅 360° Sky</button>
+        <button type="button" class="stage-tab" data-stage-tab="decor">🔥 Decor</button>
+        <button type="button" class="stage-tab" data-stage-tab="ring">💫 Ring FX</button>
+      </div>
+      <div class="stage-grid" id="stageTabContent"></div>
+    </div>
+  </div>
+
+  <script type="module" src="lobby.js?v=89"></script>
 </body>
 </html>

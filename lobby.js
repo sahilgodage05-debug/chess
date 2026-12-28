@@ -63,6 +63,20 @@ import {
   claimAchievement,
   claimAllReadyAchievements
 } from './achievements.js?v=1';
+import {
+  LOBBY_BOARD_THEMES,
+  BOARD_THEME_ORDER,
+  LOBBY_SKY_OPTIONS,
+  LOBBY_DECOR_OPTIONS,
+  LOBBY_RING_OPTIONS,
+  getEquippedBoardId,
+  getLobbyBoardTheme,
+  getLobbySkyOption,
+  getLobbyRingOption,
+  loadLobbyStagePrefs,
+  saveLobbyStagePrefs,
+  isLobbyExtraUnlocked
+} from './lobbyThemes.js?v=1';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=1';
 import { analyzeGameMoves } from './chessEngine.js?v=10';
 import {
@@ -158,24 +172,41 @@ renderer.toneMappingExposure = 1.18;
 stageEl.appendChild(renderer.domElement);
 
 const skyTexLoader = new THREE.TextureLoader();
-if (!gfxCfg.pmrem) {
-  skyTexLoader.load('./assets/pbr/sunset_sky.jpg', (tex) => {
+const lobbySkyCache = new Map();
+const lobbyPmrem = gfxCfg.pmrem ? new THREE.PMREMGenerator(renderer) : null;
+if (lobbyPmrem) lobbyPmrem.compileEquirectangularShader();
+let currentSkyUrl = '';
+
+function setLobbySkyTexture(url) {
+  if (!url || url === currentSkyUrl) return;
+  currentSkyUrl = url;
+  const cached = lobbySkyCache.get(url);
+  if (cached) {
+    scene.background = cached.tex;
+    if (cached.env && lobbyPmrem) {
+      scene.environment = cached.env;
+      scene.environmentIntensity = 0.9;
+    }
+    return;
+  }
+  skyTexLoader.load(url, (tex) => {
     tex.mapping = THREE.EquirectangularReflectionMapping;
     tex.colorSpace = THREE.SRGBColorSpace;
-    scene.background = tex;
-  });
-} else {
-  const lobbyPmrem = new THREE.PMREMGenerator(renderer);
-  lobbyPmrem.compileEquirectangularShader();
-  skyTexLoader.load('./assets/pbr/sunset_sky.jpg', (tex) => {
-    tex.mapping = THREE.EquirectangularReflectionMapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    scene.background = tex;
-    scene.environment = lobbyPmrem.fromEquirectangular(tex).texture;
-    scene.environmentIntensity = 0.9;
-    lobbyPmrem.dispose();
+    let env = null;
+    if (lobbyPmrem) {
+      env = lobbyPmrem.fromEquirectangular(tex).texture;
+    }
+    lobbySkyCache.set(url, { tex, env });
+    if (currentSkyUrl === url) {
+      scene.background = tex;
+      if (env && lobbyPmrem) {
+        scene.environment = env;
+        scene.environmentIntensity = 0.9;
+      }
+    }
   });
 }
+setLobbySkyTexture('./assets/pbr/sunset_sky.jpg');
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -220,6 +251,7 @@ function applyLobbyGraphicsQuality(quality) {
   lobbyHemiLight.intensity = gfxCfg.extraLights ? 1.25 : 1.55;
   keyLight.intensity = gfxCfg.extraLights ? 1.85 : 2.1;
   lobbyExtraLightsGroup.visible = gfxCfg.extraLights;
+  if (typeof updateLobbyParticlesVisibility === 'function') updateLobbyParticlesVisibility();
   if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
 }
 
@@ -249,8 +281,10 @@ slabMesh.position.y = -0.28;
 slabMesh.receiveShadow = true;
 boardGroup.add(slabMesh);
 
-const darkTileMat = new THREE.MeshStandardMaterial({ map: createCamoTexture(11), roughness: 0.85 });
-const lightTileMat = new THREE.MeshStandardMaterial({ map: createSandTexture(19), roughness: 0.85 });
+const defaultDarkTileMap = createCamoTexture(11);
+const defaultLightTileMap = createSandTexture(19);
+const darkTileMat = new THREE.MeshStandardMaterial({ map: defaultDarkTileMap, roughness: 0.85 });
+const lightTileMat = new THREE.MeshStandardMaterial({ map: defaultLightTileMap, roughness: 0.85 });
 const tileGeo = new THREE.BoxGeometry(TILE_SIZE * 0.98, 0.08, TILE_SIZE * 0.98);
 
 for (let r = 0; r < 8; r++) {
@@ -427,67 +461,244 @@ function addLobbyMountains(count, minR, maxR, minH, maxH, minW, maxW) {
 addLobbyMountains(22, 13.5, 18.5, 3.2, 6.2, 2.8, 4.8);
 addLobbyMountains(26, 20.5, 30.0, 6.8, 13.5, 4.8, 8.2);
 
-// 4 Natural Leafy Trees on Ground Corners
-function addFourGroundTrees() {
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#4d3624', roughness: 0.95, flatShading: true });
-  const leafMats = [
-    new THREE.MeshStandardMaterial({ color: '#2f5224', roughness: 0.9, flatShading: true }),
-    new THREE.MeshStandardMaterial({ color: '#3d662d', roughness: 0.88, flatShading: true }),
-    new THREE.MeshStandardMaterial({ color: '#4b7834', roughness: 0.86, flatShading: true })
-  ];
-  const trunkGeo = new THREE.CylinderGeometry(0.07, 0.15, 1.3, 6);
-  trunkGeo.translate(0, 0.65, 0);
-  const branchGeo = new THREE.CylinderGeometry(0.035, 0.07, 0.65, 5);
-  branchGeo.translate(0, 0.32, 0);
-  const puffGeo = new THREE.IcosahedronGeometry(0.52, 1);
-  const pPos = puffGeo.attributes.position;
-  for (let i = 0; i < pPos.count; i++) {
-    const n = 0.88 + Math.sin(i * 1.7) * 0.14;
-    pPos.setXYZ(i, pPos.getX(i) * n, pPos.getY(i) * (n * 0.86), pPos.getZ(i) * n);
-  }
-  puffGeo.computeVertexNormals();
+// Dynamic 4-Corner Decor Group (swaps cleanly with Board Theme or player's Decor pick)
+const lobbyDecorGroup = new THREE.Group();
+scene.add(lobbyDecorGroup);
+const lobbyDecorAnimated = [];
+let activeDecorKey = '';
 
-  const corners = [
-    { x: -7.8, z: -7.8, s: 1.15, ry: 0.4 },
-    { x:  7.8, z: -7.8, s: 1.05, ry: 1.9 },
-    { x: -7.8, z:  7.8, s: 1.1,  ry: 3.1 },
-    { x:  7.8, z:  7.8, s: 1.2,  ry: 4.7 }
-  ];
-  const puffOffsets = [
-    { x: 0.0,   y: 1.65, z: 0.0,   s: 1.15 },
-    { x: 0.38,  y: 1.42, z: 0.2,   s: 0.88 },
-    { x: -0.35, y: 1.46, z: 0.18,  s: 0.85 },
-    { x: 0.14,  y: 1.38, z: -0.36, s: 0.9  },
-    { x: -0.2,  y: 1.74, z: -0.16, s: 0.82 }
-  ];
+const DECOR_CORNERS = [
+  { x: -7.8, z: -7.8, s: 1.15, ry: 0.4 },
+  { x:  7.8, z: -7.8, s: 1.05, ry: 1.9 },
+  { x: -7.8, z:  7.8, s: 1.1,  ry: 3.1 },
+  { x:  7.8, z:  7.8, s: 1.2,  ry: 4.7 }
+];
 
-  corners.forEach((c, idx) => {
-    const tree = new THREE.Group();
-    const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-    tree.add(trunk);
-
-    for (let b = 0; b < 2; b++) {
-      const br = new THREE.Mesh(branchGeo, trunkMat);
-      br.position.y = 0.92;
-      br.rotation.set(0.55, b === 0 ? 0.8 : -2.1, 0);
-      tree.add(br);
+function clearLobbyDecor() {
+  lobbyDecorAnimated.length = 0;
+  const geos = new Set();
+  const mats = new Set();
+  lobbyDecorGroup.traverse((o) => {
+    if (o.isMesh) {
+      if (o.geometry) geos.add(o.geometry);
+      if (o.material) {
+        if (Array.isArray(o.material)) o.material.forEach((m) => mats.add(m));
+        else mats.add(o.material);
+      }
     }
+  });
+  while (lobbyDecorGroup.children.length > 0) {
+    lobbyDecorGroup.remove(lobbyDecorGroup.children[0]);
+  }
+  geos.forEach((g) => g.dispose());
+  mats.forEach((m) => m.dispose());
+}
 
-    puffOffsets.forEach((off, pIdx) => {
-      const puff = new THREE.Mesh(puffGeo, leafMats[(idx + pIdx) % leafMats.length]);
-      puff.position.set(off.x, off.y, off.z);
-      puff.scale.set(off.s, off.s * 0.88, off.s);
-      puff.rotation.y = pIdx * 1.1;
-      tree.add(puff);
+function buildLobbyDecor(decorId, accentHex = '#f59e0b') {
+  const key = `${decorId}|${accentHex}`;
+  if (key === activeDecorKey) return;
+  activeDecorKey = key;
+  clearLobbyDecor();
+
+  if (decorId === 'trees') {
+    const trunkMat = new THREE.MeshStandardMaterial({ color: '#4d3624', roughness: 0.95, flatShading: true });
+    const leafMats = [
+      new THREE.MeshStandardMaterial({ color: '#2f5224', roughness: 0.9, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: '#3d662d', roughness: 0.88, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: '#4b7834', roughness: 0.86, flatShading: true })
+    ];
+    const trunkGeo = new THREE.CylinderGeometry(0.07, 0.15, 1.3, 6);
+    trunkGeo.translate(0, 0.65, 0);
+    const branchGeo = new THREE.CylinderGeometry(0.035, 0.07, 0.65, 5);
+    branchGeo.translate(0, 0.32, 0);
+    const puffGeo = new THREE.IcosahedronGeometry(0.52, 1);
+    const pPos = puffGeo.attributes.position;
+    for (let i = 0; i < pPos.count; i++) {
+      const n = 0.88 + Math.sin(i * 1.7) * 0.14;
+      pPos.setXYZ(i, pPos.getX(i) * n, pPos.getY(i) * (n * 0.86), pPos.getZ(i) * n);
+    }
+    puffGeo.computeVertexNormals();
+    const puffOffsets = [
+      { x: 0.0,   y: 1.65, z: 0.0,   s: 1.15 },
+      { x: 0.38,  y: 1.42, z: 0.2,   s: 0.88 },
+      { x: -0.35, y: 1.46, z: 0.18,  s: 0.85 },
+      { x: 0.14,  y: 1.38, z: -0.36, s: 0.9  },
+      { x: -0.2,  y: 1.74, z: -0.16, s: 0.82 }
+    ];
+    DECOR_CORNERS.forEach((c, idx) => {
+      const tree = new THREE.Group();
+      tree.add(new THREE.Mesh(trunkGeo, trunkMat));
+      for (let b = 0; b < 2; b++) {
+        const br = new THREE.Mesh(branchGeo, trunkMat);
+        br.position.y = 0.92;
+        br.rotation.set(0.55, b === 0 ? 0.8 : -2.1, 0);
+        tree.add(br);
+      }
+      puffOffsets.forEach((off, pIdx) => {
+        const puff = new THREE.Mesh(puffGeo, leafMats[(idx + pIdx) % leafMats.length]);
+        puff.position.set(off.x, off.y, off.z);
+        puff.scale.set(off.s, off.s * 0.88, off.s);
+        puff.rotation.y = pIdx * 1.1;
+        tree.add(puff);
+      });
+      tree.position.set(c.x, -0.66, c.z);
+      tree.rotation.y = c.ry;
+      tree.scale.setScalar(c.s);
+      lobbyDecorGroup.add(tree);
     });
+    return;
+  }
 
-    tree.position.set(c.x, -0.66, c.z);
-    tree.rotation.y = c.ry;
-    tree.scale.setScalar(c.s);
-    scene.add(tree);
+  if (decorId === 'flags') {
+    const poleMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7, roughness: 0.35 });
+    const baseMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.8 });
+    const clothMat = new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.25, roughness: 0.6, side: THREE.DoubleSide });
+    const goldMat = new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.85, roughness: 0.2 });
+    const baseGeo = new THREE.CylinderGeometry(0.42, 0.52, 0.28, 6);
+    const poleGeo = new THREE.CylinderGeometry(0.045, 0.055, 3.3, 8);
+    const finGeo = new THREE.OctahedronGeometry(0.14, 0);
+    const bannerGeo = new THREE.PlaneGeometry(0.75, 1.75);
+    DECOR_CORNERS.forEach((c, idx) => {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(baseGeo, baseMat);
+      base.position.y = 0.14;
+      g.add(base);
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.y = 1.65;
+      g.add(pole);
+      const fin = new THREE.Mesh(finGeo, goldMat);
+      fin.position.y = 3.38;
+      g.add(fin);
+      const banner = new THREE.Mesh(bannerGeo, clothMat);
+      banner.position.set(0.42, 2.35, 0);
+      g.add(banner);
+      lobbyDecorAnimated.push({ obj: banner, kind: 'flag', phase: idx * 1.4 });
+      g.position.set(c.x, -0.66, c.z);
+      g.rotation.y = Math.atan2(-c.x, -c.z) + Math.PI / 2;
+      g.scale.setScalar(c.s);
+      lobbyDecorGroup.add(g);
+    });
+    return;
+  }
+
+  if (decorId === 'braziers') {
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#3b3733', roughness: 0.92, flatShading: true });
+    const ironMat = new THREE.MeshStandardMaterial({ color: '#1c1917', metalness: 0.75, roughness: 0.4 });
+    const flameMat = new THREE.MeshBasicMaterial({ color: '#ff8a1f' });
+    const coreMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+    const pillarGeo = new THREE.CylinderGeometry(0.32, 0.48, 1.45, 6);
+    const bowlGeo = new THREE.CylinderGeometry(0.55, 0.28, 0.32, 8);
+    const flameGeo = new THREE.ConeGeometry(0.32, 0.9, 6);
+    const coreGeo = new THREE.ConeGeometry(0.18, 0.56, 5);
+    DECOR_CORNERS.forEach((c, idx) => {
+      const g = new THREE.Group();
+      const pillar = new THREE.Mesh(pillarGeo, stoneMat);
+      pillar.position.y = 0.72;
+      g.add(pillar);
+      const bowl = new THREE.Mesh(bowlGeo, ironMat);
+      bowl.position.y = 1.56;
+      g.add(bowl);
+      const flame = new THREE.Mesh(flameGeo, flameMat);
+      flame.position.y = 2.02;
+      g.add(flame);
+      const core = new THREE.Mesh(coreGeo, coreMat);
+      core.position.y = 1.92;
+      g.add(core);
+      lobbyDecorAnimated.push({ obj: flame, kind: 'flame', phase: idx * 1.7, baseY: 2.02 });
+      g.position.set(c.x, -0.66, c.z);
+      g.scale.setScalar(c.s * 1.05);
+      lobbyDecorGroup.add(g);
+    });
+    return;
+  }
+
+  if (decorId === 'beacons') {
+    const bodyMat = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.75, roughness: 0.3 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#22d3ee' });
+    const beamMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
+    const baseGeo = new THREE.CylinderGeometry(0.35, 0.55, 0.6, 8);
+    const mastGeo = new THREE.CylinderGeometry(0.1, 0.18, 2.3, 8);
+    const orbGeo = new THREE.SphereGeometry(0.24, 12, 10);
+    const beamGeo = new THREE.ConeGeometry(0.95, 5.2, 12, 1, true);
+    DECOR_CORNERS.forEach((c, idx) => {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(baseGeo, bodyMat);
+      base.position.y = 0.3;
+      g.add(base);
+      const mast = new THREE.Mesh(mastGeo, bodyMat);
+      mast.position.y = 1.45;
+      g.add(mast);
+      const orb = new THREE.Mesh(orbGeo, glowMat);
+      orb.position.y = 2.75;
+      g.add(orb);
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.position.y = 5.2;
+      beam.rotation.x = Math.PI;
+      g.add(beam);
+      lobbyDecorAnimated.push({ obj: orb, kind: 'pulse', phase: idx * 1.3 });
+      g.position.set(c.x, -0.66, c.z);
+      g.scale.setScalar(c.s);
+      lobbyDecorGroup.add(g);
+    });
+    return;
+  }
+
+  // Arcane Pylons ('crystals')
+  const rockMat = new THREE.MeshStandardMaterial({ color: '#2a223a', roughness: 0.85, flatShading: true });
+  const crysMat = new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.7, roughness: 0.15, metalness: 0.3 });
+  const baseGeo = new THREE.CylinderGeometry(0.45, 0.65, 0.65, 6);
+  const crysGeo = new THREE.OctahedronGeometry(0.48, 0);
+  const miniGeo = new THREE.OctahedronGeometry(0.2, 0);
+  DECOR_CORNERS.forEach((c, idx) => {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(baseGeo, rockMat);
+    base.position.y = 0.32;
+    g.add(base);
+    const crystal = new THREE.Mesh(crysGeo, crysMat);
+    crystal.position.y = 2.0;
+    crystal.scale.set(0.75, 1.9, 0.75);
+    g.add(crystal);
+    const mini = new THREE.Mesh(miniGeo, crysMat);
+    mini.position.set(0.58, 1.65, 0);
+    g.add(mini);
+    lobbyDecorAnimated.push({ obj: crystal, kind: 'float', phase: idx * 1.6, baseY: 2.0 });
+    lobbyDecorAnimated.push({ obj: mini, kind: 'float', phase: idx * 1.6 + 2.1, baseY: 1.65 });
+    g.position.set(c.x, -0.66, c.z);
+    g.scale.setScalar(c.s);
+    lobbyDecorGroup.add(g);
   });
 }
-addFourGroundTrees();
+
+// Lightweight Ambient Particles (hidden automatically on Low graphics quality)
+const PARTICLE_COUNT = 75;
+const particleGeo = new THREE.BufferGeometry();
+const particlePos = new Float32Array(PARTICLE_COUNT * 3);
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+  particlePos[i * 3] = (Math.random() - 0.5) * 18;
+  particlePos[i * 3 + 1] = Math.random() * 6.5 - 0.2;
+  particlePos[i * 3 + 2] = (Math.random() - 0.5) * 18;
+}
+particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+const particleMat = new THREE.PointsMaterial({
+  color: '#fde68a',
+  size: 0.085,
+  transparent: true,
+  opacity: 0.65,
+  depthWrite: false
+});
+const lobbyParticles = new THREE.Points(particleGeo, particleMat);
+scene.add(lobbyParticles);
+
+let lobbyParticlesWanted = true;
+let previewBoardThemeId = null;
+let activeStageTab = 'boards';
+const leaderProfileCache = new Map();
+function updateLobbyParticlesVisibility() {
+  lobbyParticles.visible = Boolean(lobbyParticlesWanted && gfxCfg.quality !== 'low');
+}
+updateLobbyParticlesVisibility();
+
+buildLobbyDecor('trees', '#f59e0b');
 
 // Flanking Warzone Tanks around Lobby Chessboard
 function addLobbyTanks() {
@@ -772,6 +983,31 @@ function animate3D() {
     }
   });
   podiumRing.scale.setScalar(1 + Math.sin(t * 3.0) * 0.02);
+  if (lobbyDecorAnimated.length > 0 && gfxCfg.quality !== 'low') {
+    for (let i = 0; i < lobbyDecorAnimated.length; i++) {
+      const a = lobbyDecorAnimated[i];
+      if (a.kind === 'float') {
+        a.obj.position.y = a.baseY + Math.sin(t * 1.9 + a.phase) * 0.14;
+        a.obj.rotation.y = t * 0.8 + a.phase;
+      } else if (a.kind === 'flame') {
+        const sc = 0.88 + Math.sin(t * 9.5 + a.phase) * 0.14;
+        a.obj.scale.set(1, sc, 1);
+        a.obj.position.y = a.baseY + (sc - 1) * 0.35;
+      } else if (a.kind === 'flag') {
+        a.obj.rotation.y = Math.sin(t * 2.4 + a.phase) * 0.14;
+      } else if (a.kind === 'pulse') {
+        a.obj.scale.setScalar(0.92 + Math.sin(t * 3.2 + a.phase) * 0.14);
+      }
+    }
+  }
+  if (lobbyParticles.visible) {
+    const arr = particleGeo.attributes.position.array;
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      arr[i * 3 + 1] += rawDt * 0.32;
+      if (arr[i * 3 + 1] > 6.4) arr[i * 3 + 1] = -0.2;
+    }
+    particleGeo.attributes.position.needsUpdate = true;
+  }
   controls.update();
   renderer.render(scene, camera);
 }
@@ -1039,6 +1275,7 @@ function renderHUD() {
   }
   podiumRing.material.color.set(equipped.includes('gold-king') ? '#fde047' : '#eab308');
   if (typeof loadLobbyKingModel === 'function') loadLobbyKingModel();
+  if (typeof refreshLobbyStage === 'function') refreshLobbyStage();
   updateModePill();
   if (user.email && user.email !== 'guest@soldierchess.local') {
     const wins = (prog.aiWins || 0) + (prog.onlineWins || 0) || prog.wins || 0;
@@ -1805,15 +2042,34 @@ function openShop() {
     const mediaHtml = item.img
       ? `<div class="shop-media"><img src="${item.img}" alt="${item.title}" /></div>`
       : `<div class="shop-media"><span class="shop-emoji-badge">${item.icon || '🎖️'}</span></div>`;
+    const previewBtnHtml = item.id.startsWith('board-')
+      ? `<button type="button" class="lobby-btn shop-preview-btn" data-preview-board="${item.id}">👁️ Preview in Lobby</button>`
+      : '';
     return `
       <div class="shop-item">
         ${mediaHtml}
         <h4>${item.title}</h4>
         <p>${item.desc}</p>
+        ${previewBtnHtml}
         ${btnHtml}
       </div>
     `;
   }).join('');
+
+  grid.querySelectorAll('[data-preview-board]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const bId = btn.getAttribute('data-preview-board');
+      previewBoardThemeId = bId;
+      refreshLobbyStage();
+      shopModal.classList.add('hidden');
+      const bar = document.getElementById('lobbyPreviewBar');
+      const barTxt = document.getElementById('lobbyPreviewText');
+      if (bar && barTxt) {
+        barTxt.textContent = `👁️ Previewing: ${getLobbyBoardTheme(bId).name}`;
+        bar.classList.remove('hidden');
+      }
+    });
+  });
 
   grid.querySelectorAll('[data-buy]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1859,7 +2115,14 @@ document.getElementById('closeProfileBtn').addEventListener('click', () => profi
 
 document.getElementById('openShopBtn').addEventListener('click', openShop);
 document.getElementById('railShopBtn').addEventListener('click', openShop);
-document.getElementById('closeShopBtn').addEventListener('click', () => shopModal.classList.add('hidden'));
+document.getElementById('closeShopBtn').addEventListener('click', () => {
+  shopModal.classList.add('hidden');
+  if (previewBoardThemeId) {
+    previewBoardThemeId = null;
+    document.getElementById('lobbyPreviewBar')?.classList.add('hidden');
+    refreshLobbyStage();
+  }
+});
 document.querySelectorAll('.shop-tab').forEach((tab) => {
   tab.addEventListener('click', () => {
     activeShopCategory = tab.dataset.shopCat || 'tactical';
@@ -2585,6 +2848,7 @@ function updateSquadUI() {
   }
   // Only show partner Kings/nameplates when real teammates have joined in Adventure mode!
   updateLobbySquadKings(others.length > 0 ? others : []);
+  refreshLobbyStage();
   updateModePill();
 }
 
@@ -3294,3 +3558,366 @@ resetGfxAutoBtn?.addEventListener('click', () => {
     gfxStatusNote.textContent = `↺ Auto-selected: ${gfxCfg.label} for this device.`;
   }
 });
+
+// ==================== LOBBY STAGE CUSTOMIZER & SQUAD LEADER SHOWCASE ====================
+function applyLobbyStage({ boardThemeId, skyId, decorId, ringId, particles, isLeaderOverride = false, leaderName = '' }) {
+  const theme = getLobbyBoardTheme(boardThemeId);
+
+  // Swap board tiles cleanly (default restores original camo + sand textures)
+  if (theme.id === 'default') {
+    lightTileMat.map = defaultLightTileMap;
+    lightTileMat.color.set('#ffffff');
+    darkTileMat.map = defaultDarkTileMap;
+    darkTileMat.color.set('#ffffff');
+  } else {
+    lightTileMat.map = null;
+    lightTileMat.color.set(theme.light);
+    darkTileMat.map = null;
+    darkTileMat.color.set(theme.dark);
+  }
+  lightTileMat.needsUpdate = true;
+  darkTileMat.needsUpdate = true;
+
+  // Slab, ground, fog & lighting
+  slabMat.color.set(theme.slab);
+  ground.material.color.set(theme.ground);
+  scene.fog.color.set(theme.fog);
+  scene.fog.density = theme.fogDensity;
+  lobbyHemiLight.color.set(theme.hemiSky);
+  lobbyHemiLight.groundColor.set(theme.hemiGround);
+  keyLight.color.set(theme.keyLight);
+  rimLight.color.set(theme.rimLight);
+  goldLight.color.set(theme.goldLight);
+
+  // 360 Skybox (auto matches board theme)
+  const resolvedSkyId = (!skyId || skyId === 'auto') ? (theme.defaultSky || 'default') : skyId;
+  const skyOpt = getLobbySkyOption(resolvedSkyId);
+  if (skyOpt && skyOpt.url) setLobbySkyTexture(skyOpt.url);
+
+  // 4-Corner Decor Props (auto matches board theme)
+  const resolvedDecorId = (!decorId || decorId === 'auto') ? (theme.defaultDecor || 'trees') : decorId;
+  buildLobbyDecor(resolvedDecorId, theme.rimLight || '#f59e0b');
+
+  // Podium Ring FX
+  const resolvedRingId = (!ringId || ringId === 'auto') ? (theme.defaultRing || 'classic') : ringId;
+  const ringOpt = getLobbyRingOption(resolvedRingId);
+  const eq = loadProgress().equippedItems || [];
+  if (ringOpt && ringOpt.color) {
+    podiumRing.material.color.set(ringOpt.color);
+  } else {
+    podiumRing.material.color.set(eq.includes('gold-king') ? '#fde047' : '#eab308');
+  }
+
+  // Ambient Particles (automatically gated by Low graphics mode)
+  particleMat.color.set(theme.particleColor || '#fde68a');
+  lobbyParticlesWanted = particles !== false;
+  updateLobbyParticlesVisibility();
+
+  // Team Leader lobby badge
+  const stageBadge = document.getElementById('lobbyStageBadge');
+  if (stageBadge) {
+    if (isLeaderOverride && leaderName) {
+      stageBadge.textContent = `👑 ${leaderName}'s Lobby: ${theme.icon} ${theme.name}`;
+      stageBadge.classList.remove('hidden');
+    } else {
+      stageBadge.classList.add('hidden');
+    }
+  }
+}
+
+function maybeRefreshLeaderCloudProfile(leaderEmail) {
+  if (!leaderEmail) return;
+  const key = leaderEmail.toLowerCase();
+  const cached = leaderProfileCache.get(key);
+  if (cached && (Date.now() - cached.ts) < 60000) return;
+  leaderProfileCache.set(key, { ts: Date.now(), equippedItems: cached?.equippedItems || null });
+  fetchPlayerByEmail(leaderEmail).then((prof) => {
+    if (!prof) return;
+    leaderProfileCache.set(key, {
+      ts: Date.now(),
+      equippedItems: Array.isArray(prof.equippedItems) ? prof.equippedItems : []
+    });
+    const curLead = (currentSquad?.leader?.email || '').toLowerCase();
+    if (curLead === key) refreshLobbyStage();
+  }).catch(() => {});
+}
+
+function refreshLobbyStage() {
+  const prog = loadProgress();
+  const pLvl = getPlayerLevelInfo(prog).level;
+  const prefs = loadLobbyStagePrefs();
+
+  // 1) Live Store Preview takes top priority
+  if (previewBoardThemeId) {
+    const t = getLobbyBoardTheme(previewBoardThemeId);
+    applyLobbyStage({
+      boardThemeId: t.id,
+      skyId: t.defaultSky,
+      decorId: t.defaultDecor,
+      ringId: t.defaultRing,
+      particles: prefs.particles,
+      isLeaderOverride: false
+    });
+    return;
+  }
+
+  // 2) Active Squad where ANOTHER player is Team Lead -> show Leader's lobby background!
+  const myEmail = (getUser().email || '').toLowerCase();
+  const lead = currentSquad?.id ? currentSquad.leader : null;
+  const leadEmail = (lead?.email || '').toLowerCase();
+  if (lead && leadEmail && leadEmail !== myEmail) {
+    maybeRefreshLeaderCloudProfile(leadEmail);
+    const cached = leaderProfileCache.get(leadEmail);
+    const leadEquipped = (cached && Array.isArray(cached.equippedItems) && cached.equippedItems.length)
+      ? cached.equippedItems
+      : (Array.isArray(lead.equippedItems) ? lead.equippedItems : []);
+    const leadBoardId = getEquippedBoardId(leadEquipped);
+    const leadTheme = getLobbyBoardTheme(leadBoardId);
+    const leadName = lead.username ? `@${lead.username}` : (lead.name || 'Team Lead');
+    applyLobbyStage({
+      boardThemeId: leadTheme.id,
+      skyId: leadTheme.defaultSky,
+      decorId: leadTheme.defaultDecor,
+      ringId: leadTheme.defaultRing,
+      particles: prefs.particles,
+      isLeaderOverride: true,
+      leaderName: leadName
+    });
+    return;
+  }
+
+  // 3) Solo or Team Lead -> apply player's own Lobby Stage customization
+  const boardThemeId = prefs.syncWithBoard
+    ? getEquippedBoardId(prog.equippedItems || [])
+    : (LOBBY_BOARD_THEMES[prefs.boardThemeId] ? prefs.boardThemeId : 'default');
+  const skyOpt = getLobbySkyOption(prefs.skyId);
+  const safeSky = isLobbyExtraUnlocked(skyOpt, prefs, pLvl) ? skyOpt.id : 'auto';
+  const decorOpt = LOBBY_DECOR_OPTIONS.find((d) => d.id === prefs.decorId) || LOBBY_DECOR_OPTIONS[0];
+  const safeDecor = isLobbyExtraUnlocked(decorOpt, prefs, pLvl) ? decorOpt.id : 'auto';
+  const ringOpt = getLobbyRingOption(prefs.ringId);
+  const safeRing = isLobbyExtraUnlocked(ringOpt, prefs, pLvl) ? ringOpt.id : 'auto';
+
+  applyLobbyStage({
+    boardThemeId,
+    skyId: safeSky,
+    decorId: safeDecor,
+    ringId: safeRing,
+    particles: prefs.particles,
+    isLeaderOverride: false
+  });
+}
+
+function renderLobbyStageModal() {
+  const modal = document.getElementById('lobbyStageModal');
+  const content = document.getElementById('stageTabContent');
+  const syncChk = document.getElementById('stageSyncWithBoardChk');
+  const partChk = document.getElementById('stageParticlesChk');
+  const leadNote = document.getElementById('stageLeaderNote');
+  if (!modal || !content) return;
+
+  const prog = loadProgress();
+  const ownedBoards = new Set(['default', ...(prog.unlockedItems || []).filter((id) => id.startsWith('board-'))]);
+  const pLvl = getPlayerLevelInfo(prog).level;
+  const coins = prog.coins ?? 0;
+  const prefs = loadLobbyStagePrefs();
+
+  if (syncChk) syncChk.checked = prefs.syncWithBoard;
+  if (partChk) partChk.checked = prefs.particles;
+  if (leadNote) {
+    const inSq = Boolean(currentSquad?.id && getLocalSquadMembers(currentSquad).length > 1);
+    leadNote.classList.toggle('hidden', !inSq);
+  }
+
+  document.querySelectorAll('.stage-tab').forEach((t) => {
+    t.classList.toggle('active', t.getAttribute('data-stage-tab') === activeStageTab);
+  });
+
+  const activeBoardId = prefs.syncWithBoard
+    ? getEquippedBoardId(prog.equippedItems || [])
+    : (prefs.boardThemeId || 'default');
+
+  if (activeStageTab === 'boards') {
+    content.innerHTML = BOARD_THEME_ORDER.map((id) => {
+      const th = getLobbyBoardTheme(id);
+      const isOwned = ownedBoards.has(id);
+      const isActive = activeBoardId === id;
+      const bgStyle = `background:linear-gradient(135deg, ${th.light} 0%, ${th.light} 48%, ${th.dark} 52%, ${th.dark} 100%);`;
+      let btn = '';
+      if (isActive) {
+        btn = '<button type="button" class="lobby-btn" disabled style="border-color:#22c55e;color:#86efac;">✅ Active</button>';
+      } else if (isOwned) {
+        btn = `<button type="button" class="lobby-btn" data-stage-board="${id}">Use in Lobby</button>`;
+      } else {
+        btn = `<button type="button" class="lobby-btn" data-stage-buyboard="${id}" style="border-color:#38bdf8;color:#bae6fd;">🛒 Get in Store</button>`;
+      }
+      return `
+        <div class="stage-card ${isActive ? 'active' : ''}">
+          <div class="stage-card-swatch" style="${bgStyle}">${th.icon}</div>
+          <div class="stage-card-title">${th.name}</div>
+          <div class="stage-card-sub">${isOwned ? 'Unlocked' : 'Buy from Store'}</div>
+          ${btn}
+        </div>
+      `;
+    }).join('');
+    content.querySelectorAll('[data-stage-board]').forEach((b) => {
+      b.addEventListener('click', () => {
+        saveLobbyStagePrefs({ syncWithBoard: false, boardThemeId: b.getAttribute('data-stage-board') });
+        refreshLobbyStage();
+        renderLobbyStageModal();
+      });
+    });
+    content.querySelectorAll('[data-stage-buyboard]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const bid = b.getAttribute('data-stage-buyboard');
+        const cat = bid.replace('board-', '');
+        modal.classList.add('hidden');
+        activeShopCategory = cat || 'tactical';
+        openShop();
+      });
+    });
+  } else if (activeStageTab === 'sky') {
+    content.innerHTML = LOBBY_SKY_OPTIONS.map((sk) => {
+      const unlocked = isLobbyExtraUnlocked(sk, prefs, pLvl);
+      const isActive = prefs.skyId === sk.id;
+      const swatchStyle = sk.preview
+        ? `background-image:url('${sk.preview}');`
+        : 'background:linear-gradient(135deg,#0f172a,#334155);';
+      let btn = '';
+      if (isActive) {
+        btn = '<button type="button" class="lobby-btn" disabled style="border-color:#22c55e;color:#86efac;">✅ Active</button>';
+      } else if (unlocked) {
+        btn = `<button type="button" class="lobby-btn" data-stage-sky="${sk.id}">Equip 360° Sky</button>`;
+      } else {
+        btn = `<button type="button" class="lobby-btn" data-stage-unlock="${sk.id}" data-stage-cost="${sk.cost}" ${coins >= sk.cost ? '' : 'disabled style="opacity:0.55;"'}>${coins >= sk.cost ? `🪙 Unlock (${sk.cost})` : `🔒 Lv.${sk.freeLevel} / ${sk.cost}🪙`}</button>`;
+      }
+      return `
+        <div class="stage-card ${isActive ? 'active' : ''}">
+          <div class="stage-card-swatch" style="${swatchStyle}">${sk.preview ? '' : sk.icon}</div>
+          <div class="stage-card-title">${sk.icon} ${sk.name}</div>
+          <div class="stage-card-sub">${unlocked ? 'Unlocked' : `Free at Lv.${sk.freeLevel}`}</div>
+          ${btn}
+        </div>
+      `;
+    }).join('');
+    content.querySelectorAll('[data-stage-sky]').forEach((b) => {
+      b.addEventListener('click', () => {
+        saveLobbyStagePrefs({ skyId: b.getAttribute('data-stage-sky') });
+        refreshLobbyStage();
+        renderLobbyStageModal();
+      });
+    });
+  } else if (activeStageTab === 'decor') {
+    content.innerHTML = LOBBY_DECOR_OPTIONS.map((d) => {
+      const unlocked = isLobbyExtraUnlocked(d, prefs, pLvl);
+      const isActive = prefs.decorId === d.id;
+      let btn = '';
+      if (isActive) {
+        btn = '<button type="button" class="lobby-btn" disabled style="border-color:#22c55e;color:#86efac;">✅ Active</button>';
+      } else if (unlocked) {
+        btn = `<button type="button" class="lobby-btn" data-stage-decor="${d.id}">Equip Decor</button>`;
+      } else {
+        btn = `<button type="button" class="lobby-btn" data-stage-unlock="${d.id}" data-stage-cost="${d.cost}" ${coins >= d.cost ? '' : 'disabled style="opacity:0.55;"'}>${coins >= d.cost ? `🪙 Unlock (${d.cost})` : `🔒 Lv.${d.freeLevel} / ${d.cost}🪙`}</button>`;
+      }
+      return `
+        <div class="stage-card ${isActive ? 'active' : ''}">
+          <div class="stage-card-swatch" style="background:linear-gradient(135deg,#1e293b,#0f172a);">${d.icon}</div>
+          <div class="stage-card-title">${d.name}</div>
+          <div class="stage-card-sub">${unlocked ? '4-Corner Props' : `Free at Lv.${d.freeLevel}`}</div>
+          ${btn}
+        </div>
+      `;
+    }).join('');
+    content.querySelectorAll('[data-stage-decor]').forEach((b) => {
+      b.addEventListener('click', () => {
+        saveLobbyStagePrefs({ decorId: b.getAttribute('data-stage-decor') });
+        refreshLobbyStage();
+        renderLobbyStageModal();
+      });
+    });
+  } else {
+    content.innerHTML = LOBBY_RING_OPTIONS.map((r) => {
+      const unlocked = isLobbyExtraUnlocked(r, prefs, pLvl);
+      const isActive = prefs.ringId === r.id;
+      const ringCol = r.color || '#eab308';
+      let btn = '';
+      if (isActive) {
+        btn = '<button type="button" class="lobby-btn" disabled style="border-color:#22c55e;color:#86efac;">✅ Active</button>';
+      } else if (unlocked) {
+        btn = `<button type="button" class="lobby-btn" data-stage-ring="${r.id}">Equip Ring</button>`;
+      } else {
+        btn = `<button type="button" class="lobby-btn" data-stage-unlock="${r.id}" data-stage-cost="${r.cost}" ${coins >= r.cost ? '' : 'disabled style="opacity:0.55;"'}>${coins >= r.cost ? `🪙 Unlock (${r.cost})` : `🔒 Lv.${r.freeLevel} / ${r.cost}🪙`}</button>`;
+      }
+      return `
+        <div class="stage-card ${isActive ? 'active' : ''}">
+          <div class="stage-card-swatch" style="background:radial-gradient(circle, ${ringCol}33 0%, #0f172a 72%);box-shadow:inset 0 0 18px ${ringCol}55;">${r.icon}</div>
+          <div class="stage-card-title">${r.name}</div>
+          <div class="stage-card-sub">${unlocked ? 'Podium FX' : `Free at Lv.${r.freeLevel}`}</div>
+          ${btn}
+        </div>
+      `;
+    }).join('');
+    content.querySelectorAll('[data-stage-ring]').forEach((b) => {
+      b.addEventListener('click', () => {
+        saveLobbyStagePrefs({ ringId: b.getAttribute('data-stage-ring') });
+        refreshLobbyStage();
+        renderLobbyStageModal();
+      });
+    });
+  }
+
+  content.querySelectorAll('[data-stage-unlock]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const id = b.getAttribute('data-stage-unlock');
+      const cost = Number(b.getAttribute('data-stage-cost')) || 0;
+      const res = spendCoins(cost);
+      if (!res.ok) return;
+      const cur = loadLobbyStagePrefs();
+      const nextPatch = { ownedExtras: [...cur.ownedExtras, id] };
+      if (activeStageTab === 'sky') nextPatch.skyId = id;
+      else if (activeStageTab === 'decor') nextPatch.decorId = id;
+      else if (activeStageTab === 'ring') nextPatch.ringId = id;
+      saveLobbyStagePrefs(nextPatch);
+      renderHUD();
+      refreshLobbyStage();
+      renderLobbyStageModal();
+      recruitTicker.textContent = `🏠 Unlocked & equipped new Lobby Stage cosmetic!`;
+    });
+  });
+
+  modal.classList.remove('hidden');
+}
+
+document.getElementById('railStageBtn')?.addEventListener('click', () => {
+  renderLobbyStageModal();
+});
+document.getElementById('closeLobbyStageBtn')?.addEventListener('click', () => {
+  document.getElementById('lobbyStageModal')?.classList.add('hidden');
+});
+document.querySelectorAll('.stage-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    activeStageTab = tab.getAttribute('data-stage-tab') || 'boards';
+    renderLobbyStageModal();
+  });
+});
+document.getElementById('stageSyncWithBoardChk')?.addEventListener('change', (e) => {
+  saveLobbyStagePrefs({ syncWithBoard: Boolean(e.target.checked) });
+  refreshLobbyStage();
+  renderLobbyStageModal();
+});
+document.getElementById('stageParticlesChk')?.addEventListener('change', (e) => {
+  saveLobbyStagePrefs({ particles: Boolean(e.target.checked) });
+  refreshLobbyStage();
+});
+document.getElementById('lobbyPreviewBackBtn')?.addEventListener('click', () => {
+  previewBoardThemeId = null;
+  document.getElementById('lobbyPreviewBar')?.classList.add('hidden');
+  refreshLobbyStage();
+  openShop();
+});
+document.getElementById('lobbyPreviewExitBtn')?.addEventListener('click', () => {
+  previewBoardThemeId = null;
+  document.getElementById('lobbyPreviewBar')?.classList.add('hidden');
+  refreshLobbyStage();
+});
+
+refreshLobbyStage();
