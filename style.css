@@ -780,3 +780,28 @@ body {
   from { opacity: 0; transform: translate(-50%, -18px) scale(0.55); }
   to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
+
+
+/* === Global Thin Font, Square Borders & Sunlight Glint === */
+body, h1, h2, h3, h4, p, span, strong, small, label, input, button {
+  font-weight: 300 !important;
+}
+h1, h2, .hud-btn {
+  font-weight: 400 !important;
+}
+button, .hud-btn, .brand, .brand-badge, .brand-badge img, .modal-card, .loading-card,
+.loading-bar-track, .loading-bar-fill, .hud-panel, .turn-pill, .move-drawer, input {
+  border-radius: 0 !important;
+}
+button, .hud-btn {
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 240, 0.42), inset -1px -1px 0 rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.3) !important;
+}
+button::after, .hud-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 18% 14%, rgba(255, 255, 235, 0.42) 0%, rgba(255, 255, 235, 0.09) 26%, transparent 56%);
+}

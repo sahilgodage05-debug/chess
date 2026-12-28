@@ -22,7 +22,7 @@ html {
 }
 
 body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   background: radial-gradient(circle at top right, #1f2d3b 0%, var(--bg-main) 60%);
   color: var(--text-primary);
   min-height: 100vh;
@@ -44,7 +44,7 @@ body {
 .login-card {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
-  border-radius: 18px;
+  border-radius: 0;
   padding: 28px 24px;
   box-shadow: 0 24px 54px rgba(0, 0, 0, 0.48);
 }
@@ -58,7 +58,7 @@ body {
   width: 78px;
   height: 78px;
   margin: 0 auto 12px;
-  border-radius: 18px;
+  border-radius: 0;
   background: linear-gradient(135deg, #eab308, #ca8a04);
   padding: 3px;
   overflow: hidden;
@@ -68,17 +68,19 @@ body {
 .brand-emblem img {
   width: 100%;
   height: 100%;
-  border-radius: 15px;
+  border-radius: 0;
   object-fit: cover;
-  object-position: 49% 14%;
-  transform: scale(1.35);
+  object-position: center;
   display: block;
 }
 
 .brand-header h1 {
-  font-size: 1.5rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-size: 1.28rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #facc15;
+  text-shadow: 0 2px 12px rgba(250, 204, 21, 0.22);
   margin-bottom: 6px;
 }
 
@@ -101,8 +103,10 @@ body {
 }
 
 .field-group label {
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.74rem;
+  font-weight: 300;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--text-secondary);
 }
 
@@ -110,7 +114,7 @@ body {
 .google-demo-form input {
   width: 100%;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--bg-input);
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
@@ -152,13 +156,15 @@ button:active {
 
 .btn-primary {
   width: 100%;
-  padding: 13px 16px;
-  border-radius: 11px;
-  background: linear-gradient(135deg, #eab308, #ca8a04);
-  color: #111827;
-  font-weight: 700;
+  padding: 13px 18px;
+  border-radius: 0;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b 55%, #eab308);
+  color: #0b0f17;
+  font-weight: 400;
   font-size: 0.96rem;
-  box-shadow: 0 6px 18px rgba(234, 179, 8, 0.24);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  box-shadow: 0 6px 26px rgba(245, 158, 11, 0.42);
 }
 
 .btn-primary:hover {
@@ -172,7 +178,7 @@ button:active {
   margin: 18px 0;
   color: var(--text-secondary);
   font-size: 0.76rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .divider::before,
@@ -186,10 +192,10 @@ button:active {
 .btn-google {
   width: 100%;
   padding: 12px 16px;
-  border-radius: 11px;
+  border-radius: 0;
   background: #ffffff;
   color: #1f2937;
-  font-weight: 600;
+  font-weight: 400;
   font-size: 0.94rem;
   display: flex;
   align-items: center;
@@ -245,7 +251,7 @@ button:active {
   overscroll-behavior: contain;
   background: var(--bg-card);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
+  border-radius: 0;
   padding: 22px;
   box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55);
 }
@@ -259,7 +265,7 @@ button:active {
 
 .modal-header h2 {
   font-size: 1.1rem;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .modal-sub {
@@ -272,7 +278,7 @@ button:active {
 .modal-sub code {
   background: rgba(255, 255, 255, 0.08);
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: 0;
   color: var(--accent);
 }
 
@@ -291,10 +297,10 @@ button:active {
 
 .btn-secondary {
   padding: 12px;
-  border-radius: 10px;
+  border-radius: 0;
   background: #232e3a;
   color: var(--text-primary);
-  font-weight: 600;
+  font-weight: 400;
   font-size: 0.9rem;
 }
 
@@ -330,12 +336,12 @@ button:active {
     width: 50px;
     height: 50px;
     margin: 0;
-    border-radius: 12px;
+    border-radius: 0;
     flex-shrink: 0;
   }
 
   .brand-emblem img {
-    border-radius: 10px;
+    border-radius: 0;
   }
 
   .brand-header h1 {
@@ -402,4 +408,28 @@ button:active {
   .modal-card {
     max-width: 440px;
   }
+}
+
+
+/* === Global Thin Font, Square Borders & Sunlight Glint === */
+body, h1, h2, h3, h4, p, span, label, input, button {
+  font-weight: 300 !important;
+}
+h1, .btn-primary, .btn-google, .btn-secondary {
+  font-weight: 400 !important;
+}
+button, .btn-primary, .btn-google, .btn-secondary, .login-card, .modal-card, .brand-emblem, .brand-emblem img, input {
+  border-radius: 0 !important;
+}
+.btn-primary, .btn-google, .btn-secondary {
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 240, 0.45), inset -1px -1px 0 rgba(0, 0, 0, 0.35), 0 4px 16px rgba(0, 0, 0, 0.35) !important;
+}
+.btn-primary::after, .btn-google::after, .btn-secondary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 16% 12%, rgba(255, 255, 235, 0.45) 0%, rgba(255, 255, 235, 0.1) 25%, transparent 55%);
 }

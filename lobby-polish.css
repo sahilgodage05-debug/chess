@@ -375,3 +375,32 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sc-gold-bri
   .modal-card { width: min(100%,560px); padding: 16px; }
   .mode-grid { grid-template-columns: 1fr; }
 }
+
+
+/* === Global Thin Font, Square Borders & Sunlight Glint === */
+body, h1, h2, h3, h4, p, span, strong, small, label, input, button {
+  font-weight: 300 !important;
+}
+h1, h2, .ff-start-btn, .lobby-btn, .ff-rail-btn, .shop-tab, .ff-brand-badge {
+  font-weight: 400 !important;
+}
+button, .ff-start-btn, .ff-rail-btn, .lobby-btn, .shop-tab, .close-btn, .ff-mode-pill,
+.ff-logout-btn, .ff-friend-add-btn, .ff-profile-card, .ff-coins-pill, .ff-friends-panel,
+.modal-card, .shop-item, .stat-box, .history-item, .account-summary, input, select {
+  border-radius: 0 !important;
+}
+.ff-start-btn, .ff-rail-btn, .lobby-btn, .shop-tab, .close-btn, .ff-mode-pill,
+.ff-logout-btn, .ff-friend-add-btn, .quick-invite-bar button, .mode-opt {
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 240, 0.42), inset -1px -1px 0 rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.32) !important;
+}
+.ff-start-btn::after, .ff-rail-btn::after, .lobby-btn::after, .shop-tab::after,
+.close-btn::after, .ff-mode-pill::after, .ff-logout-btn::after, .ff-friend-add-btn::after,
+.quick-invite-bar button::after, .mode-opt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 18% 14%, rgba(255, 255, 235, 0.42) 0%, rgba(255, 255, 235, 0.09) 26%, transparent 56%);
+}
