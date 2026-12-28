@@ -23,7 +23,7 @@ export const LOBBY_BOARD_THEMES = {
     rimLight: '#38bdf8',
     goldLight: '#f59e0b',
     particleColor: '#fde68a',
-    defaultSky: 'default',
+    defaultSky: 'sunset',
     defaultDecor: 'trees',
     defaultRing: 'classic'
   },

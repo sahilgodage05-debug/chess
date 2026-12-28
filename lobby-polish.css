@@ -1406,3 +1406,45 @@ html[data-gfx="low"] .mode-opt::after {
   border-color: #facc15;
   color: #fef08a;
 }
+
+/* ==================== UNIFIED TACTICAL SVG ICONS ==================== */
+.tac-ico {
+  width: 16px;
+  height: 16px;
+  display: inline-block;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: middle;
+  transition: stroke 0.16s ease, filter 0.16s ease;
+}
+.tac-ico-lg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.85;
+}
+.ff-mini-btn,
+.quick-invite-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.rail-btn .tac-ico {
+  stroke: #e2e8f0;
+}
+.rail-btn:hover .tac-ico,
+.ff-mini-btn:hover .tac-ico,
+.quick-invite-bar button:hover .tac-ico {
+  stroke: var(--sc-gold-bright);
+  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.45));
+}
+.mode-pill-badge .tac-ico {
+  stroke: #0b0f14;
+  width: 23px;
+  height: 23px;
+  stroke-width: 2.1;
+}

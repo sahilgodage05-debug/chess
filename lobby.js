@@ -206,7 +206,7 @@ function setLobbySkyTexture(url) {
     }
   });
 }
-setLobbySkyTexture('./assets/pbr/sunset_sky.jpg');
+setLobbySkyTexture('./assets/pbr/sky_sunset_warzone.jpg');
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -1296,25 +1296,32 @@ function renderHUD() {
   }
 }
 
+const MODE_PILL_SVGS = {
+  ai: '<svg class="tac-ico tac-ico-lg" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="2"/><circle cx="9.5" cy="13.5" r="1.2"/><circle cx="14.5" cy="13.5" r="1.2"/><line x1="12" y1="4" x2="12" y2="8"/><circle cx="12" cy="3" r="1"/></svg>',
+  pvp: '<svg class="tac-ico tac-ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  squad: '<svg class="tac-ico tac-ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 6v6c0 5 3.4 9.7 8 10 4.6-.3 8-5 8-10V6l-8-4z"/><path d="m9 12 2 2 4-4"/></svg>',
+  online: '<svg class="tac-ico tac-ico-lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg>'
+};
+
 function updateModePill() {
   const prog = loadProgress();
   if (selectedMode === 'ai') {
-    modePillIcon.textContent = '🤖';
+    modePillIcon.innerHTML = MODE_PILL_SVGS.ai;
     modePillTitle.textContent = 'VS AI CAMPAIGN';
     modePillSub.textContent = `Level ${prog.currentLevel} • +${getAiLevelCoinReward(prog.currentLevel)} Coins/Win`;
   } else if (selectedMode === 'pvp') {
-    modePillIcon.textContent = '👥';
+    modePillIcon.innerHTML = MODE_PILL_SVGS.pvp;
     modePillTitle.textContent = '2 PLAYERS (LOCAL)';
     modePillSub.textContent = 'Pass & Play • +2 Coins/Match';
   } else if (selectedMode === 'squad') {
-    modePillIcon.textContent = '🤝';
+    modePillIcon.innerHTML = MODE_PILL_SVGS.squad;
     modePillTitle.textContent = `ADVENTURE ${selectedSquadSize}v${selectedSquadSize}`;
     const mems = getLocalSquadMembers(currentSquad);
     modePillSub.textContent = selectedSquadSize === 1
       ? 'Solo Adventure • Cards + Chat'
       : (mems.length > 1 ? `Team: ${mems.length}/${selectedSquadSize} Kings Ready` : `Invite ${selectedSquadSize - 1} Teammate(s) • Cards`);
   } else {
-    modePillIcon.textContent = '🌐';
+    modePillIcon.innerHTML = MODE_PILL_SVGS.online;
     modePillTitle.textContent = 'ONLINE MATCH';
     modePillSub.textContent = 'Random / Friend • +25 Coins/Win';
   }

@@ -1846,10 +1846,26 @@ try {
     localUserName = String(_u.name || 'Commander');
   }
 } catch (_) {}
+const HUD_SVGS = {
+  ai: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="2"/><circle cx="9.5" cy="13.5" r="1.2"/><circle cx="14.5" cy="13.5" r="1.2"/><line x1="12" y1="4" x2="12" y2="8"/></svg>',
+  pvp: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  squad: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 6v6c0 5 3.4 9.7 8 10 4.6-.3 8-5 8-10V6l-8-4z"/><path d="m9 12 2 2 4-4"/></svg>',
+  online: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg>',
+  hint: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.4 1 2.3h6c0-.9.3-1.7 1-2.3A7 7 0 0 0 12 2z"/></svg>',
+  pause: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
+  play: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+  top: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>',
+  cam3d: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>'
+};
+function setHudBtn(el, iconKey, label) {
+  if (!el) return;
+  el.innerHTML = `${HUD_SVGS[iconKey] || ''}<span>${label}</span>`;
+}
 if (modeToggleBtn) {
-  modeToggleBtn.textContent = gameMode === 'squad'
-    ? '🤝 2v2 Squad'
-    : (gameMode === 'online' ? '🌐 Online' : (gameMode === 'ai' ? '🤖 vs AI' : '👥 2 Players'));
+  if (gameMode === 'squad') setHudBtn(modeToggleBtn, 'squad', '2v2 Squad');
+  else if (gameMode === 'online') setHudBtn(modeToggleBtn, 'online', 'Online');
+  else if (gameMode === 'ai') setHudBtn(modeToggleBtn, 'ai', 'vs AI');
+  else setHudBtn(modeToggleBtn, 'pvp', '2 Players');
 }
 if (isOnlineMatch) {
   if (undoBtn) undoBtn.classList.add('hidden');
@@ -1864,7 +1880,7 @@ if (hintBtn) {
       window.location.href = 'lobby.html?analyzeLatest=1';
     });
   }
-  hintBtn.textContent = isOnlineMatch ? '💡 Hint (50🪙)' : '💡 Hint (Free)';
+  setHudBtn(hintBtn, 'hint', isOnlineMatch ? 'Hint (50🪙)' : 'Hint (Free)');
   hintBtn.title = isOnlineMatch ? 'Best Move Hint (50 Coins)' : 'Best Move Hint (Free)';
 }
 const onlineMatchId = _earlyMatchId;
@@ -2399,7 +2415,7 @@ function startLevel(levelNum) {
   applyBattlefieldTheme();
   updateTimersUI();
   warzoneAudio.setPaused(false);
-  pauseBtn.textContent = '⏸️ Pause';
+  setHudBtn(pauseBtn, 'pause', 'Pause');
   modalPauseBtn.textContent = '⏸️ Pause Game';
   moveHistory = [];
   capturedByWhite = [];
@@ -2875,7 +2891,7 @@ function renderLevelsModal() {
     if (unlocked) {
       btn.addEventListener('click', () => {
         gameMode = 'ai';
-        modeToggleBtn.textContent = '🤖 vs AI';
+        setHudBtn(modeToggleBtn, 'ai', 'vs AI');
         levelsModal.classList.add('hidden');
         startLevel(lvl);
       });
@@ -2897,7 +2913,7 @@ if (closeLevelsBtn) closeLevelsBtn.addEventListener('click', () => levelsModal.c
 modeToggleBtn.addEventListener('click', () => {
   if (isOnlineMatch || isAnimating || aiThinking) return;
   gameMode = gameMode === 'ai' ? 'pvp' : 'ai';
-  modeToggleBtn.textContent = gameMode === 'ai' ? '🤖 vs AI' : '👥 2 Players';
+  setHudBtn(modeToggleBtn, gameMode === 'ai' ? 'ai' : 'pvp', gameMode === 'ai' ? 'vs AI' : '2 Players');
   selectedSq = null;
   legalMovesForSelected = [];
   clearLegalMarkers();
@@ -2976,7 +2992,7 @@ movesToggleBtn.addEventListener('click', () => {
   if (!isPaused) {
     isPaused = true;
     warzoneAudio.setPaused(true);
-    pauseBtn.textContent = '▶️ Resume';
+    setHudBtn(pauseBtn, 'play', 'Resume');
     modalPauseBtn.textContent = '▶️ Resume Game';
     updateHUD();
   }
@@ -2988,7 +3004,7 @@ closeMovesBtn.addEventListener('click', () => {
   if (isPaused) {
     isPaused = false;
     warzoneAudio.setPaused(false);
-    pauseBtn.textContent = '⏸️ Pause';
+    setHudBtn(pauseBtn, 'pause', 'Pause');
     modalPauseBtn.textContent = '⏸️ Pause Game';
     updateHUD();
     triggerAIIfNeeded();
@@ -2998,7 +3014,7 @@ closeMovesBtn.addEventListener('click', () => {
 function togglePause() {
   isPaused = !isPaused;
   warzoneAudio.setPaused(isPaused);
-  pauseBtn.textContent = isPaused ? '▶️ Resume' : '⏸️ Pause';
+  setHudBtn(pauseBtn, isPaused ? 'play' : 'pause', isPaused ? 'Resume' : 'Pause');
   modalPauseBtn.textContent = isPaused ? '▶️ Resume Game' : '⏸️ Pause Game';
   updateHUD();
   if (!isPaused) triggerAIIfNeeded();
@@ -3142,10 +3158,10 @@ topViewBtn.addEventListener('click', () => {
     camera.position.set(0, 12.8, 0.01);
     controls.target.set(0, 0, 0);
     controls.update();
-    topViewBtn.textContent = '🎥 3D View';
+    setHudBtn(topViewBtn, 'cam3d', '3D View');
     topViewBtn.classList.add('accent-btn');
   } else {
-    topViewBtn.textContent = '🦅 Top';
+    setHudBtn(topViewBtn, 'top', 'Top');
     topViewBtn.classList.remove('accent-btn');
     controls.target.set(0, 0.2, 0);
     aimCameraAtSide(gameMode === 'pvp' ? gameState.turn : playerSide);
