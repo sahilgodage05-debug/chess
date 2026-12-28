@@ -429,6 +429,7 @@ function hideLobbyLoadingOverlay() {
   const delay = Math.max(0, 1100 - elapsed);
   setTimeout(() => {
     ov.style.opacity = '0';
+    if (typeof tryLockLandscape === 'function') tryLockLandscape();
     setTimeout(() => ov.remove(), 480);
   }, delay);
 }
@@ -1491,11 +1492,12 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
 });
 
 function tryLockLandscape() {
+  if (document.getElementById('lobbyLoadingOverlay')) return;
   if (window.innerWidth <= 950 && screen.orientation && screen.orientation.lock) {
     screen.orientation.lock('landscape').catch(() => {});
   }
 }
-window.addEventListener('pointerdown', tryLockLandscape, { once: true });
+window.addEventListener('pointerdown', tryLockLandscape);
 
 function updateDailyBadges() {
   const daily = getDailyLoginStatus();
