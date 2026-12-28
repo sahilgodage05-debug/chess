@@ -31,7 +31,21 @@ import {
   declineCloudInvite,
   listenMatchReady,
   joinMatchmakingQueue
-} from './firebaseClient.js?v=1';
+} from './firebaseClient.js?v=2';
+
+function getMyMatchMeta() {
+  const u = getUser();
+  const p = loadProgress();
+  const r = getRankForPoints(p.rankPoints || 0);
+  return {
+    name: u.name || 'Commander',
+    email: (u.email || '').trim().toLowerCase(),
+    rank: `${r.badge} ${r.title}`,
+    rankPoints: p.rankPoints || 0,
+    level: p.unlockedLevel || 1,
+    equippedItems: Array.isArray(p.equippedItems) ? p.equippedItems : []
+  };
+}
 
 // ==================== 1. FULLSCREEN 3D KING STAGE ====================
 const stageEl = document.getElementById('lobby3d');
@@ -1524,7 +1538,7 @@ async function startMatchmakingUI() {
   }, 1000);
 
   if (cancelQueueFn) cancelQueueFn();
-  cancelQueueFn = await joinMatchmakingQueue(getUser(), ({ matchId, side }) => {
+  cancelQueueFn = await joinMatchmakingQueue(getUser(), getMyMatchMeta(), ({ matchId, side }) => {
     clearInterval(searchTimerId);
     modal.classList.add('hidden');
     window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(matchId)}&side=${side || 'w'}`;
@@ -1576,7 +1590,7 @@ document.getElementById('modalSendInviteBtn').addEventListener('click', async ()
   recordSentInvite(email);
   onlineStatusMsg.textContent = `✉️ Invite sent to ${email}! Waiting for them to accept...`;
   onlineStatusMsg.classList.remove('hidden');
-  const res = await sendCloudInvite(getUser(), email);
+  const res = await sendCloudInvite(getUser(), email, getMyMatchMeta());
   if (res && res.matchId) {
     listenMatchReady(res.matchId, () => {
       window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(res.matchId)}&side=w`;
@@ -1664,7 +1678,7 @@ function openInspectProfile(friend) {
     recordSentInvite(friend.email);
     modal.classList.add('hidden');
     recruitTicker.textContent = `✉️ Live challenge sent to ${friend.name} (${friend.email})!`;
-    const res = await sendCloudInvite(getUser(), friend.email);
+    const res = await sendCloudInvite(getUser(), friend.email, getMyMatchMeta());
     if (res && res.matchId) {
       listenMatchReady(res.matchId, () => {
         window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(res.matchId)}&side=w`;
@@ -1829,7 +1843,7 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
     toast.classList.remove('hidden');
     document.getElementById('toastAcceptBtn').onclick = async () => {
       toast.classList.add('hidden');
-      await acceptCloudInvite(curUser.email, inv);
+      await acceptCloudInvite(curUser.email, inv, getMyMatchMeta());
       window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(inv.matchId)}&side=b`;
     };
     document.getElementById('toastDeclineBtn').onclick = async () => {

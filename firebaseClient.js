@@ -77,7 +77,29 @@ export async function fetchPlayerByEmail(email) {
   }
 }
 
-export async function sendCloudInvite(fromUser, toEmail) {
+export function pickHigherRankBoard(whiteMeta, blackMeta) {
+  const wEq = Array.isArray(whiteMeta?.equippedItems) ? whiteMeta.equippedItems : [];
+  const bEq = Array.isArray(blackMeta?.equippedItems) ? blackMeta.equippedItems : [];
+  const wRP = Number(whiteMeta?.rankPoints) || 0;
+  const bRP = Number(blackMeta?.rankPoints) || 0;
+  const wLvl = Number(whiteMeta?.level) || 1;
+  const bLvl = Number(blackMeta?.level) || 1;
+  const blackIsHigher = bRP > wRP || (bRP === wRP && bLvl > wLvl);
+  const winnerEq = blackIsHigher ? bEq : wEq;
+  return winnerEq.find((id) => typeof id === 'string' && id.startsWith('board-')) || null;
+}
+
+export async function fetchMatchData(matchId) {
+  if (!matchId) return null;
+  try {
+    const snap = await get(ref(db, `matches/${matchId}`));
+    return snap.exists() ? snap.val() : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+export async function sendCloudInvite(fromUser, toEmail, fromMeta = null) {
   const toKey = emailToKey(toEmail);
   const fromKey = emailToKey(fromUser?.email);
   if (!toKey || !fromKey) return null;
@@ -89,11 +111,11 @@ export async function sendCloudInvite(fromUser, toEmail) {
       fromName: fromUser.name || 'Commander',
       fromEmail: (fromUser.email || '').trim().toLowerCase(),
       toEmail: toEmail.trim().toLowerCase(),
+      fromMeta: fromMeta || null,
       matchId,
       status: 'pending',
       createdAt: Date.now()
     });
-    // Also listen for acceptance by watching match creation
     return { inviteId: invRef.key, matchId };
   } catch (_) {
     return null;
@@ -112,13 +134,19 @@ export function listenForInvites(myEmail, onInvite) {
   });
 }
 
-export async function acceptCloudInvite(myEmail, invite) {
+export async function acceptCloudInvite(myEmail, invite, myMeta = null) {
   const key = emailToKey(myEmail);
   if (!key || !invite?.matchId) return;
+  const whiteMeta = invite.fromMeta || { equippedItems: [], level: 1, rankPoints: 0 };
+  const blackMeta = myMeta || { equippedItems: [], level: 1, rankPoints: 0 };
+  const boardTheme = pickHigherRankBoard(whiteMeta, blackMeta);
   try {
     await set(ref(db, `matches/${invite.matchId}`), {
       white: invite.fromEmail,
       black: myEmail.trim().toLowerCase(),
+      whiteMeta,
+      blackMeta,
+      boardTheme,
       status: 'active',
       createdAt: Date.now()
     });
@@ -142,7 +170,9 @@ export function listenMatchReady(matchId, onReady) {
   });
 }
 
-export async function joinMatchmakingQueue(myUser, onMatched) {
+export async function joinMatchmakingQueue(myUser, myMetaOrCb, maybeCb) {
+  const myMeta = typeof myMetaOrCb === 'function' ? null : myMetaOrCb;
+  const onMatched = typeof myMetaOrCb === 'function' ? myMetaOrCb : maybeCb;
   const myEmail = (myUser?.email || '').trim().toLowerCase();
   const myKey = emailToKey(myEmail);
   if (!myKey) return () => {};
@@ -158,20 +188,31 @@ export async function joinMatchmakingQueue(myUser, onMatched) {
     if (peerKey) {
       const peer = waiting[peerKey];
       const matchId = `m_${now}_${Math.random().toString(36).slice(2, 7)}`;
+      const whiteMeta = peer.meta || { equippedItems: [], level: 1, rankPoints: 0 };
+      const blackMeta = myMeta || { equippedItems: [], level: 1, rankPoints: 0 };
+      const boardTheme = pickHigherRankBoard(whiteMeta, blackMeta);
       await set(ref(db, `matches/${matchId}`), {
         white: peer.email,
         black: myEmail,
+        whiteMeta,
+        blackMeta,
+        boardTheme,
         status: 'active',
         createdAt: now
       });
-      await update(ref(db, `matchmaking/${peerKey}`), { matchId, side: 'w' });
+      await update(ref(db, `matchmaking/${peerKey}`), { matchId, side: 'w', opponent: myEmail });
       onMatched({ matchId, side: 'b', opponent: peer.email });
       return () => {};
     }
 
     // Wait in queue for another player to pair with us
     const myRef = ref(db, `matchmaking/${myKey}`);
-    await set(myRef, { email: myEmail, name: myUser.name || 'Commander', ts: now });
+    await set(myRef, {
+      email: myEmail,
+      name: myUser.name || 'Commander',
+      meta: myMeta || { equippedItems: [], level: 1, rankPoints: 0 },
+      ts: now
+    });
     onDisconnect(myRef).remove();
     const unsub = onValue(myRef, (s) => {
       const val = s.val();

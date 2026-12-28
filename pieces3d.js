@@ -102,26 +102,42 @@ function findClipByKeywords(clips, keywords, excludeKeywords = []) {
 /**
  * Preloads all 6 custom .glb 3D character models in parallel
  */
-export async function preloadModels(onProgress, equippedItems = []) {
+export async function preloadModels(onProgress, equippedItems = [], onlineTeamSkins = null) {
   const pathsToLoad = { ...MODEL_PATHS };
-  for (const [skinId, cfg] of Object.entries(SKIN_MAP)) {
-    if (Array.isArray(equippedItems) && equippedItems.includes(skinId)) {
-      pathsToLoad[`${cfg.type}_skin`] = cfg.path;
-      if (cfg.attackStyle) pathsToLoad[`${cfg.type}_attackStyle`] = cfg.attackStyle;
-    }
-  }
   const activeAttackStyles = {};
   const activeScaleMults = {};
   const activeClampHoriz = {};
-  for (const [skinId, cfg] of Object.entries(SKIN_MAP)) {
-    if (Array.isArray(equippedItems) && equippedItems.includes(skinId)) {
-      if (cfg.attackStyle) activeAttackStyles[cfg.type] = cfg.attackStyle;
-      if (cfg.scaleMult) activeScaleMults[cfg.type] = cfg.scaleMult;
-      if (cfg.clampHoriz) activeClampHoriz[cfg.type] = true;
+  const isOnlineTeams = Boolean(onlineTeamSkins && (Array.isArray(onlineTeamSkins.w) || Array.isArray(onlineTeamSkins.b)));
+  cachedModels._onlineMode = isOnlineTeams;
+
+  if (isOnlineTeams) {
+    for (const t of ['w', 'b']) {
+      const teamEq = Array.isArray(onlineTeamSkins[t]) ? onlineTeamSkins[t] : [];
+      for (const [skinId, cfg] of Object.entries(SKIN_MAP)) {
+        if (teamEq.includes(skinId)) {
+          const key = `${t}_${cfg.type}`;
+          pathsToLoad[`${key}_skin`] = cfg.path;
+          if (cfg.attackStyle) activeAttackStyles[key] = cfg.attackStyle;
+          if (cfg.scaleMult) activeScaleMults[key] = cfg.scaleMult;
+          if (cfg.clampHoriz) activeClampHoriz[key] = true;
+        }
+      }
+      if (teamEq.includes('pirate-knight')) {
+        pathsToLoad['pirate_lute'] = './models/pirate/lute.glb';
+      }
     }
-  }
-  if (Array.isArray(equippedItems) && equippedItems.includes('pirate-knight')) {
-    pathsToLoad['pirate_lute'] = './models/pirate/lute.glb';
+  } else {
+    for (const [skinId, cfg] of Object.entries(SKIN_MAP)) {
+      if (Array.isArray(equippedItems) && equippedItems.includes(skinId)) {
+        pathsToLoad[`${cfg.type}_skin`] = cfg.path;
+        if (cfg.attackStyle) activeAttackStyles[cfg.type] = cfg.attackStyle;
+        if (cfg.scaleMult) activeScaleMults[cfg.type] = cfg.scaleMult;
+        if (cfg.clampHoriz) activeClampHoriz[cfg.type] = true;
+      }
+    }
+    if (Array.isArray(equippedItems) && equippedItems.includes('pirate-knight')) {
+      pathsToLoad['pirate_lute'] = './models/pirate/lute.glb';
+    }
   }
   cachedModels._attackStyles = activeAttackStyles;
   cachedModels._scaleMults = activeScaleMults;
@@ -163,8 +179,11 @@ export async function preloadModels(onProgress, equippedItems = []) {
  */
 function createGLBPiece(type, team, targetHeight = 1.18) {
   const isPlayer = team === 'w';
-  const hasCustomSkin = Boolean(isPlayer && cachedModels[`${type}_skin`]);
-  const gltf = (hasCustomSkin && cachedModels[`${type}_skin`]) || cachedModels[type];
+  const isOnline = Boolean(cachedModels._onlineMode);
+  const skinKey = isOnline ? `${team}_${type}` : type;
+  const useSkinSlot = isOnline ? Boolean(cachedModels[`${skinKey}_skin`]) : Boolean(isPlayer && cachedModels[`${type}_skin`]);
+  const hasCustomSkin = useSkinSlot;
+  const gltf = (hasCustomSkin && cachedModels[`${skinKey}_skin`]) || cachedModels[type];
   if (!gltf) return null;
 
   const group = new THREE.Group();
@@ -172,19 +191,33 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
     type,
     team,
     isCustomSkin: hasCustomSkin,
-    attackStyle: (isPlayer && cachedModels._attackStyles && cachedModels._attackStyles[type]) || null
+    attackStyle: (hasCustomSkin && cachedModels._attackStyles && cachedModels._attackStyles[skinKey]) || null
   };
 
   // Keep soft contact shadow only — no circular pedestal base, boots stand directly on the board
   const radius = type === 'P' ? 0.34 : 0.4;
   addContactShadow(group, radius);
+  if (isOnline) {
+    const teamRing = new THREE.Mesh(
+      new THREE.RingGeometry(radius * 0.72, radius * 0.92, 24),
+      new THREE.MeshBasicMaterial({
+        color: isPlayer ? '#fde047' : '#ef4444',
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide
+      })
+    );
+    teamRing.rotation.x = -Math.PI / 2;
+    teamRing.position.y = 0.012;
+    group.add(teamRing);
+  }
 
   const model = SkeletonUtils.clone(gltf.scene);
   const rawBox = new THREE.Box3().setFromObject(model);
   const rawSize = new THREE.Vector3();
   rawBox.getSize(rawSize);
-  const mult = (isPlayer && cachedModels._scaleMults && cachedModels._scaleMults[type]) || 1.0;
-  const shouldClamp = Boolean(isPlayer && cachedModels._clampHoriz && cachedModels._clampHoriz[type]);
+  const mult = (hasCustomSkin && cachedModels._scaleMults && cachedModels._scaleMults[skinKey]) || 1.0;
+  const shouldClamp = Boolean(hasCustomSkin && cachedModels._clampHoriz && cachedModels._clampHoriz[skinKey]);
   const heightFit = rawSize.y > 0.001 ? targetHeight / rawSize.y : 1.0;
   const horizSpan = Math.max(rawSize.x, rawSize.z);
   const horizFit = (shouldClamp && horizSpan > 0.001) ? 0.86 / horizSpan : 10.0;
@@ -214,7 +247,7 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
       if (child.material && child.material.map) {
         child.material.map.anisotropy = isMobilePieces ? 1 : 4;
       }
-      if (!isPlayer && child.material) {
+      if (!isPlayer && child.material && !(isOnline && hasCustomSkin)) {
         const isGlowing =
           child.material.emissive &&
           child.material.emissive.getHex() !== 0 &&

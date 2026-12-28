@@ -17,7 +17,7 @@ import {
   createRocketRook,
   createSoldierPawn,
   getCachedLuteMesh
-} from './pieces3d.js?v=67';
+} from './pieces3d.js?v=68';
 import {
   createInitialState,
   cloneState,
@@ -27,7 +27,7 @@ import {
   isInsufficientMaterial,
   chooseAIMove
 } from './chessEngine.js?v=21';
-import { pushOnlineMove, listenOnlineMoves } from './firebaseClient.js?v=1';
+import { pushOnlineMove, listenOnlineMoves, fetchMatchData } from './firebaseClient.js?v=2';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -533,39 +533,48 @@ function addMountainRing(count, minR, maxR, minH, maxH, minW, maxW) {
   }
 }
 const urlParams = new URLSearchParams(window.location.search);
+const _earlyMode = urlParams.get('mode') === 'online' ? 'online' : (urlParams.get('mode') === 'pvp' ? 'pvp' : 'ai');
+const _earlyMatchId = urlParams.get('matchId') || urlParams.get('match') || null;
+const onlineMatchMeta = (_earlyMode === 'online' && _earlyMatchId)
+  ? await fetchMatchData(_earlyMatchId)
+  : null;
+const boardEquippedForTheme = onlineMatchMeta
+  ? (onlineMatchMeta.boardTheme ? [onlineMatchMeta.boardTheme] : [])
+  : (loadProgress().equippedItems || []);
+
 const isPirateBoardMode = urlParams.get('previewPirate') === '1' ||
-  ((loadProgress().equippedItems || []).includes('board-pirate'));
+  boardEquippedForTheme.includes('board-pirate');
 const isZombieBoardMode = !isPirateBoardMode && (
   urlParams.get('previewZombie') === '1' ||
-  ((loadProgress().equippedItems || []).includes('board-zombie'))
+  boardEquippedForTheme.includes('board-zombie')
 );
 const isSpaceBoardMode = !isPirateBoardMode && !isZombieBoardMode && (
   urlParams.get('previewSpace') === '1' ||
-  ((loadProgress().equippedItems || []).includes('board-space'))
+  boardEquippedForTheme.includes('board-space')
 );
 const isRpgBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && (
   urlParams.get('previewRpg') === '1' ||
-  ((loadProgress().equippedItems || []).includes('board-rpg'))
+  boardEquippedForTheme.includes('board-rpg')
 );
 const isCubeBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && (
   urlParams.get('previewCube') === '1' ||
-  ((loadProgress().equippedItems || []).includes('board-cube'))
+  boardEquippedForTheme.includes('board-cube')
 );
 const isAdvBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && (
   urlParams.get('previewAdv') === '1' ||
-  ((loadProgress().equippedItems || []).includes('board-adv'))
+  boardEquippedForTheme.includes('board-adv')
 );
 const isBlockyBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && !isAdvBoardMode && (
   urlParams.get('previewBlocky') === '1' ||
-  ((loadProgress().equippedItems || []).includes('board-blocky'))
+  boardEquippedForTheme.includes('board-blocky')
 );
 const isWizBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && !isAdvBoardMode && !isBlockyBoardMode && (
   urlParams.get('previewWiz') === '1' ||
-  ((loadProgress().equippedItems || []).includes('board-wiz'))
+  boardEquippedForTheme.includes('board-wiz')
 );
 const isTacticalBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && !isAdvBoardMode && !isBlockyBoardMode && !isWizBoardMode && (
   urlParams.get('previewSkins') === '1' ||
-  ((loadProgress().equippedItems || []).includes('board-tactical'))
+  boardEquippedForTheme.includes('board-tactical')
 );
 
 if (isZombieBoardMode) {
@@ -1908,7 +1917,7 @@ if (hintBtn) {
   hintBtn.textContent = gameMode === 'online' ? '💡 Hint (50🪙)' : '💡 Hint (Free)';
   hintBtn.title = gameMode === 'online' ? 'Best Move Hint (50 Coins)' : 'Best Move Hint (Free)';
 }
-const onlineMatchId = urlParams.get('match') || null;
+const onlineMatchId = _earlyMatchId;
 let playerSide = (gameMode === 'online' && urlParams.get('side') === 'b') ? 'b' : 'w';
 let lastOnlineMoveIdx = 0;
 let isPaused = false;
@@ -2006,7 +2015,9 @@ function updateHUD() {
   rankChipEl.textContent = `${rank.badge} ${rank.title} (${progress.rankPoints || 0} RP)`;
   if (coinCountEl) coinCountEl.textContent = String(progress.coins ?? 0);
 
-  greetingEl.textContent = gameMode === 'ai' ? `Level ${currentLevelCfg.level}` : '2 Players';
+  greetingEl.textContent = gameMode === 'online'
+    ? `Online (${playerSide === 'w' ? 'White' : 'Black'})`
+    : (gameMode === 'ai' ? `Level ${currentLevelCfg.level}` : '2 Players');
 
   if (gameState.gameOver) return;
   if (isPaused) {
@@ -3292,13 +3303,27 @@ const previewSkinsList = urlParams.get('previewWiz') === '1'
         : urlParams.get('previewSkins') === '1'
           ? ['board-tactical', 'skin-king-royal', 'skin-queen-suit', 'skin-rook-swat', 'skin-bishop-space', 'skin-knight-horse', 'skin-pawn-adventurer']
           : [];
-const preloadEquipped = [...new Set([...(progress.equippedItems || []), ...previewSkinsList])];
+const onlineTeamSkins = (gameMode === 'online' && onlineMatchMeta)
+  ? {
+      w: Array.isArray(onlineMatchMeta.whiteMeta?.equippedItems) ? onlineMatchMeta.whiteMeta.equippedItems : [],
+      b: Array.isArray(onlineMatchMeta.blackMeta?.equippedItems) ? onlineMatchMeta.blackMeta.equippedItems : []
+    }
+  : null;
+const preloadEquipped = onlineTeamSkins
+  ? [...new Set([...onlineTeamSkins.w, ...onlineTeamSkins.b, ...boardEquippedForTheme, ...previewSkinsList])]
+  : [...new Set([...(progress.equippedItems || []), ...previewSkinsList])];
 preloadModels((loaded, total) => {
   const pct = Math.round((loaded / total) * 100);
   if (loadingText) loadingText.textContent = `Loading 3D Soldiers (${loaded} / ${total})`;
   if (loadingBarFill) loadingBarFill.style.width = `${pct}%`;
-}, preloadEquipped).then(() => {
+}, preloadEquipped, onlineTeamSkins).then(() => {
   startLevel(progress.currentLevel);
+  if (gameMode === 'online' && playerSide === 'b') {
+    const camY = isMobilePerf ? 6.5 : 8.6;
+    const camZ = isMobilePerf ? 7.8 : 10.2;
+    camera.position.set(0, camY, -camZ);
+    controls.update();
+  }
   if (gameMode === 'online' && onlineMatchId) {
     listenOnlineMoves(onlineMatchId, (rm) => {
       if (!rm || rm.by === playerSide || !rm.idx || rm.idx <= lastOnlineMoveIdx) return;
