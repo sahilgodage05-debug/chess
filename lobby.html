@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=10" />
-  <link rel="stylesheet" href="lobby-polish.css?v=4" />
+  <link rel="stylesheet" href="lobby-polish.css?v=5" />
   <script type="importmap">
     {
       "imports": {
@@ -91,10 +91,11 @@
       <button class="add-friend-mini" id="toggleAddFriendBtn" title="Add Friend by Email">+ Add</button>
     </aside>
 
-    <!-- Center-Bottom Squad Nameplates (under King & Partner King) -->
+    <!-- Center-Bottom Squad Nameplates (up to 3 Kings in 3v3 Lobby) -->
     <div class="ff-center-tag">
+      <span class="king-plate partner-plate hidden" id="partnerNamePlate">🤝 Partner 1</span>
       <span class="king-plate" id="kingNamePlate">👑 Commander • King</span>
-      <span class="king-plate partner-plate hidden" id="partnerNamePlate">🤝 Partner</span>
+      <span class="king-plate partner-plate hidden" id="partner2NamePlate">🤝 Partner 2</span>
     </div>
 
     <!-- Bottom-Left Recruit / Online Invite Bar -->
@@ -157,20 +158,25 @@
         <button class="mode-opt" data-mode="squad">
           <span class="m-ico">🤝</span>
           <div>
-            <h3>ADVENTURE 2v2 (SQUAD)</h3>
-            <p>Team up (2 Kings Lobby) • Shared Board • Power Cards + Chat</p>
+            <h3>ADVENTURE MODE (1v1 / 2v2 / 3v3)</h3>
+            <p>Solo or Squad (up to 3 Kings in Lobby) • Power Cards + Chat</p>
             <small>+30 Coins &amp; Card Crate Progress</small>
           </div>
         </button>
       </div>
 
       <div class="online-box hidden" id="squadBox">
-        <h4>🤝 Adventure 2v2 Squad Setup</h4>
-        <div id="squadPartnerStatus" style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">Solo — Invite a teammate (both Kings appear in your Lobby!)</div>
+        <h4>🤝 Adventure Mode Setup (Max 3 Players / Team)</h4>
+        <div class="squad-size-row" id="squadSizeRow">
+          <button type="button" class="squad-size-btn" data-sq-size="1">1 vs 1</button>
+          <button type="button" class="squad-size-btn active" data-sq-size="2">2 vs 2</button>
+          <button type="button" class="squad-size-btn" data-sq-size="3">3 vs 3</button>
+        </div>
+        <div id="squadPartnerStatus" style="font-size:12px;color:#cbd5e1;margin:6px 0 8px;">2 vs 2 — Invite 1 teammate (both Kings appear in your Lobby!)</div>
         <div class="online-actions">
-          <div class="invite-row">
+          <div class="invite-row" id="partnerInviteRow">
             <input type="email" id="squadPartnerEmailInput" placeholder="teammate@gmail.com (e.g. Sarvesh)" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" />
-            <button class="lobby-btn" id="sendSquadInviteBtn">🤝 Invite Partner</button>
+            <button class="lobby-btn" id="sendSquadInviteBtn">🤝 Invite Teammate</button>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
             <button class="lobby-btn" id="findSquadMatchBtn" style="flex:1;background:rgba(250,204,21,0.18);border-color:#facc15;color:#fef08a;">🎲 Find Random 2v2 Match</button>
@@ -178,8 +184,8 @@
             <button class="lobby-btn hidden" id="leaveSquadBtn" style="background:rgba(239,68,68,0.18);border-color:#ef4444;color:#fca5a5;">Leave Squad</button>
           </div>
           <div class="invite-row" style="margin-top:6px;">
-            <input type="email" id="teamEnemyEmailInput" placeholder="enemy-leader@gmail.com (Challenge Team)" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" />
-            <button class="lobby-btn" id="sendTeamInviteBtn">⚔️ Challenge Team</button>
+            <input type="email" id="teamEnemyEmailInput" placeholder="enemy-leader@gmail.com (Challenge)" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" />
+            <button class="lobby-btn" id="sendTeamInviteBtn">⚔️ Challenge</button>
           </div>
         </div>
         <p class="online-msg hidden" id="squadStatusMsg"></p>
@@ -482,6 +488,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=75"></script>
+  <script type="module" src="lobby.js?v=76"></script>
 </body>
 </html>

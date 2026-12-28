@@ -45,7 +45,7 @@ import {
   acceptTeamInvite,
   declineTeamInvite,
   joinSquadMatchmakingQueue
-} from './firebaseClient.js?v=3';
+} from './firebaseClient.js?v=4';
 
 function getMyMatchMeta() {
   const u = getUser();
@@ -482,24 +482,24 @@ setTimeout(() => {
 }, 250);
 setTimeout(hideLobbyLoadingOverlay, 6000);
 
-let partnerKingRoot = null;
-let partnerKingMixer = null;
-let partnerKingBaseScaleY = 1;
-let loadedPartnerKingUrl = null;
+let selectedSquadSize = Math.max(1, Math.min(3, Number(localStorage.getItem('soldierChessSquadSize') || 2)));
 let kingBasePosX = 0;
-let partnerBasePosX = 0.88;
 let currentSquad = null;
 let squadUnsub = null;
 let squadQueueCancel = null;
 
-const partnerPodiumRing = new THREE.Mesh(
-  new THREE.RingGeometry(0.68, 0.78, 48),
-  new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide })
-);
-partnerPodiumRing.rotation.x = -Math.PI / 2;
-partnerPodiumRing.position.set(0.88, 0.07, 0);
-partnerPodiumRing.visible = false;
-scene.add(partnerPodiumRing);
+function createPartnerSlot(color = '#38bdf8') {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.68, 0.78, 48),
+    new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(0.88, 0.07, 0);
+  ring.visible = false;
+  scene.add(ring);
+  return { root: null, mixer: null, baseScaleY: 1, url: null, posX: 0.88, ring };
+}
+const partnerSlots = [createPartnerSlot('#38bdf8'), createPartnerSlot('#c084fc')];
 
 function getKingModelUrl(equipped = []) {
   const eq = Array.isArray(equipped) ? equipped : [];
@@ -583,42 +583,35 @@ function loadLobbyKingModel() {
 }
 loadLobbyKingModel();
 
-function loadPartnerKingModel(partnerMeta) {
-  const plate = document.getElementById('partnerNamePlate');
+function loadSlotKingModel(slot, partnerMeta, posX, plateEl) {
   if (!partnerMeta) {
-    kingBasePosX = 0;
-    podiumRing.position.x = 0;
-    if (kingRoot) kingRoot.position.x = 0;
-    if (partnerKingRoot) {
-      scene.remove(partnerKingRoot);
-      partnerKingRoot = null;
-      partnerKingMixer = null;
-      loadedPartnerKingUrl = null;
+    if (slot.root) {
+      scene.remove(slot.root);
+      slot.root = null;
+      slot.mixer = null;
+      slot.url = null;
     }
-    partnerPodiumRing.visible = false;
-    if (plate) plate.classList.add('hidden');
+    slot.ring.visible = false;
+    if (plateEl) plateEl.classList.add('hidden');
     return;
   }
-
-  kingBasePosX = -0.88;
-  podiumRing.position.x = -0.88;
-  if (kingRoot) kingRoot.position.x = -0.88;
-  partnerPodiumRing.visible = true;
-  partnerPodiumRing.position.x = partnerBasePosX;
-  if (plate) {
-    plate.textContent = `🤝 ${partnerMeta.name || 'Partner'} • ${(partnerMeta.rank || 'Recruit').replace(/^\S+\s*/, '')}`;
-    plate.classList.remove('hidden');
+  slot.posX = posX;
+  slot.ring.visible = true;
+  slot.ring.position.x = posX;
+  if (slot.root) slot.root.position.x = posX;
+  if (plateEl) {
+    plateEl.textContent = `🤝 ${partnerMeta.name || 'Partner'} • ${(partnerMeta.rank || 'Recruit').replace(/^\S+\s*/, '')}`;
+    plateEl.classList.remove('hidden');
   }
-
   const targetUrl = getKingModelUrl(partnerMeta.equippedItems || []);
-  if (loadedPartnerKingUrl === targetUrl && partnerKingRoot) return;
-  loadedPartnerKingUrl = targetUrl;
+  if (slot.url === targetUrl && slot.root) return;
+  slot.url = targetUrl;
 
   gltfLoader.load(targetUrl, (gltf) => {
-    if (partnerKingRoot) {
-      scene.remove(partnerKingRoot);
-      partnerKingRoot = null;
-      partnerKingMixer = null;
+    if (slot.root) {
+      scene.remove(slot.root);
+      slot.root = null;
+      slot.mixer = null;
     }
     const model = gltf.scene;
     const box = new THREE.Box3().setFromObject(model);
@@ -626,12 +619,12 @@ function loadPartnerKingModel(partnerMeta) {
     box.getSize(size);
     const scale = size.y > 0.01 ? 1.85 / size.y : 1;
     model.scale.setScalar(scale);
-    partnerKingBaseScaleY = scale;
+    slot.baseScaleY = scale;
 
     const sBox = new THREE.Box3().setFromObject(model);
     const center = new THREE.Vector3();
     sBox.getCenter(center);
-    model.position.set(-center.x + partnerBasePosX, 0.06 - sBox.min.y, -center.z);
+    model.position.set(-center.x + slot.posX, 0.06 - sBox.min.y, -center.z);
     model.traverse((c) => {
       if (c.isMesh) {
         c.castShadow = !isMobileDevice;
@@ -642,14 +635,41 @@ function loadPartnerKingModel(partnerMeta) {
       }
     });
     scene.add(model);
-    partnerKingRoot = model;
+    slot.root = model;
     const clips = gltf.animations || [];
     if (clips.length > 0) {
-      partnerKingMixer = new THREE.AnimationMixer(model);
+      slot.mixer = new THREE.AnimationMixer(model);
       const idle = clips.find((c) => /idle|stand|breath/i.test(c.name)) || clips[0];
-      partnerKingMixer.clipAction(idle).play();
+      slot.mixer.clipAction(idle).play();
     }
   });
+}
+
+function updateLobbySquadKings(partnerMetas = []) {
+  const list = (Array.isArray(partnerMetas) ? partnerMetas : []).filter(Boolean).slice(0, 2);
+  const plate1 = document.getElementById('partnerNamePlate');
+  const plate2 = document.getElementById('partner2NamePlate');
+
+  if (list.length === 0) {
+    kingBasePosX = 0;
+    loadSlotKingModel(partnerSlots[0], null, 0.88, plate1);
+    loadSlotKingModel(partnerSlots[1], null, 1.42, plate2);
+  } else if (list.length === 1) {
+    kingBasePosX = -0.88;
+    loadSlotKingModel(partnerSlots[0], list[0], 0.88, plate1);
+    loadSlotKingModel(partnerSlots[1], null, 1.42, plate2);
+  } else {
+    // 3v3 Trio formation: Partner 1 left, You center, Partner 2 right
+    kingBasePosX = 0;
+    loadSlotKingModel(partnerSlots[0], list[0], -1.42, plate1);
+    loadSlotKingModel(partnerSlots[1], list[1], 1.42, plate2);
+  }
+  podiumRing.position.x = kingBasePosX;
+  if (kingRoot) kingRoot.position.x = kingBasePosX;
+  // Slightly widen camera when 3 Kings stand together so none clip on mobile landscape
+  if (list.length >= 2 && camera.position.z < 5.2) {
+    camera.position.z = 5.4;
+  }
 }
 
 const clock = new THREE.Clock();
@@ -662,15 +682,17 @@ function animate3D() {
   } else if (kingRoot) {
     kingRoot.scale.y = kingBaseScaleY * (1 + Math.sin(t * 2.2) * 0.012);
   }
-  if (partnerKingMixer) {
-    partnerKingMixer.update(dt);
-  } else if (partnerKingRoot) {
-    partnerKingRoot.scale.y = partnerKingBaseScaleY * (1 + Math.sin(t * 2.2 + 1.4) * 0.012);
-  }
+  partnerSlots.forEach((slot, i) => {
+    if (slot.mixer) {
+      slot.mixer.update(dt);
+    } else if (slot.root) {
+      slot.root.scale.y = slot.baseScaleY * (1 + Math.sin(t * 2.2 + (i + 1) * 1.1) * 0.012);
+    }
+    if (slot.ring.visible) {
+      slot.ring.scale.setScalar(1 + Math.sin(t * 3.0 + (i + 1) * 0.9) * 0.02);
+    }
+  });
   podiumRing.scale.setScalar(1 + Math.sin(t * 3.0) * 0.02);
-  if (partnerPodiumRing.visible) {
-    partnerPodiumRing.scale.setScalar(1 + Math.sin(t * 3.0 + 1.2) * 0.02);
-  }
   controls.update();
   renderer.render(scene, camera);
 }
@@ -965,10 +987,11 @@ function updateModePill() {
     modePillSub.textContent = 'Pass & Play • +1 Coin/Match';
   } else if (selectedMode === 'squad') {
     modePillIcon.textContent = '🤝';
-    modePillTitle.textContent = 'ADVENTURE 2v2';
-    modePillSub.textContent = currentSquad?.partner
-      ? `Squad: You & ${currentSquad.partner.name}`
-      : 'Team Up • Power Cards + Chat';
+    modePillTitle.textContent = `ADVENTURE ${selectedSquadSize}v${selectedSquadSize}`;
+    const mems = getLocalSquadMembers(currentSquad);
+    modePillSub.textContent = selectedSquadSize === 1
+      ? 'Solo Adventure • Cards + Chat'
+      : (mems.length > 1 ? `Team: ${mems.length}/${selectedSquadSize} Kings Ready` : `Invite ${selectedSquadSize - 1} Teammate(s) • Cards`);
   } else {
     modePillIcon.textContent = '🌐';
     modePillTitle.textContent = 'ONLINE MATCH';
@@ -1957,56 +1980,102 @@ document.getElementById('openCardsFromSquadBtn')?.addEventListener('click', () =
 });
 document.getElementById('closeCardsBtn')?.addEventListener('click', () => cardsModal?.classList.add('hidden'));
 
-// ==================== DUO SQUAD MANAGEMENT (LOBBY 2 KINGS) ====================
+// ==================== FLEXIBLE SQUAD MANAGEMENT (1v1 / 2v2 / 3v3, MAX 3 KINGS) ====================
+function getLocalSquadMembers(sq) {
+  if (!sq) return [];
+  if (Array.isArray(sq.members) && sq.members.length) return sq.members.filter(Boolean);
+  return [sq.leader, sq.partner].filter(Boolean);
+}
+
+function updateSquadUI() {
+  document.querySelectorAll('#squadSizeRow .squad-size-btn').forEach((b) => {
+    b.classList.toggle('active', Number(b.getAttribute('data-sq-size')) === selectedSquadSize);
+  });
+  const partnerRow = document.getElementById('partnerInviteRow');
+  const findBtn = document.getElementById('findSquadMatchBtn');
+  const statusEl = document.getElementById('squadPartnerStatus');
+  const leaveBtn = document.getElementById('leaveSquadBtn');
+  const mems = getLocalSquadMembers(currentSquad);
+  const myEmail = (getUser().email || '').toLowerCase();
+  const others = mems.filter((m) => (m.email || '').toLowerCase() !== myEmail);
+  const needPartners = Math.max(0, selectedSquadSize - 1);
+
+  if (findBtn) findBtn.textContent = `🎲 Find Random ${selectedSquadSize}v${selectedSquadSize} Match`;
+  if (partnerRow) {
+    partnerRow.classList.toggle('hidden', selectedSquadSize === 1 || others.length >= needPartners);
+  }
+  if (leaveBtn) leaveBtn.classList.toggle('hidden', !currentSquad?.id);
+  if (statusEl) {
+    if (selectedSquadSize === 1) {
+      statusEl.textContent = '1 vs 1 Adventure — Solo match with Power Cards, Chat & Timer!';
+    } else if (others.length > 0) {
+      const names = others.map((o) => o.name).join(' & ');
+      statusEl.textContent = others.length >= needPartners
+        ? `✅ ${selectedSquadSize}v${selectedSquadSize} Ready: You & ${names} (${mems.length}/${selectedSquadSize})`
+        : `🤝 Team (${mems.length}/${selectedSquadSize}): You & ${names} • Invite ${needPartners - others.length} more!`;
+    } else {
+      statusEl.textContent = `${selectedSquadSize} vs ${selectedSquadSize} — Invite ${needPartners} teammate${needPartners > 1 ? 's' : ''} (all Kings appear in your Lobby!)`;
+    }
+  }
+  updateLobbySquadKings(selectedSquadSize === 1 ? [] : others);
+  updateModePill();
+}
+
+document.querySelectorAll('#squadSizeRow .squad-size-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedSquadSize = Math.max(1, Math.min(3, Number(btn.getAttribute('data-sq-size')) || 2));
+    localStorage.setItem('soldierChessSquadSize', String(selectedSquadSize));
+    updateSquadUI();
+  });
+});
+
 function bindSquadListener(squadId) {
   if (squadUnsub) squadUnsub();
   if (!squadId) return;
   localStorage.setItem('soldierChessSquadId', squadId);
   squadUnsub = listenSquad(squadId, (sq) => {
     currentSquad = sq;
-    const myEmail = (getUser().email || '').toLowerCase();
-    const statusEl = document.getElementById('squadPartnerStatus');
-    const leaveBtn = document.getElementById('leaveSquadBtn');
     if (!sq) {
       localStorage.removeItem('soldierChessSquadId');
-      if (statusEl) statusEl.textContent = 'Solo — Invite a teammate (both Kings appear in your Lobby!)';
-      if (leaveBtn) leaveBtn.classList.add('hidden');
-      loadPartnerKingModel(null);
-      updateModePill();
+      updateSquadUI();
       return;
     }
-    const isLeader = (sq.leader?.email || '').toLowerCase() === myEmail;
-    const otherMeta = isLeader ? sq.partner : sq.leader;
-    if (statusEl) {
-      statusEl.textContent = otherMeta
-        ? `🤝 Squad Active: You & ${otherMeta.name} (${otherMeta.email})`
-        : '⏳ Waiting for teammate to accept squad invite...';
+    if (sq.teamSize && sq.teamSize >= 2 && sq.teamSize <= 3) {
+      selectedSquadSize = Number(sq.teamSize);
+      localStorage.setItem('soldierChessSquadSize', String(selectedSquadSize));
     }
-    if (leaveBtn) leaveBtn.classList.remove('hidden');
-    loadPartnerKingModel(otherMeta || null);
-    updateModePill();
+    updateSquadUI();
 
     if (sq.activeMatchId && sq.activeSide) {
       const mId = sq.activeMatchId;
       const side = sq.activeSide;
+      const sz = Number(sq.activeTeamSize || sq.teamSize || selectedSquadSize);
       localStorage.removeItem('soldierChessSquadId');
-      window.location.href = `index.html?mode=squad&matchId=${encodeURIComponent(mId)}&side=${side}`;
+      window.location.href = `index.html?mode=squad&matchId=${encodeURIComponent(mId)}&side=${side}&size=${sz}`;
     }
   });
 }
 
 document.getElementById('sendSquadInviteBtn')?.addEventListener('click', async () => {
-  const email = document.getElementById('squadPartnerEmailInput')?.value.trim();
+  if (selectedSquadSize < 2) return;
+  const emailEl = document.getElementById('squadPartnerEmailInput');
+  const email = emailEl?.value.trim();
   const msgEl = document.getElementById('squadStatusMsg');
   if (!email || !email.includes('@')) {
     if (msgEl) { msgEl.textContent = '⚠️ Enter your teammate email.'; msgEl.classList.remove('hidden'); }
     return;
   }
-  const res = await sendSquadInvite(getMyMatchMeta(), email);
+  const existingId = currentSquad?.id && !String(currentSquad.id).startsWith('sq_solo_') ? currentSquad.id : null;
+  const res = await sendSquadInvite(getMyMatchMeta(), email, selectedSquadSize, existingId);
+  if (res?.full) {
+    if (msgEl) { msgEl.textContent = `Team is already full (${selectedSquadSize}/${selectedSquadSize})!`; msgEl.classList.remove('hidden'); }
+    return;
+  }
   if (res?.squadId) {
+    if (emailEl) emailEl.value = '';
     bindSquadListener(res.squadId);
     if (msgEl) {
-      msgEl.textContent = `✉️ Squad invite sent to ${email}! Their King will appear once accepted.`;
+      msgEl.textContent = `✉️ ${selectedSquadSize}v${selectedSquadSize} Squad invite sent to ${email}! Their King will join once accepted.`;
       msgEl.classList.remove('hidden');
     }
     recruitTicker.textContent = `🤝 Squad invite sent to ${email}!`;
@@ -2018,16 +2087,14 @@ document.getElementById('leaveSquadBtn')?.addEventListener('click', async () => 
     await leaveSquad(currentSquad.id, getUser().email);
     currentSquad = null;
     localStorage.removeItem('soldierChessSquadId');
-    loadPartnerKingModel(null);
-    updateModePill();
+    updateSquadUI();
   }
 });
 
 document.getElementById('findSquadMatchBtn')?.addEventListener('click', async () => {
-  if (!currentSquad?.id) {
-    // Allow solo-leader testing queue as a 1-person squad too
-    currentSquad = { id: `sq_solo_${Date.now()}`, leader: getMyMatchMeta(), partner: null };
-  }
+  const mySq = (selectedSquadSize > 1 && currentSquad?.id && !String(currentSquad.id).startsWith('sq_solo_'))
+    ? currentSquad
+    : { id: `sq_solo_${Date.now()}`, teamSize: selectedSquadSize, leader: getMyMatchMeta(), members: [getMyMatchMeta()] };
   modeModal.classList.add('hidden');
   const modal = document.getElementById('matchmakingModal');
   const timerEl = document.getElementById('matchSearchTimer');
@@ -2040,10 +2107,10 @@ document.getElementById('findSquadMatchBtn')?.addEventListener('click', async ()
     timerEl.textContent = `${String(Math.floor(searchSecs / 60)).padStart(2, '0')}:${String(searchSecs % 60).padStart(2, '0')}`;
   }, 1000);
   if (squadQueueCancel) squadQueueCancel();
-  squadQueueCancel = await joinSquadMatchmakingQueue(currentSquad, ({ matchId, side }) => {
+  squadQueueCancel = await joinSquadMatchmakingQueue(mySq, selectedSquadSize, ({ matchId, side }) => {
     clearInterval(searchTimerId);
     modal.classList.add('hidden');
-    window.location.href = `index.html?mode=squad&matchId=${encodeURIComponent(matchId)}&side=${side || 'w'}`;
+    window.location.href = `index.html?mode=squad&matchId=${encodeURIComponent(matchId)}&side=${side || 'w'}&size=${selectedSquadSize}`;
   });
 });
 
@@ -2051,21 +2118,24 @@ document.getElementById('sendTeamInviteBtn')?.addEventListener('click', async ()
   const enemyEmail = document.getElementById('teamEnemyEmailInput')?.value.trim();
   const msgEl = document.getElementById('squadStatusMsg');
   if (!enemyEmail || !enemyEmail.includes('@')) {
-    if (msgEl) { msgEl.textContent = '⚠️ Enter enemy team leader email.'; msgEl.classList.remove('hidden'); }
+    if (msgEl) { msgEl.textContent = '⚠️ Enter enemy player/leader email.'; msgEl.classList.remove('hidden'); }
     return;
   }
-  const mySq = currentSquad?.id ? currentSquad : { id: `sq_solo_${Date.now()}`, leader: getMyMatchMeta(), partner: null };
-  const res = await sendTeamInvite(mySq, enemyEmail);
+  const mySq = (selectedSquadSize > 1 && currentSquad?.id && !String(currentSquad.id).startsWith('sq_solo_'))
+    ? currentSquad
+    : { id: `sq_solo_${Date.now()}`, teamSize: selectedSquadSize, leader: getMyMatchMeta(), members: [getMyMatchMeta()] };
+  const res = await sendTeamInvite(mySq, enemyEmail, selectedSquadSize);
   if (res?.matchId) {
     if (msgEl) {
-      msgEl.textContent = `⚔️ 2v2 Team Challenge sent to ${enemyEmail}!`;
+      msgEl.textContent = `⚔️ ${selectedSquadSize}v${selectedSquadSize} Adventure Challenge sent to ${enemyEmail}!`;
       msgEl.classList.remove('hidden');
     }
     listenMatchReady(res.matchId, () => {
-      window.location.href = `index.html?mode=squad&matchId=${encodeURIComponent(res.matchId)}&side=w`;
+      window.location.href = `index.html?mode=squad&matchId=${encodeURIComponent(res.matchId)}&side=w&size=${selectedSquadSize}`;
     });
   }
 });
+updateSquadUI();
 
 document.getElementById('railMissionsBtn').addEventListener('click', openMissionsModal);
 document.getElementById('closeMissionsBtn').addEventListener('click', () => {
@@ -2143,19 +2213,22 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
     };
   });
 
-  // Live Duo Squad Invites (joins partner's lobby as 2nd King!)
+  // Live Squad Invites (joins leader's lobby as 2nd or 3rd King!)
   listenSquadInvites(curUser.email, (inv) => {
     const toast = document.getElementById('inviteToast');
     if (!toast) return;
-    document.getElementById('inviteToastText').textContent = `🤝 ${inv.fromName} invited you to their 2v2 Squad Lobby!`;
+    const sz = Number(inv.teamSize) || 2;
+    document.getElementById('inviteToastText').textContent = `🤝 ${inv.fromName} invited you to their ${sz}v${sz} Adventure Squad!`;
     toast.classList.remove('hidden');
     document.getElementById('toastAcceptBtn').onclick = async () => {
       toast.classList.add('hidden');
       const sqId = await acceptSquadInvite(getMyMatchMeta(), inv);
       if (sqId) {
         selectedMode = 'squad';
+        selectedSquadSize = sz;
+        localStorage.setItem('soldierChessSquadSize', String(sz));
         bindSquadListener(sqId);
-        recruitTicker.textContent = `🤝 Joined ${inv.fromName}'s Squad! Both Kings are in the Lobby!`;
+        recruitTicker.textContent = `🤝 Joined ${inv.fromName}'s ${sz}v${sz} Squad Lobby!`;
       }
     };
     document.getElementById('toastDeclineBtn').onclick = async () => {
@@ -2164,17 +2237,20 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
     };
   });
 
-  // Live 2v2 Team vs Team Challenge Invites
+  // Live 1v1 / 2v2 / 3v3 Adventure Challenge Invites
   listenTeamInvites(curUser.email, (inv) => {
     const toast = document.getElementById('inviteToast');
     if (!toast) return;
-    document.getElementById('inviteToastText').textContent = `⚔️ Squad "${inv.fromSquadName}" challenged your team to 2v2!`;
+    const sz = Number(inv.teamSize) || 2;
+    document.getElementById('inviteToastText').textContent = `⚔️ "${inv.fromSquadName}" challenged you to ${sz}v${sz} Adventure!`;
     toast.classList.remove('hidden');
     document.getElementById('toastAcceptBtn').onclick = async () => {
       toast.classList.add('hidden');
-      const mySq = currentSquad?.id ? currentSquad : { id: `sq_solo_${Date.now()}`, leader: getMyMatchMeta(), partner: null };
+      const mySq = (sz > 1 && currentSquad?.id && !String(currentSquad.id).startsWith('sq_solo_'))
+        ? currentSquad
+        : { id: `sq_solo_${Date.now()}`, teamSize: sz, leader: getMyMatchMeta(), members: [getMyMatchMeta()] };
       await acceptTeamInvite(curUser.email, mySq, inv);
-      window.location.href = `index.html?mode=squad&matchId=${encodeURIComponent(inv.matchId)}&side=b`;
+      window.location.href = `index.html?mode=squad&matchId=${encodeURIComponent(inv.matchId)}&side=b&size=${sz}`;
     };
     document.getElementById('toastDeclineBtn').onclick = async () => {
       toast.classList.add('hidden');

@@ -328,31 +328,55 @@ export function listenCardPlays(matchId, onCard) {
   });
 }
 
-// ==================== DUO SQUAD LOBBY (FREE FIRE STYLE) ====================
-export async function sendSquadInvite(fromMeta, toEmail) {
+// ==================== FLEXIBLE SQUAD LOBBY (1v1 / 2v2 / 3v3, MAX 3 PER TEAM) ====================
+function getSquadMembers(sq) {
+  if (!sq) return [];
+  if (Array.isArray(sq.members) && sq.members.length) return sq.members.filter(Boolean);
+  return [sq.leader, sq.partner].filter(Boolean);
+}
+
+export async function sendSquadInvite(fromMeta, toEmail, teamSize = 2, existingSquadId = null) {
   const toKey = emailToKey(toEmail);
   const fromKey = emailToKey(fromMeta?.email);
   if (!toKey || !fromKey || toKey === fromKey) return null;
-  const squadId = `sq_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const clampedSize = Math.max(2, Math.min(3, Number(teamSize) || 2));
   try {
-    await set(ref(db, `squads/${squadId}`), {
-      id: squadId,
-      leader: fromMeta,
-      partner: null,
-      status: 'forming',
-      activeMatchId: null,
-      createdAt: Date.now()
-    });
+    let squadId = existingSquadId;
+    if (squadId) {
+      const snap = await get(ref(db, `squads/${squadId}`));
+      if (!snap.exists()) {
+        squadId = null;
+      } else {
+        const cur = snap.val();
+        const mems = getSquadMembers(cur);
+        if (mems.length >= clampedSize) return { full: true, squadId };
+        await update(ref(db, `squads/${squadId}`), { teamSize: clampedSize });
+      }
+    }
+    if (!squadId) {
+      squadId = `sq_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      await set(ref(db, `squads/${squadId}`), {
+        id: squadId,
+        teamSize: clampedSize,
+        leader: fromMeta,
+        partner: null,
+        members: [fromMeta],
+        status: 'forming',
+        activeMatchId: null,
+        createdAt: Date.now()
+      });
+    }
     const invRef = push(ref(db, `squadInvites/${toKey}`));
     await set(invRef, {
       id: invRef.key,
       squadId,
+      teamSize: clampedSize,
       fromName: fromMeta.name || 'Commander',
       fromEmail: (fromMeta.email || '').toLowerCase(),
       status: 'pending',
       createdAt: Date.now()
     });
-    return { squadId, inviteId: invRef.key };
+    return { squadId, inviteId: invRef.key, teamSize: clampedSize };
   } catch (_) {
     return null;
   }
@@ -371,9 +395,28 @@ export async function acceptSquadInvite(partnerMeta, invite) {
   const key = emailToKey(partnerMeta?.email);
   if (!key || !invite?.squadId) return null;
   try {
-    await update(ref(db, `squads/${invite.squadId}`), {
-      partner: partnerMeta,
-      status: 'ready'
+    const sqRef = ref(db, `squads/${invite.squadId}`);
+    const snap = await get(sqRef);
+    if (!snap.exists()) {
+      await remove(ref(db, `squadInvites/${key}/${invite.id}`));
+      return null;
+    }
+    const sq = snap.val();
+    const maxTeam = Math.max(2, Math.min(3, Number(sq.teamSize || invite.teamSize) || 2));
+    const mems = getSquadMembers(sq);
+    const pEmail = (partnerMeta.email || '').toLowerCase();
+    if (!mems.some((m) => (m.email || '').toLowerCase() === pEmail)) {
+      if (mems.length >= maxTeam) {
+        await remove(ref(db, `squadInvites/${key}/${invite.id}`));
+        return null;
+      }
+      mems.push(partnerMeta);
+    }
+    await update(sqRef, {
+      teamSize: maxTeam,
+      members: mems,
+      partner: mems[1] || null,
+      status: mems.length >= maxTeam ? 'ready' : 'forming'
     });
     await remove(ref(db, `squadInvites/${key}/${invite.id}`));
     return invite.squadId;
@@ -403,31 +446,40 @@ export async function leaveSquad(squadId, myEmail) {
     const snap = await get(ref(db, `squads/${squadId}`));
     if (!snap.exists()) return;
     const sq = snap.val();
-    if ((sq.leader?.email || '').toLowerCase() === (myEmail || '').toLowerCase()) {
+    const em = (myEmail || '').toLowerCase();
+    if ((sq.leader?.email || '').toLowerCase() === em) {
       await remove(ref(db, `squads/${squadId}`));
     } else {
-      await update(ref(db, `squads/${squadId}`), { partner: null, status: 'forming' });
+      const mems = getSquadMembers(sq).filter((m) => (m.email || '').toLowerCase() !== em);
+      await update(ref(db, `squads/${squadId}`), {
+        members: mems,
+        partner: mems[1] || null,
+        status: 'forming'
+      });
     }
   } catch (_) {}
 }
 
-// ==================== 2v2 TEAM INVITES & RANDOM SQUAD MATCHMAKING ====================
-export async function sendTeamInvite(mySquad, toLeaderEmail) {
+// ==================== 1v1 / 2v2 / 3v3 ADVENTURE TEAM INVITES & MATCHMAKING ====================
+export async function sendTeamInvite(mySquad, toLeaderEmail, teamSize = 2) {
   const toKey = emailToKey(toLeaderEmail);
   if (!toKey || !mySquad?.id || !mySquad?.leader) return null;
+  const clampedSize = Math.max(1, Math.min(3, Number(teamSize || mySquad.teamSize) || 1));
+  const members = getSquadMembers(mySquad);
   const matchId = `sqmatch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   try {
     const invRef = push(ref(db, `teamInvites/${toKey}`));
     await set(invRef, {
       id: invRef.key,
       matchId,
+      teamSize: clampedSize,
       fromSquadId: mySquad.id,
-      fromSquadName: `${mySquad.leader.name}${mySquad.partner ? ' & ' + mySquad.partner.name : ''}`,
-      fromWhiteSquad: mySquad,
+      fromSquadName: members.map((m) => m.name || 'Player').join(' & '),
+      fromWhiteSquad: { ...mySquad, teamSize: clampedSize, members },
       status: 'pending',
       createdAt: Date.now()
     });
-    return { inviteId: invRef.key, matchId };
+    return { inviteId: invRef.key, matchId, teamSize: clampedSize };
   } catch (_) {
     return null;
   }
@@ -447,11 +499,13 @@ export async function acceptTeamInvite(myEmail, mySquad, invite) {
   if (!key || !invite?.matchId || !invite?.fromWhiteSquad || !mySquad?.leader) return;
   const wSq = invite.fromWhiteSquad;
   const bSq = mySquad;
-  const metas = [wSq.leader, wSq.partner, bSq.leader, bSq.partner].filter(Boolean);
+  const teamSize = Math.max(1, Math.min(3, Number(invite.teamSize || wSq.teamSize) || 1));
+  const metas = [...getSquadMembers(wSq), ...getSquadMembers(bSq)];
   const boardTheme = pickHigherRankBoardMulti(metas);
   try {
     await set(ref(db, `matches/${invite.matchId}`), {
       mode: 'squad',
+      teamSize,
       white: wSq.leader.email,
       black: bSq.leader.email,
       whiteSquad: wSq,
@@ -462,8 +516,12 @@ export async function acceptTeamInvite(myEmail, mySquad, invite) {
       status: 'active',
       createdAt: Date.now()
     });
-    if (wSq.id) await update(ref(db, `squads/${wSq.id}`), { activeMatchId: invite.matchId, activeSide: 'w' });
-    if (bSq.id) await update(ref(db, `squads/${bSq.id}`), { activeMatchId: invite.matchId, activeSide: 'b' });
+    if (wSq.id && !String(wSq.id).startsWith('sq_solo_')) {
+      await update(ref(db, `squads/${wSq.id}`), { activeMatchId: invite.matchId, activeSide: 'w', activeTeamSize: teamSize });
+    }
+    if (bSq.id && !String(bSq.id).startsWith('sq_solo_')) {
+      await update(ref(db, `squads/${bSq.id}`), { activeMatchId: invite.matchId, activeSide: 'b', activeTeamSize: teamSize });
+    }
     await remove(ref(db, `teamInvites/${key}/${invite.id}`));
   } catch (_) {}
 }
@@ -476,10 +534,12 @@ export async function declineTeamInvite(myEmail, inviteId) {
   } catch (_) {}
 }
 
-export async function joinSquadMatchmakingQueue(mySquad, onMatched) {
+export async function joinSquadMatchmakingQueue(mySquad, teamSizeOrCb, maybeCb) {
+  const teamSize = Math.max(1, Math.min(3, typeof teamSizeOrCb === 'number' ? teamSizeOrCb : Number(mySquad?.teamSize || 2)));
+  const onMatched = typeof teamSizeOrCb === 'function' ? teamSizeOrCb : maybeCb;
   const mySqId = mySquad?.id;
   if (!mySqId || !mySquad?.leader) return () => {};
-  const qRef = ref(db, 'squadMatchmaking');
+  const qRef = ref(db, `squadMatchmaking/${teamSize}`);
   try {
     const snap = await get(qRef);
     const waiting = snap.exists() ? snap.val() : {};
@@ -490,10 +550,11 @@ export async function joinSquadMatchmakingQueue(mySquad, onMatched) {
     if (peerKey) {
       const peerSq = waiting[peerKey].squad;
       const matchId = `sqmatch_${now}_${Math.random().toString(36).slice(2, 6)}`;
-      const metas = [peerSq.leader, peerSq.partner, mySquad.leader, mySquad.partner].filter(Boolean);
+      const metas = [...getSquadMembers(peerSq), ...getSquadMembers(mySquad)];
       const boardTheme = pickHigherRankBoardMulti(metas);
       await set(ref(db, `matches/${matchId}`), {
         mode: 'squad',
+        teamSize,
         white: peerSq.leader.email,
         black: mySquad.leader.email,
         whiteSquad: peerSq,
@@ -504,21 +565,25 @@ export async function joinSquadMatchmakingQueue(mySquad, onMatched) {
         status: 'active',
         createdAt: now
       });
-      await update(ref(db, `squadMatchmaking/${peerKey}`), { matchId, side: 'w' });
-      await update(ref(db, `squads/${peerSq.id}`), { activeMatchId: matchId, activeSide: 'w' });
-      await update(ref(db, `squads/${mySqId}`), { activeMatchId: matchId, activeSide: 'b' });
-      onMatched({ matchId, side: 'b' });
+      await update(ref(db, `squadMatchmaking/${teamSize}/${peerKey}`), { matchId, side: 'w', teamSize });
+      if (peerSq.id && !String(peerSq.id).startsWith('sq_solo_')) {
+        await update(ref(db, `squads/${peerSq.id}`), { activeMatchId: matchId, activeSide: 'w', activeTeamSize: teamSize });
+      }
+      if (!String(mySqId).startsWith('sq_solo_')) {
+        await update(ref(db, `squads/${mySqId}`), { activeMatchId: matchId, activeSide: 'b', activeTeamSize: teamSize });
+      }
+      onMatched({ matchId, side: 'b', teamSize });
       return () => {};
     }
 
-    const myRef = ref(db, `squadMatchmaking/${mySqId}`);
-    await set(myRef, { squad: mySquad, ts: now });
+    const myRef = ref(db, `squadMatchmaking/${teamSize}/${mySqId}`);
+    await set(myRef, { squad: { ...mySquad, teamSize, members: getSquadMembers(mySquad) }, ts: now });
     onDisconnect(myRef).remove();
     const unsub = onValue(myRef, (s) => {
       const val = s.val();
       if (val && val.matchId) {
         remove(myRef).catch(() => {});
-        onMatched({ matchId: val.matchId, side: val.side || 'w' });
+        onMatched({ matchId: val.matchId, side: val.side || 'w', teamSize });
       }
     });
     return () => {

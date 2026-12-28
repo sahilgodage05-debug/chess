@@ -36,7 +36,7 @@ import {
   listenMatchChat,
   pushCardPlay,
   listenCardPlays
-} from './firebaseClient.js?v=3';
+} from './firebaseClient.js?v=4';
 import { getCardDef } from './cards.js?v=1';
 import {
   MAX_LEVELS,
@@ -2407,8 +2407,9 @@ function updateHUD() {
   rankChipEl.textContent = `${rank.badge} ${rank.title} (${progress.rankPoints || 0} RP)`;
   if (coinCountEl) coinCountEl.textContent = String(progress.coins ?? 0);
 
+const advTeamSize = Number(onlineMatchMeta?.teamSize || urlParams.get('size') || 2);
   greetingEl.textContent = gameMode === 'squad'
-    ? `2v2 Squad (${playerSide === 'w' ? 'White' : 'Black'})`
+    ? `${advTeamSize}v${advTeamSize} Adventure (${playerSide === 'w' ? 'White' : 'Black'})`
     : (gameMode === 'online'
         ? `Online (${playerSide === 'w' ? 'White' : 'Black'})`
         : (gameMode === 'ai' ? `Level ${currentLevelCfg.level}` : '2 Players'));

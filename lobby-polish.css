@@ -350,6 +350,25 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sc-gold-bri
   border-color: rgba(56, 189, 248, 0.65) !important;
   color: #bae6fd !important;
 }
+.squad-size-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.squad-size-btn {
+  padding: 6px 4px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.squad-size-btn.active {
+  background: rgba(250, 204, 21, 0.22);
+  border-color: #facc15;
+  color: #fef08a;
+}
 
 .cards-modal-card {
   width: min(760px, 95vw);
