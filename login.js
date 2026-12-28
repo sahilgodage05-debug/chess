@@ -130,4 +130,11 @@ import { signInWithGoogleFirebase, syncPlayerToCloud } from './firebaseClient.js
       authMethod: 'google-preview'
     });
   });
+
+  function tryLockLandscape() {
+    if (window.innerWidth <= 950 && screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock('landscape').catch(() => {});
+    }
+  }
+  window.addEventListener('pointerdown', tryLockLandscape, { once: true });
 })();

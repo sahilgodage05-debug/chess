@@ -741,7 +741,7 @@ html, body {
   display: none;
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: 100000;
   background: radial-gradient(circle at center, #111827, #05080f);
   align-items: center;
   justify-content: center;

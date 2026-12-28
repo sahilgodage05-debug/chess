@@ -64,10 +64,12 @@ const initCamPreset = getLobbyCameraPreset();
 const camera = new THREE.PerspectiveCamera(initCamPreset.fov, window.innerWidth / window.innerHeight, 0.1, 100);
 camera.position.copy(initCamPreset.pos);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const isMobileDevice = isCoarsePointer || isMobileLandscape();
+const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, (isCoarsePointer || isMobileLandscape()) ? 1.5 : 1.8));
+renderer.setPixelRatio(isMobileDevice ? 1 : Math.min(window.devicePixelRatio, 1.8));
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = isMobileDevice ? THREE.BasicShadowMap : THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 stageEl.appendChild(renderer.domElement);
@@ -97,7 +99,7 @@ scene.add(new THREE.HemisphereLight('#fff3e0', '#1e293b', 1.25));
 const keyLight = new THREE.DirectionalLight('#fff5e4', 1.85);
 keyLight.position.set(2.2, 4.2, 4.8);
 keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.mapSize.set(isMobileDevice ? 512 : 1024, isMobileDevice ? 512 : 1024);
 scene.add(keyLight);
 
 const faceFillLight = new THREE.PointLight('#fff2dc', 2.4, 7);
@@ -551,7 +553,7 @@ function handleLobbyViewportChange() {
       setFriendsDrawerOpen(false);
     }
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, (isCoarsePointer || nowMobile) ? 1.5 : 1.8));
+  renderer.setPixelRatio((isCoarsePointer || nowMobile) ? 1 : Math.min(window.devicePixelRatio, 1.8));
   renderer.setSize(w, h);
 }
 window.addEventListener('resize', handleLobbyViewportChange);
@@ -1492,7 +1494,6 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
 });
 
 function tryLockLandscape() {
-  if (document.getElementById('lobbyLoadingOverlay')) return;
   if (window.innerWidth <= 950 && screen.orientation && screen.orientation.lock) {
     screen.orientation.lock('landscape').catch(() => {});
   }

@@ -3,7 +3,7 @@
   "short_name": "SoldierChess3D",
   "start_url": "./login.html",
   "display": "fullscreen",
-  "orientation": "any",
+  "orientation": "landscape",
   "background_color": "#070b12",
   "theme_color": "#0b0f14",
   "icons": [
