@@ -810,12 +810,39 @@ button::after, .hud-btn::after {
   background: radial-gradient(ellipse at 18% 14%, rgba(255, 255, 235, 0.42) 0%, rgba(255, 255, 235, 0.09) 26%, transparent 56%);
 }
 
-/* Mobile GPU Speed Boost: disable heavy backdrop-filter blurs over live WebGL canvas */
+/* Mobile GPU Speed Boost: disable heavy backdrop-filter blurs & sheen overlays over live WebGL canvas */
 @media (max-width: 900px), (max-height: 520px), (pointer: coarse) {
+  .brand, .coord-pill, .captured-hud, .loading-card,
   .hud-panel, .hud-btn, .turn-pill, .move-drawer, .modal-backdrop, .loading-overlay, .brand-badge {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
+  button, .hud-btn {
+    box-shadow: inset 1px 1px 0 rgba(255, 255, 240, 0.28), inset -1px -1px 0 rgba(0, 0, 0, 0.28) !important;
+  }
+  button::after, .hud-btn::after {
+    display: none !important;
+  }
+}
+
+/* Explicit Graphics Quality: Low (Smooth) disables blurs & sheen even on desktop */
+html[data-gfx="low"] .brand,
+html[data-gfx="low"] .coord-pill,
+html[data-gfx="low"] .captured-hud,
+html[data-gfx="low"] .loading-card,
+html[data-gfx="low"] .hud-panel,
+html[data-gfx="low"] .hud-btn,
+html[data-gfx="low"] .turn-pill,
+html[data-gfx="low"] .move-drawer,
+html[data-gfx="low"] .modal-backdrop,
+html[data-gfx="low"] .loading-overlay,
+html[data-gfx="low"] .brand-badge {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-gfx="low"] button::after,
+html[data-gfx="low"] .hud-btn::after {
+  display: none !important;
 }
 
 /* Always-visible compact timers bar on mobile */
