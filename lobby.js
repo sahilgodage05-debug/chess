@@ -22,6 +22,16 @@ import {
   claimDailyMission
 } from './progression.js?v=33';
 import { analyzeGameMoves } from './chessEngine.js?v=10';
+import {
+  syncPlayerToCloud,
+  fetchPlayerByEmail,
+  sendCloudInvite,
+  listenForInvites,
+  acceptCloudInvite,
+  declineCloudInvite,
+  listenMatchReady,
+  joinMatchmakingQueue
+} from './firebaseClient.js?v=1';
 
 // ==================== 1. FULLSCREEN 3D KING STAGE ====================
 const stageEl = document.getElementById('lobby3d');
@@ -781,6 +791,21 @@ function renderHUD() {
   podiumRing.material.color.set(equipped.includes('gold-king') ? '#fde047' : '#eab308');
   if (typeof loadLobbyKingModel === 'function') loadLobbyKingModel();
   updateModePill();
+  if (user.email && user.email !== 'guest@soldierchess.local') {
+    const wins = (prog.aiWins || 0) + (prog.onlineWins || 0) || prog.wins || 0;
+    syncPlayerToCloud({
+      name: user.name,
+      email: user.email,
+      avatar: avatarUrl,
+      rank: `${rank.badge} ${rank.title}`,
+      level: prog.unlockedLevel || 1,
+      coins: prog.coins ?? 0,
+      wins,
+      matches: prog.totalMatches || wins,
+      xp: prog.rankPoints || 0,
+      equippedItems: equipped
+    });
+  }
 }
 
 function updateModePill() {
@@ -1293,7 +1318,7 @@ document.getElementById('railInvitationsBtn').addEventListener('click', () => {
 });
 document.getElementById('closeInvitationsBtn').addEventListener('click', () => invitationsModal.classList.add('hidden'));
 
-document.getElementById('quickInviteBtn').addEventListener('click', () => {
+document.getElementById('quickInviteBtn').addEventListener('click', async () => {
   const query = document.getElementById('quickEmailInput').value.trim();
   const qLower = query.toLowerCase();
   if (!qLower || qLower.length < 2) {
@@ -1319,6 +1344,15 @@ document.getElementById('quickInviteBtn').addEventListener('click', () => {
       equippedItems: p.equippedItems || []
     });
     return;
+  }
+
+  if (qLower.includes('@')) {
+    recruitTicker.textContent = `🔍 Searching cloud for ${qLower}...`;
+    const cloudPlayer = await fetchPlayerByEmail(qLower);
+    if (cloudPlayer) {
+      openInspectProfile(cloudPlayer);
+      return;
+    }
   }
 
   const friends = loadFriends();
@@ -1355,8 +1389,9 @@ document.getElementById('quickInviteBtn').addEventListener('click', () => {
 
 let searchTimerId = null;
 let searchSecs = 0;
+let cancelQueueFn = null;
 
-function startMatchmakingUI() {
+async function startMatchmakingUI() {
   const modal = document.getElementById('matchmakingModal');
   const timerEl = document.getElementById('matchSearchTimer');
   searchSecs = 0;
@@ -1369,10 +1404,21 @@ function startMatchmakingUI() {
     const s = String(searchSecs % 60).padStart(2, '0');
     timerEl.textContent = `${m}:${s}`;
   }, 1000);
+
+  if (cancelQueueFn) cancelQueueFn();
+  cancelQueueFn = await joinMatchmakingQueue(getUser(), ({ matchId, side }) => {
+    clearInterval(searchTimerId);
+    modal.classList.add('hidden');
+    window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(matchId)}&side=${side || 'w'}`;
+  });
 }
 
 document.getElementById('cancelMatchSearchBtn').addEventListener('click', () => {
   clearInterval(searchTimerId);
+  if (cancelQueueFn) {
+    cancelQueueFn();
+    cancelQueueFn = null;
+  }
   document.getElementById('matchmakingModal').classList.add('hidden');
 });
 
@@ -1402,7 +1448,7 @@ function showInviteToastIfAny() {
   };
 }
 
-document.getElementById('modalSendInviteBtn').addEventListener('click', () => {
+document.getElementById('modalSendInviteBtn').addEventListener('click', async () => {
   const email = document.getElementById('modalEmailInput').value.trim();
   if (!email || !email.includes('@')) {
     onlineStatusMsg.textContent = '⚠️ Please enter a valid friend email.';
@@ -1410,8 +1456,14 @@ document.getElementById('modalSendInviteBtn').addEventListener('click', () => {
     return;
   }
   recordSentInvite(email);
-  onlineStatusMsg.textContent = `✉️ Invite queued for ${email}!`;
+  onlineStatusMsg.textContent = `✉️ Invite sent to ${email}! Waiting for them to accept...`;
   onlineStatusMsg.classList.remove('hidden');
+  const res = await sendCloudInvite(getUser(), email);
+  if (res && res.matchId) {
+    listenMatchReady(res.matchId, () => {
+      window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(res.matchId)}&side=w`;
+    });
+  }
 });
 
 document.getElementById('toggleAddFriendBtn').addEventListener('click', () => addFriendModal.classList.remove('hidden'));
@@ -1490,10 +1542,16 @@ function openInspectProfile(friend) {
     loadoutEl.innerHTML = '<span style="color:#94a3b8;font-size:0.78rem;">Default Tactical Gear</span>';
   }
 
-  document.getElementById('inspectChallengeBtn').onclick = () => {
+  document.getElementById('inspectChallengeBtn').onclick = async () => {
     recordSentInvite(friend.email);
     modal.classList.add('hidden');
-    recruitTicker.textContent = `✉️ Challenge sent to ${friend.name} (${friend.email})!`;
+    recruitTicker.textContent = `✉️ Live challenge sent to ${friend.name} (${friend.email})!`;
+    const res = await sendCloudInvite(getUser(), friend.email);
+    if (res && res.matchId) {
+      listenMatchReady(res.matchId, () => {
+        window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(res.matchId)}&side=w`;
+      });
+    }
   };
 
   modal.classList.remove('hidden');
@@ -1644,6 +1702,24 @@ renderFriends();
 updateInviteBadge();
 updateDailyBadges();
 setTimeout(showInviteToastIfAny, 900);
+const curUser = getUser();
+if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
+  listenForInvites(curUser.email, (inv) => {
+    const toast = document.getElementById('inviteToast');
+    if (!toast) return;
+    document.getElementById('inviteToastText').textContent = `✉️ ${inv.fromName} challenged you to an Online Match!`;
+    toast.classList.remove('hidden');
+    document.getElementById('toastAcceptBtn').onclick = async () => {
+      toast.classList.add('hidden');
+      await acceptCloudInvite(curUser.email, inv);
+      window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(inv.matchId)}&side=b`;
+    };
+    document.getElementById('toastDeclineBtn').onclick = async () => {
+      toast.classList.add('hidden');
+      await declineCloudInvite(curUser.email, inv.id);
+    };
+  });
+}
 try {
   const loginMsg = localStorage.getItem('soldierChessLoginToast');
   if (loginMsg) {

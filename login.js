@@ -1,3 +1,5 @@
+import { signInWithGoogleFirebase, syncPlayerToCloud } from './firebaseClient.js?v=1';
+
 (function () {
   'use strict';
 
@@ -26,14 +28,21 @@
       if (old && old.avatar) prevAvatar = old.avatar;
     } catch (_) {}
 
+    const finalAvatar = user.avatar || prevAvatar;
     localStorage.setItem('soldierChessUser', JSON.stringify({
       name: user.name.trim(),
       email: user.email.trim(),
       authMethod: user.authMethod,
-      avatar: prevAvatar,
+      avatar: finalAvatar,
       loggedInAt: new Date().toISOString()
     }));
-    window.location.href = 'lobby.html';
+    syncPlayerToCloud({
+      name: user.name.trim(),
+      email: user.email.trim(),
+      avatar: finalAvatar
+    }).finally(() => {
+      window.location.href = 'lobby.html';
+    });
   }
 
   // Pre-fill if returning user
@@ -82,30 +91,24 @@
     });
   });
 
-  // Google Sign-In
-  googleSignInBtn.addEventListener('click', () => {
-    if (GOOGLE_CLIENT_ID && window.google && window.google.accounts) {
-      // Live Google Identity Services flow when Client ID is configured
-      window.google.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
-        callback: (response) => {
-          try {
-            const payload = JSON.parse(atob(response.credential.split('.')[1]));
-            saveUserAndProceed({
-              name: payload.name || 'Commander',
-              email: payload.email,
-              authMethod: 'google'
-            });
-          } catch (_) {
-            alert('Google Sign-In failed. Please try again.');
-          }
-        }
-      });
-      window.google.accounts.id.prompt();
-      return;
+  // Google Sign-In (Live Firebase Google Auth with offline fallback)
+  googleSignInBtn.addEventListener('click', async () => {
+    try {
+      const gUser = await signInWithGoogleFirebase();
+      if (gUser && gUser.email) {
+        saveUserAndProceed({
+          name: gUser.name,
+          email: gUser.email,
+          avatar: gUser.avatar,
+          authMethod: 'google'
+        });
+        return;
+      }
+    } catch (err) {
+      console.warn('Firebase Google Sign-In fallback:', err);
     }
 
-    // Local preview mode fallback when Client ID isn't configured yet
+    // Fallback modal if popup blocked or offline
     gDemoName.value = nameInput.value.trim() || 'Commander';
     gDemoEmail.value = emailInput.value.trim() || '';
     googleModal.classList.remove('hidden');

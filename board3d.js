@@ -27,6 +27,7 @@ import {
   isInsufficientMaterial,
   chooseAIMove
 } from './chessEngine.js?v=21';
+import { pushOnlineMove, listenOnlineMoves } from './firebaseClient.js?v=1';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -1901,7 +1902,9 @@ if (hintBtn) {
   hintBtn.textContent = gameMode === 'online' ? '💡 Hint (50🪙)' : '💡 Hint (Free)';
   hintBtn.title = gameMode === 'online' ? 'Best Move Hint (50 Coins)' : 'Best Move Hint (Free)';
 }
-let playerSide = 'w';
+const onlineMatchId = urlParams.get('match') || null;
+let playerSide = (gameMode === 'online' && urlParams.get('side') === 'b') ? 'b' : 'w';
+let lastOnlineMoveIdx = 0;
 let isPaused = false;
 let whiteSeconds = 0;
 let blackSeconds = 0;
@@ -2186,7 +2189,7 @@ function checkGameEnd() {
   return false;
 }
 
-function executeMove(move) {
+function executeMove(move, isRemote = false) {
   const pieceCode = gameState.board[move.fromR][move.fromC];
   const snapshot = cloneState(gameState);
   const capWBefore = capturedByWhite.slice();
@@ -2209,6 +2212,18 @@ function executeMove(move) {
     capBBefore,
     move: { fromR: move.fromR, fromC: move.fromC, toR: move.toR, toC: move.toC, promo: move.promo || null }
   });
+  if (gameMode === 'online' && onlineMatchId && !isRemote) {
+    lastOnlineMoveIdx = moveHistory.length;
+    pushOnlineMove(onlineMatchId, {
+      fromR: move.fromR,
+      fromC: move.fromC,
+      toR: move.toR,
+      toC: move.toC,
+      promo: move.promo || null,
+      by: playerSide,
+      idx: lastOnlineMoveIdx
+    }).catch((err) => console.warn('pushOnlineMove failed:', err));
+  }
   renderCapturedAndLog();
 
   const attackerMesh = pieceGrid[move.fromR][move.fromC];
@@ -2288,7 +2303,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) return;
   if (isPaused || gameState.gameOver || isAnimating || aiThinking) return;
-  if (gameMode === 'ai' && gameState.turn !== playerSide) return;
+  if ((gameMode === 'ai' || gameMode === 'online') && gameState.turn !== playerSide) return;
 
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -2441,7 +2456,7 @@ if (hintBtn) {
   }
   hintBtn.addEventListener('click', () => {
     if (isPaused || isAnimating || aiThinking || gameState.gameOver) return;
-    if (gameMode === 'ai' && gameState.turn !== playerSide) return;
+    if ((gameMode === 'ai' || gameMode === 'online') && gameState.turn !== playerSide) return;
     const hintCost = gameMode === 'online' ? 50 : 0;
     if (hintCost > 0) {
       const res = spendCoins(hintCost);
@@ -3269,6 +3284,19 @@ preloadModels((loaded, total) => {
   if (loadingBarFill) loadingBarFill.style.width = `${pct}%`;
 }, preloadEquipped).then(() => {
   startLevel(progress.currentLevel);
+  if (gameMode === 'online' && onlineMatchId) {
+    listenOnlineMoves(onlineMatchId, (rm) => {
+      if (!rm || rm.by === playerSide || !rm.idx || rm.idx <= lastOnlineMoveIdx) return;
+      lastOnlineMoveIdx = rm.idx;
+      executeMove({
+        fromR: rm.fromR,
+        fromC: rm.fromC,
+        toR: rm.toR,
+        toC: rm.toC,
+        promo: rm.promo || null
+      }, true);
+    });
+  }
   animate();
   if (loadingOverlay) {
     loadingOverlay.classList.add('fade-out');
