@@ -36,7 +36,7 @@ import {
   listenMatchChat,
   pushCardPlay,
   listenCardPlays
-} from './firebaseClient.js?v=4';
+} from './firebaseClient.js?v=5';
 import { getCardDef } from './cards.js?v=1';
 import {
   MAX_LEVELS,
@@ -53,7 +53,7 @@ import {
   loadCardState,
   consumeCard,
   recordMilestoneWinForCrate
-} from './progression.js?v=34';
+} from './progression.js?v=35';
 import { warzoneAudio } from './audioEngine.js?v=25';
 
 const TILE_SIZE = 1.05;

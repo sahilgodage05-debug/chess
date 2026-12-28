@@ -594,3 +594,81 @@ export async function joinSquadMatchmakingQueue(mySquad, teamSizeOrCb, maybeCb) 
     return () => {};
   }
 }
+
+// ==================== PLAYER-TO-PLAYER COINS & CARDS GIFTING ====================
+export async function sendCloudGift(fromUser, toEmail, gift) {
+  const toKey = emailToKey(toEmail);
+  const fromEmail = String(fromUser?.email || '').trim().toLowerCase();
+  if (!toKey || !fromEmail || !gift || (gift.type !== 'coins' && gift.type !== 'card')) return null;
+  if (toKey === emailToKey(fromEmail)) return null;
+  try {
+    const gRef = push(ref(db, `gifts/${toKey}`));
+    await set(gRef, {
+      id: gRef.key,
+      fromName: String(fromUser.name || 'Commander').slice(0, 32),
+      fromEmail,
+      type: gift.type,
+      amount: gift.type === 'coins' ? Math.max(1, Math.floor(Number(gift.amount) || 0)) : 0,
+      cardId: gift.type === 'card' ? String(gift.cardId || '') : null,
+      status: 'pending',
+      ts: Date.now()
+    });
+    return { giftId: gRef.key };
+  } catch (_) {
+    return null;
+  }
+}
+
+export function listenCloudGifts(myEmail, onGift) {
+  const key = emailToKey(myEmail);
+  if (!key) return () => {};
+  return onChildAdded(ref(db, `gifts/${key}`), (snap) => {
+    const val = snap.val();
+    if (val && val.status === 'pending') onGift({ ...val, id: snap.key });
+  });
+}
+
+export async function claimCloudGift(myEmail, giftId) {
+  const key = emailToKey(myEmail);
+  if (!key || !giftId) return null;
+  try {
+    const gRef = ref(db, `gifts/${key}/${giftId}`);
+    let claimed = null;
+    const res = await runTransaction(gRef, (cur) => {
+      if (!cur || cur.status !== 'pending') return;
+      claimed = cur;
+      return null; // remove atomically so it can never be double-claimed
+    });
+    return res.committed ? claimed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+// ==================== LIVE LOBBY CHAT (GLOBAL / SQUAD / FRIEND DM) ====================
+export function getDmRoomId(emailA, emailB) {
+  const a = emailToKey(emailA);
+  const b = emailToKey(emailB);
+  return [a, b].sort().join('__');
+}
+
+export async function pushLobbyChat(roomId, msg) {
+  if (!roomId || !msg?.text) return;
+  try {
+    const cRef = push(ref(db, `lobbyChat/${roomId}`));
+    await set(cRef, {
+      text: String(msg.text).slice(0, 140),
+      senderName: String(msg.senderName || 'Commander').slice(0, 32),
+      senderEmail: String(msg.senderEmail || '').trim().toLowerCase(),
+      ts: Date.now()
+    });
+  } catch (_) {}
+}
+
+export function listenLobbyChat(roomId, onMsg) {
+  if (!roomId) return () => {};
+  return onChildAdded(ref(db, `lobbyChat/${roomId}`), (snap) => {
+    const val = snap.val();
+    if (val) onMsg({ ...val, id: snap.key });
+  });
+}

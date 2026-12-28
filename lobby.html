@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=10" />
-  <link rel="stylesheet" href="lobby-polish.css?v=5" />
+  <link rel="stylesheet" href="lobby-polish.css?v=6" />
   <script type="importmap">
     {
       "imports": {
@@ -106,6 +106,8 @@
       <div class="quick-invite-bar">
         <input type="text" id="quickEmailInput" placeholder="Search player by email or name..." autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" />
         <button id="quickInviteBtn">🔍 Search</button>
+        <button type="button" id="openGiftBtn" title="Send Coins or Card Gift">🎁 Gift</button>
+        <button type="button" id="lobbyChatToggleBtn" title="Lobby Chat">💬 Chat <span id="lobbyChatUnread" class="lobby-chat-unread hidden">0</span></button>
       </div>
     </div>
 
@@ -385,7 +387,11 @@
         <h4>Equipped Armory Loadout</h4>
         <div class="inspect-loadout" id="inspectLoadout"></div>
       </div>
-      <button class="ff-start-btn" id="inspectChallengeBtn" style="width:100%;margin-top:12px;padding:10px;">⚔️ Challenge to Match (+20 Coins)</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+        <button class="ff-start-btn" id="inspectChallengeBtn" style="flex:1;min-width:140px;padding:10px;">⚔️ Challenge (+20)</button>
+        <button class="lobby-btn" id="inspectGiftBtn" style="padding:10px;background:rgba(250,204,21,0.18);border-color:#facc15;color:#fef08a;">🎁 Gift</button>
+        <button class="lobby-btn" id="inspectChatBtn" style="padding:10px;background:rgba(56,189,248,0.18);border-color:#38bdf8;color:#bae6fd;">💬 Chat</button>
+      </div>
     </div>
   </div>
 
@@ -488,6 +494,68 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=76"></script>
+  <!-- Send Coins or Power Card Gift Modal -->
+  <div class="modal-backdrop hidden" id="giftModal" role="dialog" aria-modal="true">
+    <div class="modal-card small-modal">
+      <div class="modal-head">
+        <h2>🎁 Send Coins or Card Gift</h2>
+        <button class="close-btn" id="closeGiftBtn">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <input type="email" id="giftToEmailInput" placeholder="friend@gmail.com" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" style="padding:8px;background:rgba(15,23,42,0.92);border:1px solid rgba(148,163,184,0.35);color:#f8fafc;" />
+        <div class="gift-type-row">
+          <button type="button" class="squad-size-btn active" id="giftTabCoins">🪙 Send Coins</button>
+          <button type="button" class="squad-size-btn" id="giftTabCard">🃏 Send Card</button>
+        </div>
+        <div id="giftCoinsPanel">
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;">Your Balance: <strong id="giftMyCoins">0</strong> Coins</div>
+          <div class="gift-chip-row">
+            <button type="button" data-gift-amt="5">5</button>
+            <button type="button" data-gift-amt="10">10</button>
+            <button type="button" data-gift-amt="25">25</button>
+            <button type="button" data-gift-amt="50">50</button>
+          </div>
+          <input type="number" id="giftCoinAmountInput" min="1" max="10000" value="10" style="width:100%;margin-top:6px;padding:8px;background:rgba(15,23,42,0.92);border:1px solid rgba(148,163,184,0.35);color:#f8fafc;" />
+        </div>
+        <div id="giftCardPanel" class="hidden">
+          <select id="giftCardSelect" style="width:100%;padding:8px;background:rgba(15,23,42,0.95);border:1px solid rgba(148,163,184,0.35);color:#f8fafc;"></select>
+        </div>
+        <button type="button" class="ff-start-btn" id="sendGiftConfirmBtn" style="padding:10px;font-size:0.95rem;">🎁 Send Gift Now</button>
+        <p id="giftStatusMsg" class="online-msg hidden"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Lobby Chat Drawer (Global / Squad / Friend DM) -->
+  <div id="lobbyChatDrawer" class="lobby-chat-drawer hidden">
+    <div class="lchat-head">
+      <span>💬 Lobby Chat</span>
+      <button type="button" id="closeLobbyChatBtn" class="close-btn" style="padding:2px 7px;min-height:26px;">✕</button>
+    </div>
+    <div class="lchat-tabs" id="lobbyChatTabs">
+      <button type="button" class="lchat-tab active" data-lch="global">🌐 Global</button>
+      <button type="button" class="lchat-tab" data-lch="squad">🤝 Squad</button>
+      <button type="button" class="lchat-tab" data-lch="dm">📩 DM</button>
+    </div>
+    <div class="lchat-dm-bar hidden" id="lobbyChatDmBar">
+      <input type="email" id="lobbyChatDmEmail" placeholder="friend@gmail.com" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" />
+      <button type="button" id="lobbyChatDmGoBtn" class="lobby-btn" style="padding:4px 8px;font-size:11px;">Open</button>
+    </div>
+    <div class="lchat-messages" id="lobbyChatMessages"></div>
+    <div class="lchat-quick" id="lobbyChatQuickRow">
+      <button type="button" data-lq="Play 1v1?">1v1?</button>
+      <button type="button" data-lq="Join 2v2!">2v2!</button>
+      <button type="button" data-lq="Join 3v3!">3v3!</button>
+      <button type="button" data-lq="Gift sent!">Gift!</button>
+      <button type="button" data-lq="Ready!">Ready!</button>
+      <button type="button" data-lq="GG!">GG!</button>
+    </div>
+    <div class="lchat-input-row">
+      <input type="text" id="lobbyChatInput" maxlength="120" placeholder="Message..." enterkeyhint="send" />
+      <button type="button" id="lobbyChatSendBtn" class="lobby-btn" style="padding:5px 10px;font-size:12px;">Send</button>
+    </div>
+  </div>
+
+  <script type="module" src="lobby.js?v=77"></script>
 </body>
 </html>

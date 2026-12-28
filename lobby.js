@@ -11,6 +11,7 @@ import {
   loadProgress,
   syncLevelKingUnlocks,
   addCoins,
+  spendCoins,
   getRankForPoints,
   getRankProgress,
   loadMatchHistory,
@@ -21,9 +22,11 @@ import {
   loadDailyMissions,
   claimDailyMission,
   loadCardState,
-  toggleCardLoadout
-} from './progression.js?v=34';
-import { CARD_DEFS, MAX_CARD_LOADOUT } from './cards.js?v=1';
+  toggleCardLoadout,
+  consumeCard,
+  addCardToInventory
+} from './progression.js?v=35';
+import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=1';
 import { analyzeGameMoves } from './chessEngine.js?v=10';
 import {
   syncPlayerToCloud,
@@ -44,8 +47,14 @@ import {
   listenTeamInvites,
   acceptTeamInvite,
   declineTeamInvite,
-  joinSquadMatchmakingQueue
-} from './firebaseClient.js?v=4';
+  joinSquadMatchmakingQueue,
+  sendCloudGift,
+  listenCloudGifts,
+  claimCloudGift,
+  getDmRoomId,
+  pushLobbyChat,
+  listenLobbyChat
+} from './firebaseClient.js?v=5';
 
 function getMyMatchMeta() {
   const u = getUser();
@@ -1838,6 +1847,21 @@ function openInspectProfile(friend) {
     }
   };
 
+  const inspGiftBtn = document.getElementById('inspectGiftBtn');
+  if (inspGiftBtn) {
+    inspGiftBtn.onclick = () => {
+      modal.classList.add('hidden');
+      openGiftModal(friend.email || '');
+    };
+  }
+  const inspChatBtn = document.getElementById('inspectChatBtn');
+  if (inspChatBtn) {
+    inspChatBtn.onclick = () => {
+      modal.classList.add('hidden');
+      openLobbyChat('dm', friend.email || '');
+    };
+  }
+
   modal.classList.remove('hidden');
 }
 
@@ -2260,6 +2284,244 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
 
   const savedSqId = localStorage.getItem('soldierChessSquadId');
   if (savedSqId) bindSquadListener(savedSqId);
+
+  // Live Incoming Coins / Card Gifts
+  listenCloudGifts(curUser.email, (gift) => {
+    const toast = document.getElementById('inviteToast');
+    if (!toast) return;
+    let label = '';
+    if (gift.type === 'coins') {
+      label = `🎁 ${gift.fromName} sent you +${gift.amount} Coins!`;
+    } else {
+      const def = getCardDef(gift.cardId);
+      label = `🎁 ${gift.fromName} sent you ${def ? def.icon + ' ' + def.name : 'a Power Card'}!`;
+    }
+    document.getElementById('inviteToastText').textContent = label;
+    const acceptBtn = document.getElementById('toastAcceptBtn');
+    const prevTxt = acceptBtn.textContent;
+    acceptBtn.textContent = 'Claim';
+    toast.classList.remove('hidden');
+    acceptBtn.onclick = async () => {
+      toast.classList.add('hidden');
+      acceptBtn.textContent = prevTxt;
+      const claimed = await claimCloudGift(curUser.email, gift.id);
+      if (!claimed) return;
+      if (claimed.type === 'coins') {
+        addCoins(claimed.amount || 0);
+        renderHUD();
+        recruitTicker.textContent = `🪙 Claimed +${claimed.amount} Coins from ${claimed.fromName}!`;
+      } else if (claimed.type === 'card' && claimed.cardId) {
+        const res = addCardToInventory(claimed.cardId, 1);
+        if (res.ok) {
+          recruitTicker.textContent = `🃏 Claimed ${res.card.icon} ${res.card.name} Card from ${claimed.fromName}!`;
+        }
+      }
+    };
+    document.getElementById('toastDeclineBtn').onclick = () => {
+      toast.classList.add('hidden');
+      acceptBtn.textContent = prevTxt;
+    };
+  });
+}
+
+// ==================== SEND COINS & POWER CARDS GIFT MODAL ====================
+let giftMode = 'coins';
+const giftModal = document.getElementById('giftModal');
+
+function refreshGiftModal() {
+  const prog = loadProgress();
+  const cEl = document.getElementById('giftMyCoins');
+  if (cEl) cEl.textContent = String(prog.coins ?? 0);
+  const sel = document.getElementById('giftCardSelect');
+  if (sel) {
+    const inv = loadCardState().inventory || {};
+    const owned = CARD_DEFS.filter((c) => (inv[c.id] || 0) > 0);
+    sel.innerHTML = owned.length
+      ? owned.map((c) => `<option value="${c.id}">${c.icon} ${c.name} (Owned: ×${inv[c.id]})</option>`).join('')
+      : '<option value="">No cards owned to send</option>';
+  }
+  document.getElementById('giftTabCoins')?.classList.toggle('active', giftMode === 'coins');
+  document.getElementById('giftTabCard')?.classList.toggle('active', giftMode === 'card');
+  document.getElementById('giftCoinsPanel')?.classList.toggle('hidden', giftMode !== 'coins');
+  document.getElementById('giftCardPanel')?.classList.toggle('hidden', giftMode !== 'card');
+}
+
+function openGiftModal(prefillEmail = '') {
+  const toEl = document.getElementById('giftToEmailInput');
+  const msgEl = document.getElementById('giftStatusMsg');
+  if (toEl && prefillEmail) toEl.value = prefillEmail;
+  if (msgEl) msgEl.classList.add('hidden');
+  refreshGiftModal();
+  giftModal?.classList.remove('hidden');
+}
+
+document.getElementById('openGiftBtn')?.addEventListener('click', () => openGiftModal());
+document.getElementById('closeGiftBtn')?.addEventListener('click', () => giftModal?.classList.add('hidden'));
+document.getElementById('giftTabCoins')?.addEventListener('click', () => { giftMode = 'coins'; refreshGiftModal(); });
+document.getElementById('giftTabCard')?.addEventListener('click', () => { giftMode = 'card'; refreshGiftModal(); });
+document.querySelectorAll('[data-gift-amt]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const amtEl = document.getElementById('giftCoinAmountInput');
+    if (amtEl) amtEl.value = btn.getAttribute('data-gift-amt');
+  });
+});
+
+document.getElementById('sendGiftConfirmBtn')?.addEventListener('click', async () => {
+  const toEmail = document.getElementById('giftToEmailInput')?.value.trim().toLowerCase();
+  const msgEl = document.getElementById('giftStatusMsg');
+  const me = getUser();
+  const showMsg = (txt) => {
+    if (msgEl) { msgEl.textContent = txt; msgEl.classList.remove('hidden'); }
+  };
+  if (!toEmail || !toEmail.includes('@')) return showMsg('⚠️ Enter a valid friend email.');
+  if (toEmail === (me.email || '').toLowerCase()) return showMsg('⚠️ Cannot send gift to your own account.');
+
+  if (giftMode === 'coins') {
+    const amount = Math.floor(Number(document.getElementById('giftCoinAmountInput')?.value) || 0);
+    if (amount < 1) return showMsg('⚠️ Enter at least 1 coin.');
+    const curCoins = loadProgress().coins ?? 0;
+    if (curCoins < amount) return showMsg(`⚠️ Not enough coins! You have ${curCoins}.`);
+    const sent = await sendCloudGift(me, toEmail, { type: 'coins', amount });
+    if (!sent) return showMsg('⚠️ Could not send gift right now. Check connection.');
+    spendCoins(amount);
+    renderHUD();
+    refreshGiftModal();
+    showMsg(`✅ Sent +${amount} Coins to ${toEmail}!`);
+    recruitTicker.textContent = `🎁 Gifted +${amount} Coins to ${toEmail}!`;
+  } else {
+    const cardId = document.getElementById('giftCardSelect')?.value;
+    if (!cardId) return showMsg('⚠️ You have no Power Cards to send.');
+    const def = getCardDef(cardId);
+    const inv = loadCardState().inventory || {};
+    if ((inv[cardId] || 0) <= 0) return showMsg('⚠️ Card not in inventory.');
+    const sent = await sendCloudGift(me, toEmail, { type: 'card', cardId });
+    if (!sent) return showMsg('⚠️ Could not send card right now. Check connection.');
+    consumeCard(cardId);
+    refreshGiftModal();
+    showMsg(`✅ Sent ${def ? def.icon + ' ' + def.name : cardId} to ${toEmail}!`);
+    recruitTicker.textContent = `🃏 Gifted ${def ? def.name : 'Power Card'} to ${toEmail}!`;
+  }
+});
+
+// ==================== LIVE LOBBY CHAT (GLOBAL / SQUAD / FRIEND DM) ====================
+let lobbyChatTab = 'global';
+let lobbyChatDmTarget = '';
+let lobbyChatUnsub = null;
+let lobbyChatUnread = 0;
+
+function getActiveLobbyRoomId() {
+  if (lobbyChatTab === 'squad') {
+    return currentSquad?.id ? `squad_${currentSquad.id}` : null;
+  }
+  if (lobbyChatTab === 'dm') {
+    const myEmail = (getUser().email || '').toLowerCase();
+    return (myEmail && lobbyChatDmTarget.includes('@')) ? `dm_${getDmRoomId(myEmail, lobbyChatDmTarget)}` : null;
+  }
+  return 'global';
+}
+
+function subscribeLobbyChatRoom() {
+  if (lobbyChatUnsub) {
+    lobbyChatUnsub();
+    lobbyChatUnsub = null;
+  }
+  const msgEl = document.getElementById('lobbyChatMessages');
+  const dmBar = document.getElementById('lobbyChatDmBar');
+  if (dmBar) dmBar.classList.toggle('hidden', lobbyChatTab !== 'dm');
+  document.querySelectorAll('#lobbyChatTabs .lchat-tab').forEach((b) => {
+    b.classList.toggle('active', b.getAttribute('data-lch') === lobbyChatTab);
+  });
+  if (msgEl) msgEl.innerHTML = '';
+  const roomId = getActiveLobbyRoomId();
+  if (!roomId) {
+    if (msgEl) {
+      msgEl.innerHTML = `<div class="lchat-msg">${lobbyChatTab === 'squad' ? 'Join or invite a Squad teammate first to use Squad Chat!' : 'Enter a friend email above and tap Open for private DM!'}</div>`;
+    }
+    return;
+  }
+  const myEmail = (getUser().email || '').toLowerCase();
+  const drawer = document.getElementById('lobbyChatDrawer');
+  const unreadEl = document.getElementById('lobbyChatUnread');
+  let count = 0;
+  lobbyChatUnsub = listenLobbyChat(roomId, (m) => {
+    if (!msgEl) return;
+    count++;
+    const isMine = (m.senderEmail || '').toLowerCase() === myEmail && myEmail !== '';
+    const row = document.createElement('div');
+    row.className = `lchat-msg ${isMine ? 'mine' : ''}`;
+    row.textContent = `${m.senderName}: ${m.text}`;
+    msgEl.appendChild(row);
+    while (msgEl.children.length > 40) msgEl.removeChild(msgEl.firstChild);
+    msgEl.scrollTop = msgEl.scrollHeight;
+    if (count > 0 && drawer?.classList.contains('hidden') && !isMine) {
+      lobbyChatUnread++;
+      if (unreadEl) { unreadEl.textContent = String(lobbyChatUnread); unreadEl.classList.remove('hidden'); }
+    }
+  });
+}
+
+function openLobbyChat(tab = null, dmEmail = '') {
+  const drawer = document.getElementById('lobbyChatDrawer');
+  const unreadEl = document.getElementById('lobbyChatUnread');
+  if (tab) lobbyChatTab = tab;
+  if (dmEmail) {
+    lobbyChatDmTarget = dmEmail.trim().toLowerCase();
+    const inp = document.getElementById('lobbyChatDmEmail');
+    if (inp) inp.value = lobbyChatDmTarget;
+  }
+  if (drawer) drawer.classList.remove('hidden');
+  lobbyChatUnread = 0;
+  if (unreadEl) { unreadEl.classList.add('hidden'); unreadEl.textContent = '0'; }
+  subscribeLobbyChatRoom();
+}
+
+document.getElementById('lobbyChatToggleBtn')?.addEventListener('click', () => {
+  const drawer = document.getElementById('lobbyChatDrawer');
+  if (drawer?.classList.contains('hidden')) openLobbyChat();
+  else drawer?.classList.add('hidden');
+});
+document.getElementById('closeLobbyChatBtn')?.addEventListener('click', () => {
+  document.getElementById('lobbyChatDrawer')?.classList.add('hidden');
+});
+document.querySelectorAll('#lobbyChatTabs .lchat-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    lobbyChatTab = btn.getAttribute('data-lch');
+    subscribeLobbyChatRoom();
+  });
+});
+document.getElementById('lobbyChatDmGoBtn')?.addEventListener('click', () => {
+  lobbyChatDmTarget = (document.getElementById('lobbyChatDmEmail')?.value || '').trim().toLowerCase();
+  subscribeLobbyChatRoom();
+});
+
+const sendLobbyChatMsg = (text) => {
+  const clean = (text || '').trim();
+  const roomId = getActiveLobbyRoomId();
+  if (!clean || !roomId) return;
+  const me = getUser();
+  pushLobbyChat(roomId, {
+    text: clean,
+    senderName: me.name || 'Commander',
+    senderEmail: me.email || ''
+  }).catch(() => {});
+};
+document.getElementById('lobbyChatSendBtn')?.addEventListener('click', () => {
+  const inp = document.getElementById('lobbyChatInput');
+  sendLobbyChatMsg(inp?.value || '');
+  if (inp) inp.value = '';
+});
+document.getElementById('lobbyChatInput')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    sendLobbyChatMsg(e.target.value);
+    e.target.value = '';
+  }
+});
+document.getElementById('lobbyChatQuickRow')?.querySelectorAll('[data-lq]').forEach((btn) => {
+  btn.addEventListener('click', () => sendLobbyChatMsg(btn.getAttribute('data-lq')));
+});
+if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
+  subscribeLobbyChatRoom();
 }
 try {
   const loginMsg = localStorage.getItem('soldierChessLoginToast');

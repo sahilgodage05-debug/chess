@@ -447,6 +447,18 @@ export function consumeCard(cardId) {
   return { ok: true, state };
 }
 
+export function addCardToInventory(cardId, count = 1) {
+  const def = getCardDef(cardId);
+  if (!def) return { ok: false, state: loadCardState() };
+  const state = loadCardState();
+  state.inventory[cardId] = (state.inventory[cardId] || 0) + Math.max(1, Number(count) || 1);
+  if (state.loadout.length < MAX_CARD_LOADOUT && !state.loadout.includes(cardId)) {
+    state.loadout.push(cardId);
+  }
+  saveCardState(state);
+  return { ok: true, card: def, state };
+}
+
 export function recordMilestoneWinForCrate() {
   const state = loadCardState();
   state.milestoneWins = (state.milestoneWins || 0) + 1;
