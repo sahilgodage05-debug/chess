@@ -130,6 +130,28 @@ body::before {
   outline: none;
 }
 
+/* Right rail (Invite & Requests) — below Friends panel on desktop, right edge on mobile */
+.ff-right-rail {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  top: calc(102px + min(54vh, 440px) + 10px);
+  width: 248px;
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  z-index: 8;
+}
+.ff-right-rail .rail-btn {
+  flex: 1;
+  width: auto;
+  min-height: 46px;
+  padding: 6px 8px;
+  flex-direction: row;
+  justify-content: center;
+  gap: 6px;
+  font-size: 1.05rem;
+}
+
 /* Friends panel */
 .ff-right-friends {
   top: 102px;
@@ -319,7 +341,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sc-gold-bri
 }
 
 /* Mobile landscape: keep the battlefield visible and controls reachable */
-@media (max-width: 900px) {
+@media (max-width: 950px), (max-height: 520px) {
   .ff-top { top: max(8px,env(safe-area-inset-top)); left: max(9px,env(safe-area-inset-left)); right: max(9px,env(safe-area-inset-right)); }
   .ff-profile-card { min-width: 0; min-height: 57px; padding: 5px 9px 5px 5px; gap: 7px; }
   .ff-profile-card img { width: 40px; height: 40px; }
@@ -331,10 +353,27 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sc-gold-bri
   .ff-coin-bar img { width: 23px; height: 23px; }
   .ff-top-right { gap: 5px; }
   .ff-mini-btn { min-height: 36px; padding: 6px 9px; font-size: .72rem; }
-  .ff-left-rail { left: max(8px,env(safe-area-inset-left)); top: 50%; gap: 6px; }
-  .rail-btn { width: 53px; min-height: 52px; padding: 6px 3px; font-size: 1.05rem; border-radius: 10px; }
+  .ff-left-rail { left: max(8px,env(safe-area-inset-left)); top: calc(max(8px,env(safe-area-inset-top)) + 66px); transform: none; gap: 6px; }
+  .ff-right-rail {
+    top: calc(max(8px,env(safe-area-inset-top)) + 66px);
+    right: max(8px,env(safe-area-inset-right));
+    width: auto;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 12;
+  }
+  .ff-right-rail .rail-btn {
+    flex: 0 0 auto;
+    width: 53px;
+    min-height: 50px;
+    padding: 5px 3px;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 1.05rem;
+  }
+  .rail-btn { width: 53px; min-height: 50px; padding: 5px 3px; font-size: 1.05rem; border-radius: 10px; }
   .rail-btn span { font-size: .59rem; }
-  .ff-right-friends { top: 66px; right: max(8px,env(safe-area-inset-right)); width: min(230px,43vw); max-height: calc(100dvh - 125px); padding: 9px; }
+  .ff-right-friends { top: 66px; right: max(8px,env(safe-area-inset-right)); width: min(230px,43vw); max-height: calc(100dvh - 125px); padding: 9px; z-index: 30; }
   .friends-strip-list { max-height: calc(100dvh - 220px); }
   .ff-bottom-left { left: max(8px,env(safe-area-inset-left)); bottom: max(8px,env(safe-area-inset-bottom)); width: min(290px,36vw); gap: 5px; }
   .recruit-ticker { padding: 6px 8px; font-size: .63rem; }
@@ -361,6 +400,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sc-gold-bri
   .ff-profile-card { max-width: calc(100vw - 105px); }
   .ff-top-right { margin-left: auto; }
   .ff-left-rail { top: 108px; transform: none; flex-direction: row; flex-wrap: wrap; max-width: calc(100vw - 16px); }
+  .ff-right-rail { top: 108px; right: 8px; width: auto; flex-direction: row; gap: 6px; }
+  .ff-right-rail .rail-btn,
   .rail-btn { width: 48px; min-height: 46px; }
   .ff-right-friends { display: none; top: 164px; right: 8px; width: min(270px,calc(100vw - 16px)); max-height: 45vh; }
   .ff-right-friends.open { display: flex; }
@@ -403,4 +444,20 @@ button, .ff-start-btn, .ff-rail-btn, .lobby-btn, .shop-tab, .close-btn, .ff-mode
   inset: 0;
   pointer-events: none;
   background: radial-gradient(ellipse at 18% 14%, rgba(255, 255, 235, 0.42) 0%, rgba(255, 255, 235, 0.09) 26%, transparent 56%);
+}
+
+/* Mobile GPU Speed Boost: disable heavy backdrop-filter blurs over live WebGL canvas */
+@media (max-width: 900px), (max-height: 520px), (pointer: coarse) {
+  .ff-profile-card, .ff-coin-bar, .ff-mini-btn, .rail-btn, .ff-right-friends,
+  .ff-mode-pill, .recruit-ticker, .king-plate, .quick-invite-bar input,
+  .modal-backdrop, .invite-toast, .ff-brand-badge {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .rail-btn, .ff-profile-card, .ff-coin-bar, .ff-mini-btn, .ff-mode-pill, .ff-right-friends {
+    background: rgba(11, 17, 26, 0.9) !important;
+  }
+  .modal-backdrop {
+    background: rgba(3, 7, 12, 0.84) !important;
+  }
 }

@@ -868,24 +868,9 @@ html, body {
   }
 
   .ff-left-rail {
-    top: calc(max(6px, env(safe-area-inset-top)) + 54px);
+    top: calc(max(6px, env(safe-area-inset-top)) + 58px);
     left: max(10px, env(safe-area-inset-left));
     gap: 6px;
-  }
-
-  #railInviteBtn,
-  #railInvitationsBtn {
-    position: fixed;
-    right: max(10px, env(safe-area-inset-right));
-    z-index: 12;
-  }
-
-  #railInviteBtn {
-    top: calc(max(6px, env(safe-area-inset-top)) + 54px);
-  }
-
-  #railInvitationsBtn {
-    top: calc(max(6px, env(safe-area-inset-top)) + 104px);
   }
 
   #quickEmailInput {
@@ -1050,6 +1035,7 @@ html, body {
 
   /* Prevent Android soft keyboard from crushing lobby HUD panels */
   body.lobby-keyboard-open .ff-left-rail,
+  body.lobby-keyboard-open .ff-right-rail,
   body.lobby-keyboard-open .ff-right-friends,
   body.lobby-keyboard-open .ff-center-tag,
   body.lobby-keyboard-open .ff-bottom-right,

@@ -805,3 +805,11 @@ button::after, .hud-btn::after {
   pointer-events: none;
   background: radial-gradient(ellipse at 18% 14%, rgba(255, 255, 235, 0.42) 0%, rgba(255, 255, 235, 0.09) 26%, transparent 56%);
 }
+
+/* Mobile GPU Speed Boost: disable heavy backdrop-filter blurs over live WebGL canvas */
+@media (max-width: 900px), (max-height: 520px), (pointer: coarse) {
+  .hud-panel, .hud-btn, .turn-pill, .move-drawer, .modal-backdrop, .loading-overlay, .brand-badge {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}

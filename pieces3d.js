@@ -206,12 +206,13 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
 
   const baseYUniform = { value: 0.08 };
 
+  const isMobilePieces = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   model.traverse((child) => {
     if (child.isMesh) {
-      child.castShadow = true;
+      child.castShadow = !isMobilePieces;
       child.receiveShadow = false;
       if (child.material && child.material.map) {
-        child.material.map.anisotropy = 4;
+        child.material.map.anisotropy = isMobilePieces ? 1 : 4;
       }
       if (!isPlayer && child.material) {
         const isGlowing =

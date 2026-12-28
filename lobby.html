@@ -6,8 +6,8 @@
   <title>Soldier Chess 3D: Battle Realms — Command Lobby</title>
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="lobby.css?v=9" />
-  <link rel="stylesheet" href="lobby-polish.css?v=2" />
+  <link rel="stylesheet" href="lobby.css?v=10" />
+  <link rel="stylesheet" href="lobby-polish.css?v=3" />
   <script type="importmap">
     {
       "imports": {
@@ -64,11 +64,15 @@
       </div>
     </header>
 
-    <!-- Left Vertical Icon Rail -->
+    <!-- Left Vertical Icon Rail (Daily, Missions, Store) -->
     <aside class="ff-left-rail">
       <button class="rail-btn" id="railDailyBtn" title="7-Day Daily Rewards">🎁<span>Daily</span></button>
       <button class="rail-btn" id="railMissionsBtn" title="Daily Missions">🎯<span>Missions</span></button>
       <button class="rail-btn" id="railShopBtn" title="Armory Store">🛒<span>Store</span></button>
+    </aside>
+
+    <!-- Right Icon Rail (Invite & Requests) -->
+    <aside class="ff-right-rail">
       <button class="rail-btn" id="railInviteBtn" title="Invite by Email">✉️<span>Invite</span></button>
       <button class="rail-btn" id="railInvitationsBtn" title="Friend Invitations">🔔<span id="inviteRailLabel">Requests</span></button>
     </aside>
@@ -429,6 +433,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=71"></script>
+  <script type="module" src="lobby.js?v=72"></script>
 </body>
 </html>

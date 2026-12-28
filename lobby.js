@@ -67,25 +67,32 @@ camera.position.copy(initCamPreset.pos);
 const isMobileDevice = isCoarsePointer || isMobileLandscape();
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(isMobileDevice ? Math.min(window.devicePixelRatio, 1.35) : Math.min(window.devicePixelRatio, 1.8));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = isMobileDevice ? THREE.BasicShadowMap : THREE.PCFShadowMap;
-renderer.shadowMap.autoUpdate = !isMobileDevice;
-if (isMobileDevice) renderer.shadowMap.needsUpdate = true;
+renderer.setPixelRatio(isMobileDevice ? Math.min(window.devicePixelRatio, 1.25) : Math.min(window.devicePixelRatio, 1.8));
+renderer.shadowMap.enabled = !isMobileDevice;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 stageEl.appendChild(renderer.domElement);
 
-const lobbyPmrem = new THREE.PMREMGenerator(renderer);
-lobbyPmrem.compileEquirectangularShader();
-new THREE.TextureLoader().load('./assets/pbr/sunset_sky.jpg', (tex) => {
-  tex.mapping = THREE.EquirectangularReflectionMapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  scene.background = tex;
-  scene.environment = lobbyPmrem.fromEquirectangular(tex).texture;
-  scene.environmentIntensity = 0.9;
-  lobbyPmrem.dispose();
-});
+const skyTexLoader = new THREE.TextureLoader();
+if (isMobileDevice) {
+  skyTexLoader.load('./assets/pbr/sunset_sky.jpg', (tex) => {
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    scene.background = tex;
+  });
+} else {
+  const lobbyPmrem = new THREE.PMREMGenerator(renderer);
+  lobbyPmrem.compileEquirectangularShader();
+  skyTexLoader.load('./assets/pbr/sunset_sky.jpg', (tex) => {
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    scene.background = tex;
+    scene.environment = lobbyPmrem.fromEquirectangular(tex).texture;
+    scene.environmentIntensity = 0.9;
+    lobbyPmrem.dispose();
+  });
+}
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -96,25 +103,27 @@ controls.minPolarAngle = 0.7;
 controls.maxPolarAngle = Math.PI / 2 - 0.05;
 controls.target.copy(initCamPreset.target);
 
-// Warzone Stage Lighting (with soft front portrait fill so King's face is clear & natural)
-scene.add(new THREE.HemisphereLight('#fff3e0', '#1e293b', 1.25));
-const keyLight = new THREE.DirectionalLight('#fff5e4', 1.85);
+// Warzone Stage Lighting (lightweight 2-light rig on mobile; full 5-light rig on desktop)
+scene.add(new THREE.HemisphereLight('#fff3e0', '#1e293b', isMobileDevice ? 1.55 : 1.25));
+const keyLight = new THREE.DirectionalLight('#fff5e4', isMobileDevice ? 2.1 : 1.85);
 keyLight.position.set(2.2, 4.2, 4.8);
-keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(isMobileDevice ? 512 : 1024, isMobileDevice ? 512 : 1024);
+keyLight.castShadow = !isMobileDevice;
+keyLight.shadow.mapSize.set(1024, 1024);
 scene.add(keyLight);
 
-const faceFillLight = new THREE.PointLight('#fff2dc', 2.4, 7);
-faceFillLight.position.set(-0.6, 1.75, 2.4);
-scene.add(faceFillLight);
+if (!isMobileDevice) {
+  const faceFillLight = new THREE.PointLight('#fff2dc', 2.4, 7);
+  faceFillLight.position.set(-0.6, 1.75, 2.4);
+  scene.add(faceFillLight);
 
-const rimLight = new THREE.PointLight('#38bdf8', 3.5, 10);
-rimLight.position.set(-2.5, 2.5, -2.5);
-scene.add(rimLight);
+  const rimLight = new THREE.PointLight('#38bdf8', 3.5, 10);
+  rimLight.position.set(-2.5, 2.5, -2.5);
+  scene.add(rimLight);
 
-const goldLight = new THREE.PointLight('#f59e0b', 3.0, 10);
-goldLight.position.set(2.5, 2.2, -2.0);
-scene.add(goldLight);
+  const goldLight = new THREE.PointLight('#f59e0b', 3.0, 10);
+  goldLight.position.set(2.5, 2.2, -2.0);
+  scene.add(goldLight);
+}
 
 // Tactical Warzone Chessboard, Chowkis & 360° Mountains in Background
 const soilDiff = loadPolyHavenTexture('./assets/pbr/soil_diff.jpg', true, 14, 14);
@@ -237,9 +246,11 @@ function buildChowki(x, z, rotY, flagColor) {
   flag.position.set(0.98, 1.95, -0.55);
   chowki.add(flag);
 
-  const lantern = new THREE.PointLight('#ffb347', 2.0, 6);
-  lantern.position.set(0, 0.55, 0.1);
-  chowki.add(lantern);
+  if (!isMobileDevice) {
+    const lantern = new THREE.PointLight('#ffb347', 2.0, 6);
+    lantern.position.set(0, 0.55, 0.1);
+    chowki.add(lantern);
+  }
 
   chowki.position.set(x, 0, z);
   chowki.rotation.y = rotY;
@@ -395,8 +406,8 @@ function addLobbyTanks() {
       tank.rotation.y = cfg.ry;
       tank.traverse((c) => {
         if (c.isMesh) {
-          c.castShadow = true;
-          c.receiveShadow = true;
+          c.castShadow = !isMobileDevice;
+          c.receiveShadow = !isMobileDevice;
         }
       });
       scene.add(tank);
@@ -493,10 +504,10 @@ function loadLobbyKingModel() {
 
       model.traverse((c) => {
         if (c.isMesh) {
-          c.castShadow = true;
+          c.castShadow = !isMobileDevice;
           if (c.material) {
-            c.material.envMapIntensity = 0.5;
-            if (c.material.map) c.material.map.anisotropy = 8;
+            c.material.envMapIntensity = isMobileDevice ? 0 : 0.5;
+            if (c.material.map) c.material.map.anisotropy = isMobileDevice ? 1 : 8;
           }
         }
       });
@@ -555,7 +566,7 @@ function handleLobbyViewportChange() {
       setFriendsDrawerOpen(false);
     }
   }
-  renderer.setPixelRatio((isCoarsePointer || nowMobile) ? Math.min(window.devicePixelRatio, 1.35) : Math.min(window.devicePixelRatio, 1.8));
+  renderer.setPixelRatio((isCoarsePointer || nowMobile) ? Math.min(window.devicePixelRatio, 1.25) : Math.min(window.devicePixelRatio, 1.8));
   renderer.setSize(w, h);
 }
 window.addEventListener('resize', handleLobbyViewportChange);

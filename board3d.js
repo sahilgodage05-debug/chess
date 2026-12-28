@@ -17,7 +17,7 @@ import {
   createRocketRook,
   createSoldierPawn,
   getCachedLuteMesh
-} from './pieces3d.js?v=66';
+} from './pieces3d.js?v=67';
 import {
   createInitialState,
   cloneState,
@@ -146,11 +146,9 @@ camera.position.copy(DEFAULT_CAM_POS);
 
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobilePerf, powerPreference: 'high-performance' });
 renderer.setSize(width, height);
-renderer.setPixelRatio(isMobilePerf ? Math.min(window.devicePixelRatio, 1.35) : Math.min(window.devicePixelRatio, 1.85));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = isMobilePerf ? THREE.BasicShadowMap : THREE.PCFShadowMap;
-renderer.shadowMap.autoUpdate = !isMobilePerf;
-if (isMobilePerf) renderer.shadowMap.needsUpdate = true;
+renderer.setPixelRatio(isMobilePerf ? Math.min(window.devicePixelRatio, 1.25) : Math.min(window.devicePixelRatio, 1.85));
+renderer.shadowMap.enabled = !isMobilePerf;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 renderer.domElement.style.display = 'block';
@@ -204,13 +202,12 @@ scene.add(sunLight);
 
 const fireLightLeft = new THREE.PointLight('#ff6b1a', 3.5, 16);
 fireLightLeft.position.set(-7, 2.2, -5.5);
-fireLightLeft.visible = !isMobilePerf;
-scene.add(fireLightLeft);
-
 const fireLightRight = new THREE.PointLight('#ff8822', 2.8, 15);
 fireLightRight.position.set(6.5, 1.8, -6.5);
-fireLightRight.visible = !isMobilePerf;
-scene.add(fireLightRight);
+if (!isMobilePerf) {
+  scene.add(fireLightLeft);
+  scene.add(fireLightRight);
+}
 
 // Slab & Tiles
 const slabGroup = new THREE.Group();
@@ -1291,9 +1288,11 @@ function buildChowki(x, z, rotY, flagColor) {
   flag.position.set(0.98, 1.85, -0.55);
   chowki.add(flag);
 
-  const lantern = new THREE.PointLight('#ffb347', 1.8, 5);
-  lantern.position.set(0, 0.45, 0.1);
-  chowki.add(lantern);
+  if (!isMobilePerf) {
+    const lantern = new THREE.PointLight('#ffb347', 1.8, 5);
+    lantern.position.set(0, 0.45, 0.1);
+    chowki.add(lantern);
+  }
 
   chowki.position.set(x, 0, z);
   chowki.rotation.y = rotY;
@@ -1367,7 +1366,7 @@ function createFlashTexture() {
 
 const MUZZLE_FLASH_TEX = createFlashTexture();
 const gunFlashLight = new THREE.PointLight('#ffaa33', 0, 6);
-scene.add(gunFlashLight);
+if (!isMobilePerf) scene.add(gunFlashLight);
 let gunFlashTimer = 0;
 let gunFlashDuration = 0.09;
 let gunFlashPeak = 5.5;
@@ -3270,9 +3269,6 @@ function animate() {
   }
 
   controls.update();
-  if (isMobilePerf && (activeWalkAnims.length > 0 || activeCombatAnims.length > 0 || renderFrame <= 5 || renderFrame % 45 === 0)) {
-    renderer.shadowMap.needsUpdate = true;
-  }
   renderer.render(scene, camera);
 }
 
