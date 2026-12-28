@@ -139,11 +139,11 @@ scene.background = polySkyTex;
 const width = container.clientWidth || window.innerWidth;
 const height = container.clientHeight || window.innerHeight;
 
+const isMobilePerf = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || Math.min(window.innerWidth, window.innerHeight) <= 520;
 const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 160);
-const DEFAULT_CAM_POS = new THREE.Vector3(0, 8.6, 10.2);
+const DEFAULT_CAM_POS = isMobilePerf ? new THREE.Vector3(0, 6.5, 7.8) : new THREE.Vector3(0, 8.6, 10.2);
 camera.position.copy(DEFAULT_CAM_POS);
 
-const isMobilePerf = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || Math.min(window.innerWidth, window.innerHeight) <= 520;
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobilePerf, powerPreference: 'high-performance' });
 renderer.setSize(width, height);
 renderer.setPixelRatio(isMobilePerf ? 1 : Math.min(window.devicePixelRatio, 1.85));
@@ -1915,7 +1915,9 @@ let progress = loadProgress();
 
 function aimCameraAtSide(side) {
   if (isTopView) return;
-  desiredCamPos = new THREE.Vector3(0, 8.6, side === 'w' ? 10.2 : -10.2);
+  const y = isMobilePerf ? 6.5 : 8.6;
+  const z = isMobilePerf ? 7.8 : 10.2;
+  desiredCamPos = new THREE.Vector3(0, y, side === 'w' ? z : -z);
 }
 
 function formatTime(totalSec) {
