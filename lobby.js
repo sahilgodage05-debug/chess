@@ -45,8 +45,9 @@ import {
   getAiLevelCoinReward,
   buyBundlePack,
   getPlayerLevelInfo,
-  KING_LEVEL_UNLOCKS
-} from './progression.js?v=43';
+  KING_LEVEL_UNLOCKS,
+  TEMP_UNLOCK_ALL_FOR_TESTING
+} from './progression.js?v=44';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -62,7 +63,7 @@ import {
   evaluateAchievements,
   claimAchievement,
   claimAllReadyAchievements
-} from './achievements.js?v=8';
+} from './achievements.js?v=9';
 import {
   LOBBY_BOARD_THEMES,
   BOARD_THEME_ORDER,
@@ -76,7 +77,7 @@ import {
   loadLobbyStagePrefs,
   saveLobbyStagePrefs,
   isLobbyExtraUnlocked
-} from './lobbyThemes.js?v=1';
+} from './lobbyThemes.js?v=2';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=1';
 import { analyzeGameMoves } from './chessEngine.js?v=10';
 import {
@@ -2382,7 +2383,7 @@ function openShop() {
   }
 
   if (bundleBannerEl) {
-    if (remainingPaidItems.length >= 2) {
+    if (!TEMP_UNLOCK_ALL_FOR_TESTING && remainingPaidItems.length >= 2) {
       const canBuyBundle = coins >= discountedBundleCost;
       bundleBannerEl.innerHTML = `
         <div class="bundle-info">
@@ -2410,7 +2411,7 @@ function openShop() {
 
   grid.innerHTML = filteredItems.map((item) => {
     const itemCost = getBundleItemCost(item);
-    const isOwned = unlocked.includes(item.id);
+    const isOwned = TEMP_UNLOCK_ALL_FOR_TESTING || unlocked.includes(item.id);
     const isEquipped = equipped.includes(item.id);
     let btnHtml = '';
     if (isEquipped) {
@@ -3158,7 +3159,7 @@ function renderCardsModal() {
   const loadout = state.loadout || [];
   const quests = getCardQuestsStatus();
   const questById = Object.fromEntries(quests.map((q) => [q.id, q]));
-  const totalOwned = Object.values(inv).reduce((s, v) => s + (Number(v) || 0), 0);
+  const totalOwned = CARD_DEFS.reduce((s, c) => s + (TEMP_UNLOCK_ALL_FOR_TESTING ? Math.max(inv[c.id] || 0, 10) : (inv[c.id] || 0)), 0);
   const totalReady = quests.reduce((s, q) => s + (q.readyCount || 0), 0);
 
   const loadEl = document.getElementById('cardsLoadoutStatus');
@@ -3166,14 +3167,16 @@ function renderCardsModal() {
   const gridEl = document.getElementById('cardsGrid');
   if (loadEl) loadEl.textContent = `🃏 Total Owned: ${totalOwned} • Adventure Loadout: ${loadout.length} / ${MAX_CARD_LOADOUT} Equipped`;
   if (mileEl) {
-    mileEl.textContent = totalReady > 0
-      ? `🎁 ${totalReady} Card${totalReady > 1 ? 's' : ''} Ready to Claim!`
-      : '♻️ Repeatable Criteria — No Daily Limit!';
+    mileEl.textContent = TEMP_UNLOCK_ALL_FOR_TESTING
+      ? '🧪 TEST MODE: All 10 cards unlocked (×10)!'
+      : (totalReady > 0
+        ? `🎁 ${totalReady} Card${totalReady > 1 ? 's' : ''} Ready to Claim!`
+        : '♻️ Repeatable Criteria — No Daily Limit!');
   }
   if (!gridEl) return;
 
   gridEl.innerHTML = CARD_DEFS.map((c) => {
-    const count = inv[c.id] || 0;
+    const count = TEMP_UNLOCK_ALL_FOR_TESTING ? Math.max(inv[c.id] || 0, 10) : (inv[c.id] || 0);
     const isEq = loadout.includes(c.id);
     const q = questById[c.id];
     const pct = q ? Math.min(100, Math.round((q.current / q.target) * 100)) : 0;
@@ -3518,6 +3521,9 @@ renderHUD();
 renderFriends();
 updateInviteBadge();
 updateDailyBadges();
+if (TEMP_UNLOCK_ALL_FOR_TESTING && recruitTicker) {
+  recruitTicker.textContent = '🧪 TEST MODE ON: All themes, skins, kings, banners, avatars, stage FX & cards temporarily unlocked!';
+}
 setTimeout(showInviteToastIfAny, 900);
 const curUser = getUser();
 if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
@@ -4247,7 +4253,9 @@ function renderLobbyStageModal() {
   if (!modal || !content) return;
 
   const prog = loadProgress();
-  const ownedBoards = new Set(['default', ...(prog.unlockedItems || []).filter((id) => id.startsWith('board-'))]);
+  const ownedBoards = TEMP_UNLOCK_ALL_FOR_TESTING
+    ? new Set(Object.keys(LOBBY_BOARD_THEMES))
+    : new Set(['default', ...(prog.unlockedItems || []).filter((id) => id.startsWith('board-'))]);
   const pLvl = getPlayerLevelInfo(prog).level;
   const coins = prog.coins ?? 0;
   const prefs = loadLobbyStagePrefs();

@@ -1,3 +1,5 @@
+import { TEMP_UNLOCK_ALL_FOR_TESTING } from './progression.js?v=44';
+
 // ==================== LOBBY STAGE CUSTOMIZATION (BOARDS, 360 SKIES, DECOR & FX) ====================
 // Reuses existing Store board-* IDs from progression.js so purchased themes customize
 // the 3D lobby immediately and automatically showcase the Squad Team Leader's lobby.
@@ -309,6 +311,7 @@ export function saveLobbyStagePrefs(patch = {}) {
 }
 
 export function isLobbyExtraUnlocked(opt, prefs, playerLevel = 1) {
+  if (TEMP_UNLOCK_ALL_FOR_TESTING) return true;
   if (!opt || opt.id === 'auto' || opt.cost === 0) return true;
   if (playerLevel >= (opt.freeLevel || 999)) return true;
   return (prefs?.ownedExtras || []).includes(`${opt.id}`);

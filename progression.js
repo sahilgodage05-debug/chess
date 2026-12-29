@@ -4,6 +4,8 @@ import { rollRandomCard, getCardDef, MAX_CARD_LOADOUT } from './cards.js?v=1';
  * 2000-Level Tactical Campaign & Military Rank System
  */
 export const MAX_LEVELS = 2000;
+// TEMPORARY TEST SWITCH: Set to false to immediately restore all normal locks & progression!
+export const TEMP_UNLOCK_ALL_FOR_TESTING = true;
 const STORAGE_KEY = 'soldierChessCampaign_v1';
 
 const RANK_TIERS = [
@@ -288,6 +290,7 @@ export function getBundleItemCost(item) {
 }
 
 export function isBundleUnlocked(bundleId, prog = loadProgress(), allItems = []) {
+  if (TEMP_UNLOCK_ALL_FOR_TESTING) return true;
   const bundle = getThemeBundle(bundleId);
   if (!bundle) return true;
   const pLevel = getPlayerLevelInfo(prog).level;
@@ -508,7 +511,7 @@ export function buyStoreItem(itemId, cost) {
 
 export function toggleEquipItem(itemId) {
   const prog = loadProgress();
-  if (!prog.unlockedItems.includes(itemId)) return prog;
+  if (!TEMP_UNLOCK_ALL_FOR_TESTING && !prog.unlockedItems.includes(itemId)) return prog;
   if (prog.equippedItems.includes(itemId)) {
     prog.equippedItems = prog.equippedItems.filter((id) => id !== itemId);
   } else {
@@ -646,7 +649,7 @@ export function loadCardState() {
     const raw = JSON.parse(localStorage.getItem(CARDS_KEY) || 'null');
     if (raw && raw.inventory && typeof raw.inventory === 'object') {
       const loadout = Array.isArray(raw.loadout)
-        ? raw.loadout.filter((id) => getCardDef(id) && (raw.inventory[id] || 0) > 0).slice(0, MAX_CARD_LOADOUT)
+        ? raw.loadout.filter((id) => getCardDef(id) && (TEMP_UNLOCK_ALL_FOR_TESTING || (raw.inventory[id] || 0) > 0)).slice(0, MAX_CARD_LOADOUT)
         : [];
       return {
         inventory: raw.inventory,
@@ -675,7 +678,7 @@ export function toggleCardLoadout(cardId) {
   const def = getCardDef(cardId);
   if (!def) return loadCardState();
   const state = loadCardState();
-  if ((state.inventory[cardId] || 0) <= 0) return state;
+  if (!TEMP_UNLOCK_ALL_FOR_TESTING && (state.inventory[cardId] || 0) <= 0) return state;
   if (state.loadout.includes(cardId)) {
     state.loadout = state.loadout.filter((id) => id !== cardId);
   } else {
