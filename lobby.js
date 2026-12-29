@@ -66,7 +66,7 @@ import {
   evaluateAchievements,
   claimAchievement,
   claimAllReadyAchievements
-} from './achievements.js?v=10';
+} from './achievements.js?v=11';
 import {
   LOBBY_BOARD_THEMES,
   BOARD_THEME_ORDER,
@@ -81,10 +81,10 @@ import {
   saveLobbyStagePrefs,
   isLobbyExtraUnlocked
 } from './lobbyThemes.js?v=5';
-import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=2';
+import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=3';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=2';
-import { analyzeGameMoves } from './chessEngine.js?v=10';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=3';
+import { analyzeGameMoves } from './chessEngine.js?v=21';
 import {
   syncPlayerToCloud,
   fetchPlayerByEmail,

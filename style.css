@@ -80,7 +80,6 @@ body {
   align-items: center;
   gap: 10px;
   background: var(--hud-bg);
-  backdrop-filter: blur(10px);
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
   padding: 7px 12px 7px 8px;
@@ -185,7 +184,6 @@ body {
 
 .hud-btn {
   background: var(--hud-bg);
-  backdrop-filter: blur(10px);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
@@ -227,7 +225,6 @@ body {
 
 .coord-pill {
   background: var(--hud-bg);
-  backdrop-filter: blur(10px);
   border: 1px solid var(--border-subtle);
   border-radius: 999px;
   padding: 9px 18px;
@@ -248,7 +245,6 @@ body {
 
 .captured-hud {
   background: var(--hud-bg);
-  backdrop-filter: blur(10px);
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
   padding: 6px 10px;
@@ -326,7 +322,6 @@ body {
   max-height: 240px;
   z-index: 15;
   background: var(--hud-bg);
-  backdrop-filter: blur(10px);
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
   padding: 10px;
@@ -506,7 +501,6 @@ body {
   position: fixed;
   inset: 0;
   background: rgba(8, 12, 16, 0.8);
-  backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
   padding: 16px;

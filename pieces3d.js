@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { createCamoTexture } from './textures3d.js';
+import { createCamoTexture } from './textures3d.js?v=20';
 import { getGraphicsConfig } from './graphicsSettings.js?v=2';
 
 const gltfLoader = new GLTFLoader();

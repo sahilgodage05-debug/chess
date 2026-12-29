@@ -27,7 +27,7 @@ import {
   createSoldierPawn,
   getCachedLuteMesh,
   disposePieceInstance
-} from './pieces3d.js?v=71';
+} from './pieces3d.js?v=72';
 import {
   createInitialState,
   cloneState,
@@ -48,7 +48,7 @@ import {
   listenCardPlays
 } from './firebaseClient.js?v=9';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=2';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=3';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -71,7 +71,7 @@ import {
   awardPlayerXP,
   getPlayerLevelInfo
 } from './progression.js?v=50';
-import { incrementAchievementStat } from './achievements.js?v=10';
+import { incrementAchievementStat } from './achievements.js?v=11';
 import { warzoneAudio } from './audioEngine.js?v=26';
 
 const TILE_SIZE = 1.05;
@@ -758,7 +758,8 @@ if (!isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoard
   addFourBattleTrees();
 }
 
-// Shared GLB prop loader cache so repeated theme props are fetched/parsed only once
+// Shared single GLTFLoader for all theme prop packs (avoids 10 duplicate loader instances)
+const sharedPropLoader = new GLTFLoader();
 const propGltfCache = new Map();
 function placeCachedGLBProps(loader, props, opts = {}) {
   const { groundAlign = false, forceOpaque = true } = opts;
@@ -809,7 +810,7 @@ function placeCachedGLBProps(loader, props, opts = {}) {
 
 // Flanking Warzone Tanks (or Pirate Cove Ships, Palms, Rocks, Docks, Cannons & Gold Chests)
 function addBattlefieldTanks() {
-  const tankLoader = new GLTFLoader();
+  const tankLoader = sharedPropLoader;
   const placements = [
     { file: './models/tank1.glb', x: -7.2, y: -0.82, z:  2.2, ry:  0.55, s: 0.19 },
     { file: './models/tank2.glb', x:  7.2, y: -0.82, z: -2.2, ry: -2.60, s: 0.19 }
@@ -834,7 +835,7 @@ function addPirateBattlefieldProps() {
   islandMesh.receiveShadow = true;
   scene.add(islandMesh);
 
-  const pirateLoader = new GLTFLoader();
+  const pirateLoader = sharedPropLoader;
   const props = [
     { file: './models/pirate/ship_large.glb', x: -9.5, y: -0.78, z: -1.8, ry:  0.42, s: 0.42 },
     { file: './models/pirate/ship_small.glb', x:  9.2, y: -0.78, z:  2.2, ry: -2.55, s: 0.55 },
@@ -940,7 +941,7 @@ function addZombieBattlefieldProps() {
     scene.add(cone);
   });
 
-  const zLoader = new GLTFLoader();
+  const zLoader = sharedPropLoader;
   const props = [
     { file: './models/zombie/pickup.glb',      x: -7.8, y: -0.78, z:  2.2, ry:  0.48, s: 0.78 },
     { file: './models/zombie/truck.glb',       x:  8.0, y: -0.78, z: -2.2, ry: -2.65, s: 0.72 },
@@ -980,7 +981,7 @@ function addSpaceBattlefieldProps() {
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
   scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#e2e8f0', size: 0.22 })));
 
-  const sLoader = new GLTFLoader();
+  const sLoader = sharedPropLoader;
   const props = [
     { file: './models/space/ship_frog.glb', x: -8.2, y:  0.4,  z: -2.5, ry:  0.55, s: 0.72 },
     { file: './models/space/ship_bee.glb',  x:  8.4, y:  0.5,  z:  2.5, ry: -2.55, s: 0.72 },
@@ -1004,7 +1005,7 @@ function addRpgBattlefieldProps() {
   groundMesh.material.needsUpdate = true;
   if (scene.fog) scene.fog.color.set('#3d523a');
 
-  const rLoader = new GLTFLoader();
+  const rLoader = sharedPropLoader;
   const props = [
     { file: './models/rpg/barracks.glb', x: -12.6, y: -0.82, z: -2.8, ry:  0.45, s: 4.40 },
     { file: './models/rpg/archery.glb',  x:  12.6, y: -0.82, z:  2.8, ry: -2.60, s: 4.40 },
@@ -1028,7 +1029,7 @@ function addCubeBattlefieldProps() {
   groundMesh.material.needsUpdate = true;
   if (scene.fog) scene.fog.color.set('#4c7a49');
 
-  const cLoader = new GLTFLoader();
+  const cLoader = sharedPropLoader;
   const props = [
     { file: './models/cube/tree1.glb',    x:  -9.6, y: -0.82, z: -3.0, ry:  0.40, s: 1.50 },
     { file: './models/cube/tree2.glb',    x:   9.6, y: -0.82, z:  3.0, ry: -1.80, s: 1.50 },
@@ -1054,7 +1055,7 @@ function addAdvBattlefieldProps() {
   groundMesh.material.needsUpdate = true;
   if (scene.fog) scene.fog.color.set('#2b2628');
 
-  const aLoader = new GLTFLoader();
+  const aLoader = sharedPropLoader;
   const props = [
     { file: './models/adv/arch.glb',         x:   0.0, y: -0.82, z: -11.4, ry:  0.00, s: 1.45 },
     { file: './models/adv/arch_door.glb',    x: -11.2, y: -0.82, z:   0.0, ry:  1.57, s: 1.35 },
@@ -1084,7 +1085,7 @@ function addBlockyBattlefieldProps() {
   groundMesh.material.needsUpdate = true;
   if (scene.fog) scene.fog.color.set('#5a7558');
 
-  const bLoader = new GLTFLoader();
+  const bLoader = sharedPropLoader;
   const props = [
     { file: './models/blocky/pointy_tower.glb', x:  -9.8, y: -0.82, z:  -8.6, ry:  0.40, s: 1.45 },
     { file: './models/blocky/pointy_tower.glb', x:   9.8, y: -0.82, z:   8.6, ry: -2.60, s: 1.45 },
@@ -1120,7 +1121,7 @@ function addWizBattlefieldProps() {
   groundMesh.material.needsUpdate = true;
   if (scene.fog) scene.fog.color.set('#1f1a2b');
 
-  const wLoader = new GLTFLoader();
+  const wLoader = sharedPropLoader;
   const props = [
     { file: './models/wizard/clock_tower.glb', x:  -9.8, y: -0.82, z:  -9.2, ry:  0.40, s: 0.48 },
     { file: './models/wizard/clock_tower.glb', x:   9.8, y: -0.82, z:   9.2, ry: -2.60, s: 0.48 },
@@ -1149,7 +1150,7 @@ function addTacticalBattlefieldProps() {
   groundMesh.material.needsUpdate = true;
   if (scene.fog) scene.fog.color.set('#4c5460');
 
-  const tLoader = new GLTFLoader();
+  const tLoader = sharedPropLoader;
   const props = [
     { file: './models/tactical/b1_large.glb', x:   0.0, y: -0.82, z: -11.4, ry:  0.00, s: 0.72 },
     { file: './models/tactical/b2_large.glb', x: -11.2, y: -0.82, z:  -3.6, ry:  1.57, s: 0.72 },
@@ -2831,6 +2832,20 @@ function startLevel(levelNum) {
   clearLegalMarkers();
   clearHintRings();
   clearActiveAnims();
+  // Clean up any active card recoil timers / effects between matches
+  cardRecoilMap.clear();
+  exhaustedMatchCards.clear();
+  teamCardUsedTurnIdx = -1;
+  activeCardCastId = null;
+  swapFirstSq = null;
+  activeCardEffects.fog = null;
+  activeCardEffects.ghosts = [];
+  activeCardEffects.shields = [];
+  activeCardEffects.freezes = [];
+  activeCardEffects.decoys = [];
+  activeCardEffects.rallySq = null;
+  updateRecoilDOMTicks();
+  renderCardTray();
   syncBoardMeshesFromState();
   updateCheckIndicator(false);
   renderCapturedAndLog();
@@ -3392,6 +3407,20 @@ undoBtn.addEventListener('click', () => {
   clearLegalMarkers();
   clearHintRings();
   clearActiveAnims();
+  // Clean up any active card recoil timers / effects between matches
+  cardRecoilMap.clear();
+  exhaustedMatchCards.clear();
+  teamCardUsedTurnIdx = -1;
+  activeCardCastId = null;
+  swapFirstSq = null;
+  activeCardEffects.fog = null;
+  activeCardEffects.ghosts = [];
+  activeCardEffects.shields = [];
+  activeCardEffects.freezes = [];
+  activeCardEffects.decoys = [];
+  activeCardEffects.rallySq = null;
+  updateRecoilDOMTicks();
+  renderCardTray();
   syncBoardMeshesFromState();
   updateCheckIndicator(false);
   renderCapturedAndLog();

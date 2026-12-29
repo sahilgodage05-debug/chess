@@ -491,10 +491,11 @@ export function buildThemeGroundDressing(themeId, { groundY = -0.82, isLowGfx = 
       grp.add(h);
     });
     const studGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.24, 10);
+    const flowerMats = flowerCols.map((col) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 }));
     for (let i = 0; i < countOf(24); i++) {
       const ang = rnd() * Math.PI * 2;
       const r = 7.4 + rnd() * 6.5;
-      const fl = new THREE.Mesh(studGeo, new THREE.MeshStandardMaterial({ color: flowerCols[i % flowerCols.length], roughness: 0.35 }));
+      const fl = new THREE.Mesh(studGeo, flowerMats[i % flowerMats.length]);
       fl.position.set(Math.cos(ang) * r, groundY + 0.12, Math.sin(ang) * r);
       grp.add(fl);
     }

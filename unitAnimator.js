@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { warzoneAudio } from './audioEngine.js';
+import { warzoneAudio } from './audioEngine.js?v=26';
 
 const UNIT_PRESETS = {
   pawn:   { sound: 'pistol',   preSound: null,    spark: true,  explosive: false, shotTime: 0.04, useTimer: false, impactDelay: 0.08 },
