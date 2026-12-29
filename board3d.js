@@ -7,8 +7,9 @@ import {
   createSandTexture,
   createEarthSlabTexture,
   createPBRDetailMap,
+  createThemeTilePair,
   loadPolyHavenTexture
-} from './textures3d.js?v=20';
+} from './textures3d.js?v=21';
 import {
   loadGraphicsQuality,
   saveGraphicsQuality,
@@ -491,6 +492,9 @@ const barrelMat = new THREE.MeshStandardMaterial({ color: '#465434', roughness: 
 const metalMat = new THREE.MeshStandardMaterial({ color: '#3b3f44', roughness: 0.5, metalness: 0.7 });
 const woodMat = new THREE.MeshStandardMaterial({ color: '#4a3525', roughness: 0.9 });
 
+const warzoneCornerPropsGroup = new THREE.Group();
+slabGroup.add(warzoneCornerPropsGroup);
+
 function addSandbagStack(x, z, rotY, rows = 3) {
   const g = new THREE.Group();
   const bagGeo = new THREE.CapsuleGeometry(0.14, 0.34, 4, 8);
@@ -508,7 +512,7 @@ function addSandbagStack(x, z, rotY, rows = 3) {
   }
   g.position.set(x, 0.02, z);
   g.rotation.y = rotY;
-  slabGroup.add(g);
+  warzoneCornerPropsGroup.add(g);
 }
 
 const edge = BOARD_SPAN / 2 + 0.42;
@@ -524,7 +528,7 @@ addSandbagStack(edge - 0.55, edge, 0, 2);
   barrel.position.set(bx, 0.22, bz);
   barrel.castShadow = true;
   barrel.receiveShadow = true;
-  slabGroup.add(barrel);
+  warzoneCornerPropsGroup.add(barrel);
 });
 
 const tower = new THREE.Group();
@@ -537,7 +541,7 @@ dish.position.set(0, 1.35, 0.05);
 dish.rotation.x = -0.5;
 tower.add(dish);
 tower.position.set(edge - 0.1, 0, -edge + 0.1);
-slabGroup.add(tower);
+warzoneCornerPropsGroup.add(tower);
 
 // Valley Ground & 360° Mountains (Pahad)
 const groundSoilDiff = loadPolyHavenTexture('./assets/pbr/soil_diff.jpg', true, 16, 16);
@@ -678,6 +682,47 @@ const isTacticalBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpace
   urlParams.get('previewSkins') === '1' ||
   boardEquippedForTheme.includes('board-tactical')
 );
+
+// Apply unique chessboard tile textures & hide Army sandbags/barrels on themed boards!
+const activeBoardThemeId = isPirateBoardMode ? 'board-pirate'
+  : isZombieBoardMode ? 'board-zombie'
+  : isSpaceBoardMode ? 'board-space'
+  : isRpgBoardMode ? 'board-rpg'
+  : isCubeBoardMode ? 'board-cube'
+  : isAdvBoardMode ? 'board-adv'
+  : isBlockyBoardMode ? 'board-blocky'
+  : isWizBoardMode ? 'board-wiz'
+  : isTacticalBoardMode ? 'board-tactical'
+  : 'default';
+
+if (activeBoardThemeId !== 'default') {
+  warzoneCornerPropsGroup.visible = false;
+  const themedTiles = createThemeTilePair(activeBoardThemeId);
+  if (themedTiles) {
+    lightTileMat.map = themedTiles.light;
+    lightTileMat.color.set('#ffffff');
+    lightTileMat.normalMap = null;
+    lightTileMat.needsUpdate = true;
+    darkTileMats.forEach((m) => {
+      m.map = themedTiles.dark;
+      m.color.set('#ffffff');
+      m.normalMap = null;
+      m.needsUpdate = true;
+    });
+  }
+  const rimColors = {
+    'board-tactical': '#1e293b',
+    'board-space': '#0f172a',
+    'board-pirate': '#3b2414',
+    'board-cube': '#2e5c24',
+    'board-blocky': '#334155',
+    'board-zombie': '#1c241d',
+    'board-adv': '#2b241e',
+    'board-rpg': '#2f4535',
+    'board-wiz': '#1f1230'
+  };
+  if (rimColors[activeBoardThemeId]) rimMesh.material.color.set(rimColors[activeBoardThemeId]);
+}
 
 if (isZombieBoardMode) {
   // Distant horizon mountains so world edge is hidden while keeping city roads wide open
@@ -1157,17 +1202,6 @@ function addTacticalBattlefieldProps() {
   ];
   placeCachedGLBProps(tLoader, props, { groundAlign: true });
 }
-
-const activeBoardThemeId = isPirateBoardMode ? 'board-pirate'
-  : isZombieBoardMode ? 'board-zombie'
-  : isSpaceBoardMode ? 'board-space'
-  : isRpgBoardMode ? 'board-rpg'
-  : isCubeBoardMode ? 'board-cube'
-  : isAdvBoardMode ? 'board-adv'
-  : isBlockyBoardMode ? 'board-blocky'
-  : isWizBoardMode ? 'board-wiz'
-  : isTacticalBoardMode ? 'board-tactical'
-  : 'default';
 
 if (activeBoardThemeId !== 'default' && THEME_GROUND_META[activeBoardThemeId]) {
   const gMeta = THEME_GROUND_META[activeBoardThemeId];
