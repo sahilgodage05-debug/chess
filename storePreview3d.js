@@ -36,8 +36,8 @@ export const SHOP_CHAR_MODELS = {
 
   // Starforge Orbital (Space)
   'space-king':           { path: './models/skins/space_king.glb',      role: 'KING',   accent: '#22d3ee' },
-  'space-queen':          { path: './models/skins/space_queen.glb',     role: 'QUEEN',  accent: '#22d3ee' },
-  'space-rook':           { path: './models/skins/space_rook.glb',      role: 'ROOK',   accent: '#22d3ee' },
+  'space-queen':          { path: './models/skins/space_rook.glb',      role: 'QUEEN',  accent: '#22d3ee' },
+  'space-rook':           { path: './models/skins/space_queen.glb',     role: 'ROOK',   accent: '#22d3ee' },
   'space-bishop':         { path: './models/skins/space_bishop.glb',    role: 'BISHOP', accent: '#22d3ee' },
   'space-knight':         { path: './models/skins/space_knight.glb',    role: 'KNIGHT', accent: '#22d3ee' },
   'space-pawn':           { path: './models/skins/space_pawn.glb',      role: 'PAWN',   accent: '#22d3ee' },

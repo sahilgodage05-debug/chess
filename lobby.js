@@ -81,7 +81,7 @@ import {
   saveLobbyStagePrefs,
   isLobbyExtraUnlocked
 } from './lobbyThemes.js?v=6';
-import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=4';
+import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=5';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
 import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=3';
 import { analyzeGameMoves } from './chessEngine.js?v=21';
@@ -1285,8 +1285,8 @@ const SHOP_ITEMS = [
   { id: 'space-pawn',        category: 'space',  role: 'PAWN',   name: 'Spark Drone',        img: 'assets/shop/space_pawn.png',    title: 'Spark Drone (Pawn)',            desc: 'Orbital Pawn • Arc-nip low rush & shock-tap.', cost: 3500 },
   { id: 'space-knight',      category: 'space',  role: 'KNIGHT', name: 'Orbit Finn',         img: 'assets/shop/space_knight.png',  title: 'Orbit Finn (Knight)',           desc: 'Astro Knight • Thruster leap + pulse shockwave.', cost: 3500 },
   { id: 'space-bishop',      category: 'space',  role: 'BISHOP', name: 'Valkyrie Rae',       img: 'assets/shop/space_bishop.png',  title: 'Valkyrie Rae (Bishop)',         desc: 'Recon Bishop • Rail-lance precision beam.', cost: 3500 },
-  { id: 'space-rook',        category: 'space',  role: 'ROOK',   name: 'Titan Flamingo',     img: 'assets/shop/space_rook.png',    title: 'Titan Flamingo (Rook)',         desc: 'Mech Rook • Armored charge & ground pound.', cost: 3500 },
-  { id: 'space-queen',       category: 'space',  role: 'QUEEN',  name: 'Astra Barbara',      img: 'assets/shop/space_queen.png',   title: 'Astra Barbara (Queen)',         desc: 'Command Queen • Nova burst energy volley.', cost: 3500 },
+  { id: 'space-rook',        category: 'space',  role: 'ROOK',   name: 'Astra Barbara',      img: 'assets/shop/space_queen.png',   title: 'Astra Barbara (Rook)',          desc: 'Command Rook • Nova burst energy volley.', cost: 3500 },
+  { id: 'space-queen',       category: 'space',  role: 'QUEEN',  name: 'Titan Flamingo',     img: 'assets/shop/space_rook.png',    title: 'Titan Flamingo (Queen)',        desc: 'Mech Queen • Armored charge & ground pound.', cost: 3500 },
   { id: 'space-king',        category: 'space',  role: 'KING',   name: 'Hyperion Mech',      img: 'assets/shop/space_king.png',    title: 'Hyperion Mech (King)',          desc: 'Orbital King • Titan chassis • Free at Player Lv.15!', cost: 0, unlockLevel: 15 },
 
   // Aetherguard Heroes (RPG)

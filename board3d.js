@@ -27,7 +27,7 @@ import {
   createSoldierPawn,
   getCachedLuteMesh,
   disposePieceInstance
-} from './pieces3d.js?v=72';
+} from './pieces3d.js?v=73';
 import {
   createInitialState,
   cloneState,
