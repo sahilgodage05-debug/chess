@@ -1167,6 +1167,47 @@ const DEFAULT_INVITES = {
   incoming: [],
   sent: []
 };
+let activeReqTab = 'friends';
+const liveMatchInvites = []; // { key, kind: 'online'|'squad'|'team', data }
+
+function isFriendInviteItem(item) {
+  if (!item) return false;
+  if (item.kind === 'friend') return true;
+  if (item.kind === 'match') return false;
+  return /friend|add/i.test(String(item.type || ''));
+}
+
+function upsertLiveMatchInvite(kind, data) {
+  if (!data || !data.id) return;
+  const key = `${kind}:${data.id}`;
+  const idx = liveMatchInvites.findIndex((x) => x.key === key);
+  const entry = { key, kind, data };
+  if (idx >= 0) liveMatchInvites[idx] = entry;
+  else liveMatchInvites.unshift(entry);
+  updateInviteBadge();
+  if (invitationsModal && !invitationsModal.classList.contains('hidden')) {
+    renderInvitationsModal();
+  }
+}
+
+function removeLiveMatchInvite(kind, id) {
+  const key = `${kind}:${id}`;
+  const idx = liveMatchInvites.findIndex((x) => x.key === key);
+  if (idx >= 0) liveMatchInvites.splice(idx, 1);
+  updateInviteBadge();
+  if (invitationsModal && !invitationsModal.classList.contains('hidden')) {
+    renderInvitationsModal();
+  }
+}
+
+function setReqTab(tab) {
+  activeReqTab = tab === 'matches' ? 'matches' : 'friends';
+  document.querySelectorAll('#reqSectionTabs [data-req-tab]').forEach((b) => {
+    b.classList.toggle('active', b.getAttribute('data-req-tab') === activeReqTab);
+  });
+  document.getElementById('reqTabFriends')?.classList.toggle('hidden', activeReqTab !== 'friends');
+  document.getElementById('reqTabMatches')?.classList.toggle('hidden', activeReqTab !== 'matches');
+}
 
 function loadInvites() {
   try {
@@ -1182,55 +1223,122 @@ function saveInvites(inv) {
 
 function updateInviteBadge() {
   const inv = loadInvites();
+  const totalIncoming = inv.incoming.length + liveMatchInvites.length;
   const lbl = document.getElementById('inviteRailLabel');
-  if (lbl) lbl.textContent = inv.incoming.length ? `Req (${inv.incoming.length})` : 'Requests';
+  if (lbl) lbl.textContent = totalIncoming ? `Req (${totalIncoming})` : 'Requests';
 }
 
 function renderInvitationsModal() {
   const inv = loadInvites();
-  const inEl = document.getElementById('incomingInvitesList');
-  const sentEl = document.getElementById('sentInvitesList');
+  const inFriendItems = inv.incoming.filter(isFriendInviteItem);
+  const inMatchLocalItems = inv.incoming.filter((it) => !isFriendInviteItem(it));
+  const sentFriendItems = inv.sent.filter(isFriendInviteItem);
+  const sentMatchItems = inv.sent.filter((it) => !isFriendInviteItem(it));
 
-  inEl.innerHTML = inv.incoming.length
-    ? inv.incoming.map((item) => `
+  const friendBtn = document.getElementById('reqTabBtnFriends');
+  const matchBtn = document.getElementById('reqTabBtnMatches');
+  const matchInCount = liveMatchInvites.length + inMatchLocalItems.length;
+  if (friendBtn) friendBtn.textContent = `🤝 Friend Requests (${inFriendItems.length})`;
+  if (matchBtn) matchBtn.textContent = `⚔️ Match Invitations (${matchInCount})`;
+  setReqTab(activeReqTab);
+
+  const inFriendEl = document.getElementById('incomingFriendReqList');
+  const sentFriendEl = document.getElementById('sentFriendReqList');
+  const inMatchEl = document.getElementById('incomingMatchInvList');
+  const sentMatchEl = document.getElementById('sentMatchInvList');
+
+  if (inFriendEl) {
+    inFriendEl.innerHTML = inFriendItems.length
+      ? inFriendItems.map((item) => `
+          <div class="history-item" style="align-items:center; gap:8px;">
+            <div>
+              <strong>${item.name}</strong> (${item.email})<br/>
+              <small style="color:#94a3b8;">${item.type || 'Friend Request'}</small>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="lobby-btn" data-accept-local="${item.id}">Accept</button>
+              <button class="close-btn" data-decline-local="${item.id}">✕</button>
+            </div>
+          </div>
+        `).join('')
+      : '<div class="history-item"><span>No incoming friend requests.</span></div>';
+  }
+
+  if (sentFriendEl) {
+    sentFriendEl.innerHTML = sentFriendItems.length
+      ? sentFriendItems.map((item) => `
+          <div class="history-item">
+            <span>🤝 ${item.email}</span>
+            <strong style="color:#fde047;">Pending</strong>
+          </div>
+        `).join('')
+      : '<div class="history-item"><span>No sent friend requests.</span></div>';
+  }
+
+  if (inMatchEl) {
+    const liveHtml = liveMatchInvites.map((entry) => {
+      const d = entry.data || {};
+      const label = entry.kind === 'online'
+        ? 'Online 1v1 Match'
+        : entry.kind === 'squad'
+          ? `${Number(d.teamSize) || 2}v${Number(d.teamSize) || 2} Squad Join`
+          : `${Number(d.teamSize) || 2}v${Number(d.teamSize) || 2} Adventure Challenge`;
+      const who = entry.kind === 'team' ? (d.fromSquadName || d.fromName || 'Squad') : (d.fromName || 'Player');
+      return `
         <div class="history-item" style="align-items:center; gap:8px;">
           <div>
-            <strong>${item.name}</strong> (${item.email})<br/>
-            <small style="color:#94a3b8;">${item.type}</small>
+            <strong>${who}</strong><br/>
+            <small style="color:#93c5fd;">⚔️ ${label}</small>
           </div>
           <div style="display:flex; gap:6px;">
-            <button class="lobby-btn" data-accept="${item.id}">Accept</button>
-            <button class="close-btn" data-decline="${item.id}">✕</button>
+            <button class="lobby-btn" data-accept-live="${entry.key}">Accept</button>
+            <button class="close-btn" data-decline-live="${entry.key}">✕</button>
           </div>
         </div>
-      `).join('')
-    : '<div class="history-item"><span>No incoming invitations.</span></div>';
-
-  sentEl.innerHTML = inv.sent.length
-    ? inv.sent.map((item) => `
-        <div class="history-item">
-          <span>✉️ ${item.email}</span>
-          <strong style="color:#fde047;">Pending</strong>
+      `;
+    }).join('');
+    const localHtml = inMatchLocalItems.map((item) => `
+      <div class="history-item" style="align-items:center; gap:8px;">
+        <div>
+          <strong>${item.name}</strong> (${item.email})<br/>
+          <small style="color:#94a3b8;">${item.type || 'Match Invitation'}</small>
         </div>
-      `).join('')
-    : '<div class="history-item"><span>No sent invitations yet.</span></div>';
+        <div style="display:flex; gap:6px;">
+          <button class="lobby-btn" data-accept-local="${item.id}">Accept</button>
+          <button class="close-btn" data-decline-local="${item.id}">✕</button>
+        </div>
+      </div>
+    `).join('');
+    inMatchEl.innerHTML = (liveHtml + localHtml) || '<div class="history-item"><span>No incoming match invitations.</span></div>';
+  }
 
-  inEl.querySelectorAll('[data-accept]').forEach((btn) => {
+  if (sentMatchEl) {
+    sentMatchEl.innerHTML = sentMatchItems.length
+      ? sentMatchItems.map((item) => `
+          <div class="history-item">
+            <span>⚔️ ${item.email} <small style="color:#94a3b8;">(${item.type || 'Match Invite'})</small></span>
+            <strong style="color:#fde047;">Pending</strong>
+          </div>
+        `).join('')
+      : '<div class="history-item"><span>No sent match invitations yet.</span></div>';
+  }
+
+  invitationsModal?.querySelectorAll('[data-accept-local]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const id = Number(btn.getAttribute('data-accept'));
+      const id = Number(btn.getAttribute('data-accept-local'));
       const data = loadInvites();
       const target = data.incoming.find((x) => x.id === id);
       data.incoming = data.incoming.filter((x) => x.id !== id);
       saveInvites(data);
       updateInviteBadge();
-      invitationsModal.classList.add('hidden');
-      recruitTicker.textContent = `✅ Accepted invite from ${target ? target.name : 'Friend'}!`;
+      renderInvitationsModal();
+      recruitTicker.textContent = `✅ Accepted request from ${target ? target.name : 'Player'}!`;
     });
   });
 
-  inEl.querySelectorAll('[data-decline]').forEach((btn) => {
+  invitationsModal?.querySelectorAll('[data-decline-local]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const id = Number(btn.getAttribute('data-decline'));
+      const id = Number(btn.getAttribute('data-decline-local'));
       const data = loadInvites();
       data.incoming = data.incoming.filter((x) => x.id !== id);
       saveInvites(data);
@@ -1238,12 +1346,63 @@ function renderInvitationsModal() {
       renderInvitationsModal();
     });
   });
+
+  invitationsModal?.querySelectorAll('[data-accept-live]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const key = btn.getAttribute('data-accept-live');
+      const entry = liveMatchInvites.find((x) => x.key === key);
+      if (!entry) return;
+      const curU = getUser();
+      const d = entry.data;
+      removeLiveMatchInvite(entry.kind, d.id);
+      invitationsModal.classList.add('hidden');
+      if (entry.kind === 'online') {
+        await acceptCloudInvite(curU.email, d, getMyMatchMeta());
+        window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(d.matchId)}&side=b`;
+      } else if (entry.kind === 'squad') {
+        const sz = Number(d.teamSize) || 2;
+        const sqId = await acceptSquadInvite(getMyMatchMeta(), d);
+        if (sqId) {
+          selectedMode = 'squad';
+          selectedSquadSize = sz;
+          localStorage.setItem('soldierChessSquadSize', String(sz));
+          bindSquadListener(sqId);
+          recruitTicker.textContent = `🤝 Joined ${d.fromName}'s ${sz}v${sz} Squad Lobby!`;
+        }
+      } else if (entry.kind === 'team') {
+        const sz = Number(d.teamSize) || 2;
+        const mySq = (sz > 1 && currentSquad?.id && !String(currentSquad.id).startsWith('sq_solo_'))
+          ? currentSquad
+          : { id: `sq_solo_${Date.now()}`, teamSize: sz, leader: getMyMatchMeta(), members: [getMyMatchMeta()] };
+        await acceptTeamInvite(curU.email, mySq, d);
+        window.location.href = `index.html?mode=squad&matchId=${encodeURIComponent(d.matchId)}&side=b&size=${sz}`;
+      }
+    });
+  });
+
+  invitationsModal?.querySelectorAll('[data-decline-live]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const key = btn.getAttribute('data-decline-live');
+      const entry = liveMatchInvites.find((x) => x.key === key);
+      if (!entry) return;
+      const curU = getUser();
+      const d = entry.data;
+      removeLiveMatchInvite(entry.kind, d.id);
+      if (entry.kind === 'online') await declineCloudInvite(curU.email, d.id);
+      else if (entry.kind === 'squad') await declineSquadInvite(curU.email, d.id);
+      else if (entry.kind === 'team') await declineTeamInvite(curU.email, d.id);
+    });
+  });
 }
 
-function recordSentInvite(email) {
+document.querySelectorAll('#reqSectionTabs [data-req-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => setReqTab(btn.getAttribute('data-req-tab')));
+});
+
+function recordSentInvite(email, kind = 'match', typeLabel = 'Match Invite') {
   const data = loadInvites();
-  if (!data.sent.some((s) => s.email === email)) {
-    data.sent.unshift({ email, at: new Date().toISOString() });
+  if (!data.sent.some((s) => s.email === email && (s.kind || 'match') === kind)) {
+    data.sent.unshift({ email, kind, type: typeLabel, at: new Date().toISOString() });
     saveInvites(data);
   }
 }
@@ -2639,7 +2798,7 @@ document.getElementById('modalSendInviteBtn').addEventListener('click', async ()
   }
   const email = target.email;
   const displayTag = target.username ? `@${target.username}` : target.name || idInput;
-  recordSentInvite(displayTag);
+  recordSentInvite(displayTag, 'match', 'Online 1v1');
   onlineStatusMsg.textContent = `✉️ Invite sent to ${displayTag}! Waiting for them to accept...`;
   const res = await sendCloudInvite(getUser(), email, getMyMatchMeta());
   if (res && res.matchId) {
@@ -2748,7 +2907,7 @@ function openInspectProfile(friend) {
   }
 
   document.getElementById('inspectChallengeBtn').onclick = async () => {
-    recordSentInvite(friend.email);
+    recordSentInvite(friend.email, 'match', 'Online 1v1');
     modal.classList.add('hidden');
     recruitTicker.textContent = `✉️ Live challenge sent to ${friend.name} (${friend.email})!`;
     const res = await sendCloudInvite(getUser(), friend.email, getMyMatchMeta());
@@ -3355,23 +3514,27 @@ setTimeout(showInviteToastIfAny, 900);
 const curUser = getUser();
 if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
   listenForInvites(curUser.email, (inv) => {
+    upsertLiveMatchInvite('online', inv);
     const toast = document.getElementById('inviteToast');
     if (!toast) return;
     document.getElementById('inviteToastText').textContent = `✉️ ${inv.fromName} challenged you to an Online Match!`;
     toast.classList.remove('hidden');
     document.getElementById('toastAcceptBtn').onclick = async () => {
       toast.classList.add('hidden');
+      removeLiveMatchInvite('online', inv.id);
       await acceptCloudInvite(curUser.email, inv, getMyMatchMeta());
       window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(inv.matchId)}&side=b`;
     };
     document.getElementById('toastDeclineBtn').onclick = async () => {
       toast.classList.add('hidden');
+      removeLiveMatchInvite('online', inv.id);
       await declineCloudInvite(curUser.email, inv.id);
     };
   });
 
   // Live Squad Invites (joins leader's lobby as 2nd or 3rd King!)
   listenSquadInvites(curUser.email, (inv) => {
+    upsertLiveMatchInvite('squad', inv);
     const toast = document.getElementById('inviteToast');
     if (!toast) return;
     const sz = Number(inv.teamSize) || 2;
@@ -3379,6 +3542,7 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
     toast.classList.remove('hidden');
     document.getElementById('toastAcceptBtn').onclick = async () => {
       toast.classList.add('hidden');
+      removeLiveMatchInvite('squad', inv.id);
       const sqId = await acceptSquadInvite(getMyMatchMeta(), inv);
       if (sqId) {
         selectedMode = 'squad';
@@ -3390,12 +3554,14 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
     };
     document.getElementById('toastDeclineBtn').onclick = async () => {
       toast.classList.add('hidden');
+      removeLiveMatchInvite('squad', inv.id);
       await declineSquadInvite(curUser.email, inv.id);
     };
   });
 
   // Live 1v1 / 2v2 / 3v3 Adventure Challenge Invites
   listenTeamInvites(curUser.email, (inv) => {
+    upsertLiveMatchInvite('team', inv);
     const toast = document.getElementById('inviteToast');
     if (!toast) return;
     const sz = Number(inv.teamSize) || 2;
@@ -3403,6 +3569,7 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
     toast.classList.remove('hidden');
     document.getElementById('toastAcceptBtn').onclick = async () => {
       toast.classList.add('hidden');
+      removeLiveMatchInvite('team', inv.id);
       const mySq = (sz > 1 && currentSquad?.id && !String(currentSquad.id).startsWith('sq_solo_'))
         ? currentSquad
         : { id: `sq_solo_${Date.now()}`, teamSize: sz, leader: getMyMatchMeta(), members: [getMyMatchMeta()] };
@@ -3411,6 +3578,7 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
     };
     document.getElementById('toastDeclineBtn').onclick = async () => {
       toast.classList.add('hidden');
+      removeLiveMatchInvite('team', inv.id);
       await declineTeamInvite(curUser.email, inv.id);
     };
   });

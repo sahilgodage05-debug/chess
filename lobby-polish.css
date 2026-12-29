@@ -1138,6 +1138,9 @@ html[data-gfx="low"] .mode-opt::after {
   gap: 6px;
   margin-bottom: 12px;
 }
+.req-tabs {
+  grid-template-columns: repeat(2, 1fr) !important;
+}
 .prof-tab {
   padding: 7px 6px;
   background: rgba(15, 23, 42, 0.85);

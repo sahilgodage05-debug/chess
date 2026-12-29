@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=13" />
-  <link rel="stylesheet" href="lobby-polish.css?v=19" />
+  <link rel="stylesheet" href="lobby-polish.css?v=20" />
   <script type="importmap">
     {
       "imports": {
@@ -388,20 +388,36 @@
     </div>
   </div>
 
-  <!-- Friend Invitations Modal -->
+  <!-- Requests & Invitations Modal (Separate Friend Requests & Match Invitations) -->
   <div class="modal-backdrop hidden" id="invitationsModal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>🔔 Friend &amp; Match Invitations</h2>
+        <h2>🔔 Requests &amp; Invitations</h2>
         <button class="close-btn" id="closeInvitationsBtn">✕</button>
       </div>
-      <div class="history-section">
-        <h4>Incoming Invitations</h4>
-        <div class="history-list" id="incomingInvitesList"></div>
+      <div class="profile-tabs req-tabs" id="reqSectionTabs">
+        <button type="button" class="prof-tab active" data-req-tab="friends" id="reqTabBtnFriends">🤝 Friend Requests (0)</button>
+        <button type="button" class="prof-tab" data-req-tab="matches" id="reqTabBtnMatches">⚔️ Match Invitations (0)</button>
       </div>
-      <div class="history-section" style="margin-top:12px;">
-        <h4>Sent Invitations</h4>
-        <div class="history-list" id="sentInvitesList"></div>
+      <div id="reqTabFriends">
+        <div class="history-section">
+          <h4>Incoming Friend Requests</h4>
+          <div class="history-list" id="incomingFriendReqList"></div>
+        </div>
+        <div class="history-section" style="margin-top:12px;">
+          <h4>Sent Friend Requests</h4>
+          <div class="history-list" id="sentFriendReqList"></div>
+        </div>
+      </div>
+      <div id="reqTabMatches" class="hidden">
+        <div class="history-section">
+          <h4>Incoming Match &amp; Squad Invitations</h4>
+          <div class="history-list" id="incomingMatchInvList"></div>
+        </div>
+        <div class="history-section" style="margin-top:12px;">
+          <h4>Sent Match Invitations</h4>
+          <div class="history-list" id="sentMatchInvList"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -763,6 +779,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=101"></script>
+  <script type="module" src="lobby.js?v=102"></script>
 </body>
 </html>
