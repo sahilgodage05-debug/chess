@@ -2138,3 +2138,31 @@ html[data-gfx="low"] .mode-opt::after {
   .shop-ff-card { height: 94dvh; }
   .shop-split-body { grid-template-columns: 1fr; grid-template-rows: minmax(260px, 48%) 1fr; }
 }
+
+/* In-Store Instant Purchase Confirmation Toast */
+.shop-confirm-toast {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  max-width: 92%;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(20, 83, 45, 0.95);
+  border: 1.5px solid #4ade80;
+  color: #dcfce7;
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 18px rgba(74, 222, 128, 0.28);
+  pointer-events: none;
+  animation: shopToastPop 0.25s cubic-bezier(0.18, 1.32, 0.34, 1);
+}
+@keyframes shopToastPop {
+  from { opacity: 0; transform: translate(-50%, 10px) scale(0.88); }
+  to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}

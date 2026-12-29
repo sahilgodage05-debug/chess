@@ -2385,6 +2385,24 @@ function openShop() {
     saveProgress(p);
   }
 
+  let shopToastTimer = null;
+  function showShopConfirmToast(msg) {
+    const tEl = document.getElementById('shopConfirmToast');
+    if (!tEl) return;
+    tEl.textContent = msg;
+    tEl.classList.remove('hidden');
+    clearTimeout(shopToastTimer);
+    shopToastTimer = setTimeout(() => tEl.classList.add('hidden'), 2400);
+  }
+
+  function safeRenderHUD() {
+    try {
+      renderHUD();
+    } catch (err) {
+      console.warn('renderHUD warning after store action:', err);
+    }
+  }
+
   function renderSelectedCoinPack(pack) {
     if (!pack) return;
     if (roleEl) roleEl.textContent = '🪙 COINS';
@@ -2403,9 +2421,11 @@ function openShop() {
           const ok = window.confirm(`Google Play Billing (Preview Mode)\n\nBuy +${pack.coins.toLocaleString('en-IN')} Coins for ₹${pack.inr}?`);
           if (!ok) return;
         }
-        addCoins(pack.coins);
-        renderHUD();
-        openShop();
+        const updatedProg = addCoins(pack.coins);
+        const balEl = document.getElementById('shopCoinBalance');
+        if (balEl) balEl.textContent = String(updatedProg?.coins ?? loadProgress().coins ?? 0);
+        safeRenderHUD();
+        showShopConfirmToast(`✅ +${pack.coins.toLocaleString('en-IN')} Coins Added!`);
         recruitTicker.textContent = `🪙 Added +${pack.coins.toLocaleString('en-IN')} Coins (₹${pack.inr} pack)!`;
       });
     }
@@ -2440,13 +2460,18 @@ function openShop() {
 
   const filteredItems = SHOP_ITEMS.filter((item) => (item.category || 'tactical') === activeShopCategory);
   const activeBundle = getThemeBundle(activeShopCategory);
-  const remainingPaidItems = filteredItems.filter((item) => !item.unlockLevel && !unlocked.includes(item.id));
-  const rawRemainingCost = remainingPaidItems.reduce((sum, it) => sum + getBundleItemCost(it), 0);
-  const discountedBundleCost = Math.max(0, Math.round(rawRemainingCost * (1 - BUNDLE_DISCOUNT_RATE)));
 
-  if (bundleBannerEl) {
+  function refreshBundleBanner() {
+    if (!bundleBannerEl) return;
+    const curProg = loadProgress();
+    const curCoins = curProg.coins ?? 0;
+    const curUnlocked = curProg.unlockedItems || [];
+    const remainingPaidItems = filteredItems.filter((item) => !item.unlockLevel && !curUnlocked.includes(item.id));
+    const rawRemainingCost = remainingPaidItems.reduce((sum, it) => sum + getBundleItemCost(it), 0);
+    const discountedBundleCost = Math.max(0, Math.round(rawRemainingCost * (1 - BUNDLE_DISCOUNT_RATE)));
+
     if (!TEMP_UNLOCK_ALL_FOR_TESTING && remainingPaidItems.length >= 2) {
-      const canBuyBundle = coins >= discountedBundleCost;
+      const canBuyBundle = curCoins >= discountedBundleCost;
       bundleBannerEl.innerHTML = `
         <div class="bundle-info">
           <strong>🎁 ${activeBundle.icon} ${activeBundle.name} Bundle <span class="bundle-save-tag">SAVE 10%</span></strong>
@@ -2458,18 +2483,30 @@ function openShop() {
       `;
       bundleBannerEl.classList.remove('hidden');
       document.getElementById('buyBundleDealBtn')?.addEventListener('click', () => {
-        const res = buyBundlePack(remainingPaidItems.map((it) => it.id), discountedBundleCost);
-        if (res.ok) {
-          res.added.forEach((id) => ensureExclusiveSlot(id));
-          renderHUD();
-          openShop();
-          recruitTicker.textContent = `🎁 Unlocked the ${activeBundle.name} Bundle (10% saved)!`;
+        const freshProg = loadProgress();
+        const freshUnlocked = freshProg.unlockedItems || [];
+        const freshMissing = filteredItems.filter((it) => !it.unlockLevel && !freshUnlocked.includes(it.id));
+        const freshRaw = freshMissing.reduce((sum, it) => sum + getBundleItemCost(it), 0);
+        const freshCost = Math.max(0, Math.round(freshRaw * (1 - BUNDLE_DISCOUNT_RATE)));
+        const res = buyBundlePack(freshMissing.map((it) => it.id), freshCost);
+        if (!res.ok) {
+          showShopConfirmToast(`⚠️ Need ${freshCost} Coins for bundle.`);
+          return;
         }
+        res.added.forEach((id) => ensureExclusiveSlot(id));
+        refreshShopCardStates();
+        refreshBundleBanner();
+        const curSel = filteredItems.find((it) => it.id === selectedShopItemId) || filteredItems[0];
+        if (curSel) renderSelectedStage(curSel, false);
+        safeRenderHUD();
+        showShopConfirmToast(`✅ ${activeBundle.name} Bundle Purchased!`);
+        recruitTicker.textContent = `🎁 Unlocked the ${activeBundle.name} Bundle (10% saved)!`;
       });
     } else {
       bundleBannerEl.classList.add('hidden');
     }
   }
+  refreshBundleBanner();
 
   let selectedItem = filteredItems.find((it) => it.id === selectedShopItemId);
   if (!selectedItem) {
@@ -2528,21 +2565,37 @@ function openShop() {
       actionsEl.innerHTML = primaryBtn;
 
       document.getElementById('stagePrimaryBtn')?.addEventListener('click', () => {
-        if (isEquipped || isOwned) {
+        // Re-read fresh progress every click so state is NEVER stale
+        const liveProg = loadProgress();
+        const liveOwned = TEMP_UNLOCK_ALL_FOR_TESTING || (liveProg.unlockedItems || []).includes(item.id);
+        const liveCost = getBundleItemCost(item);
+        let toastMsg = '';
+
+        if (liveOwned) {
           toggleEquipItem(item.id);
-          if ((loadProgress().equippedItems || []).includes(item.id)) {
-            ensureExclusiveSlot(item.id);
+          const nowEq = (loadProgress().equippedItems || []).includes(item.id);
+          if (nowEq) ensureExclusiveSlot(item.id);
+          toastMsg = nowEq ? `✅ Equipped ${item.name || item.title}!` : `Switched ${role} to Default`;
+        } else if (!item.unlockLevel) {
+          const res = buyStoreItem(item.id, liveCost);
+          if (!res.ok) {
+            showShopConfirmToast(`⚠️ Need ${liveCost} Coins.`);
+            refreshShopCardStates();
+            refreshBundleBanner();
+            renderSelectedStage(item, false);
+            return;
           }
-          renderHUD();
-        } else if (!item.unlockLevel && curCoins >= itemCost) {
-          const res = buyStoreItem(item.id, itemCost);
-          if (!res.ok) return;
           ensureExclusiveSlot(item.id);
-          renderHUD();
+          toastMsg = `✅ Purchased & Equipped ${item.name || item.title}!`;
           recruitTicker.textContent = `🛒 Unlocked & Equipped ${item.name || item.title} (${role})!`;
         }
+
+        // Update ALL Store UI immediately BEFORE running any background Lobby/Cloud sync
         refreshShopCardStates();
+        refreshBundleBanner();
         renderSelectedStage(item, false);
+        if (toastMsg) showShopConfirmToast(toastMsg);
+        safeRenderHUD();
       });
     }
 
