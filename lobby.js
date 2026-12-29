@@ -690,7 +690,6 @@ const lobbyParticles = new THREE.Points(particleGeo, particleMat);
 scene.add(lobbyParticles);
 
 let lobbyParticlesWanted = true;
-let previewBoardThemeId = null;
 let activeStageTab = 'boards';
 const leaderProfileCache = new Map();
 function updateLobbyParticlesVisibility() {
@@ -2273,34 +2272,15 @@ function openShop() {
     const mediaHtml = item.img
       ? `<div class="shop-media"><img src="${item.img}" alt="${item.title}" /></div>`
       : `<div class="shop-media"><span class="shop-emoji-badge">${item.icon || '🎖️'}</span></div>`;
-    const previewBtnHtml = item.id.startsWith('board-')
-      ? `<button type="button" class="lobby-btn shop-preview-btn" data-preview-board="${item.id}">👁️ Preview in Lobby</button>`
-      : '';
     return `
       <div class="shop-item">
         ${mediaHtml}
         <h4>${item.title}</h4>
         <p>${item.desc}</p>
-        ${previewBtnHtml}
         ${btnHtml}
       </div>
     `;
   }).join('');
-
-  grid.querySelectorAll('[data-preview-board]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const bId = btn.getAttribute('data-preview-board');
-      previewBoardThemeId = bId;
-      refreshLobbyStage();
-      shopModal.classList.add('hidden');
-      const bar = document.getElementById('lobbyPreviewBar');
-      const barTxt = document.getElementById('lobbyPreviewText');
-      if (bar && barTxt) {
-        barTxt.textContent = `👁️ Previewing: ${getLobbyBoardTheme(bId).name}`;
-        bar.classList.remove('hidden');
-      }
-    });
-  });
 
   grid.querySelectorAll('[data-buy]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2348,11 +2328,6 @@ document.getElementById('openShopBtn').addEventListener('click', openShop);
 document.getElementById('railShopBtn').addEventListener('click', openShop);
 document.getElementById('closeShopBtn').addEventListener('click', () => {
   shopModal.classList.add('hidden');
-  if (previewBoardThemeId) {
-    previewBoardThemeId = null;
-    document.getElementById('lobbyPreviewBar')?.classList.add('hidden');
-    refreshLobbyStage();
-  }
 });
 function showLockedBundleNotice(cat, pulse = false) {
   const prog = loadProgress();
@@ -3984,20 +3959,6 @@ function refreshLobbyStage() {
   const pLvl = getPlayerLevelInfo(prog).level;
   const prefs = loadLobbyStagePrefs();
 
-  // 1) Live Store Preview takes top priority
-  if (previewBoardThemeId) {
-    const t = getLobbyBoardTheme(previewBoardThemeId);
-    applyLobbyStage({
-      boardThemeId: t.id,
-      skyId: t.defaultSky,
-      decorId: t.defaultDecor,
-      ringId: t.defaultRing,
-      particles: prefs.particles,
-      isLeaderOverride: false
-    });
-    return;
-  }
-
   // 2) Active Squad where ANOTHER player is Team Lead -> show Leader's lobby background!
   const myEmail = (getUser().email || '').toLowerCase();
   const lead = currentSquad?.id ? currentSquad.leader : null;
@@ -4243,17 +4204,6 @@ document.getElementById('stageSyncWithBoardChk')?.addEventListener('change', (e)
 });
 document.getElementById('stageParticlesChk')?.addEventListener('change', (e) => {
   saveLobbyStagePrefs({ particles: Boolean(e.target.checked) });
-  refreshLobbyStage();
-});
-document.getElementById('lobbyPreviewBackBtn')?.addEventListener('click', () => {
-  previewBoardThemeId = null;
-  document.getElementById('lobbyPreviewBar')?.classList.add('hidden');
-  refreshLobbyStage();
-  openShop();
-});
-document.getElementById('lobbyPreviewExitBtn')?.addEventListener('click', () => {
-  previewBoardThemeId = null;
-  document.getElementById('lobbyPreviewBar')?.classList.add('hidden');
   refreshLobbyStage();
 });
 
