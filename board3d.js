@@ -47,7 +47,7 @@ import {
   pushCardPlay,
   listenCardPlays
 } from './firebaseClient.js?v=9';
-import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=2';
+import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -69,7 +69,7 @@ import {
   getAiLevelCoinReward,
   awardPlayerXP,
   getPlayerLevelInfo
-} from './progression.js?v=48';
+} from './progression.js?v=49';
 import { incrementAchievementStat } from './achievements.js?v=10';
 import { warzoneAudio } from './audioEngine.js?v=26';
 
@@ -1935,9 +1935,20 @@ let activeCardCastId = null;
 let swapFirstSq = null;
 const isTestCardsMode = urlParams.get('testCards') === '1';
 let cardViewPerspective = playerSide;
-let myMatchCards = isTestCardsMode
-  ? CARD_DEFS.map((c) => c.id)
-  : (gameMode === 'squad' ? (loadCardState().loadout || []).slice(0, MAX_CARD_LOADOUT) : []);
+function buildMatchCardHand() {
+  const equipped = (loadCardState().loadout || []).filter((id) => Boolean(getCardDef(id))).slice(0, MAX_CARD_LOADOUT);
+  if (isTestCardsMode) {
+    const hand = [...equipped];
+    const defaults = ['fog_half', 'freeze_piece', 'shield_piece', ...CARD_DEFS.map((c) => c.id)];
+    for (const id of defaults) {
+      if (hand.length >= MAX_CARD_LOADOUT) break;
+      if (getCardDef(id) && !hand.includes(id)) hand.push(id);
+    }
+    return hand.slice(0, MAX_CARD_LOADOUT);
+  }
+  return gameMode === 'squad' ? equipped : [];
+}
+let myMatchCards = buildMatchCardHand();
 const cardRecoilMap = new Map(); // cardId -> { until: tsMs, totalMs: ms }
 const exhaustedMatchCards = new Set(); // cards whose inventory dropped to 0
 let cardRecoilTimer = null;

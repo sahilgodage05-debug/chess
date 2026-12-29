@@ -2,7 +2,7 @@
  * Tactical Power Cards for Adventure Mode
  * Players can equip up to 3 cards per match; each card has a recoil cooldown after use.
  */
-export const MAX_CARD_LOADOUT = 3;
+export const MAX_CARD_LOADOUT = 3; // Strict 3-card poker hand (including Test Cards mode)
 
 export const CARD_DEFS = [
   {

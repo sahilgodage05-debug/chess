@@ -1,4 +1,4 @@
-import { rollRandomCard, getCardDef, MAX_CARD_LOADOUT } from './cards.js?v=2';
+import { rollRandomCard, getCardDef, MAX_CARD_LOADOUT } from './cards.js?v=3';
 
 /**
  * 2000-Level Tactical Campaign & Military Rank System

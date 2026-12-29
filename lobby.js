@@ -50,7 +50,7 @@ import {
   TEMP_UNLOCK_ALL_FOR_TESTING,
   TEMP_UNLOCK_ITEMS,
   isTempUnlockedItem
-} from './progression.js?v=48';
+} from './progression.js?v=49';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -82,7 +82,7 @@ import {
   isLobbyExtraUnlocked
 } from './lobbyThemes.js?v=5';
 import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=2';
-import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=2';
+import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
 import { analyzeGameMoves } from './chessEngine.js?v=10';
 import {
   syncPlayerToCloud,
@@ -3921,9 +3921,22 @@ function renderCardsModal() {
       }
       const toggleEl = e.target.closest('[data-card-toggle]');
       if (!toggleEl || toggleEl.disabled) return;
-      toggleCardLoadout(toggleEl.getAttribute('data-card-toggle'));
+      const cid = toggleEl.getAttribute('data-card-toggle');
+      const prevLen = (loadCardState().loadout || []).length;
+      const nextState = toggleCardLoadout(cid);
+      const nowEq = nextState.loadout.includes(cid);
+      const def = getCardDef(cid);
       renderCardsModal();
       updateDailyBadges();
+      if (def) {
+        showGlobalToast(
+          nowEq
+            ? (prevLen >= MAX_CARD_LOADOUT
+                ? `🔄 Swapped into Hand: ${def.icon} ${def.name} (${nextState.loadout.length}/${MAX_CARD_LOADOUT})`
+                : `✅ Equipped ${def.icon} ${def.name} (${nextState.loadout.length}/${MAX_CARD_LOADOUT})`)
+            : `Removed ${def.icon} ${def.name} (${nextState.loadout.length}/${MAX_CARD_LOADOUT})`
+        );
+      }
     });
   }
   updateDailyBadges();
