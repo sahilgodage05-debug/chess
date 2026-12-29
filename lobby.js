@@ -46,7 +46,7 @@ import {
   buyBundlePack,
   getPlayerLevelInfo,
   KING_LEVEL_UNLOCKS
-} from './progression.js?v=41';
+} from './progression.js?v=42';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -62,7 +62,7 @@ import {
   evaluateAchievements,
   claimAchievement,
   claimAllReadyAchievements
-} from './achievements.js?v=6';
+} from './achievements.js?v=7';
 import {
   LOBBY_BOARD_THEMES,
   BOARD_THEME_ORDER,
@@ -2857,12 +2857,23 @@ function updateDailyBadges() {
   const daily = getDailyLoginStatus();
   const missions = loadDailyMissions();
   const quests = getCardQuestsStatus();
+  const cardState = loadCardState();
+  const totalOwnedCards = Object.values(cardState.inventory || {}).reduce((s, v) => s + (Number(v) || 0), 0);
+  const totalReadyCards = quests.reduce((s, q) => s + (q.readyCount || 0), 0);
   const hasMissionClaim = missions.some((m) => m.completed && !m.claimed);
-  const hasQuestClaim = quests.some((q) => q.ready);
+  const hasQuestClaim = totalReadyCards > 0;
   const dailyBtn = document.getElementById('railDailyBtn');
   const missionBtn = document.getElementById('railMissionsBtn');
+  const cardsBtn = document.getElementById('railCardsBtn');
+  const cardsLbl = document.getElementById('cardsRailLabel');
   if (dailyBtn) dailyBtn.classList.toggle('has-alert', daily.canClaim || hasQuestClaim || hasMissionClaim);
   if (missionBtn) missionBtn.classList.toggle('has-alert', hasMissionClaim);
+  if (cardsBtn) cardsBtn.classList.toggle('has-alert', hasQuestClaim);
+  if (cardsLbl) {
+    cardsLbl.textContent = totalReadyCards > 0
+      ? `Cards (+${totalReadyCards})`
+      : (totalOwnedCards > 0 ? `Cards (${totalOwnedCards})` : 'Cards');
+  }
 }
 
 function openInspectProfile(friend) {
@@ -2961,21 +2972,16 @@ function renderCardQuestsList() {
   const quests = getCardQuestsStatus();
   list.innerHTML = quests.map((q) => {
     const pct = Math.min(100, Math.round((q.current / q.target) * 100));
-    let btnHtml = '';
-    if (q.claimed) {
-      btnHtml = '<button class="lobby-btn" disabled style="opacity:0.55;font-size:11px;padding:5px 8px;">✅ Claimed</button>';
-    } else if (q.ready) {
-      btnHtml = `<button class="lobby-btn" data-claim-quest="${q.id}" style="background:rgba(34,197,94,0.24);border-color:#22c55e;color:#86efac;font-size:11px;padding:5px 9px;">🎁 Claim</button>`;
-    } else {
-      btnHtml = `<button class="lobby-btn" disabled style="opacity:0.6;font-size:11px;padding:5px 8px;">${q.current}/${q.target}</button>`;
-    }
+    const btnHtml = q.readyCount > 0
+      ? `<button class="lobby-btn" data-claim-quest="${q.id}" style="background:rgba(34,197,94,0.24);border-color:#22c55e;color:#86efac;font-size:11px;padding:5px 9px;">🎁 Claim +${q.readyCount}</button>`
+      : `<button class="lobby-btn" disabled style="opacity:0.6;font-size:11px;padding:5px 8px;">${q.current}/${q.target}</button>`;
     return `
       <div class="cq-row rarity-${q.def?.rarity || 'common'}">
         <div class="cq-info">
-          <div class="cq-title">${q.def?.icon || '🃏'} ${q.def?.name || q.id} <span style="font-size:10px;color:#94a3b8;text-transform:uppercase;">(${q.def?.rarity || 'common'})</span></div>
-          <div class="cq-label">Criteria: ${q.label}</div>
+          <div class="cq-title">${q.def?.icon || '🃏'} ${q.def?.name || q.id} <span style="font-size:10px;color:#94a3b8;text-transform:uppercase;">(${q.def?.rarity || 'common'} • Repeatable)</span></div>
+          <div class="cq-label">Earn: ${q.label} • Claimed ×${q.claimedCount}</div>
           <div class="cq-bar"><div class="cq-fill" style="width:${pct}%"></div></div>
-          <div class="cq-meta">${q.current} / ${q.target}</div>
+          <div class="cq-meta">${q.current} / ${q.target}${q.readyCount > 0 ? ` • ${q.readyCount} ready!` : ''}</div>
         </div>
         ${btnHtml}
       </div>
@@ -2991,8 +2997,9 @@ function renderCardQuestsList() {
       const res = claimCardQuest(cid);
       if (res.ok) {
         renderCardQuestsList();
+        renderCardsModal();
         updateDailyBadges();
-        recruitTicker.textContent = `🃏 Quest Reward claimed: ${res.card.icon} ${res.card.name} Card!`;
+        recruitTicker.textContent = `🃏 Claimed +${res.count} ${res.card.icon} ${res.card.name} Card${res.count > 1 ? 's' : ''}!`;
       }
     });
   }
@@ -3062,13 +3069,9 @@ function renderDailyLoginModal() {
   if (!claimBtn) return;
 
   if (sub) {
-    const nextDay = (loadProgress().loginDays || 0) + 1;
-    const isCardDay = nextDay % 5 === 0;
     sub.textContent = status.canClaim
-      ? (isCardDay
-          ? `Day ${nextDay} Bonus! Claim +${status.todayReward} Coins + 1 Random Power Card!`
-          : `Claim +${status.todayReward} Coins today (Bonus Card every 5th Login Day!)`)
-      : `Today's reward claimed! Bonus Card every 5th Login Day — check Card Quests!`;
+      ? `Claim +${status.todayReward} Coins today! (Earn Power Cards infinitely via Cards button)`
+      : `Today's coins claimed! Check the Cards button next to Requests to earn & equip cards.`;
   }
 
   claimBtn.disabled = !status.canClaim;
@@ -3147,77 +3150,82 @@ document.getElementById('claimDailyBtn').addEventListener('click', () => {
   }
 });
 
-// ==================== POWER CARDS MODAL (ADVENTURE 2v2) ====================
+// ==================== POWER CARDS MODAL (ADVENTURE EQUIP + REPEATABLE EARNING) ====================
 const cardsModal = document.getElementById('cardsModal');
-function syncCardsGridState() {
-  const state = loadCardState();
-  const inv = state.inventory || {};
-  const loadout = state.loadout || [];
-  const loadEl = document.getElementById('cardsLoadoutStatus');
-  const mileEl = document.getElementById('cardsMilestoneStatus');
-  const gridEl = document.getElementById('cardsGrid');
-  if (loadEl) loadEl.textContent = `Loadout: ${loadout.length} / ${MAX_CARD_LOADOUT} Equipped`;
-  if (mileEl) {
-    const rem = 15 - ((state.milestoneWins || 0) % 15);
-    mileEl.textContent = `🎁 Next Card Crate: ${rem} Win${rem === 1 ? '' : 's'} away`;
-  }
-  if (!gridEl) return;
-  gridEl.querySelectorAll('.tcard-item[data-card-id]').forEach((cardEl) => {
-    const cid = cardEl.getAttribute('data-card-id');
-    const count = inv[cid] || 0;
-    const isEq = loadout.includes(cid);
-    cardEl.classList.toggle('equipped', isEq);
-    const cntEl = cardEl.querySelector('.tcard-count');
-    if (cntEl) cntEl.textContent = `×${count}`;
-    const btn = cardEl.querySelector('[data-card-toggle]');
-    if (btn) {
-      btn.disabled = count <= 0;
-      btn.style.opacity = count <= 0 ? '0.5' : '1';
-      btn.textContent = count <= 0 ? '🔒 Locked' : (isEq ? '✅ Equipped' : 'Equip');
-    }
-  });
-}
-
 function renderCardsModal() {
   const state = loadCardState();
   const inv = state.inventory || {};
   const loadout = state.loadout || [];
+  const quests = getCardQuestsStatus();
+  const questById = Object.fromEntries(quests.map((q) => [q.id, q]));
+  const totalOwned = Object.values(inv).reduce((s, v) => s + (Number(v) || 0), 0);
+  const totalReady = quests.reduce((s, q) => s + (q.readyCount || 0), 0);
+
   const loadEl = document.getElementById('cardsLoadoutStatus');
   const mileEl = document.getElementById('cardsMilestoneStatus');
   const gridEl = document.getElementById('cardsGrid');
-  if (loadEl) loadEl.textContent = `Loadout: ${loadout.length} / ${MAX_CARD_LOADOUT} Equipped`;
+  if (loadEl) loadEl.textContent = `🃏 Total Owned: ${totalOwned} • Adventure Loadout: ${loadout.length} / ${MAX_CARD_LOADOUT} Equipped`;
   if (mileEl) {
-    const rem = 15 - ((state.milestoneWins || 0) % 15);
-    mileEl.textContent = `🎁 Next Card Crate: ${rem} Win${rem === 1 ? '' : 's'} away`;
+    mileEl.textContent = totalReady > 0
+      ? `🎁 ${totalReady} Card${totalReady > 1 ? 's' : ''} Ready to Claim!`
+      : '♻️ Repeatable Criteria — No Daily Limit!';
   }
   if (!gridEl) return;
-  if (!gridEl.dataset.built) {
-    gridEl.dataset.built = '1';
-    gridEl.innerHTML = CARD_DEFS.map((c) => {
-      const count = inv[c.id] || 0;
-      const isEq = loadout.includes(c.id);
-      const btnTxt = count <= 0 ? '🔒 Locked' : (isEq ? '✅ Equipped' : 'Equip');
-      return `
-        <div class="tcard-item rarity-${c.rarity} ${isEq ? 'equipped' : ''}" data-card-id="${c.id}">
-          <div class="tcard-head">
-            <span>${c.icon} ${c.name}</span>
-            <span class="tcard-count">×${count}</span>
-          </div>
-          <div style="font-size:10px;text-transform:uppercase;color:#94a3b8;">${c.rarity}</div>
-          <div class="tcard-desc">${c.desc}</div>
-          <button type="button" class="lobby-btn" data-card-toggle="${c.id}" ${count <= 0 ? 'disabled style="opacity:0.5;padding:5px;font-size:11px;"' : 'style="padding:5px;font-size:11px;"'}>${btnTxt}</button>
+
+  gridEl.innerHTML = CARD_DEFS.map((c) => {
+    const count = inv[c.id] || 0;
+    const isEq = loadout.includes(c.id);
+    const q = questById[c.id];
+    const pct = q ? Math.min(100, Math.round((q.current / q.target) * 100)) : 0;
+    const reqHtml = q ? `
+      <div class="tcard-quest">
+        <div class="tcard-quest-txt">♻️ ${q.label} <strong>(${q.current}/${q.target})</strong></div>
+        <div class="tcard-quest-bar"><i style="width:${pct}%;"></i></div>
+      </div>
+    ` : '';
+    const claimBtn = q && q.readyCount > 0
+      ? `<button type="button" class="lobby-btn tcard-claim-btn" data-card-claim="${c.id}">🎁 Claim +${q.readyCount}</button>`
+      : '';
+    const equipTxt = count <= 0 ? '🔒 Need Card (×0)' : (isEq ? '✅ Equipped for Adventure' : '⚔️ Equip for Adventure');
+    return `
+      <div class="tcard-item rarity-${c.rarity} ${isEq ? 'equipped' : ''}" data-card-id="${c.id}">
+        <div class="tcard-head">
+          <span>${c.icon} ${c.name}</span>
+          <span class="tcard-count">×${count}</span>
         </div>
-      `;
-    }).join('');
+        <div style="font-size:10px;text-transform:uppercase;color:#94a3b8;">${c.rarity}</div>
+        <div class="tcard-desc">${c.desc}</div>
+        ${reqHtml}
+        <div class="tcard-actions">
+          ${claimBtn}
+          <button type="button" class="lobby-btn" data-card-toggle="${c.id}" ${count <= 0 ? 'disabled style="opacity:0.5;padding:5px;font-size:11px;"' : 'style="padding:5px;font-size:11px;"'}>${equipTxt}</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (!gridEl.dataset.boundCardsActions) {
+    gridEl.dataset.boundCardsActions = '1';
     gridEl.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-card-toggle]');
-      if (!btn || btn.disabled) return;
-      toggleCardLoadout(btn.getAttribute('data-card-toggle'));
-      syncCardsGridState();
+      const claimEl = e.target.closest('[data-card-claim]');
+      if (claimEl) {
+        const res = claimCardQuest(claimEl.getAttribute('data-card-claim'));
+        if (res.ok) {
+          renderCardsModal();
+          renderCardQuestsList();
+          updateDailyBadges();
+          recruitTicker.textContent = `🃏 Claimed +${res.count} ${res.card.icon} ${res.card.name} Card${res.count > 1 ? 's' : ''}!`;
+        }
+        return;
+      }
+      const toggleEl = e.target.closest('[data-card-toggle]');
+      if (!toggleEl || toggleEl.disabled) return;
+      toggleCardLoadout(toggleEl.getAttribute('data-card-toggle'));
+      renderCardsModal();
+      updateDailyBadges();
     });
-  } else {
-    syncCardsGridState();
   }
+  updateDailyBadges();
 }
 
 function openCardsModal() {

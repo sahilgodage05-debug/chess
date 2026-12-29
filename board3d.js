@@ -69,7 +69,7 @@ import {
   getAiLevelCoinReward,
   awardPlayerXP,
   getPlayerLevelInfo
-} from './progression.js?v=41';
+} from './progression.js?v=42';
 import { incrementAchievementStat } from './achievements.js?v=1';
 import { warzoneAudio } from './audioEngine.js?v=26';
 
@@ -2601,9 +2601,7 @@ function checkGameEnd() {
         if (coinRewardBox && coinRewardText) {
           coinRewardBox.classList.remove('hidden');
           const mExtra = milestone.claimed && milestone.coins > 0 ? ` + 🏆 ${milestone.coins} Milestone` : '';
-          coinRewardText.textContent = crateRes.crateEarned && crateRes.card
-            ? `+${winCoins} Coins${mExtra} + 🎁 ${crateRes.card.icon} ${crateRes.card.name}!`
-            : `+${winCoins} Coins${mExtra} • Crate in ${crateRes.winsToNext} wins`;
+          coinRewardText.textContent = `+${winCoins} Coins${mExtra} • Check Cards to claim earned cards!`;
         }
         nextLevelBtn.style.display = wonLvl < MAX_LEVELS ? 'inline-block' : 'none';
         openResultModal('victory');
@@ -2638,9 +2636,7 @@ function checkGameEnd() {
             if (coinRewardBox && coinRewardText) {
               coinRewardBox.classList.remove('hidden');
               const mExtra = xpRes.milestone.claimed && xpRes.milestone.coins > 0 ? ` + 🏆 ${xpRes.milestone.coins}` : '';
-              coinRewardText.textContent = crateRes.crateEarned && crateRes.card
-                ? `+${winCoins} Coins${mExtra} +${xpRes.xpGained} XP + 🎁 ${crateRes.card.icon}!`
-                : `+${winCoins} Coins${mExtra} & +${xpRes.xpGained} XP • Crate in ${crateRes.winsToNext}`;
+              coinRewardText.textContent = `+${winCoins} Coins${mExtra} & +${xpRes.xpGained} XP • Check Cards to claim!`;
             }
           } else {
             resultDescEl.textContent = `Checkmate! ${winner} wins. (${rRes.delta} RP • +${xpRes.xpGained} XP)`;

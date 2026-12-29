@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=13" />
-  <link rel="stylesheet" href="lobby-polish.css?v=20" />
+  <link rel="stylesheet" href="lobby-polish.css?v=21" />
   <script type="importmap">
     {
       "imports": {
@@ -596,12 +596,12 @@
   <div class="modal-backdrop hidden" id="cardsModal" role="dialog" aria-modal="true">
     <div class="modal-card cards-modal-card">
       <div class="modal-head">
-        <h2>🃏 Adventure 2v2 Power Cards</h2>
+        <h2>🃏 Adventure Power Cards (Inventory &amp; Equip)</h2>
         <button class="close-btn" id="closeCardsBtn">✕</button>
       </div>
       <div class="cards-meta-row">
-        <span id="cardsLoadoutStatus">Loadout: 0 / 2 Equipped</span>
-        <span id="cardsMilestoneStatus">🎁 Next Crate: 15 wins</span>
+        <span id="cardsLoadoutStatus">🃏 Total Owned: 0 • Loadout: 0 / 2 Equipped</span>
+        <span id="cardsMilestoneStatus">♻️ Repeatable Criteria — No Daily Limit!</span>
         <a href="index.html?mode=ai&testCards=1" class="lobby-btn" style="text-decoration:none;padding:4px 9px;font-size:11px;background:rgba(56,189,248,0.18);border-color:#38bdf8;color:#bae6fd;">🧪 Practice Cards (No Rewards)</a>
       </div>
       <div class="cards-grid" id="cardsGrid"></div>
@@ -779,6 +779,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=102"></script>
+  <script type="module" src="lobby.js?v=103"></script>
 </body>
 </html>
