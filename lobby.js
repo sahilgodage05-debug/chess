@@ -62,7 +62,7 @@ import {
   evaluateAchievements,
   claimAchievement,
   claimAllReadyAchievements
-} from './achievements.js?v=3';
+} from './achievements.js?v=4';
 import {
   LOBBY_BOARD_THEMES,
   BOARD_THEME_ORDER,
@@ -1414,8 +1414,9 @@ function setProfileTab(tab) {
 
 function applyBannerClass(el, bannerId) {
   if (!el) return;
+  const safeId = isBannerUnlocked(bannerId) ? bannerId : 'banner_olive';
   PROFILE_BANNERS.forEach((b) => el.classList.remove(b.css));
-  el.classList.add(getBannerById(bannerId).css);
+  el.classList.add(getBannerById(safeId).css);
 }
 
 function renderMoodAvatarsPicker() {
@@ -1467,15 +1468,27 @@ function renderBannersPicker() {
   const grid = document.getElementById('bannerPickerGrid');
   if (!grid) return;
   const extras = loadProfileExtras();
+  const activeBannerId = isBannerUnlocked(extras.selectedBannerId) ? extras.selectedBannerId : 'banner_olive';
+  const achMap = new Map(evaluateAchievements().map((a) => [a.banner, a]).filter(([k]) => Boolean(k)));
   const unlockedCount = PROFILE_BANNERS.filter((b) => isBannerUnlocked(b.id)).length;
   const cntEl = document.getElementById('bannerUnlockedCount');
   if (cntEl) cntEl.textContent = `${unlockedCount} / ${PROFILE_BANNERS.length} Banners Unlocked`;
 
   grid.innerHTML = PROFILE_BANNERS.map((b) => {
     const unlocked = isBannerUnlocked(b.id);
-    const active = extras.selectedBannerId === b.id;
-    const srcAch = !unlocked ? getAchievementUnlockSource('banner', b.id) : null;
+    const active = activeBannerId === b.id;
+    const srcAch = !unlocked ? (achMap.get(b.id) || getAchievementUnlockSource('banner', b.id)) : null;
     const tm = TIER_META[b.tier] || TIER_META.easy;
+    const statusText = unlocked
+      ? (active ? 'Equipped' : 'Tap to equip')
+      : (srcAch
+        ? (srcAch.ready
+          ? `Ready! Claim "${srcAch.title}" in Achievements`
+          : `${srcAch.desc} (${srcAch.current}/${srcAch.target})`)
+        : 'Achievement required');
+    const progHtml = !unlocked && srcAch
+      ? `<div class="banner-pick-progress"><i style="width:${srcAch.pct}%;background:${tm.color};"></i></div>`
+      : '';
     return `
       <button type="button" class="banner-pick-card ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-banner-id="${b.id}" ${unlocked ? '' : 'disabled'}>
         <div class="banner-swatch ${b.css}"></div>
@@ -1483,7 +1496,8 @@ function renderBannersPicker() {
           <strong>${active ? '✅ ' : (unlocked ? '' : '🔒 ')}${b.name}</strong>
           <span style="color:${tm.color};border-color:${tm.border};background:${tm.bg};">${tm.label}</span>
         </div>
-        <small>${unlocked ? (active ? 'Equipped' : 'Tap to equip') : (srcAch ? `Unlock: ${srcAch.title}` : 'Achievement required')}</small>
+        ${progHtml}
+        <small>${statusText}</small>
       </button>
     `;
   }).join('');

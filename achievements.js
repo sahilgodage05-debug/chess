@@ -88,7 +88,7 @@ export function getMoodAvatarById(id) {
 // ==================== 13 PROGRESSIVELY COOLER PROFILE BANNERS ====================
 export const PROFILE_BANNERS = [
   { id: 'banner_olive',   name: 'Field Olive',      tier: 'easy',    starter: true, css: 'banner-olive' },
-  { id: 'banner_slate',   name: 'Steel Dusk',       tier: 'easy',    starter: true, css: 'banner-slate' },
+  { id: 'banner_slate',   name: 'Steel Dusk',       tier: 'easy',    css: 'banner-slate' },
   { id: 'banner_dawn',    name: 'Desert Dawn',      tier: 'easy',    css: 'banner-dawn' },
   { id: 'banner_radar',   name: 'Cyber Radar',      tier: 'medium',  css: 'banner-radar' },
   { id: 'banner_sunset',  name: 'Sunset Outpost',   tier: 'medium',  css: 'banner-sunset' },
@@ -125,7 +125,7 @@ const getTotalCardsOwned = (c) => {
 export const ACHIEVEMENTS = [
   // ---------- EASY (10) ----------
   { id: 'e_first_blood',   tier: 'easy', title: 'First Blood',        icon: '⚔️', desc: 'Capture your first enemy piece.',         target: 1,    coins: 10, avatar: 'mood_laugh',   banner: null,             val: (c) => c.prog.totalCaptures || 0 },
-  { id: 'e_first_win',     tier: 'easy', title: 'Bootcamp Graduate',  icon: '🔰', desc: 'Win your first AI campaign match.',       target: 1,    coins: 15, avatar: null,           banner: 'banner_dawn',    val: (c) => c.prog.aiWins || 0 },
+  { id: 'e_first_win',     tier: 'easy', title: 'Bootcamp Graduate',  icon: '🔰', desc: 'Win 5 AI campaign matches.',              target: 5,    coins: 15, avatar: null,           banner: 'banner_dawn',    val: (c) => c.prog.aiWins || 0 },
   { id: 'e_write_bio',     tier: 'easy', title: 'Commander Motto',    icon: '✍️', desc: 'Save a personal bio on your profile.',    target: 1,    coins: 10, avatar: 'mood_wink',    banner: null,             val: (c) => (c.extras.bio || '').trim().length > 0 ? 1 : 0 },
   { id: 'e_pick_avatar',   tier: 'easy', title: 'New Face',           icon: '🎭', desc: 'Equip a mood sticker as your avatar.',    target: 1,    coins: 10, avatar: null,           banner: null,             val: (c) => c.extras.avatarMode === 'mood' ? 1 : 0 },
   { id: 'e_play_3',        tier: 'easy', title: 'Active Duty',        icon: '🪖', desc: 'Play 3 total matches in any mode.',       target: 3,    coins: 15, avatar: 'mood_sad',     banner: null,             val: (c) => c.prog.totalMatches || 0 },
@@ -133,15 +133,15 @@ export const ACHIEVEMENTS = [
   { id: 'e_first_castle',  tier: 'easy', title: 'Fortify the King',   icon: '🏰', desc: 'Castle your King in a match.',            target: 1,    coins: 15, avatar: null,           banner: null,             val: (c) => c.stats.castles || 0 },
   { id: 'e_first_promo',   tier: 'easy', title: 'Field Promotion',    icon: '🎖️', desc: 'Promote a Pawn in battle.',               target: 1,    coins: 20, avatar: null,           banner: null,             val: (c) => c.stats.promotions || 0 },
   { id: 'e_daily_1',       tier: 'easy', title: 'Roll Call',          icon: '📅', desc: 'Claim a Daily Login reward once.',        target: 1,    coins: 10, avatar: null,           banner: null,             val: (c) => c.prog.loginDays || 0 },
-  { id: 'e_cap_10',        tier: 'easy', title: 'Skirmisher',         icon: '💥', desc: 'Capture 10 enemy pieces total.',          target: 10,   coins: 20, avatar: null,           banner: null,             val: (c) => c.prog.totalCaptures || 0 },
+  { id: 'e_cap_10',        tier: 'easy', title: 'Skirmisher',         icon: '💥', desc: 'Capture 15 enemy pieces total.',          target: 15,   coins: 20, avatar: null,           banner: 'banner_slate',   val: (c) => c.prog.totalCaptures || 0 },
 
   // ---------- MEDIUM (12) ----------
-  { id: 'm_ai_5',          tier: 'medium', title: 'Rookie Tactician', icon: '🤖', desc: 'Win 5 AI campaign matches.',              target: 5,    coins: 25, avatar: null,           banner: 'banner_radar',   val: (c) => c.prog.aiWins || 0 },
-  { id: 'm_ai_10',         tier: 'medium', title: 'Squad Leader',     icon: '⭐', desc: 'Win 10 AI campaign matches.',             target: 10,   coins: 35, avatar: null,           banner: null,             val: (c) => c.prog.aiWins || 0 },
+  { id: 'm_ai_5',          tier: 'medium', title: 'Rookie Tactician', icon: '🤖', desc: 'Win 10 AI campaign matches.',             target: 10,   coins: 25, avatar: null,           banner: null,             val: (c) => c.prog.aiWins || 0 },
+  { id: 'm_ai_10',         tier: 'medium', title: 'Squad Leader',     icon: '⭐', desc: 'Win 15 AI campaign matches.',             target: 15,   coins: 35, avatar: null,           banner: 'banner_radar',   val: (c) => c.prog.aiWins || 0 },
   { id: 'm_streak_3',      tier: 'medium', title: 'Hot Streak',       icon: '🔥', desc: 'Reach a 3-win AI streak.',                target: 3,    coins: 30, avatar: 'mood_smirk',   banner: null,             val: (c) => c.prog.bestAiWinStreak || c.prog.aiWinStreak || 0 },
   { id: 'm_cap_25',        tier: 'medium', title: 'Frontline Hunter', icon: '🎯', desc: 'Capture 25 enemy pieces total.',          target: 25,   coins: 30, avatar: 'mood_angry',   banner: null,             val: (c) => c.prog.totalCaptures || 0 },
   { id: 'm_cap_50',        tier: 'medium', title: 'Heavy Artillery',  icon: '🚀', desc: 'Capture 50 enemy pieces total.',          target: 50,   coins: 40, avatar: null,           banner: null,             val: (c) => c.prog.totalCaptures || 0 },
-  { id: 'm_online_1',      tier: 'medium', title: 'Challenger',       icon: '🌐', desc: 'Win your first Online 1v1 match.',        target: 1,    coins: 35, avatar: null,           banner: 'banner_sunset',  val: (c) => c.prog.onlineWins || 0 },
+  { id: 'm_online_1',      tier: 'medium', title: 'Challenger',       icon: '🌐', desc: 'Win 5 Online 1v1 matches.',               target: 5,    coins: 35, avatar: null,           banner: 'banner_sunset',  val: (c) => c.prog.onlineWins || 0 },
   { id: 'm_squad_1',       tier: 'medium', title: 'Band of Brothers', icon: '🤝', desc: 'Win your first Adventure Squad match.',   target: 1,    coins: 35, avatar: null,           banner: null,             val: (c) => c.prog.squadWins || 0 },
   { id: 'm_pvp_3',         tier: 'medium', title: 'Couch Rivals',     icon: '👥', desc: 'Finish 3 Local 2-Player matches.',        target: 3,    coins: 25, avatar: null,           banner: null,             val: (c) => c.prog.pvpMatches || 0 },
   { id: 'm_daily_2',       tier: 'medium', title: 'Night Watch',      icon: '🌙', desc: 'Claim Daily Login on 2 days.',            target: 2,    coins: 25, avatar: 'mood_sleepy',  banner: null,             val: (c) => c.prog.loginDays || 0 },
@@ -150,12 +150,12 @@ export const ACHIEVEMENTS = [
   { id: 'm_coins_250',     tier: 'medium', title: 'War Chest',        icon: '🪙', desc: 'Hold 250 Coins at once.',                 target: 250,  coins: 30, avatar: null,           banner: null,             val: (c) => c.prog.coins || 0 },
 
   // ---------- HARD (12) ----------
-  { id: 'h_ai_25',         tier: 'hard', title: 'Seasoned Strategist',icon: '🧠', desc: 'Win 25 AI campaign matches.',             target: 25,   coins: 65, avatar: 'mood_nerd',    banner: null,             val: (c) => c.prog.aiWins || 0 },
-  { id: 'h_streak_7',      tier: 'hard', title: 'Unstoppable',        icon: '⚡', desc: 'Reach a 7-win AI streak.',                target: 7,    coins: 80, avatar: 'mood_fire',    banner: 'banner_crimson', val: (c) => c.prog.bestAiWinStreak || c.prog.aiWinStreak || 0 },
-  { id: 'h_online_10',     tier: 'hard', title: 'Online Contender',   icon: '🌍', desc: 'Win 10 Online multiplayer matches.',      target: 10,   coins: 90, avatar: 'mood_ninja',   banner: null,             val: (c) => c.prog.onlineWins || 0 },
-  { id: 'h_squad_5',       tier: 'hard', title: 'Squad Captain',      icon: '🛡️', desc: 'Win 5 Adventure Squad matches.',          target: 5,    coins: 75, avatar: null,           banner: 'banner_arctic',  val: (c) => c.prog.squadWins || 0 },
+  { id: 'h_ai_25',         tier: 'hard', title: 'Seasoned Strategist',icon: '🧠', desc: 'Win 30 AI campaign matches.',             target: 30,   coins: 65, avatar: 'mood_nerd',    banner: null,             val: (c) => c.prog.aiWins || 0 },
+  { id: 'h_streak_7',      tier: 'hard', title: 'Unstoppable',        icon: '⚡', desc: 'Reach a 10-win AI streak.',               target: 10,   coins: 80, avatar: 'mood_fire',    banner: 'banner_crimson', val: (c) => c.prog.bestAiWinStreak || c.prog.aiWinStreak || 0 },
+  { id: 'h_online_10',     tier: 'hard', title: 'Online Contender',   icon: '🌍', desc: 'Win 15 Online multiplayer matches.',      target: 15,   coins: 90, avatar: 'mood_ninja',   banner: null,             val: (c) => c.prog.onlineWins || 0 },
+  { id: 'h_squad_5',       tier: 'hard', title: 'Squad Captain',      icon: '🛡️', desc: 'Win 10 Adventure Squad matches.',         target: 10,   coins: 75, avatar: null,           banner: 'banner_arctic',  val: (c) => c.prog.squadWins || 0 },
   { id: 'h_cap_100',       tier: 'hard', title: 'Centurion',          icon: '💯', desc: 'Capture 100 enemy pieces total.',         target: 100,  coins: 75, avatar: null,           banner: null,             val: (c) => c.prog.totalCaptures || 0 },
-  { id: 'h_plvl_20',       tier: 'hard', title: 'Veteran Commander',  icon: '🌟', desc: 'Reach Player Level 20.',                  target: 20,   coins: 100,avatar: 'mood_robot',   banner: 'banner_gold',    val: (c) => c.pLevel },
+  { id: 'h_plvl_20',       tier: 'hard', title: 'Veteran Commander',  icon: '🌟', desc: 'Reach Player Level 30.',                  target: 30,   coins: 100,avatar: 'mood_robot',   banner: 'banner_gold',    val: (c) => c.pLevel },
   { id: 'h_stage_30',      tier: 'hard', title: 'Campaign Breaker',   icon: '🗺️', desc: 'Unlock AI Stage 30.',                     target: 30,   coins: 70, avatar: null,           banner: null,             val: (c) => c.prog.unlockedLevel || 1 },
   { id: 'h_rp_300',        tier: 'hard', title: 'Ranked Climber',     icon: '🏅', desc: 'Reach 300 Online Rank RP.',               target: 300,  coins: 80, avatar: null,           banner: null,             val: (c) => c.prog.rankPoints || 0 },
   { id: 'h_skins_6',       tier: 'hard', title: 'Armory Collector',   icon: '🎒', desc: 'Unlock 6 skins or boards.',               target: 6,    coins: 70, avatar: null,           banner: null,             val: (c) => (c.prog.unlockedItems || []).length },
@@ -164,12 +164,12 @@ export const ACHIEVEMENTS = [
   { id: 'h_promo_5',       tier: 'hard', title: 'Pawn Whisperer',     icon: '👸', desc: 'Promote 5 Pawns in battle.',              target: 5,    coins: 70, avatar: null,           banner: null,             val: (c) => c.stats.promotions || 0 },
 
   // ---------- EXTREME (10) ----------
-  { id: 'x_ai_75',         tier: 'extreme', title: 'Iron Tactician',  icon: '🗡️', desc: 'Win 75 AI campaign matches.',             target: 75,   coins: 160,avatar: null,           banner: 'banner_inferno', val: (c) => c.prog.aiWins || 0 },
+  { id: 'x_ai_75',         tier: 'extreme', title: 'Iron Tactician',  icon: '🗡️', desc: 'Win 100 AI campaign matches.',            target: 100,  coins: 160,avatar: null,           banner: 'banner_inferno', val: (c) => c.prog.aiWins || 0 },
   { id: 'x_streak_15',     tier: 'extreme', title: 'Godlike Streak',  icon: '☄️', desc: 'Reach a 15-win AI streak.',               target: 15,   coins: 220,avatar: null,           banner: null,             val: (c) => c.prog.bestAiWinStreak || c.prog.aiWinStreak || 0 },
   { id: 'x_cap_250',       tier: 'extreme', title: 'Reaper of Ranks', icon: '💀', desc: 'Capture 250 enemy pieces total.',         target: 250,  coins: 180,avatar: 'mood_skull',   banner: null,             val: (c) => c.prog.totalCaptures || 0 },
   { id: 'x_matches_100',   tier: 'extreme', title: 'Warlord',         icon: '😈', desc: 'Play 100 total matches.',                 target: 100,  coins: 200,avatar: 'mood_demon',   banner: null,             val: (c) => c.prog.totalMatches || 0 },
-  { id: 'x_online_25',     tier: 'extreme', title: 'Arena Terror',    icon: '⚔️', desc: 'Win 25 Online multiplayer matches.',      target: 25,   coins: 220,avatar: null,           banner: 'banner_neon',    val: (c) => c.prog.onlineWins || 0 },
-  { id: 'x_squad_15',      tier: 'extreme', title: 'Elite Fireteam',  icon: '🦅', desc: 'Win 15 Adventure Squad matches.',         target: 15,   coins: 190,avatar: null,           banner: 'banner_emerald', val: (c) => c.prog.squadWins || 0 },
+  { id: 'x_online_25',     tier: 'extreme', title: 'Arena Terror',    icon: '⚔️', desc: 'Win 35 Online multiplayer matches.',      target: 35,   coins: 220,avatar: null,           banner: 'banner_neon',    val: (c) => c.prog.onlineWins || 0 },
+  { id: 'x_squad_15',      tier: 'extreme', title: 'Elite Fireteam',  icon: '🦅', desc: 'Win 25 Adventure Squad matches.',         target: 25,   coins: 190,avatar: null,           banner: 'banner_emerald', val: (c) => c.prog.squadWins || 0 },
   { id: 'x_plvl_50',       tier: 'extreme', title: 'High Command',    icon: '👑', desc: 'Reach Player Level 50.',                  target: 50,   coins: 250,avatar: null,           banner: null,             val: (c) => c.pLevel },
   { id: 'x_stage_100',     tier: 'extreme', title: 'Century Clear',   icon: '🏛️', desc: 'Unlock AI Stage 100.',                    target: 100,  coins: 200,avatar: null,           banner: null,             val: (c) => c.prog.unlockedLevel || 1 },
   { id: 'x_themes_3',      tier: 'extreme', title: 'Realm Collector', icon: '🌌', desc: 'Own 3 themed chessboard bundles.',        target: 3,    coins: 180,avatar: null,           banner: null,             val: (c) => getThemesOwnedCount(c) },
@@ -179,7 +179,7 @@ export const ACHIEVEMENTS = [
   { id: 'z_plvl_100',      tier: 'mythic', title: 'Sovereign',        icon: '👑', desc: 'Reach Player Level 100.',                 target: 100,  coins: 500,avatar: 'mood_crown',   banner: 'banner_dragon',  val: (c) => c.pLevel },
   { id: 'z_stage_500',     tier: 'mythic', title: 'Immortal Marshal', icon: '⚡', desc: 'Unlock AI Stage 500.',                    target: 500,  coins: 750,avatar: 'mood_legend',  banner: 'banner_marshal', val: (c) => c.prog.unlockedLevel || 1 },
   { id: 'z_cap_500',       tier: 'mythic', title: 'Annihilator',      icon: '💣', desc: 'Capture 500 enemy pieces total.',         target: 500,  coins: 450,avatar: null,           banner: null,             val: (c) => c.prog.totalCaptures || 0 },
-  { id: 'z_online_50',     tier: 'mythic', title: 'Global Grandmaster',icon:'🏆', desc: 'Win 50 Online multiplayer matches.',      target: 50,   coins: 600,avatar: null,           banner: null,             val: (c) => c.prog.onlineWins || 0 },
+  { id: 'z_online_50',     tier: 'mythic', title: 'Global Grandmaster',icon:'🏆', desc: 'Win 60 Online multiplayer matches.',      target: 60,   coins: 600,avatar: null,           banner: null,             val: (c) => c.prog.onlineWins || 0 },
   { id: 'z_themes_6',      tier: 'mythic', title: 'Master of Realms', icon: '💎', desc: 'Own 6 themed chessboard bundles.',        target: 6,    coins: 500,avatar: null,           banner: null,             val: (c) => getThemesOwnedCount(c) },
   { id: 'z_cards_25',      tier: 'mythic', title: 'Card Overlord',    icon: '🔮', desc: 'Hold 25 total Power Cards in deck.',      target: 25,   coins: 400,avatar: null,           banner: null,             val: (c) => getTotalCardsOwned(c) }
 ];
@@ -237,18 +237,30 @@ export function getEffectiveAvatarUrl(user) {
     : user.avatar;
 }
 
+function normalizeUnlockedBanners(claimedList, rawBanners) {
+  const starterIds = PROFILE_BANNERS.filter((b) => b.starter).map((b) => b.id);
+  const validClaimed = new Set(
+    ACHIEVEMENTS.filter((a) => a.banner && claimedList.includes(a.id)).map((a) => a.banner)
+  );
+  const src = Array.isArray(rawBanners) ? rawBanners : starterIds;
+  const kept = src.filter((id) => starterIds.includes(id) || validClaimed.has(id));
+  for (const id of starterIds) {
+    if (!kept.includes(id)) kept.push(id);
+  }
+  return kept;
+}
+
 export function loadAchievementState() {
   try {
     const raw = JSON.parse(localStorage.getItem(ACH_KEY) || 'null');
     if (raw && typeof raw === 'object') {
+      const claimed = Array.isArray(raw.claimed) ? raw.claimed : [];
       return {
-        claimed: Array.isArray(raw.claimed) ? raw.claimed : [],
+        claimed,
         unlockedAvatars: Array.isArray(raw.unlockedAvatars)
           ? raw.unlockedAvatars
           : MOOD_AVATARS.filter((a) => a.starter).map((a) => a.id),
-        unlockedBanners: Array.isArray(raw.unlockedBanners)
-          ? raw.unlockedBanners
-          : PROFILE_BANNERS.filter((b) => b.starter).map((b) => b.id),
+        unlockedBanners: normalizeUnlockedBanners(claimed, raw.unlockedBanners),
         stats: raw.stats && typeof raw.stats === 'object' ? raw.stats : {}
       };
     }
