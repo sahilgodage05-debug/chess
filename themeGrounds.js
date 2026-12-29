@@ -422,10 +422,10 @@ export function buildThemeGroundDressing(themeId, { groundY = -0.82, isLowGfx = 
       grp.add(bulb);
     }
   } else if (themeId === 'board-pirate') {
-    // Sandy cove island shore + white seafoam ring + coral rocks + floating buoys
-    addRing(5.8, 8.6, '#d6b87c', null, 1, 48, 0.03);
-    addRing(8.45, 9.15, '#e0f2fe', true, 0.7, 56, 0.038);
-    addRing(9.8, 10.35, '#bae6fd', true, 0.36, 56, 0.025);
+    // Sandy cove island shore + crisp seafoam surf rings hugging the 9.6-radius island cylinder
+    addRing(5.8, 9.1, '#d6b87c', null, 1, 48, 0.028);
+    addRing(9.35, 10.05, '#e0f2fe', true, 0.72, 56, 0.036);
+    addRing(10.65, 11.25, '#bae6fd', true, 0.36, 56, 0.025);
     const coralGeo = new THREE.DodecahedronGeometry(0.42, 0);
     const coralMats = [
       new THREE.MeshStandardMaterial({ color: '#6b7280', roughness: 0.9, flatShading: true }),

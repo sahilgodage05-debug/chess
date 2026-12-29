@@ -7,9 +7,8 @@ import {
   createSandTexture,
   createEarthSlabTexture,
   createPBRDetailMap,
-  createThemeTilePair,
   loadPolyHavenTexture
-} from './textures3d.js?v=21';
+} from './textures3d.js?v=20';
 import {
   loadGraphicsQuality,
   saveGraphicsQuality,
@@ -49,7 +48,7 @@ import {
   listenCardPlays
 } from './firebaseClient.js?v=9';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=1';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=2';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -71,7 +70,7 @@ import {
   getAiLevelCoinReward,
   awardPlayerXP,
   getPlayerLevelInfo
-} from './progression.js?v=50';
+} from './progression.js?v=49';
 import { incrementAchievementStat } from './achievements.js?v=10';
 import { warzoneAudio } from './audioEngine.js?v=26';
 
@@ -492,9 +491,6 @@ const barrelMat = new THREE.MeshStandardMaterial({ color: '#465434', roughness: 
 const metalMat = new THREE.MeshStandardMaterial({ color: '#3b3f44', roughness: 0.5, metalness: 0.7 });
 const woodMat = new THREE.MeshStandardMaterial({ color: '#4a3525', roughness: 0.9 });
 
-const warzoneCornerPropsGroup = new THREE.Group();
-slabGroup.add(warzoneCornerPropsGroup);
-
 function addSandbagStack(x, z, rotY, rows = 3) {
   const g = new THREE.Group();
   const bagGeo = new THREE.CapsuleGeometry(0.14, 0.34, 4, 8);
@@ -512,7 +508,7 @@ function addSandbagStack(x, z, rotY, rows = 3) {
   }
   g.position.set(x, 0.02, z);
   g.rotation.y = rotY;
-  warzoneCornerPropsGroup.add(g);
+  slabGroup.add(g);
 }
 
 const edge = BOARD_SPAN / 2 + 0.42;
@@ -528,7 +524,7 @@ addSandbagStack(edge - 0.55, edge, 0, 2);
   barrel.position.set(bx, 0.22, bz);
   barrel.castShadow = true;
   barrel.receiveShadow = true;
-  warzoneCornerPropsGroup.add(barrel);
+  slabGroup.add(barrel);
 });
 
 const tower = new THREE.Group();
@@ -541,7 +537,7 @@ dish.position.set(0, 1.35, 0.05);
 dish.rotation.x = -0.5;
 tower.add(dish);
 tower.position.set(edge - 0.1, 0, -edge + 0.1);
-warzoneCornerPropsGroup.add(tower);
+slabGroup.add(tower);
 
 // Valley Ground & 360° Mountains (Pahad)
 const groundSoilDiff = loadPolyHavenTexture('./assets/pbr/soil_diff.jpg', true, 16, 16);
@@ -683,52 +679,17 @@ const isTacticalBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpace
   boardEquippedForTheme.includes('board-tactical')
 );
 
-// Apply unique chessboard tile textures & hide Army sandbags/barrels on themed boards!
-const activeBoardThemeId = isPirateBoardMode ? 'board-pirate'
-  : isZombieBoardMode ? 'board-zombie'
-  : isSpaceBoardMode ? 'board-space'
-  : isRpgBoardMode ? 'board-rpg'
-  : isCubeBoardMode ? 'board-cube'
-  : isAdvBoardMode ? 'board-adv'
-  : isBlockyBoardMode ? 'board-blocky'
-  : isWizBoardMode ? 'board-wiz'
-  : isTacticalBoardMode ? 'board-tactical'
-  : 'default';
+const isAnyThemedBoardMode = isPirateBoardMode || isZombieBoardMode || isSpaceBoardMode ||
+  isRpgBoardMode || isCubeBoardMode || isAdvBoardMode || isBlockyBoardMode || isWizBoardMode || isTacticalBoardMode;
 
-if (activeBoardThemeId !== 'default') {
-  warzoneCornerPropsGroup.visible = false;
-  const themedTiles = createThemeTilePair(activeBoardThemeId);
-  if (themedTiles) {
-    lightTileMat.map = themedTiles.light;
-    lightTileMat.color.set('#ffffff');
-    lightTileMat.normalMap = null;
-    lightTileMat.needsUpdate = true;
-    darkTileMats.forEach((m) => {
-      m.map = themedTiles.dark;
-      m.color.set('#ffffff');
-      m.normalMap = null;
-      m.needsUpdate = true;
-    });
-  }
-  const rimColors = {
-    'board-tactical': '#1e293b',
-    'board-space': '#0f172a',
-    'board-pirate': '#3b2414',
-    'board-cube': '#2e5c24',
-    'board-blocky': '#334155',
-    'board-zombie': '#1c241d',
-    'board-adv': '#2b241e',
-    'board-rpg': '#2f4535',
-    'board-wiz': '#1f1230'
-  };
-  if (rimColors[activeBoardThemeId]) rimMesh.material.color.set(rimColors[activeBoardThemeId]);
-}
-
-if (isZombieBoardMode) {
-  // Distant horizon mountains so world edge is hidden while keeping city roads wide open
-  addMountainRing(28, 28, 36, 5.5, 11.0, 5.5, 9.5);
-  addMountainRing(34, 38, 48, 9.5, 18.0, 7.5, 13.0);
-} else if (!isSpaceBoardMode) {
+if (isSpaceBoardMode || isPirateBoardMode) {
+  // Open deep-space / tropical ocean horizon with NO overlapping default mountains
+} else if (isAnyThemedBoardMode) {
+  // Distant horizon mountains so themed buildings, ships, towers & ground props never clip or overlap
+  addMountainRing(26, 28, 36, 5.5, 11.0, 5.5, 9.5);
+  addMountainRing(32, 38, 48, 9.5, 18.0, 7.5, 13.0);
+} else {
+  // Classic default Warzone mountain valley
   addMountainRing(26, 13.5, 19, 3.2, 6.2, 2.8, 4.8);
   addMountainRing(32, 21, 32, 7.0, 14.5, 4.8, 8.5);
 }
@@ -1203,6 +1164,30 @@ function addTacticalBattlefieldProps() {
   placeCachedGLBProps(tLoader, props, { groundAlign: true });
 }
 
+const activeBoardThemeId = isPirateBoardMode ? 'board-pirate'
+  : isZombieBoardMode ? 'board-zombie'
+  : isSpaceBoardMode ? 'board-space'
+  : isRpgBoardMode ? 'board-rpg'
+  : isCubeBoardMode ? 'board-cube'
+  : isAdvBoardMode ? 'board-adv'
+  : isBlockyBoardMode ? 'board-blocky'
+  : isWizBoardMode ? 'board-wiz'
+  : isTacticalBoardMode ? 'board-tactical'
+  : 'default';
+
+if (isPirateBoardMode) addPirateBattlefieldProps();
+else if (isZombieBoardMode) addZombieBattlefieldProps();
+else if (isSpaceBoardMode) addSpaceBattlefieldProps();
+else if (isRpgBoardMode) addRpgBattlefieldProps();
+else if (isCubeBoardMode) addCubeBattlefieldProps();
+else if (isAdvBoardMode) addAdvBattlefieldProps();
+else if (isBlockyBoardMode) addBlockyBattlefieldProps();
+else if (isWizBoardMode) addWizBattlefieldProps();
+else if (isTacticalBoardMode) addTacticalBattlefieldProps();
+else addBattlefieldTanks();
+
+// Apply unique procedural 512x512 ground texture & 3D perimeter dressing AFTER theme prop setup
+// so none of the add*BattlefieldProps() calls overwrite groundMesh.material.map back to null!
 if (activeBoardThemeId !== 'default' && THEME_GROUND_META[activeBoardThemeId]) {
   const gMeta = THEME_GROUND_META[activeBoardThemeId];
   const gTex = getThemeGroundTexture(activeBoardThemeId);
@@ -1220,17 +1205,6 @@ if (activeBoardThemeId !== 'default' && THEME_GROUND_META[activeBoardThemeId]) {
   });
   scene.add(dressing);
 }
-
-if (isPirateBoardMode) addPirateBattlefieldProps();
-else if (isZombieBoardMode) addZombieBattlefieldProps();
-else if (isSpaceBoardMode) addSpaceBattlefieldProps();
-else if (isRpgBoardMode) addRpgBattlefieldProps();
-else if (isCubeBoardMode) addCubeBattlefieldProps();
-else if (isAdvBoardMode) addAdvBattlefieldProps();
-else if (isBlockyBoardMode) addBlockyBattlefieldProps();
-else if (isWizBoardMode) addWizBattlefieldProps();
-else if (isTacticalBoardMode) addTacticalBattlefieldProps();
-else addBattlefieldTanks();
 
 // 2 Opposite Chowkis (Player +Z & Opponent -Z)
 function buildChowki(x, z, rotY, flagColor) {
@@ -1281,8 +1255,11 @@ function buildChowki(x, z, rotY, flagColor) {
   scene.add(chowki);
   return flag;
 }
-const playerChowkiFlag = buildChowki(0, 7.3, Math.PI, '#eab308');
-buildChowki(0, -7.3, 0, '#111827');
+let playerChowkiFlag = null;
+if (activeBoardThemeId === 'default') {
+  playerChowkiFlag = buildChowki(0, 7.3, Math.PI, '#eab308');
+  buildChowki(0, -7.3, 0, '#111827');
+}
 
 // ==================== PIECE MANAGEMENT, MUZZLE SPARKS & ANIMATIONS ====================
 function squareToWorld(row, col) {

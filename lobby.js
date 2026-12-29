@@ -13,9 +13,8 @@ import {
 import {
   createCamoTexture,
   createSandTexture,
-  createThemeTilePair,
   loadPolyHavenTexture
-} from './textures3d.js?v=21';
+} from './textures3d.js?v=20';
 import {
   MAX_LEVELS,
   loadProgress,
@@ -51,7 +50,7 @@ import {
   TEMP_UNLOCK_ALL_FOR_TESTING,
   TEMP_UNLOCK_ITEMS,
   isTempUnlockedItem
-} from './progression.js?v=50';
+} from './progression.js?v=49';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -84,7 +83,7 @@ import {
 } from './lobbyThemes.js?v=5';
 import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=2';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=1';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=2';
 import { analyzeGameMoves } from './chessEngine.js?v=10';
 import {
   syncPlayerToCloud,
@@ -615,18 +614,7 @@ function displaceMountainGeo(geo, width, height, isSnow = false) {
   geo.computeVertexNormals();
 }
 
-// Separate mountain groups so Lobby matches board3d.js identically for every theme:
-// - Regular snow-capped ring for default, tactical, pirate, cube, blocky, adv, rpg, wiz
-// - Distant horizon ring for zombie
-// - None for space!
-const lobbyMountainsRegularGroup = new THREE.Group();
-scene.add(lobbyMountainsRegularGroup);
-const lobbyMountainsZombieGroup = new THREE.Group();
-lobbyMountainsZombieGroup.visible = false;
-scene.add(lobbyMountainsZombieGroup);
-let zombieMountainsBuilt = false;
-
-function addLobbyMountains(count, minR, maxR, minH, maxH, minW, maxW, targetGroup = lobbyMountainsRegularGroup) {
+function addLobbyMountains(count, minR, maxR, minH, maxH, minW, maxW) {
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
     const radius = minR + Math.random() * (maxR - minR);
@@ -648,29 +636,11 @@ function addLobbyMountains(count, minR, maxR, minH, maxH, minW, maxW, targetGrou
       mMesh.add(snowCap);
     }
 
-    targetGroup.add(mMesh);
+    warzoneEnvGroup.add(mMesh);
   }
 }
-addLobbyMountains(22, 13.5, 18.5, 3.2, 6.2, 2.8, 4.8, lobbyMountainsRegularGroup);
-addLobbyMountains(26, 20.5, 30.0, 6.8, 13.5, 4.8, 8.2, lobbyMountainsRegularGroup);
-
-function syncLobbyMountainsForTheme(themeId) {
-  if (themeId === 'board-space') {
-    lobbyMountainsRegularGroup.visible = false;
-    lobbyMountainsZombieGroup.visible = false;
-  } else if (themeId === 'board-zombie') {
-    lobbyMountainsRegularGroup.visible = false;
-    if (!zombieMountainsBuilt) {
-      zombieMountainsBuilt = true;
-      addLobbyMountains(28, 28, 36, 5.5, 11.0, 5.5, 9.5, lobbyMountainsZombieGroup);
-      addLobbyMountains(34, 38, 48, 9.5, 18.0, 7.5, 13.0, lobbyMountainsZombieGroup);
-    }
-    lobbyMountainsZombieGroup.visible = true;
-  } else {
-    lobbyMountainsRegularGroup.visible = true;
-    lobbyMountainsZombieGroup.visible = false;
-  }
-}
+addLobbyMountains(22, 13.5, 18.5, 3.2, 6.2, 2.8, 4.8);
+addLobbyMountains(26, 20.5, 30.0, 6.8, 13.5, 4.8, 8.2);
 
 // Dynamic 4-Corner Decor Group (swaps cleanly with Board Theme or player's Decor pick)
 const lobbyDecorGroup = new THREE.Group();
@@ -5178,18 +5148,10 @@ function applyLobbyStage({ boardThemeId, skyId, decorId, ringId, particles, isLe
     ground.material.roughness = 0.94;
     ground.material.metalness = 0.0;
   } else {
-    const themedTiles = createThemeTilePair(theme.id);
-    if (themedTiles) {
-      lightTileMat.map = themedTiles.light;
-      lightTileMat.color.set('#ffffff');
-      darkTileMat.map = themedTiles.dark;
-      darkTileMat.color.set('#ffffff');
-    } else {
-      lightTileMat.map = null;
-      lightTileMat.color.set(theme.light);
-      darkTileMat.map = null;
-      darkTileMat.color.set(theme.dark);
-    }
+    lightTileMat.map = null;
+    lightTileMat.color.set(theme.light);
+    darkTileMat.map = null;
+    darkTileMat.color.set(theme.dark);
     const gMeta = THEME_GROUND_META[theme.id];
     const gTex = gMeta ? getThemeGroundTexture(theme.id) : null;
     if (gTex && gMeta) {
@@ -5230,9 +5192,6 @@ function applyLobbyStage({ boardThemeId, skyId, decorId, ringId, particles, isLe
     gdGrp.visible = true;
     lobbyThemePropsRoot.userData._activeGroundDressing = gdGrp;
   }
-
-  // Match real game mountains (Space = none, Zombie = distant horizon, all others = snow-capped ring)
-  syncLobbyMountainsForTheme(theme.id);
 
   // Swap real 3D battlefield world props around the Lobby chessboard!
   ensureLobbyThemeWorldProps(theme.id);
