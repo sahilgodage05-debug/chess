@@ -1107,6 +1107,16 @@ html, body {
   margin-bottom: 14px;
 }
 
+.career-stats-grid-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+@media (max-width: 480px) {
+  .career-stats-grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 .stat-box {
   background: rgba(30, 41, 59, 0.72);
   border: 1px solid rgba(148, 163, 184, 0.2);

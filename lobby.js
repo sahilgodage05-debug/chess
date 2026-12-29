@@ -46,7 +46,7 @@ import {
   buyBundlePack,
   getPlayerLevelInfo,
   KING_LEVEL_UNLOCKS
-} from './progression.js?v=39';
+} from './progression.js?v=40';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -62,7 +62,7 @@ import {
   evaluateAchievements,
   claimAchievement,
   claimAllReadyAchievements
-} from './achievements.js?v=4';
+} from './achievements.js?v=5';
 import {
   LOBBY_BOARD_THEMES,
   BOARD_THEME_ORDER,
@@ -1630,8 +1630,10 @@ function openProfile() {
     statsGrid.innerHTML = `
       <div class="stat-box"><strong>${prog.rankPoints || 0}</strong><span>Rank RP</span></div>
       <div class="stat-box"><strong>${prog.onlineWins || 0}</strong><span>Online Wins</span></div>
+      <div class="stat-box"><strong>${prog.squadWins || 0}</strong><span>Adv Wins</span></div>
       <div class="stat-box"><strong>${prog.aiWins || prog.wins || 0}</strong><span>AI Wins</span></div>
       <div class="stat-box"><strong>${prog.pvpMatches || 0}</strong><span>2P Matches</span></div>
+      <div class="stat-box"><strong>${prog.totalCaptures || 0}</strong><span>Captures</span></div>
       <div class="stat-box"><strong>${total}</strong><span>Total Matches</span></div>
       <div class="stat-box"><strong>${winRate}%</strong><span>Win Rate</span></div>
     `;

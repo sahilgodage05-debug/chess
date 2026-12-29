@@ -133,6 +133,12 @@ export function loadProgress() {
         pvpMatches: raw.pvpMatches || 0,
         onlineWins: raw.onlineWins || 0,
         onlineLosses: raw.onlineLosses || 0,
+        squadWins: raw.squadWins || 0,
+        totalCaptures: raw.totalCaptures || 0,
+        aiWinStreak: raw.aiWinStreak || 0,
+        bestAiWinStreak: raw.bestAiWinStreak || 0,
+        loginDays: raw.loginDays || 0,
+        claimedCardQuests: Array.isArray(raw.claimedCardQuests) ? raw.claimedCardQuests : [],
         totalMatches: raw.totalMatches || (raw.wins || 0),
         unlockedItems: Array.isArray(raw.unlockedItems) ? raw.unlockedItems : [],
         equippedItems: Array.isArray(raw.equippedItems) ? raw.equippedItems : [],
@@ -145,7 +151,9 @@ export function loadProgress() {
   return {
     unlockedLevel: 1, currentLevel: 1, wins: 0, coins: 0,
     scorePoints: 0, rankPoints: 0, aiWins: 0, pvpMatches: 0,
-    onlineWins: 0, onlineLosses: 0, totalMatches: 0,
+    onlineWins: 0, onlineLosses: 0, squadWins: 0, totalCaptures: 0,
+    aiWinStreak: 0, bestAiWinStreak: 0, loginDays: 0, claimedCardQuests: [],
+    totalMatches: 0,
     unlockedItems: [], equippedItems: [], claimedLevelMilestones: [],
     playerXP: 0, lastNotifiedPlayerLevel: 1
   };
