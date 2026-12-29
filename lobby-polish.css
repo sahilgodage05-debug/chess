@@ -49,10 +49,8 @@ body::before {
   border: 1px solid rgba(255,255,255,.16);
   border-left: 3px solid var(--sc-gold);
   border-radius: 13px;
-  background: linear-gradient(115deg, rgba(9,15,24,.94), rgba(24,34,48,.83));
+  background: linear-gradient(115deg, rgba(9,15,24,.94), rgba(20,30,44,.90));
   box-shadow: var(--sc-shadow);
-  backdrop-filter: blur(16px) saturate(125%);
-  -webkit-backdrop-filter: blur(16px) saturate(125%);
   text-align: left;
   transition: transform .18s ease, border-color .18s ease, background .18s ease;
 }
@@ -95,10 +93,9 @@ body::before {
   padding: 8px 13px;
   border: 1px solid var(--sc-line);
   border-radius: 9px;
-  background: var(--sc-panel);
-  box-shadow: 0 8px 24px rgba(0,0,0,.2);
-  backdrop-filter: blur(14px);
-  transition: .18s ease;
+  background: rgba(11, 17, 26, .92);
+  box-shadow: 0 8px 24px rgba(0,0,0,.22);
+  transition: transform .16s ease, border-color .16s ease, background .16s ease;
 }
 .ff-mini-btn:hover { border-color: rgba(244,181,27,.65); background: rgba(32,39,49,.95); transform: translateY(-1px); }
 
@@ -116,9 +113,8 @@ body::before {
   gap: 5px;
   border: 1px solid rgba(255,255,255,.14);
   border-radius: 13px;
-  background: linear-gradient(145deg,rgba(13,20,30,.91),rgba(20,29,41,.78));
-  box-shadow: 0 10px 28px rgba(0,0,0,.24);
-  backdrop-filter: blur(14px);
+  background: linear-gradient(145deg,rgba(12,18,28,.93),rgba(19,27,39,.90));
+  box-shadow: 0 10px 26px rgba(0,0,0,.26);
   font-size: 1.35rem;
   transition: transform .18s ease, border-color .18s ease, background .18s ease;
 }
@@ -168,10 +164,8 @@ body::before {
   gap: 10px;
   border: 1px solid rgba(255,255,255,.16);
   border-radius: 15px;
-  background: linear-gradient(145deg,rgba(10,16,25,.91),rgba(17,25,36,.82));
+  background: linear-gradient(145deg,rgba(10,16,25,.93),rgba(17,25,36,.90));
   box-shadow: var(--sc-shadow);
-  backdrop-filter: blur(18px) saturate(130%);
-  -webkit-backdrop-filter: blur(18px) saturate(130%);
 }
 .friends-strip-head { font-size: .76rem; letter-spacing: .13em; color: var(--sc-gold-bright); }
 .online-dot-pill { min-width: 25px; text-align: center; padding: 3px 8px; background: rgba(57,217,138,.15); color: #8af0bb; font-weight: 800; }
@@ -217,12 +211,11 @@ body::before {
   padding: 10px 13px;
   border: 1px solid rgba(255,255,255,.12);
   border-radius: 10px;
-  background: rgba(9,15,23,.82);
+  background: rgba(9,15,23,.91);
   box-shadow: 0 8px 24px rgba(0,0,0,.24);
   color: #d4dde8;
   font-size: .76rem;
   line-height: 1.4;
-  backdrop-filter: blur(12px);
 }
 .quick-invite-bar { gap: 7px; }
 .quick-invite-bar input, .invite-row input {
@@ -263,9 +256,8 @@ body::before {
   gap: 11px;
   border: 1px solid rgba(255,255,255,.16);
   border-radius: 13px;
-  background: linear-gradient(120deg,rgba(9,15,24,.95),rgba(27,36,48,.88));
-  box-shadow: 0 12px 32px rgba(0,0,0,.3);
-  backdrop-filter: blur(16px);
+  background: linear-gradient(120deg,rgba(9,15,24,.95),rgba(24,33,46,.92));
+  box-shadow: 0 12px 30px rgba(0,0,0,.32);
   transition: border-color .18s ease, transform .18s ease;
 }
 .ff-mode-pill:hover { border-color: rgba(255,218,85,.62); transform: translateY(-2px); }
@@ -2165,4 +2157,31 @@ html[data-gfx="low"] .mode-opt::after {
 @keyframes shopToastPop {
   from { opacity: 0; transform: translate(-50%, 10px) scale(0.88); }
   to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* Global Floating Action Toast (always visible above every modal) */
+.global-action-toast {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100000;
+  max-width: min(92vw, 460px);
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: rgba(20, 83, 45, 0.96);
+  border: 1.5px solid #4ade80;
+  color: #dcfce7;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.58), 0 0 22px rgba(74, 222, 128, 0.3);
+  pointer-events: none;
+  animation: shopToastPop 0.24s cubic-bezier(0.18, 1.32, 0.34, 1);
+}
+.global-action-toast.is-warn {
+  background: rgba(120, 53, 15, 0.96);
+  border-color: #facc15;
+  color: #fef08a;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.58), 0 0 18px rgba(250, 204, 21, 0.28);
 }

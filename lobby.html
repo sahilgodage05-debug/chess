@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=13" />
-  <link rel="stylesheet" href="lobby-polish.css?v=23" />
+  <link rel="stylesheet" href="lobby-polish.css?v=24" />
   <script type="importmap">
     {
       "imports": {
@@ -847,6 +847,9 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=109"></script>
+  <!-- Global Top-Layer Confirmation Toast (visible above ALL modals) -->
+  <div id="globalActionToast" class="global-action-toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="lobby.js?v=110"></script>
 </body>
 </html>

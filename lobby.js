@@ -1455,6 +1455,32 @@ function loadFriends() {
   return DEFAULT_FRIENDS;
 }
 
+let _globalToastTimer = null;
+function showGlobalToast(msg, isWarn = false, ms = 2500) {
+  const el = document.getElementById('globalActionToast');
+  if (!el || !msg) return;
+  el.textContent = msg;
+  el.classList.toggle('is-warn', Boolean(isWarn));
+  el.classList.remove('hidden');
+  clearTimeout(_globalToastTimer);
+  _globalToastTimer = setTimeout(() => el.classList.add('hidden'), ms);
+}
+
+let _cloudSyncTimer = null;
+let _lastCloudSyncPayload = null;
+function scheduleCloudSync(payload) {
+  _lastCloudSyncPayload = payload;
+  if (_cloudSyncTimer) return;
+  _cloudSyncTimer = setTimeout(() => {
+    _cloudSyncTimer = null;
+    if (_lastCloudSyncPayload) {
+      syncPlayerToCloud(_lastCloudSyncPayload);
+      _lastCloudSyncPayload = null;
+    }
+  }, 1400);
+}
+
+let _lastRenderedStageSig = '';
 function renderHUD() {
   const user = getUser();
   const prog = loadProgress();
@@ -1490,12 +1516,18 @@ function renderHUD() {
       : 'none';
   }
   podiumRing.material.color.set(equipped.includes('gold-king') ? '#fde047' : '#eab308');
-  if (typeof loadLobbyKingModel === 'function') loadLobbyKingModel();
-  if (typeof refreshLobbyStage === 'function') refreshLobbyStage();
+
+  // Only refresh 3D King & Stage when equipped items actually change (saves huge lag on coin claims!)
+  const stageSig = equipped.join('|');
+  if (stageSig !== _lastRenderedStageSig) {
+    _lastRenderedStageSig = stageSig;
+    if (typeof loadLobbyKingModel === 'function') loadLobbyKingModel();
+    if (typeof refreshLobbyStage === 'function') refreshLobbyStage();
+  }
   updateModePill();
   if (user.email && user.email !== 'guest@soldierchess.local') {
     const wins = (prog.aiWins || 0) + (prog.onlineWins || 0) || prog.wins || 0;
-    syncPlayerToCloud({
+    scheduleCloudSync({
       name: user.name,
       email: user.email,
       username: user.username || '',
@@ -1506,7 +1538,6 @@ function renderHUD() {
       coins: prog.coins ?? 0,
       wins,
       matches: prog.totalMatches || wins,
-      xp: prog.rankPoints || 0,
       equippedItems: equipped
     });
   }
@@ -1777,9 +1808,12 @@ function renderAchievementsTab() {
           res.unlockedAvatar ? `${res.unlockedAvatar.glyph} ${res.unlockedAvatar.name} Avatar` : '',
           res.unlockedBanner ? `🚩 ${res.unlockedBanner.name} Banner` : ''
         ].filter(Boolean).join(' + ');
-        recruitTicker.textContent = `🏆 ${res.achievement.title}: +${res.coins} Coins${extrasMsg ? ' + ' + extrasMsg : ''}!`;
-        renderHUD();
+        const msg = `🏆 ${res.achievement.title}: +${res.coins} Coins${extrasMsg ? ' + ' + extrasMsg : ''}!`;
+        // Update modal IMMEDIATELY before background HUD/cloud sync
         openProfile();
+        showGlobalToast(msg);
+        recruitTicker.textContent = msg;
+        try { renderHUD(); } catch (_) {}
       }
     });
   });
@@ -1953,9 +1987,11 @@ document.querySelectorAll('#achFilterRow .ach-filter').forEach((btn) => {
 document.getElementById('claimAllAchBtn')?.addEventListener('click', () => {
   const res = claimAllReadyAchievements(addCoins);
   if (res.count > 0) {
-    recruitTicker.textContent = `🎁 Claimed ${res.count} achievement(s): +${res.coins} Coins${res.avatars.length ? ` + ${res.avatars.length} Avatar(s)` : ''}${res.banners.length ? ` + ${res.banners.length} Banner(s)` : ''}!`;
-    renderHUD();
+    const msg = `🎁 Claimed ${res.count} achievement(s): +${res.coins} Coins${res.avatars.length ? ` + ${res.avatars.length} Avatar(s)` : ''}${res.banners.length ? ` + ${res.banners.length} Banner(s)` : ''}!`;
     openProfile();
+    showGlobalToast(msg);
+    recruitTicker.textContent = msg;
+    try { renderHUD(); } catch (_) {}
   }
 });
 
@@ -3231,14 +3267,19 @@ function renderCardQuestsList() {
     list.dataset.boundQuestClick = '1';
     list.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-claim-quest]');
-      if (!btn) return;
+      if (!btn || btn.disabled) return;
+      btn.disabled = true;
       const cid = btn.getAttribute('data-claim-quest');
       const res = claimCardQuest(cid);
       if (res.ok) {
+        const msg = `🃏 Claimed +${res.count} ${res.card.icon} ${res.card.name} Card${res.count > 1 ? 's' : ''}!`;
         renderCardQuestsList();
         renderCardsModal();
         updateDailyBadges();
-        recruitTicker.textContent = `🃏 Claimed +${res.count} ${res.card.icon} ${res.card.name} Card${res.count > 1 ? 's' : ''}!`;
+        showGlobalToast(msg);
+        recruitTicker.textContent = msg;
+      } else {
+        renderCardQuestsList();
       }
     });
   }
@@ -3271,14 +3312,21 @@ function renderRewardsMissionsInto(elId) {
   }).join('');
   list.querySelectorAll('[data-claim-mission]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
       const id = btn.getAttribute('data-claim-mission');
       const res = claimDailyMission(id);
       if (res.ok) {
-        renderHUD();
+        const msg = `🎯 Mission complete! +${res.reward} Military Coins added!`;
+        // Refresh modal UI FIRST for instant confirmation
         renderMissionsModal();
         renderRewardsMissionsInto('rewardsMissionsList');
         updateDailyBadges();
-        recruitTicker.textContent = `🎯 Mission complete! +${res.reward} Military Coins added!`;
+        showGlobalToast(msg);
+        recruitTicker.textContent = msg;
+        try { renderHUD(); } catch (_) {}
+      } else {
+        renderRewardsMissionsInto(elId);
       }
     });
   });
@@ -3355,13 +3403,20 @@ function renderMissionsModal() {
 
   list.querySelectorAll('[data-claim-mission]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
       const id = btn.getAttribute('data-claim-mission');
       const res = claimDailyMission(id);
       if (res.ok) {
-        renderHUD();
+        const msg = `🎯 Mission complete! +${res.reward} Military Coins added!`;
         renderMissionsModal();
+        renderRewardsMissionsInto('rewardsMissionsList');
         updateDailyBadges();
-        recruitTicker.textContent = `🎯 Mission complete! +${res.reward} Military Coins added!`;
+        showGlobalToast(msg);
+        recruitTicker.textContent = msg;
+        try { renderHUD(); } catch (_) {}
+      } else {
+        renderMissionsModal();
       }
     });
   });
@@ -3370,6 +3425,7 @@ function renderMissionsModal() {
 function openMissionsModal() {
   renderMissionsModal();
   document.getElementById('missionsModal').classList.remove('hidden');
+  invalidateModalPauseCache();
 }
 
 document.getElementById('railDailyBtn').addEventListener('click', () => openDailyLoginModal('daily'));
@@ -3378,14 +3434,21 @@ document.getElementById('closeDailyBtn').addEventListener('click', () => {
   invalidateModalPauseCache();
 });
 document.getElementById('claimDailyBtn').addEventListener('click', () => {
+  const claimBtn = document.getElementById('claimDailyBtn');
+  if (claimBtn) claimBtn.disabled = true;
   const res = claimDailyLoginReward();
   if (res.ok) {
-    renderHUD();
+    const cardNote = res.bonusCard ? ` + ${res.bonusCard.icon} ${res.bonusCard.name} Card!` : '';
+    const msg = `🎁 Daily Reward Claimed: +${res.amount} Coins${cardNote}`;
+    // Update modal UI FIRST for instant confirmation
     renderDailyLoginModal();
     renderRewardsStatsRow();
     updateDailyBadges();
-    const cardNote = res.bonusCard ? ` + ${res.bonusCard.icon} ${res.bonusCard.name} Card!` : '';
-    recruitTicker.textContent = `🎁 Daily Gift: +${res.amount} Coins${cardNote}`;
+    showGlobalToast(msg);
+    recruitTicker.textContent = msg;
+    try { renderHUD(); } catch (_) {}
+  } else {
+    renderDailyLoginModal();
   }
 });
 
@@ -3450,12 +3513,17 @@ function renderCardsModal() {
     gridEl.addEventListener('click', (e) => {
       const claimEl = e.target.closest('[data-card-claim]');
       if (claimEl) {
+        if (claimEl.disabled) return;
+        claimEl.disabled = true;
         const res = claimCardQuest(claimEl.getAttribute('data-card-claim'));
         if (res.ok) {
+          const msg = `🃏 Claimed +${res.count} ${res.card.icon} ${res.card.name} Card${res.count > 1 ? 's' : ''}!`;
           renderCardsModal();
           renderCardQuestsList();
-          updateDailyBadges();
-          recruitTicker.textContent = `🃏 Claimed +${res.count} ${res.card.icon} ${res.card.name} Card${res.count > 1 ? 's' : ''}!`;
+          showGlobalToast(msg);
+          recruitTicker.textContent = msg;
+        } else {
+          renderCardsModal();
         }
         return;
       }
@@ -4654,10 +4722,12 @@ function renderLobbyStageModal() {
       else if (activeStageTab === 'decor') nextPatch.decorId = id;
       else if (activeStageTab === 'ring') nextPatch.ringId = id;
       saveLobbyStagePrefs(nextPatch);
-      renderHUD();
       refreshLobbyStage();
       renderLobbyStageModal();
-      recruitTicker.textContent = `🏠 Unlocked & equipped new Lobby Stage cosmetic!`;
+      const msg = `🏠 Unlocked & equipped new Lobby Stage cosmetic!`;
+      showGlobalToast(msg);
+      recruitTicker.textContent = msg;
+      try { renderHUD(); } catch (_) {}
     });
   });
 
