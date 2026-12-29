@@ -70,8 +70,8 @@ import {
   getAiLevelCoinReward,
   awardPlayerXP,
   getPlayerLevelInfo
-} from './progression.js?v=50';
-import { incrementAchievementStat } from './achievements.js?v=11';
+} from './progression.js?v=51';
+import { incrementAchievementStat } from './achievements.js?v=12';
 import { warzoneAudio } from './audioEngine.js?v=26';
 
 const TILE_SIZE = 1.05;
@@ -2001,8 +2001,8 @@ if (hintBtn) {
       window.location.href = 'lobby.html?analyzeLatest=1';
     });
   }
-  setHudBtn(hintBtn, 'hint', isOnlineMatch ? 'Hint (50🪙)' : 'Hint (Free)');
-  hintBtn.title = isOnlineMatch ? 'Best Move Hint (50 Coins)' : 'Best Move Hint (Free)';
+  setHudBtn(hintBtn, 'hint', isOnlineMatch ? 'Hint (5000🪙)' : 'Hint (Free)');
+  hintBtn.title = isOnlineMatch ? 'Best Move Hint (5000 Coins)' : 'Best Move Hint (Free)';
 }
 const onlineMatchId = _earlyMatchId;
 let playerSide = (isOnlineMatch && urlParams.get('side') === 'b') ? 'b' : 'w';
@@ -2992,7 +2992,7 @@ function checkGameEnd() {
         if (isOnlineMatch) {
           const rRes = updateOnlineRank(isVictory);
           progress = rRes.prog;
-          const winCoins = gameMode === 'squad' ? 35 : 25;
+          const winCoins = gameMode === 'squad' ? 3500 : 2500;
           const xpRes = awardPlayerXP(isVictory ? (gameMode === 'squad' ? 120 : 100) : (gameMode === 'squad' ? 40 : 35), true);
           progress = xpRes.prog;
           if (isVictory) {
@@ -3024,7 +3024,7 @@ function checkGameEnd() {
             moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
           });
         } else if (gameMode === 'pvp') {
-          progress = addCoins(2);
+          progress = addCoins(200);
           const xpRes = awardPlayerXP(40, true);
           progress = xpRes.prog;
           progress = recordMatchStats('pvp', true, 5);
@@ -3032,12 +3032,12 @@ function checkGameEnd() {
             mode: 'pvp',
             result: 'win',
             detail: `${winner} won 2-Player match (+${xpRes.xpGained} XP)`,
-            coinsEarned: 2,
+            coinsEarned: 200,
             moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
           });
           if (coinRewardBox && coinRewardText) {
             coinRewardBox.classList.remove('hidden');
-            coinRewardText.textContent = `+2 Coins & +${xpRes.xpGained} XP (Lv.${xpRes.newLevel})!`;
+            coinRewardText.textContent = `+200 Coins & +${xpRes.xpGained} XP (Lv.${xpRes.newLevel})!`;
           }
           if (xpRes.milestone.claimed && milestoneModal) {
             showMilestonePopup(xpRes.milestone);
@@ -3551,7 +3551,7 @@ if (hintBtn) {
   hintBtn.addEventListener('click', () => {
     if (isPaused || isAnimating || aiThinking || gameState.gameOver) return;
     if ((gameMode === 'ai' || isOnlineMatch) && gameState.turn !== playerSide) return;
-    const hintCost = isOnlineMatch ? 50 : 0;
+    const hintCost = isOnlineMatch ? 5000 : 0;
     if (hintCost > 0) {
       const res = spendCoins(hintCost);
       if (!res.ok) {
