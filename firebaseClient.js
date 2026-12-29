@@ -1,5 +1,4 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {
   getDatabase,
   ref,
@@ -25,15 +24,18 @@ export const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
 const db = getDatabase(app);
-const googleProvider = new GoogleAuthProvider();
 
 export function emailToKey(email) {
   return String(email || '').trim().toLowerCase().replace(/[.#$[\]/]/g, '_');
 }
 
 export async function signInWithGoogleFirebase() {
+  const { getAuth, GoogleAuthProvider, signInWithPopup } = await import(
+    'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js'
+  );
+  const auth = getAuth(app);
+  const googleProvider = new GoogleAuthProvider();
   const result = await signInWithPopup(auth, googleProvider);
   const u = result.user;
   return {
