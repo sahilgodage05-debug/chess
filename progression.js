@@ -4,6 +4,8 @@ import { rollRandomCard, getCardDef, MAX_CARD_LOADOUT } from './cards.js?v=1';
  * 2000-Level Tactical Campaign & Military Rank System
  */
 export const MAX_LEVELS = 2000;
+// TEMPORARY TEST SWITCH: Set to false to immediately restore all normal locks & progression!
+export const TEMP_UNLOCK_ALL_FOR_TESTING = true;
 const STORAGE_KEY = 'soldierChessCampaign_v1';
 
 const RANK_TIERS = [
@@ -133,6 +135,13 @@ export function loadProgress() {
         pvpMatches: raw.pvpMatches || 0,
         onlineWins: raw.onlineWins || 0,
         onlineLosses: raw.onlineLosses || 0,
+        squadWins: raw.squadWins || 0,
+        totalCaptures: raw.totalCaptures || 0,
+        aiWinStreak: raw.aiWinStreak || 0,
+        bestAiWinStreak: raw.bestAiWinStreak || 0,
+        loginDays: raw.loginDays || 0,
+        claimedCardQuests: Array.isArray(raw.claimedCardQuests) ? raw.claimedCardQuests : [],
+        cardQuestClaims: raw.cardQuestClaims && typeof raw.cardQuestClaims === 'object' ? raw.cardQuestClaims : {},
         totalMatches: raw.totalMatches || (raw.wins || 0),
         unlockedItems: Array.isArray(raw.unlockedItems) ? raw.unlockedItems : [],
         equippedItems: Array.isArray(raw.equippedItems) ? raw.equippedItems : [],
@@ -145,7 +154,9 @@ export function loadProgress() {
   return {
     unlockedLevel: 1, currentLevel: 1, wins: 0, coins: 0,
     scorePoints: 0, rankPoints: 0, aiWins: 0, pvpMatches: 0,
-    onlineWins: 0, onlineLosses: 0, totalMatches: 0,
+    onlineWins: 0, onlineLosses: 0, squadWins: 0, totalCaptures: 0,
+    aiWinStreak: 0, bestAiWinStreak: 0, loginDays: 0, claimedCardQuests: [], cardQuestClaims: {},
+    totalMatches: 0,
     unlockedItems: [], equippedItems: [], claimedLevelMilestones: [],
     playerXP: 0, lastNotifiedPlayerLevel: 1
   };
@@ -252,15 +263,15 @@ export const KING_LEVEL_UNLOCKS = [
 
 // ==================== PROFESSIONAL COIN ECONOMY & PLAYER-LEVEL-GATED BUNDLES ====================
 export const THEME_BUNDLES = [
-  { id: 'tactical', icon: '⚔️',  name: 'Iron Strike Spec-Ops',  unlockLevel: 1,   boardId: 'board-tactical', boardCost: 180, pieceCost: 20, freeKingId: 'skin-king-royal', freeKingLevel: 10 },
-  { id: 'space',    icon: '🚀',  name: 'Starforge Orbital',     unlockLevel: 5,   boardId: 'board-space',    boardCost: 210, pieceCost: 25, freeKingId: 'space-king',      freeKingLevel: 15 },
-  { id: 'pirate',   icon: '🏴‍☠️', name: 'Blacktide Raiders',     unlockLevel: 10,  boardId: 'board-pirate',   boardCost: 240, pieceCost: 30, freeKingId: 'pirate-king',     freeKingLevel: 25 },
-  { id: 'cube',     icon: '🧊',  name: 'Prism Voxel Realm',     unlockLevel: 20,  boardId: 'board-cube',     boardCost: 280, pieceCost: 35, freeKingId: 'cube-king',       freeKingLevel: 35 },
-  { id: 'blocky',   icon: '🧱',  name: 'Brickforge Kingdom',    unlockLevel: 30,  boardId: 'board-blocky',   boardCost: 320, pieceCost: 40, freeKingId: 'blocky-king',     freeKingLevel: 45 },
-  { id: 'zombie',   icon: '🧟',  name: 'Deadzone Outbreak',     unlockLevel: 45,  boardId: 'board-zombie',   boardCost: 380, pieceCost: 45, freeKingId: 'zombie-king',     freeKingLevel: 60 },
-  { id: 'adv',      icon: '🏹',  name: 'Ironkeep Legends',      unlockLevel: 60,  boardId: 'board-adv',      boardCost: 440, pieceCost: 50, freeKingId: 'adv-king',        freeKingLevel: 80 },
-  { id: 'rpg',      icon: '🧙',  name: 'Aetherguard Heroes',    unlockLevel: 80,  boardId: 'board-rpg',      boardCost: 520, pieceCost: 60, freeKingId: 'rpg-king',        freeKingLevel: 100 },
-  { id: 'wiz',      icon: '🔮',  name: 'Bloodmoon Arcane',      unlockLevel: 100, boardId: 'board-wiz',      boardCost: 650, pieceCost: 75, freeKingId: 'wiz-king',        freeKingLevel: 125 }
+  { id: 'tactical', icon: '⚔️',  name: 'Iron Strike Spec-Ops',  unlockLevel: 1,   boardId: 'board-tactical', boardCost: 240, pieceCost: 30,  freeKingId: 'skin-king-royal', freeKingLevel: 10 },
+  { id: 'space',    icon: '🚀',  name: 'Starforge Orbital',     unlockLevel: 5,   boardId: 'board-space',    boardCost: 280, pieceCost: 35,  freeKingId: 'space-king',      freeKingLevel: 15 },
+  { id: 'pirate',   icon: '🏴‍☠️', name: 'Blacktide Raiders',     unlockLevel: 10,  boardId: 'board-pirate',   boardCost: 320, pieceCost: 40,  freeKingId: 'pirate-king',     freeKingLevel: 25 },
+  { id: 'cube',     icon: '🧊',  name: 'Prism Voxel Realm',     unlockLevel: 20,  boardId: 'board-cube',     boardCost: 380, pieceCost: 50,  freeKingId: 'cube-king',       freeKingLevel: 35 },
+  { id: 'blocky',   icon: '🧱',  name: 'Brickforge Kingdom',    unlockLevel: 30,  boardId: 'board-blocky',   boardCost: 440, pieceCost: 55,  freeKingId: 'blocky-king',     freeKingLevel: 45 },
+  { id: 'zombie',   icon: '🧟',  name: 'Deadzone Outbreak',     unlockLevel: 45,  boardId: 'board-zombie',   boardCost: 520, pieceCost: 65,  freeKingId: 'zombie-king',     freeKingLevel: 60 },
+  { id: 'adv',      icon: '🏹',  name: 'Ironkeep Legends',      unlockLevel: 60,  boardId: 'board-adv',      boardCost: 600, pieceCost: 75,  freeKingId: 'adv-king',        freeKingLevel: 80 },
+  { id: 'rpg',      icon: '🧙',  name: 'Aetherguard Heroes',    unlockLevel: 80,  boardId: 'board-rpg',      boardCost: 720, pieceCost: 90,  freeKingId: 'rpg-king',        freeKingLevel: 100 },
+  { id: 'wiz',      icon: '🔮',  name: 'Bloodmoon Arcane',      unlockLevel: 100, boardId: 'board-wiz',      boardCost: 900, pieceCost: 110, freeKingId: 'wiz-king',        freeKingLevel: 125 }
 ];
 
 export const BUNDLE_DISCOUNT_RATE = 0.10; // 10% off when buying remaining bundle items together
@@ -279,6 +290,7 @@ export function getBundleItemCost(item) {
 }
 
 export function isBundleUnlocked(bundleId, prog = loadProgress(), allItems = []) {
+  if (TEMP_UNLOCK_ALL_FOR_TESTING) return true;
   const bundle = getThemeBundle(bundleId);
   if (!bundle) return true;
   const pLevel = getPlayerLevelInfo(prog).level;
@@ -499,7 +511,7 @@ export function buyStoreItem(itemId, cost) {
 
 export function toggleEquipItem(itemId) {
   const prog = loadProgress();
-  if (!prog.unlockedItems.includes(itemId)) return prog;
+  if (!TEMP_UNLOCK_ALL_FOR_TESTING && !prog.unlockedItems.includes(itemId)) return prog;
   if (prog.equippedItems.includes(itemId)) {
     prog.equippedItems = prog.equippedItems.filter((id) => id !== itemId);
   } else {
@@ -576,7 +588,7 @@ export function claimDailyLoginReward() {
   const prog = addCoins(DAILY_LOGIN_BONUS);
   prog.loginDays = (prog.loginDays || 0) + 1;
   saveProgress(prog);
-  const bonusCard = grantRandomCard('daily');
+  const bonusCard = null;
   return { ok: true, amount: DAILY_LOGIN_BONUS, bonusCard, loginDays: prog.loginDays, prog };
 }
 
@@ -637,7 +649,7 @@ export function loadCardState() {
     const raw = JSON.parse(localStorage.getItem(CARDS_KEY) || 'null');
     if (raw && raw.inventory && typeof raw.inventory === 'object') {
       const loadout = Array.isArray(raw.loadout)
-        ? raw.loadout.filter((id) => getCardDef(id) && (raw.inventory[id] || 0) > 0).slice(0, MAX_CARD_LOADOUT)
+        ? raw.loadout.filter((id) => getCardDef(id) && (TEMP_UNLOCK_ALL_FOR_TESTING || (raw.inventory[id] || 0) > 0)).slice(0, MAX_CARD_LOADOUT)
         : [];
       return {
         inventory: raw.inventory,
@@ -648,8 +660,8 @@ export function loadCardState() {
     }
   } catch (_) {}
   const starter = {
-    inventory: { fog_half: 1, ghost_piece: 1, shield_piece: 1, time_drain: 1 },
-    loadout: ['fog_half', 'ghost_piece'],
+    inventory: { turbo_pawn: 1 },
+    loadout: ['turbo_pawn'],
     milestoneWins: 0,
     lastCrateCard: null
   };
@@ -666,7 +678,7 @@ export function toggleCardLoadout(cardId) {
   const def = getCardDef(cardId);
   if (!def) return loadCardState();
   const state = loadCardState();
-  if ((state.inventory[cardId] || 0) <= 0) return state;
+  if (!TEMP_UNLOCK_ALL_FOR_TESTING && (state.inventory[cardId] || 0) <= 0) return state;
   if (state.loadout.includes(cardId)) {
     state.loadout = state.loadout.filter((id) => id !== cardId);
   } else {
@@ -690,10 +702,11 @@ export function grantRandomCard(source = 'crate') {
   return card;
 }
 
-export function consumeCard(cardId) {
+export function consumeCard(cardId, count = 1) {
   const state = loadCardState();
-  if ((state.inventory[cardId] || 0) <= 0) return { ok: false, state };
-  state.inventory[cardId] = Math.max(0, state.inventory[cardId] - 1);
+  const qty = Math.max(1, Math.floor(Number(count) || 1));
+  if ((state.inventory[cardId] || 0) < qty) return { ok: false, state };
+  state.inventory[cardId] = Math.max(0, state.inventory[cardId] - qty);
   if (state.inventory[cardId] === 0) {
     state.loadout = state.loadout.filter((id) => id !== cardId);
   }
@@ -713,52 +726,64 @@ export function addCardToInventory(cardId, count = 1) {
   return { ok: true, card: def, state };
 }
 
+export const CARD_CRATE_WIN_INTERVAL = 15;
+
 export function recordMilestoneWinForCrate() {
-  const state = loadCardState();
-  state.milestoneWins = (state.milestoneWins || 0) + 1;
-  if (state.milestoneWins % 5 === 0) {
-    saveCardState(state);
-    const card = grantRandomCard('5-win-milestone');
-    return { crateEarned: true, card, winsToNext: 5 };
-  }
-  saveCardState(state);
-  return { crateEarned: false, card: null, winsToNext: 5 - (state.milestoneWins % 5) };
+  // Power Cards are earned strictly via repeatable card criteria (unlimited claims)
+  return { crateEarned: false, card: null, winsToNext: 0 };
 }
 
-// ==================== FREE FIRE-STYLE CARD QUESTS (SPECIFIC UNLOCK CRITERIA) ====================
+// ==================== REPEATABLE CARD-EARNING CRITERIA (UNLIMITED CLAIMS) ====================
 export const CARD_QUEST_DEFS = [
-  { id: 'turbo_pawn',    label: 'Win 1 AI Match',                    target: 1,  getVal: (p) => p.aiWins || 0 },
-  { id: 'time_drain',    label: 'Daily Login 2 Days',                target: 2,  getVal: (p) => p.loginDays || 0 },
-  { id: 'decoy_pawn',    label: 'Win 3 Online Matches',              target: 3,  getVal: (p) => p.onlineWins || 0 },
-  { id: 'freeze_piece',  label: 'Win 3 Adventure (1v1/2v2/3v3)',     target: 3,  getVal: (p) => p.squadWins || 0 },
-  { id: 'cleanse_rally', label: 'Win 5 AI Matches',                  target: 5,  getVal: (p) => p.aiWins || 0 },
-  { id: 'radar_scan',    label: 'Capture 20 Enemy Pieces',           target: 20, getVal: (p) => p.totalCaptures || 0 },
-  { id: 'fog_half',      label: 'Win 5 Online Matches',              target: 5,  getVal: (p) => p.onlineWins || 0 },
-  { id: 'ghost_piece',   label: 'Daily Login 5 Days',                target: 5,  getVal: (p) => p.loginDays || 0 },
-  { id: 'shield_piece',  label: 'Win 5 Consecutive AI Matches',      target: 5,  getVal: (p) => p.bestAiWinStreak || p.aiWinStreak || 0 },
-  { id: 'swap_allies',   label: 'Play 10 Total Matches',             target: 10, getVal: (p) => p.totalMatches || 0 }
+  { id: 'turbo_pawn',    label: 'Every 2 AI Wins',         target: 2,  getVal: (p) => p.aiWins || 0 },
+  { id: 'time_drain',    label: 'Every 15 Enemy Captures', target: 15, getVal: (p) => p.totalCaptures || 0 },
+  { id: 'decoy_pawn',    label: 'Every 2 Online Wins',     target: 2,  getVal: (p) => p.onlineWins || 0 },
+  { id: 'freeze_piece',  label: 'Every 2 Adventure Wins',  target: 2,  getVal: (p) => p.squadWins || 0 },
+  { id: 'cleanse_rally', label: 'Every 3 AI Wins',         target: 3,  getVal: (p) => p.aiWins || 0 },
+  { id: 'radar_scan',    label: 'Every 25 Enemy Captures', target: 25, getVal: (p) => p.totalCaptures || 0 },
+  { id: 'shield_piece',  label: 'Every 3 Total Matches',   target: 3,  getVal: (p) => p.totalMatches || 0 },
+  { id: 'fog_half',      label: 'Every 4 Online Wins',     target: 4,  getVal: (p) => p.onlineWins || 0 },
+  { id: 'ghost_piece',   label: 'Every 3 Adventure Wins',  target: 3,  getVal: (p) => p.squadWins || 0 },
+  { id: 'swap_allies',   label: 'Every 6 Total Matches',   target: 6,  getVal: (p) => p.totalMatches || 0 }
 ];
 
 export function getCardQuestsStatus() {
   const prog = loadProgress();
-  const claimed = Array.isArray(prog.claimedCardQuests) ? prog.claimedCardQuests : [];
+  const legacyClaimed = Array.isArray(prog.claimedCardQuests) ? prog.claimedCardQuests : [];
+  const claims = prog.cardQuestClaims && typeof prog.cardQuestClaims === 'object' ? prog.cardQuestClaims : {};
   return CARD_QUEST_DEFS.map((q) => {
     const def = getCardDef(q.id);
-    const current = Math.min(q.target, Number(q.getVal(prog)) || 0);
-    const completed = current >= q.target;
-    const isClaimed = claimed.includes(q.id);
-    return { ...q, def, current, completed, claimed: isClaimed, ready: completed && !isClaimed };
+    const totalVal = Math.max(0, Number(q.getVal(prog)) || 0);
+    const earnedTotal = Math.floor(totalVal / q.target);
+    const claimedCount = Math.max(
+      Number(claims[q.id]) || 0,
+      legacyClaimed.includes(q.id) ? 1 : 0
+    );
+    const readyCount = Math.max(0, earnedTotal - claimedCount);
+    const current = readyCount > 0 ? q.target : (totalVal % q.target);
+    return {
+      ...q,
+      def,
+      totalVal,
+      earnedTotal,
+      claimedCount,
+      readyCount,
+      current,
+      completed: readyCount > 0,
+      claimed: false,
+      ready: readyCount > 0
+    };
   });
 }
 
 export function claimCardQuest(cardId) {
   const quests = getCardQuestsStatus();
   const q = quests.find((x) => x.id === cardId);
-  if (!q || !q.ready) return { ok: false };
+  if (!q || q.readyCount <= 0) return { ok: false };
   const prog = loadProgress();
-  if (!Array.isArray(prog.claimedCardQuests)) prog.claimedCardQuests = [];
-  prog.claimedCardQuests.push(cardId);
+  if (!prog.cardQuestClaims || typeof prog.cardQuestClaims !== 'object') prog.cardQuestClaims = {};
+  prog.cardQuestClaims[cardId] = q.claimedCount + q.readyCount;
   saveProgress(prog);
-  const cardRes = addCardToInventory(cardId, 1);
-  return { ok: true, card: cardRes.card, quest: q, prog };
+  const cardRes = addCardToInventory(cardId, q.readyCount);
+  return { ok: true, count: q.readyCount, card: cardRes.card, quest: q, prog };
 }

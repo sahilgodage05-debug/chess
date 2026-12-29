@@ -9,8 +9,8 @@
   <title>Soldier Chess 3D: Battle Realms — Command Lobby</title>
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="lobby.css?v=12" />
-  <link rel="stylesheet" href="lobby-polish.css?v=17" />
+  <link rel="stylesheet" href="lobby.css?v=13" />
+  <link rel="stylesheet" href="lobby-polish.css?v=22" />
   <script type="importmap">
     {
       "imports": {
@@ -29,8 +29,28 @@
       <div style="width:100%;height:8px;background:rgba(255,255,255,0.16);border-radius:999px;overflow:hidden;border:1px solid rgba(250,204,21,0.35);">
         <div id="lobbyLoadingBar" style="width:25%;height:100%;background:linear-gradient(90deg,#eab308,#fde047);border-radius:999px;transition:width 0.35s ease;"></div>
       </div>
+      <div id="lobbyLoadRetry" style="display:none;margin-top:12px;">
+        <button type="button" onclick="location.reload()" style="padding:8px 16px;background:rgba(234,179,8,0.22);border:1px solid #facc15;color:#fef08a;font-size:12px;cursor:pointer;margin-right:6px;">↻ Retry</button>
+        <button type="button" onclick="document.getElementById('lobbyLoadingOverlay')?.remove()" style="padding:8px 16px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.5);color:#e2e8f0;font-size:12px;cursor:pointer;">Continue</button>
+      </div>
     </div>
   </div>
+  <script>
+    (function () {
+      var bar = document.getElementById('lobbyLoadingBar');
+      var txt = document.getElementById('lobbyLoadingText');
+      setTimeout(function () { if (bar && bar.style.width === '25%') bar.style.width = '48%'; }, 1200);
+      setTimeout(function () { if (bar && parseFloat(bar.style.width) < 70) bar.style.width = '68%'; }, 3200);
+      setTimeout(function () {
+        var ov = document.getElementById('lobbyLoadingOverlay');
+        if (ov && !ov.dataset.hiding) {
+          if (txt) txt.textContent = 'Slow connection — still loading...';
+          var r = document.getElementById('lobbyLoadRetry');
+          if (r) r.style.display = 'block';
+        }
+      }, 10000);
+    })();
+  </script>
   <!-- Fullscreen 3D King Stage -->
   <div id="lobby3d" class="lobby-3d-stage"></div>
 
@@ -103,13 +123,6 @@
       <span class="king-plate partner-plate hidden" id="partnerNamePlate">🤝 Partner 1</span>
       <span class="king-plate" id="kingNamePlate">👑 Commander • King</span>
       <span class="king-plate partner-plate hidden" id="partner2NamePlate">🤝 Partner 2</span>
-    </div>
-
-    <!-- Live Store Theme Preview Floating Bar -->
-    <div class="lobby-preview-bar hidden" id="lobbyPreviewBar">
-      <span id="lobbyPreviewText">👁️ Previewing Theme</span>
-      <button type="button" class="lobby-btn" id="lobbyPreviewBackBtn">🛒 Back to Store</button>
-      <button type="button" class="close-btn" id="lobbyPreviewExitBtn">✕</button>
     </div>
 
     <!-- Bottom-Left Recruit / Online Invite Bar -->
@@ -260,7 +273,7 @@
           <small id="bioSaveMsg" class="bio-save-msg"></small>
         </div>
 
-        <div class="career-stats-grid" id="careerStatsGrid"></div>
+        <div class="career-stats-grid career-stats-grid-4" id="careerStatsGrid"></div>
         <div class="arsenal-section" style="margin-top:14px;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
             <h4 style="margin:0;color:#facc15;font-size:13px;letter-spacing:0.6px;text-transform:uppercase;">🎒 My Loadout &amp; Collection</h4>
@@ -276,9 +289,13 @@
 
       <!-- Tab 2: 20 Mood Avatars + User's Own Photo -->
       <div id="profTabAvatars" class="hidden">
-        <div class="avatar-toolbar">
+        <div class="avatar-toolbar" style="flex-wrap:wrap;gap:6px;">
           <span id="avatarUnlockedCount">4 / 20 Mood Stickers Unlocked</span>
-          <button type="button" class="lobby-btn" id="useOwnPhotoBtn" style="min-height:34px;padding:5px 11px;font-size:11px;">📷 Use My Photo</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="lobby-btn" id="uploadGalleryPhotoBtn" style="min-height:34px;padding:5px 11px;font-size:11px;background:rgba(56,189,248,0.18);border-color:#38bdf8;color:#bae6fd;">📁 Upload from Gallery</button>
+            <input type="file" id="galleryAvatarInput" accept="image/*" style="display:none;" />
+            <button type="button" class="lobby-btn" id="useOwnPhotoBtn" style="min-height:34px;padding:5px 11px;font-size:11px;">📷 Use My Photo</button>
+          </div>
         </div>
         <div class="mood-avatar-grid" id="moodAvatarGrid"></div>
       </div>
@@ -426,20 +443,36 @@
     </div>
   </div>
 
-  <!-- Friend Invitations Modal -->
+  <!-- Requests & Invitations Modal (Separate Friend Requests & Match Invitations) -->
   <div class="modal-backdrop hidden" id="invitationsModal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>🔔 Friend &amp; Match Invitations</h2>
+        <h2>🔔 Requests &amp; Invitations</h2>
         <button class="close-btn" id="closeInvitationsBtn">✕</button>
       </div>
-      <div class="history-section">
-        <h4>Incoming Invitations</h4>
-        <div class="history-list" id="incomingInvitesList"></div>
+      <div class="profile-tabs req-tabs" id="reqSectionTabs">
+        <button type="button" class="prof-tab active" data-req-tab="friends" id="reqTabBtnFriends">🤝 Friend Requests (0)</button>
+        <button type="button" class="prof-tab" data-req-tab="matches" id="reqTabBtnMatches">⚔️ Match Invitations (0)</button>
       </div>
-      <div class="history-section" style="margin-top:12px;">
-        <h4>Sent Invitations</h4>
-        <div class="history-list" id="sentInvitesList"></div>
+      <div id="reqTabFriends">
+        <div class="history-section">
+          <h4>Incoming Friend Requests</h4>
+          <div class="history-list" id="incomingFriendReqList"></div>
+        </div>
+        <div class="history-section" style="margin-top:12px;">
+          <h4>Sent Friend Requests</h4>
+          <div class="history-list" id="sentFriendReqList"></div>
+        </div>
+      </div>
+      <div id="reqTabMatches" class="hidden">
+        <div class="history-section">
+          <h4>Incoming Match &amp; Squad Invitations</h4>
+          <div class="history-list" id="incomingMatchInvList"></div>
+        </div>
+        <div class="history-section" style="margin-top:12px;">
+          <h4>Sent Match Invitations</h4>
+          <div class="history-list" id="sentMatchInvList"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -486,7 +519,7 @@
       <div id="rewardsTabDaily" style="text-align:center;">
         <div class="daily-bonus-hero">
           <img src="assets/coin-icon.png" alt="Coin" />
-          <strong>+5 Coins + 1 Random Card</strong>
+          <strong>+5 Coins Daily • Bonus Card every 5th Day</strong>
           <p class="shop-balance" id="dailyStreakSub">Claim your free daily login reward today!</p>
         </div>
         <div id="rewardsStatsRow" class="rewards-stats-row"></div>
@@ -618,12 +651,13 @@
   <div class="modal-backdrop hidden" id="cardsModal" role="dialog" aria-modal="true">
     <div class="modal-card cards-modal-card">
       <div class="modal-head">
-        <h2>🃏 Adventure 2v2 Power Cards</h2>
+        <h2>🃏 Adventure Power Cards (Inventory &amp; Equip)</h2>
         <button class="close-btn" id="closeCardsBtn">✕</button>
       </div>
       <div class="cards-meta-row">
-        <span id="cardsLoadoutStatus">Loadout: 0 / 2 Equipped</span>
-        <span id="cardsMilestoneStatus">🎁 Next Crate: 5 wins</span>
+        <span id="cardsLoadoutStatus">🃏 Total Owned: 0 • Loadout: 0 / 2 Equipped</span>
+        <span id="cardsMilestoneStatus">♻️ Repeatable Criteria — No Daily Limit!</span>
+        <a href="index.html?mode=ai&testCards=1" class="lobby-btn" style="text-decoration:none;padding:4px 9px;font-size:11px;background:rgba(56,189,248,0.18);border-color:#38bdf8;color:#bae6fd;">🧪 Practice Cards (No Rewards)</a>
       </div>
       <div class="cards-grid" id="cardsGrid"></div>
     </div>
@@ -653,7 +687,19 @@
           <input type="number" id="giftCoinAmountInput" min="1" max="10000" value="10" style="width:100%;margin-top:6px;padding:8px;background:rgba(15,23,42,0.92);border:1px solid rgba(148,163,184,0.35);color:#f8fafc;" />
         </div>
         <div id="giftCardPanel" class="hidden">
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;">Select Card &amp; Quantity (Owned: <strong id="giftCardOwnedMax">0</strong>)</div>
           <select id="giftCardSelect" style="width:100%;padding:8px;background:rgba(15,23,42,0.95);border:1px solid rgba(148,163,184,0.35);color:#f8fafc;"></select>
+          <div class="gift-chip-row" style="margin-top:6px;">
+            <button type="button" data-gift-card-qty="1">1</button>
+            <button type="button" data-gift-card-qty="2">2</button>
+            <button type="button" data-gift-card-qty="5">5</button>
+            <button type="button" data-gift-card-qty="all">All</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:6px;">
+            <button type="button" class="lobby-btn" id="giftCardQtyDec" style="padding:7px 12px;font-size:14px;">−</button>
+            <input type="number" id="giftCardQtyInput" min="1" max="1" value="1" style="flex:1;text-align:center;padding:8px;background:rgba(15,23,42,0.92);border:1px solid rgba(148,163,184,0.35);color:#f8fafc;" />
+            <button type="button" class="lobby-btn" id="giftCardQtyInc" style="padding:7px 12px;font-size:14px;">+</button>
+          </div>
         </div>
         <button type="button" class="ff-start-btn" id="sendGiftConfirmBtn" style="padding:10px;font-size:0.95rem;">🎁 Send Gift Now</button>
         <p id="giftStatusMsg" class="online-msg hidden"></p>
@@ -800,6 +846,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=95"></script>
+  <script type="module" src="lobby.js?v=107"></script>
 </body>
 </html>

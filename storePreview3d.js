@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getGraphicsConfig } from './graphicsSettings.js?v=2';
-import { getLobbyBoardTheme } from './lobbyThemes.js?v=1';
+import { getLobbyBoardTheme } from './lobbyThemes.js?v=3';
 
 export const SHOP_CHAR_MODELS = {
   // Iron Strike Spec-Ops (Tactical)

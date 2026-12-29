@@ -46,8 +46,8 @@ import {
   listenMatchChat,
   pushCardPlay,
   listenCardPlays
-} from './firebaseClient.js?v=7';
-import { getCardDef } from './cards.js?v=1';
+} from './firebaseClient.js?v=9';
+import { CARD_DEFS, getCardDef } from './cards.js?v=1';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -69,7 +69,7 @@ import {
   getAiLevelCoinReward,
   awardPlayerXP,
   getPlayerLevelInfo
-} from './progression.js?v=39';
+} from './progression.js?v=45';
 import { incrementAchievementStat } from './achievements.js?v=1';
 import { warzoneAudio } from './audioEngine.js?v=26';
 
@@ -1566,19 +1566,18 @@ function openResultModal(kind = 'victory') {
   resultModal.classList.add(cls);
 }
 
-function showEventSticker(src = 'assets/sticker-first-blood.png', durationMs = 2100) {
+function showEventSticker(src = 'assets/sticker-first-blood.png', durationMs = 2800) {
   if (!firstBloodStickerEl || !eventStickerImgEl) return;
   const fxClass = src.includes('check')
     ? 'fx-check'
     : (src.includes('castling') || src.includes('en-passant') ? 'fx-special' : 'fx-first-blood');
   eventStickerImgEl.src = src;
   firstBloodStickerEl.classList.remove('hidden', 'is-active', 'is-exit', 'fx-first-blood', 'fx-check', 'fx-special');
-  // Force reflow so rapid consecutive stickers always replay the full slam animation
   void firstBloodStickerEl.offsetWidth;
   firstBloodStickerEl.classList.add(fxClass, 'is-active');
   clearTimeout(firstBloodTimer);
   clearTimeout(firstBloodExitTimer);
-  const exitDelay = Math.max(400, durationMs - 300);
+  const exitDelay = Math.max(900, durationMs - 650);
   firstBloodExitTimer = setTimeout(() => {
     firstBloodStickerEl.classList.remove('is-active');
     firstBloodStickerEl.classList.add('is-exit');
@@ -1598,11 +1597,11 @@ function showKillBanner(text) {
   clearTimeout(killBannerExitTimer);
   killBannerExitTimer = setTimeout(() => {
     killBannerEl.classList.add('is-exit');
-  }, 1620);
+  }, 2150);
   killBannerTimer = setTimeout(() => {
     killBannerEl.classList.add('hidden');
     killBannerEl.classList.remove('is-exit');
-  }, 1900);
+  }, 2800);
 }
 
 function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, onComplete) {
@@ -1934,7 +1933,11 @@ const activeCardEffects = {
 };
 let activeCardCastId = null;
 let swapFirstSq = null;
-let myMatchCards = gameMode === 'squad' ? (loadCardState().loadout || []).slice(0, 2) : [];
+const isTestCardsMode = urlParams.get('testCards') === '1';
+let cardViewPerspective = playerSide;
+let myMatchCards = isTestCardsMode
+  ? CARD_DEFS.map((c) => c.id)
+  : (gameMode === 'squad' ? (loadCardState().loadout || []).slice(0, 2) : []);
 const usedMatchCards = new Set();
 let teamCardUsedTurnIdx = -1;
 
@@ -1972,7 +1975,7 @@ function setMeshOpacityRecursive(obj, opacity) {
 }
 
 function refreshCardVisuals() {
-  if (gameMode !== 'squad') return;
+  if (gameMode !== 'squad' && !isTestCardsMode) return;
   clearCardVisualsOnly();
   const curIdx = moveHistory.length;
   if (activeCardEffects.fog && activeCardEffects.fog.expiresAt <= curIdx) activeCardEffects.fog = null;
@@ -1995,12 +1998,12 @@ function refreshCardVisuals() {
   // Half-Board Fog cloud plane
   if (activeCardEffects.fog) {
     const fTeam = activeCardEffects.fog.byTeam;
-    const isEnemyFog = fTeam !== playerSide;
+    const isEnemyFog = fTeam !== cardViewPerspective;
     const fogGeo = new THREE.BoxGeometry(BOARD_SPAN + 0.25, 1.35, BOARD_SPAN / 2 + 0.15);
     const fogMat = new THREE.MeshBasicMaterial({
-      color: '#1e293b',
+      color: isEnemyFog ? '#0f172a' : '#334155',
       transparent: true,
-      opacity: isEnemyFog ? 0.96 : 0.16,
+      opacity: isEnemyFog ? 0.97 : 0.36,
       depthWrite: isEnemyFog
     });
     const fogMesh = new THREE.Mesh(fogGeo, fogMat);
@@ -2012,7 +2015,7 @@ function refreshCardVisuals() {
   for (const g of activeCardEffects.ghosts) {
     const m = pieceGrid[g.r]?.[g.c];
     if (!m) continue;
-    if (g.byTeam !== playerSide) {
+    if (g.byTeam !== cardViewPerspective) {
       m.visible = false;
     } else {
       setMeshOpacityRecursive(m, 0.34);
@@ -2050,7 +2053,7 @@ function refreshCardVisuals() {
     if (fake) {
       fake.position.copy(pos);
       fake.rotation.y = d.byTeam === 'w' ? Math.PI : 0;
-      if (d.byTeam === playerSide) setMeshOpacityRecursive(fake, 0.55);
+      if (d.byTeam === cardViewPerspective) setMeshOpacityRecursive(fake, 0.55);
       cardEffectsGroup.add(fake);
     }
   }
@@ -2066,6 +2069,34 @@ function refreshCardVisuals() {
     rMesh.position.set(pos.x, 0.12, pos.z);
     cardEffectsGroup.add(rMesh);
   }
+
+  // Highlight valid target squares when a targeted Power Card is selected
+  if (activeCardCastId) {
+    const cDef = getCardDef(activeCardCastId);
+    if (cDef && cDef.target !== 'none') {
+      const ringGeo = new THREE.RingGeometry(0.3, 0.44, 18);
+      const ringMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide, transparent: true, opacity: 0.88 });
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const code = gameState.board[r][c];
+          const ok =
+            (cDef.target === 'friendly' && code && code[0] === playerSide) ||
+            (cDef.target === 'enemy_non_king' && code && code[0] !== playerSide && code[1] !== 'K') ||
+            (cDef.target === 'empty_half' && !code && (playerSide === 'w' ? r >= 4 : r <= 3)) ||
+            (cDef.target === 'friendly_pair' && code && code[0] === playerSide && code[1] !== 'K') ||
+            (cDef.target === 'friendly_pawn' && code === `${playerSide}P`);
+          if (ok) {
+            const p = squareToWorld(r, c);
+            const tRing = new THREE.Mesh(ringGeo, ringMat);
+            tRing.rotation.x = -Math.PI / 2;
+            tRing.position.set(p.x, 0.125, p.z);
+            cardEffectsGroup.add(tRing);
+          }
+        }
+      }
+    }
+  }
+  markSceneActive();
 }
 
 function shiftCardCoordsOnMove(move) {
@@ -2085,6 +2116,7 @@ function shiftCardCoordsOnMove(move) {
 }
 
 function applyCardEventLocal(ev) {
+  if (gameMode !== 'squad' && !isTestCardsMode) return;
   if (!ev || !ev.cardId) return;
   const def = getCardDef(ev.cardId);
   if (!def) return;
@@ -2148,42 +2180,70 @@ function applyCardEventLocal(ev) {
 
   refreshCardVisuals();
   showKillBanner(`${def.icon} ${byTeam === 'w' ? 'White' : 'Black'}: ${def.name}!`);
+  if (statusEl) statusEl.textContent = `${def.icon} ${def.name} activated!`;
+  markSceneActive();
 }
 
 function renderCardTray() {
   const tray = document.getElementById('cardTray');
   if (!tray) return;
-  if (gameMode !== 'squad') {
+  if (gameMode !== 'squad' && !isTestCardsMode) {
     tray.classList.add('hidden');
+    document.body.classList.remove('has-card-tray');
     return;
   }
   tray.classList.remove('hidden');
+  document.body.classList.add('has-card-tray');
   if (!myMatchCards.length) {
     tray.innerHTML = '<span class="card-play-btn" style="opacity:0.65;">No Cards Loaded</span>';
     return;
   }
+  const testControls = isTestCardsMode
+    ? `<button type="button" class="card-play-btn ${cardViewPerspective !== playerSide ? 'active' : ''}" id="toggleCardViewBtn">${cardViewPerspective === playerSide ? '👁️ Enemy View' : '👁️ My View'}</button><button type="button" class="card-play-btn" id="clearCardFxBtn">♻️ Clear</button>`
+    : '';
   const html = myMatchCards.map((cid) => {
     const def = getCardDef(cid);
     if (!def) return '';
-    const used = usedMatchCards.has(cid);
+    const used = !isTestCardsMode && usedMatchCards.has(cid);
     const active = activeCardCastId === cid;
     return `<button type="button" class="card-play-btn ${active ? 'active' : ''}" data-cast-card="${cid}" ${used ? 'disabled' : ''}>${def.icon} ${def.name}${used ? ' (Used)' : ''}</button>`;
   }).join('');
   const cancelBtn = activeCardCastId
     ? `<button type="button" class="card-play-btn" id="cancelCardCastBtn">✕</button>`
     : '';
-  tray.innerHTML = html + cancelBtn;
+  tray.innerHTML = testControls + html + cancelBtn;
+
+  document.getElementById('toggleCardViewBtn')?.addEventListener('click', () => {
+    cardViewPerspective = cardViewPerspective === 'w' ? 'b' : 'w';
+    refreshCardVisuals();
+    renderCardTray();
+    statusEl.textContent = cardViewPerspective === playerSide
+      ? '👁️ Ally View (your Fog/Ghost are transparent)'
+      : '👁️ Enemy View (Fog hides board & Ghost is invisible!)';
+  });
+  document.getElementById('clearCardFxBtn')?.addEventListener('click', () => {
+    activeCardEffects.fog = null;
+    activeCardEffects.ghosts = [];
+    activeCardEffects.shields = [];
+    activeCardEffects.freezes = [];
+    activeCardEffects.decoys = [];
+    activeCardEffects.rallySq = null;
+    activeCardCastId = null;
+    swapFirstSq = null;
+    refreshCardVisuals();
+    renderCardTray();
+  });
 
   tray.querySelectorAll('[data-cast-card]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const cid = btn.getAttribute('data-cast-card');
       const def = getCardDef(cid);
-      if (!def || usedMatchCards.has(cid)) return;
+      if (!def || (!isTestCardsMode && usedMatchCards.has(cid))) return;
       if (gameState.turn !== playerSide) {
         statusEl.textContent = 'Cards can only be played on your team turn!';
         return;
       }
-      if (teamCardUsedTurnIdx === moveHistory.length) {
+      if (!isTestCardsMode && teamCardUsedTurnIdx === moveHistory.length) {
         statusEl.textContent = 'Only 1 card per team turn!';
         return;
       }
@@ -2192,23 +2252,37 @@ function renderCardTray() {
       } else {
         activeCardCastId = cid;
         swapFirstSq = null;
+        refreshCardVisuals();
         renderCardTray();
-        statusEl.textContent = `${def.icon} ${def.name}: Tap target square on board!`;
+        const targetLabel =
+          def.target === 'friendly' ? 'Tap any of YOUR pieces (blue rings)!' :
+          def.target === 'enemy_non_king' ? 'Tap any ENEMY piece (not King)!' :
+          def.target === 'empty_half' ? 'Tap an EMPTY square on YOUR half!' :
+          def.target === 'friendly_pair' ? 'Tap 1st of YOUR pieces to swap!' :
+          'Tap one of YOUR Pawns (blue rings)!';
+        statusEl.textContent = `${def.icon} ${def.name}: ${targetLabel}`;
+        showKillBanner(`${def.icon} ${targetLabel}`);
+        markSceneActive();
       }
     });
   });
   document.getElementById('cancelCardCastBtn')?.addEventListener('click', () => {
     activeCardCastId = null;
     swapFirstSq = null;
+    refreshCardVisuals();
     renderCardTray();
     updateHUD();
+    markSceneActive();
   });
 }
 
 async function fireCardPlay(cardId, target, target2) {
-  usedMatchCards.add(cardId);
-  consumeCard(cardId);
-  teamCardUsedTurnIdx = moveHistory.length;
+  if (gameMode !== 'squad' && !isTestCardsMode) return;
+  if (!isTestCardsMode) {
+    usedMatchCards.add(cardId);
+    consumeCard(cardId);
+    teamCardUsedTurnIdx = moveHistory.length;
+  }
   activeCardCastId = null;
   swapFirstSq = null;
   const ev = { cardId, byTeam: playerSide, byEmail: localUserEmail, target: target || null, target2: target2 || null };
@@ -2429,7 +2503,16 @@ function triggerAIIfNeeded() {
   setTimeout(() => {
     aiThinking = false;
     if (isPaused || gameState.gameOver || gameState.turn === playerSide) return;
-    const aiMove = chooseAIMove(gameState, currentLevelCfg);
+    let aiMove = chooseAIMove(gameState, currentLevelCfg);
+    if (isTestCardsMode && aiMove) {
+      const isBadMove = (m) =>
+        activeCardEffects.freezes.some((f) => f.r === m.fromR && f.c === m.fromC && f.byTeam === playerSide) ||
+        activeCardEffects.shields.some((s) => s.r === m.toR && s.c === m.toC && s.byTeam === playerSide && gameState.board[m.toR][m.toC]);
+      if (isBadMove(aiMove)) {
+        const alt = getLegalMoves(gameState, gameState.turn).find((m) => !isBadMove(m));
+        if (alt) aiMove = alt;
+      }
+    }
     if (aiMove) executeMove(aiMove);
   }, 80);
 }
@@ -2477,6 +2560,18 @@ function checkGameEnd() {
     if (inCheck) {
       const whiteWon = gameState.turn === 'b';
       if (gameMode === 'ai' && whiteWon === (playerSide === 'w')) {
+        if (isTestCardsMode) {
+          playSound('win');
+          resultIconEl.innerHTML = renderResultStickerHtml('victory', 'assets/sticker-victory.png', 'Practice Complete');
+          resultTitleEl.textContent = 'Practice Win!';
+          resultDescEl.textContent = 'Card Test Sandbox complete — no Coins, XP, or Stage rewards earned.';
+          rankUnlockBox.classList.add('hidden');
+          if (coinRewardBox) coinRewardBox.classList.add('hidden');
+          nextLevelBtn.style.display = 'none';
+          openResultModal('victory');
+          updateHUD();
+          return true;
+        }
         const wonLvl = currentLevelCfg.level;
         const winCoins = getAiLevelCoinReward(wonLvl);
         progress = unlockNextLevel(wonLvl);
@@ -2506,9 +2601,7 @@ function checkGameEnd() {
         if (coinRewardBox && coinRewardText) {
           coinRewardBox.classList.remove('hidden');
           const mExtra = milestone.claimed && milestone.coins > 0 ? ` + 🏆 ${milestone.coins} Milestone` : '';
-          coinRewardText.textContent = crateRes.crateEarned && crateRes.card
-            ? `+${winCoins} Coins${mExtra} + 🎁 ${crateRes.card.icon} ${crateRes.card.name}!`
-            : `+${winCoins} Coins${mExtra} • Crate in ${crateRes.winsToNext} wins`;
+          coinRewardText.textContent = `+${winCoins} Coins${mExtra} • Check Cards to claim earned cards!`;
         }
         nextLevelBtn.style.display = wonLvl < MAX_LEVELS ? 'inline-block' : 'none';
         openResultModal('victory');
@@ -2543,9 +2636,7 @@ function checkGameEnd() {
             if (coinRewardBox && coinRewardText) {
               coinRewardBox.classList.remove('hidden');
               const mExtra = xpRes.milestone.claimed && xpRes.milestone.coins > 0 ? ` + 🏆 ${xpRes.milestone.coins}` : '';
-              coinRewardText.textContent = crateRes.crateEarned && crateRes.card
-                ? `+${winCoins} Coins${mExtra} +${xpRes.xpGained} XP + 🎁 ${crateRes.card.icon}!`
-                : `+${winCoins} Coins${mExtra} & +${xpRes.xpGained} XP • Crate in ${crateRes.winsToNext}`;
+              coinRewardText.textContent = `+${winCoins} Coins${mExtra} & +${xpRes.xpGained} XP • Check Cards to claim!`;
             }
           } else {
             resultDescEl.textContent = `Checkmate! ${winner} wins. (${rRes.delta} RP • +${xpRes.xpGained} XP)`;
@@ -2581,7 +2672,7 @@ function checkGameEnd() {
             showMilestonePopup(xpRes.milestone);
           }
         } else {
-          if (gameMode === 'ai') {
+          if (gameMode === 'ai' && !isTestCardsMode) {
             recordAiLoss();
             const xpRes = awardPlayerXP(20, true);
             progress = xpRes.prog;
@@ -2589,20 +2680,35 @@ function checkGameEnd() {
             if (xpRes.milestone.claimed && milestoneModal) {
               showMilestonePopup(xpRes.milestone);
             }
+          } else if (gameMode === 'ai' && isTestCardsMode) {
+            resultDescEl.textContent = `Checkmate! ${winner} wins. (Card Test Sandbox — no rewards/losses recorded.)`;
           }
-          recordMatchHistory({
-            mode: 'ai',
-            result: 'loss',
-            detail: `Defeat on Level ${currentLevelCfg.level}`,
-            coinsEarned: 0,
-            moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
-          });
+          if (!isTestCardsMode) {
+            recordMatchHistory({
+              mode: 'ai',
+              result: 'loss',
+              detail: `Defeat on Level ${currentLevelCfg.level}`,
+              coinsEarned: 0,
+              moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
+            });
+          }
           if (coinRewardBox) coinRewardBox.classList.add('hidden');
         }
         nextLevelBtn.style.display = 'none';
         openResultModal(isVictory ? 'victory' : 'defeat');
       }
       statusEl.textContent = `Checkmate! ${gameState.turn === 'b' ? 'White' : 'Black'} wins!`;
+    } else if (isTestCardsMode) {
+      gameState.gameOver = true;
+      resultIconEl.innerHTML = renderResultStickerHtml('draw', 'assets/sticker-draw.png', 'Match Draw');
+      resultTitleEl.textContent = 'Stalemate';
+      resultDescEl.textContent = 'Card Test Sandbox draw — no rewards recorded.';
+      rankUnlockBox.classList.add('hidden');
+      if (coinRewardBox) coinRewardBox.classList.add('hidden');
+      nextLevelBtn.style.display = 'none';
+      openResultModal('draw');
+      updateHUD();
+      return true;
     } else {
       gameState.gameOver = true;
       const drawXp = awardPlayerXP(30, true);
@@ -2629,6 +2735,17 @@ function checkGameEnd() {
 
   if (gameState.halfMoveClock >= 100 || isInsufficientMaterial(gameState.board)) {
     gameState.gameOver = true;
+    if (isTestCardsMode) {
+      resultIconEl.innerHTML = renderResultStickerHtml('draw', 'assets/sticker-draw.png', 'Match Draw');
+      resultTitleEl.textContent = 'Draw';
+      resultDescEl.textContent = 'Card Test Sandbox draw — no rewards recorded.';
+      rankUnlockBox.classList.add('hidden');
+      if (coinRewardBox) coinRewardBox.classList.add('hidden');
+      nextLevelBtn.style.display = 'none';
+      openResultModal('draw');
+      updateHUD();
+      return true;
+    }
     const drawXp = awardPlayerXP(30, true);
     progress = drawXp.prog;
     recordMatchHistory({
@@ -2689,7 +2806,7 @@ function executeMove(move, isRemote = false) {
   }
   shiftCardCoordsOnMove(move);
   renderCapturedAndLog();
-  if (gameMode === 'squad') setTimeout(refreshCardVisuals, 10);
+  if (gameMode === 'squad' || isTestCardsMode) setTimeout(refreshCardVisuals, 10);
 
   const attackerMesh = pieceGrid[move.fromR][move.fromC];
   const victimMesh = capCoords ? pieceGrid[capCoords.r][capCoords.c] : null;
@@ -2788,7 +2905,7 @@ renderer.domElement.addEventListener('pointerup', async (e) => {
   const { row, col } = tileHits[0].object.userData;
 
   // Handle Power Card targeting in Adventure 2v2 mode
-  if (activeCardCastId && gameMode === 'squad') {
+  if (activeCardCastId && (gameMode === 'squad' || isTestCardsMode)) {
     const def = getCardDef(activeCardCastId);
     const code = gameState.board[row][col];
     if (def?.target === 'friendly' && code && code[0] === playerSide) {
@@ -2833,6 +2950,7 @@ renderer.domElement.addEventListener('pointerup', async (e) => {
       statusEl.textContent = 'That Pawn is blocked!';
       return;
     }
+    statusEl.textContent = `${def?.icon || '🃏'} Invalid square! Tap a blue-ringed square (or ✕ to cancel).`;
     return;
   }
 
