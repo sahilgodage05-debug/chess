@@ -2524,7 +2524,7 @@ function isPureEmojiMsg(txt) {
 
 let _crpTimer = null;
 let _crpLeaveTimer = null;
-function showCornerReactionPop({ sender = 'COMMANDER', label = '', sticker = null, emoji = '' }) {
+function showCornerReactionPop({ sender = 'COMMANDER', label = '', text = '', isTeam = false, sticker = null, emoji = '' }) {
   const pop = document.getElementById('chatReactionPop');
   const media = document.getElementById('crpMedia');
   const senderEl = document.getElementById('crpSender');
@@ -2532,20 +2532,26 @@ function showCornerReactionPop({ sender = 'COMMANDER', label = '', sticker = nul
   if (!pop || !media) return;
   clearTimeout(_crpTimer);
   clearTimeout(_crpLeaveTimer);
-  pop.classList.remove('hidden', 'is-leaving');
+  pop.classList.remove('hidden', 'is-leaving', 'is-text-msg', 'is-team-msg');
   if (sticker) {
     media.innerHTML = makeStickerSvg(sticker);
     if (labelEl) labelEl.textContent = sticker.label;
-  } else {
-    media.textContent = emoji || '🔥';
+  } else if (emoji) {
+    media.textContent = emoji;
     if (labelEl) labelEl.textContent = label || 'REACTION';
+  } else {
+    pop.classList.add('is-text-msg');
+    if (isTeam) pop.classList.add('is-team-msg');
+    media.textContent = '💬';
+    if (labelEl) labelEl.textContent = String(text || label || '').slice(0, 120);
   }
   if (senderEl) senderEl.textContent = String(sender || 'COMMANDER').toUpperCase();
   void pop.offsetWidth;
+  const stayMs = text ? 3400 : 2800;
   _crpTimer = setTimeout(() => {
     pop.classList.add('is-leaving');
     _crpLeaveTimer = setTimeout(() => pop.classList.add('hidden'), 340);
-  }, 2800);
+  }, stayMs);
 }
 
 let activeChatChannel = gameMode === 'squad' ? 'team' : 'all';
@@ -2597,6 +2603,12 @@ function initMatchChatUI() {
     }
   });
   document.getElementById('closeChatBtn')?.addEventListener('click', () => drawer.classList.add('hidden'));
+  document.getElementById('chatReactionPop')?.addEventListener('click', () => {
+    drawer.classList.remove('hidden');
+    chatUnreadCount = 0;
+    if (unreadEl) { unreadEl.classList.add('hidden'); unreadEl.textContent = '0'; }
+    document.getElementById('chatReactionPop')?.classList.add('hidden');
+  });
 
   tabsEl?.querySelectorAll('[data-chat-ch]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2629,6 +2641,13 @@ function initMatchChatUI() {
       row.textContent = `${tag} ${isMine ? 'You' : msg.senderName}: ${rawText}`;
       if (isPureEmojiMsg(rawText)) {
         showCornerReactionPop({ sender: `${isMine ? 'YOU' : msg.senderName} ${tag}`, emoji: rawText, label: 'EMOTE' });
+      } else if (rawText) {
+        // Pop up normal & quick chat messages in the corner (always for incoming when chat is closed, and on send for preview)
+        showCornerReactionPop({
+          sender: `${isMine ? 'YOU' : msg.senderName} ${tag}`,
+          text: rawText,
+          isTeam: msg.channel === 'team'
+        });
       }
     }
     listEl?.appendChild(row);
