@@ -1,5 +1,3 @@
-import { TEMP_UNLOCK_ALL_FOR_TESTING } from './progression.js?v=44';
-
 // ==================== LOBBY STAGE CUSTOMIZATION (BOARDS, 360 SKIES, DECOR & FX) ====================
 // Reuses existing Store board-* IDs from progression.js so purchased themes customize
 // the 3D lobby immediately and automatically showcase the Squad Team Leader's lobby.
@@ -31,7 +29,7 @@ export const LOBBY_BOARD_THEMES = {
   },
   'board-tactical': {
     id: 'board-tactical',
-    name: 'Tactical Urban City',
+    name: 'Iron Strike Spec-Ops',
     icon: '⚔️',
     light: '#cbd5e1',
     dark: '#334155',
@@ -51,7 +49,7 @@ export const LOBBY_BOARD_THEMES = {
   },
   'board-space': {
     id: 'board-space',
-    name: 'Lunar Space Base',
+    name: 'Starforge Orbital',
     icon: '🚀',
     light: '#cbd5e1',
     dark: '#1e293b',
@@ -71,7 +69,7 @@ export const LOBBY_BOARD_THEMES = {
   },
   'board-pirate': {
     id: 'board-pirate',
-    name: 'Pirate Cove',
+    name: 'Blacktide Raiders',
     icon: '🏴‍☠️',
     light: '#ebd4a7',
     dark: '#5c3c24',
@@ -91,7 +89,7 @@ export const LOBBY_BOARD_THEMES = {
   },
   'board-cube': {
     id: 'board-cube',
-    name: 'Cube World Valley',
+    name: 'Prism Voxel Realm',
     icon: '🧊',
     light: '#d9f99d',
     dark: '#4d7c0f',
@@ -111,7 +109,7 @@ export const LOBBY_BOARD_THEMES = {
   },
   'board-blocky': {
     id: 'board-blocky',
-    name: 'Blocky Citadel',
+    name: 'Brickforge Kingdom',
     icon: '🧱',
     light: '#e2e8f0',
     dark: '#64748b',
@@ -131,7 +129,7 @@ export const LOBBY_BOARD_THEMES = {
   },
   'board-zombie': {
     id: 'board-zombie',
-    name: 'Zombie Wasteland',
+    name: 'Deadzone Outbreak',
     icon: '🧟',
     light: '#9ca38c',
     dark: '#313d2e',
@@ -151,7 +149,7 @@ export const LOBBY_BOARD_THEMES = {
   },
   'board-adv': {
     id: 'board-adv',
-    name: 'Dungeon Citadel',
+    name: 'Ironkeep Legends',
     icon: '🏹',
     light: '#d6c7b2',
     dark: '#4f463d',
@@ -171,7 +169,7 @@ export const LOBBY_BOARD_THEMES = {
   },
   'board-rpg': {
     id: 'board-rpg',
-    name: 'Fantasy Kingdom',
+    name: 'Aetherguard Heroes',
     icon: '🧙',
     light: '#ede9fe',
     dark: '#4c51bf',
@@ -191,7 +189,7 @@ export const LOBBY_BOARD_THEMES = {
   },
   'board-wiz': {
     id: 'board-wiz',
-    name: 'Transylvania Citadel',
+    name: 'Bloodmoon Arcane',
     icon: '🔮',
     light: '#c4b5fd',
     dark: '#2e1065',
@@ -311,7 +309,6 @@ export function saveLobbyStagePrefs(patch = {}) {
 }
 
 export function isLobbyExtraUnlocked(opt, prefs, playerLevel = 1) {
-  if (TEMP_UNLOCK_ALL_FOR_TESTING) return true;
   if (!opt || opt.id === 'auto' || opt.cost === 0) return true;
   if (playerLevel >= (opt.freeLevel || 999)) return true;
   return (prefs?.ownedExtras || []).includes(`${opt.id}`);

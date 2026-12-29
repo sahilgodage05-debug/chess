@@ -45,9 +45,8 @@ import {
   getAiLevelCoinReward,
   buyBundlePack,
   getPlayerLevelInfo,
-  KING_LEVEL_UNLOCKS,
-  TEMP_UNLOCK_ALL_FOR_TESTING
-} from './progression.js?v=44';
+  KING_LEVEL_UNLOCKS
+} from './progression.js?v=39';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -63,7 +62,7 @@ import {
   evaluateAchievements,
   claimAchievement,
   claimAllReadyAchievements
-} from './achievements.js?v=9';
+} from './achievements.js?v=1';
 import {
   LOBBY_BOARD_THEMES,
   BOARD_THEME_ORDER,
@@ -78,6 +77,7 @@ import {
   saveLobbyStagePrefs,
   isLobbyExtraUnlocked
 } from './lobbyThemes.js?v=2';
+import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=1';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=1';
 import { analyzeGameMoves } from './chessEngine.js?v=10';
 import {
@@ -111,7 +111,7 @@ import {
   isUsernameAvailable,
   claimUniqueUsername,
   resolvePlayerByIdentifier
-} from './firebaseClient.js?v=9';
+} from './firebaseClient.js?v=7';
 
 function getMyMatchMeta() {
   const u = getUser();
@@ -691,6 +691,7 @@ const lobbyParticles = new THREE.Points(particleGeo, particleMat);
 scene.add(lobbyParticles);
 
 let lobbyParticlesWanted = true;
+let previewBoardThemeId = null;
 let activeStageTab = 'boards';
 const leaderProfileCache = new Map();
 function updateLobbyParticlesVisibility() {
@@ -1073,70 +1074,96 @@ window.addEventListener('orientationchange', () => setTimeout(handleLobbyViewpor
 const DEFAULT_FRIENDS = [];
 
 const SHOP_ITEMS = [
-  { id: 'board-tactical',       img: 'assets/shop/tactical_board.png',  title: '🏙️ Tactical Urban City Board', desc: 'City Buildings, Houses & Urban Warzone Surroundings!', cost: 180 },
-  { id: 'skin-pawn-adventurer', img: 'assets/shop/pawn_adventurer.png', title: '🎒 Scout Adventurer Pawn', desc: 'Pawn Skin + Pistol • Full Idle/Walk/Shoot/Death', cost: 20 },
-  { id: 'skin-king-royal',      img: 'assets/shop/king_royal.png',      title: '👑 Royal Armored King',    desc: 'King Skin + Pistol • Free at Player Lv.10!', cost: 0, unlockLevel: 10 },
-  { id: 'skin-queen-suit',   img: 'assets/shop/queen_suit.png',   title: '🕶️ Agent Suit Queen',     desc: 'Queen Skin + Rifle • Full Idle/Walk/Shoot/Death', cost: 20 },
-  { id: 'skin-rook-swat',    img: 'assets/shop/rook_swat.png',    title: '🛡️ SWAT Heavy Rook',      desc: 'Rook Skin + Launcher • Full Idle/Walk/Shoot/Death', cost: 20 },
-  { id: 'skin-bishop-space', img: 'assets/shop/bishop_space.png', title: '🚀 Cyber Space Bishop',   desc: 'Bishop Skin + Sniper • Full Idle/Walk/Shoot/Death', cost: 20 },
-  { id: 'skin-knight-horse', img: 'assets/shop/knight_horse.png', title: '🐴 Horse-Mask Commando',  desc: 'Knight Skin + SMG • Full Idle/Walk/Shoot/Death', cost: 20 },
-  { id: 'board-pirate',      category: 'pirate', img: 'assets/shop/pirate_board.png',  title: '🏴‍☠️ Pirate Cove Chessboard', desc: 'Ships, Palm Trees, Dock, Cannons & Gold Chests!', cost: 240 },
-  { id: 'pirate-king',       category: 'pirate', img: 'assets/shop/pirate_king.png',   title: '🏴‍☠️ Captain Barbarossa (King)', desc: 'King Skin • Free at Player Lv.25!', cost: 0, unlockLevel: 25 },
-  { id: 'pirate-queen',      category: 'pirate', img: 'assets/shop/pirate_queen.png',  title: '⚔️ Pirate Warrior Anne (Queen)', desc: 'Queen Skin • Cutlass sword slash!', cost: 30 },
-  { id: 'pirate-rook',       category: 'pirate', img: 'assets/shop/pirate_rook.png',   title: '🦈 Great White Shark (Rook)', desc: 'Rook Skin • Bites & devours enemies!', cost: 30 },
-  { id: 'pirate-bishop',     category: 'pirate', img: 'assets/shop/pirate_bishop.png', title: '💀 Bone Skeleton (Bishop)', desc: 'Bishop Skin • Pirate sword slash!', cost: 30 },
-  { id: 'pirate-knight',     category: 'pirate', img: 'assets/shop/pirate_knight.png', title: '🎸 Lute Pirate Henry (Knight)', desc: 'Knight Skin • Throws spinning guitar!', cost: 30 },
-  { id: 'pirate-pawn',       category: 'pirate', img: 'assets/shop/pirate_pawn.png',   title: '🦴 Headless Skeleton (Pawn)',   desc: 'Pawn Skin • Headless sword slash!', cost: 30 },
-  { id: 'board-zombie',      category: 'zombie', img: 'assets/shop/zombie_board.png',  title: '🧟 Zombie Wasteland Board',     desc: 'Armored Pickup/Truck, Container, Water Tower & Barriers!', cost: 380 },
-  { id: 'zombie-pawn',       category: 'zombie', img: 'assets/shop/zombie_pawn.png',   title: '🐶 Pug Survivor (Pawn)',        desc: 'Pawn Skin • Jaw/Collar Lunge!', cost: 45 },
-  { id: 'zombie-knight',     category: 'zombie', img: 'assets/shop/zombie_knight.png', title: '🐕 Shepherd + Spear (Knight)',  desc: 'Knight Skin • Vaulting L-jump + slam!', cost: 45 },
-  { id: 'zombie-bishop',     category: 'zombie', img: 'assets/shop/zombie_bishop.png', title: '🔪 Sam + Knife (Bishop)',       desc: 'Bishop Skin • Diagonal dash + slash!', cost: 45 },
-  { id: 'zombie-rook',       category: 'zombie', img: 'assets/shop/zombie_rook.png',   title: '🪚 Shaun + Saw Bat (Rook)',     desc: 'Rook Skin • Overhead cleave + debris!', cost: 45 },
-  { id: 'zombie-queen',      category: 'zombie', img: 'assets/shop/zombie_queen.png',  title: '🎸 Lis + Guitar (Queen)',       desc: 'Queen Skin • Spin-up slam + shockwave!', cost: 45 },
-  { id: 'zombie-king',       category: 'zombie', img: 'assets/shop/zombie_king.png',   title: '🔫 Commander Matt (King)',      desc: 'King Skin • Free at Player Lv.60!', cost: 0, unlockLevel: 60 },
-  { id: 'board-space',       category: 'space',  img: 'assets/shop/space_board.png',   title: '🌌 Lunar Space Base Board',     desc: 'Spaceships, Moon Rover, Dome, Solar Panels & Planets!', cost: 210 },
-  { id: 'space-pawn',        category: 'space',  img: 'assets/shop/space_pawn.png',    title: '🛸 Arc Drone (Pawn)',           desc: 'Pawn Skin • Arc nip low rush + shock-tap!', cost: 25 },
-  { id: 'space-knight',      category: 'space',  img: 'assets/shop/space_knight.png',  title: '🐸 Astronaut Finn (Knight)',    desc: 'Knight Skin • Pulse jar thruster jump + shockwave!', cost: 25 },
-  { id: 'space-bishop',      category: 'space',  img: 'assets/shop/space_bishop.png',  title: '🦊 Red Panda Rae (Bishop)',     desc: 'Bishop Skin • Rail lance beam hit!', cost: 25 },
-  { id: 'space-rook',        category: 'space',  img: 'assets/shop/space_rook.png',    title: '🦩 Mech Flamingo (Rook)',       desc: 'Rook Skin • Mech slam shoulder charge + pound!', cost: 25 },
-  { id: 'space-queen',       category: 'space',  img: 'assets/shop/space_queen.png',   title: '🐝 Astronaut Barbara (Queen)',  desc: 'Queen Skin • Nova burst multi-hit energy volley!', cost: 25 },
-  { id: 'space-king',        category: 'space',  img: 'assets/shop/space_king.png',    title: '🤖 Mech Finn (King)',           desc: 'King Skin • Free at Player Lv.15!', cost: 0, unlockLevel: 15 },
-  { id: 'board-rpg',         category: 'rpg',    img: 'assets/shop/rpg_board.png',     title: '🏰 Fantasy Kingdom Board',      desc: 'Castle Barracks, Archery, Temple, Towers & Gold Mine!', cost: 520 },
-  { id: 'rpg-pawn',          category: 'rpg',    img: 'assets/shop/rpg_pawn.png',      title: '🗡️ Rogue Dagger (Pawn)',        desc: 'Pawn Skin • Quick lunge + dagger stab!', cost: 60 },
-  { id: 'rpg-knight',        category: 'rpg',    img: 'assets/shop/rpg_knight.png',    title: '🏹 Ranger Bow (Knight)',        desc: 'Knight Skin • Vaulting leap + precision bow shot!', cost: 60 },
-  { id: 'rpg-bishop',        category: 'rpg',    img: 'assets/shop/rpg_bishop.png',    title: '🪄 Cleric Staff (Bishop)',      desc: 'Bishop Skin • Diagonal dash + staff shockwave!', cost: 60 },
-  { id: 'rpg-rook',          category: 'rpg',    img: 'assets/shop/rpg_rook.png',      title: '⚔️ Warrior Sword (Rook)',       desc: 'Rook Skin • Heavy overhead cleave!', cost: 60 },
-  { id: 'rpg-queen',         category: 'rpg',    img: 'assets/shop/rpg_queen.png',     title: '🥋 Martial Monk (Queen)',       desc: 'Queen Skin • Spin strike + multi-hit flurry!', cost: 60 },
-  { id: 'rpg-king',          category: 'rpg',    img: 'assets/shop/rpg_king.png',      title: '🧙 Arcane Wizard (King)',       desc: 'King Skin • Free at Player Lv.100!', cost: 0, unlockLevel: 100 },
-  { id: 'board-adv',         category: 'adv',    img: 'assets/shop/adv_board.png',     title: '🏛️ Dungeon Citadel Board',      desc: 'Castle Arches, Horse Statues, Woodfires & Gold Chests!', cost: 440 },
-  { id: 'adv-pawn',          category: 'adv',    img: 'assets/shop/adv_pawn.png',      title: '🏹 Archer (Pawn)',              desc: 'Pawn Skin • Wooden bow quick draw + arrow snap!', cost: 50 },
-  { id: 'adv-knight',        category: 'adv',    img: 'assets/shop/adv_knight.png',    title: '🎯 Crossbow Ranger (Knight)',   desc: 'Knight Skin • Vaulting L-jump + bolt snap!', cost: 50 },
-  { id: 'adv-bishop',        category: 'adv',    img: 'assets/shop/adv_bishop.png',    title: '🌿 Forest Ranger (Bishop)',     desc: 'Bishop Skin • Antler/nature staff + shockwave!', cost: 50 },
-  { id: 'adv-rook',          category: 'adv',    img: 'assets/shop/adv_rook.png',      title: '🛡️ Steel Knight (Rook)',        desc: 'Rook Skin • Sword & shield heavy bash!', cost: 50 },
-  { id: 'adv-queen',         category: 'adv',    img: 'assets/shop/adv_queen.png',     title: '🔮 Witch / Mage (Queen)',       desc: 'Queen Skin • Wand & spellbook arcane barrage!', cost: 50 },
-  { id: 'adv-king',          category: 'adv',    img: 'assets/shop/adv_king.png',      title: '🪓 Barbarian Warlord (King)',   desc: 'King Skin • Free at Player Lv.80!', cost: 0, unlockLevel: 80 },
-  { id: 'board-cube',        category: 'cube',   img: 'assets/shop/cube_board.png',    title: '🧊 Cube World Valley',          desc: 'Voxel Trees, Big Crystals, Minecart, Chest & Sheep!', cost: 280 },
-  { id: 'cube-pawn',         category: 'cube',   img: 'assets/shop/cube_pawn.png',     title: '💀 Cube Skeleton (Pawn)',       desc: 'Pawn Skin • Diamond shovel quick voxel rush!', cost: 35 },
-  { id: 'cube-knight',       category: 'cube',   img: 'assets/shop/cube_knight.png',   title: '👹 Red Demon (Knight)',         desc: 'Knight Skin • Gold pickaxe L-jump mining slam!', cost: 35 },
-  { id: 'cube-bishop',       category: 'cube',   img: 'assets/shop/cube_bishop.png',   title: '🔮 Crystal Mage (Bishop)',      desc: 'Bishop Skin • Arcane crystal diagonal blast!', cost: 35 },
-  { id: 'cube-rook',         category: 'cube',   img: 'assets/shop/cube_rook.png',     title: '❄️ Ice Yeti (Rook)',            desc: 'Rook Skin • Diamond axe heavy frost cleave!', cost: 35 },
-  { id: 'cube-queen',        category: 'cube',   img: 'assets/shop/cube_queen.png',    title: '🗡️ Cube Adventurer (Queen)',   desc: 'Queen Skin • Diamond sword & key voxel flurry!', cost: 35 },
-  { id: 'cube-king',         category: 'cube',   img: 'assets/shop/cube_king.png',     title: '👹 Giant Troll (King)',         desc: 'King Skin • Free at Player Lv.35!', cost: 0, unlockLevel: 35 },
-  { id: 'board-blocky',      category: 'blocky', img: 'assets/shop/blocky_board.png',  title: '🏰 Blocky Citadel Board',       desc: 'Blocky Towers, Wall Gate, Bridge, Well & Targets!', cost: 320 },
-  { id: 'blocky-pawn',       category: 'blocky', img: 'assets/shop/blocky_pawn.png',   title: '🧑 Blocky Hero (Pawn)',         desc: 'Pawn Skin • Quick dash + punch knockback!', cost: 40 },
-  { id: 'blocky-knight',     category: 'blocky', img: 'assets/shop/blocky_knight.png', title: '🏴‍☠️ Blocky Pirate (Knight)',   desc: 'Knight Skin • Vaulting L-jump + cutlass slash!', cost: 40 },
-  { id: 'blocky-bishop',     category: 'blocky', img: 'assets/shop/blocky_bishop.png', title: '🧙 Blocky Wizard (Bishop)',     desc: 'Bishop Skin • Diagonal dash + wand bolt!', cost: 40 },
-  { id: 'blocky-rook',       category: 'blocky', img: 'assets/shop/blocky_king.png',   title: '👩‍🚀 Blocky Astronaut (Rook)',   desc: 'Rook Skin • Jetpack slam + shockwave!', cost: 40 },
-  { id: 'blocky-queen',      category: 'blocky', img: 'assets/shop/blocky_queen.png',  title: '👸 Blocky Princess (Queen)',    desc: 'Queen Skin • Spin cast + royal sparkle volley!', cost: 40 },
-  { id: 'blocky-king',       category: 'blocky', img: 'assets/shop/blocky_rook.png',   title: '⚔️ Blocky Knight (King)',       desc: 'King Skin • Free at Player Lv.45!', cost: 0, unlockLevel: 45 },
-  { id: 'board-wiz',         category: 'wiz',    img: 'assets/shop/wiz_board.png',     title: '🧛 Transylvania Citadel Board', desc: 'Gothic Houses, Clock Towers, Cemetery & Cross Lights!', cost: 650 },
-  { id: 'wiz-pawn',          category: 'wiz',    img: 'assets/shop/wiz_pawn.png',      title: '🌿 Nature Wizard (Pawn)',       desc: 'Pawn Skin • Quick dash + vine root-snap hit!', cost: 75 },
-  { id: 'wiz-knight',        category: 'wiz',    img: 'assets/shop/wiz_king.png',      title: '🌑 Shadow Wizard (Knight)',     desc: 'Knight Skin • Vaulting L-jump + void shockwave!', cost: 75 },
-  { id: 'wiz-bishop',        category: 'wiz',    img: 'assets/shop/wiz_bishop.png',    title: '🌪️ Air Wizard (Bishop)',        desc: 'Bishop Skin • Diagonal dash + wind gale beam!', cost: 75 },
-  { id: 'wiz-rook',          category: 'wiz',    img: 'assets/shop/wiz_rook.png',      title: '✨ Light Wizard (Rook)',        desc: 'Rook Skin • Heavy charge + solar pillar slam!', cost: 75 },
-  { id: 'wiz-queen',         category: 'wiz',    img: 'assets/shop/wiz_knight.png',    title: '🔥 Fire Wizard (Queen)',       desc: 'Queen Skin • Spin cast + fiery fireball volley!', cost: 75 },
-  { id: 'wiz-king',          category: 'wiz',    img: 'assets/shop/wiz_queen.png',     title: '🔮 Archmage (King)',            desc: 'King Skin • Free at Player Lv.125!', cost: 0, unlockLevel: 125 }
+  // Iron Strike Spec-Ops (Tactical)
+  { id: 'board-tactical',       role: 'BOARD',  name: 'Iron Strike Arena',    img: 'assets/shop/tactical_board.png',  title: 'Iron Strike Arena (Board)',      desc: 'City skyline, fortified streets & urban warzone battlefield.', cost: 180 },
+  { id: 'skin-pawn-adventurer', role: 'PAWN',   name: 'Trailblazer Recon',    img: 'assets/shop/pawn_adventurer.png', title: 'Trailblazer Recon (Pawn)',       desc: 'Tactical Pawn • Pistol • Idle, Walk, Shoot & Death anims.', cost: 20 },
+  { id: 'skin-king-royal',      role: 'KING',   name: 'Aegis Sovereign',      img: 'assets/shop/king_royal.png',      title: 'Aegis Sovereign (King)',         desc: 'Armored King • Pistol • Free at Player Lv.10!', cost: 0, unlockLevel: 10 },
+  { id: 'skin-queen-suit',      role: 'QUEEN',  name: 'Viper Suit',           img: 'assets/shop/queen_suit.png',      title: 'Viper Suit (Queen)',             desc: 'Spec-Ops Queen • Rifle • Full tactical combat animations.', cost: 20 },
+  { id: 'skin-rook-swat',       role: 'ROOK',   name: 'Bulwark SWAT',         img: 'assets/shop/rook_swat.png',       title: 'Bulwark SWAT (Rook)',            desc: 'Heavy Rook • Rocket Launcher • Armored breach unit.', cost: 20 },
+  { id: 'skin-bishop-space',    role: 'BISHOP', name: 'Optic Nova',           img: 'assets/shop/bishop_space.png',    title: 'Optic Nova (Bishop)',            desc: 'Long-range Bishop • Sniper Rifle • Precision eliminations.', cost: 20 },
+  { id: 'skin-knight-horse',    role: 'KNIGHT', name: 'Stallion Ghost',       img: 'assets/shop/knight_horse.png',    title: 'Stallion Ghost (Knight)',        desc: 'Strike Knight • SMG • Rapid flank & burst fire.', cost: 20 },
+
+  // Blacktide Raiders (Pirate)
+  { id: 'board-pirate',      category: 'pirate', role: 'BOARD',  name: 'Blacktide Cove',     img: 'assets/shop/pirate_board.png',  title: 'Blacktide Cove (Board)',        desc: 'Galleon ships, palm shores, cannons & sunken gold chests.', cost: 240 },
+  { id: 'pirate-king',       category: 'pirate', role: 'KING',   name: 'Captain Barbarossa', img: 'assets/shop/pirate_king.png',   title: 'Captain Barbarossa (King)',     desc: 'Corsair King • Hook Strike • Free at Player Lv.25!', cost: 0, unlockLevel: 25 },
+  { id: 'pirate-queen',      category: 'pirate', role: 'QUEEN',  name: 'Corsair Anne',       img: 'assets/shop/pirate_queen.png',  title: 'Corsair Anne (Queen)',          desc: 'Raider Queen • Cutlass sword slash combo.', cost: 30 },
+  { id: 'pirate-rook',       category: 'pirate', role: 'ROOK',   name: 'Jaws Leviathan',     img: 'assets/shop/pirate_rook.png',   title: 'Jaws Leviathan (Rook)',         desc: 'Heavy Rook • Brutal shark bite & devour.', cost: 30 },
+  { id: 'pirate-bishop',     category: 'pirate', role: 'BISHOP', name: 'Grim Bones',         img: 'assets/shop/pirate_bishop.png', title: 'Grim Bones (Bishop)',           desc: 'Cursed Bishop • Undead pirate blade lunge.', cost: 30 },
+  { id: 'pirate-knight',     category: 'pirate', role: 'KNIGHT', name: 'Chord Henry',        img: 'assets/shop/pirate_knight.png', title: 'Chord Henry (Knight)',          desc: 'Brawler Knight • Hurls spinning war lute.', cost: 30 },
+  { id: 'pirate-pawn',       category: 'pirate', role: 'PAWN',   name: 'Hollow Deckhand',    img: 'assets/shop/pirate_pawn.png',   title: 'Hollow Deckhand (Pawn)',        desc: 'Skeleton Pawn • Relentless cutlass rush.', cost: 30 },
+
+  // Deadzone Outbreak (Zombie)
+  { id: 'board-zombie',      category: 'zombie', role: 'BOARD',  name: 'Deadzone Highway',   img: 'assets/shop/zombie_board.png',  title: 'Deadzone Highway (Board)',      desc: 'Wrecked trucks, cargo containers, water tower & barricades.', cost: 380 },
+  { id: 'zombie-pawn',       category: 'zombie', role: 'PAWN',   name: 'Scrap Pug',          img: 'assets/shop/zombie_pawn.png',   title: 'Scrap Pug (Pawn)',              desc: 'Survivor Pawn • Fast jaw/collar lunge.', cost: 45 },
+  { id: 'zombie-knight',     category: 'zombie', role: 'KNIGHT', name: 'Fang Shepherd',      img: 'assets/shop/zombie_knight.png', title: 'Fang Shepherd (Knight)',        desc: 'Hound Knight • Vaulting L-jump + spear slam.', cost: 45 },
+  { id: 'zombie-bishop',     category: 'zombie', role: 'BISHOP', name: 'Reaper Sam',         img: 'assets/shop/zombie_bishop.png', title: 'Reaper Sam (Bishop)',           desc: 'Scout Bishop • Diagonal dash + blade slash.', cost: 45 },
+  { id: 'zombie-rook',       category: 'zombie', role: 'ROOK',   name: 'Ripper Shaun',       img: 'assets/shop/zombie_rook.png',   title: 'Ripper Shaun (Rook)',           desc: 'Brute Rook • Saw-bat overhead cleave.', cost: 45 },
+  { id: 'zombie-queen',      category: 'zombie', role: 'QUEEN',  name: 'Riff Lis',           img: 'assets/shop/zombie_queen.png',  title: 'Riff Lis (Queen)',              desc: 'Rocker Queen • Spin-up guitar shockwave slam.', cost: 45 },
+  { id: 'zombie-king',       category: 'zombie', role: 'KING',   name: 'Warden Matt',        img: 'assets/shop/zombie_king.png',   title: 'Warden Matt (King)',            desc: 'Outbreak King • Heavy sidearm • Free at Player Lv.60!', cost: 0, unlockLevel: 60 },
+
+  // Starforge Orbital (Space)
+  { id: 'board-space',       category: 'space',  role: 'BOARD',  name: 'Starforge Outpost',  img: 'assets/shop/space_board.png',   title: 'Starforge Outpost (Board)',     desc: 'Starships, lunar rover, bio-dome & ringed planet skyline.', cost: 210 },
+  { id: 'space-pawn',        category: 'space',  role: 'PAWN',   name: 'Spark Drone',        img: 'assets/shop/space_pawn.png',    title: 'Spark Drone (Pawn)',            desc: 'Orbital Pawn • Arc-nip low rush & shock-tap.', cost: 25 },
+  { id: 'space-knight',      category: 'space',  role: 'KNIGHT', name: 'Orbit Finn',         img: 'assets/shop/space_knight.png',  title: 'Orbit Finn (Knight)',           desc: 'Astro Knight • Thruster leap + pulse shockwave.', cost: 25 },
+  { id: 'space-bishop',      category: 'space',  role: 'BISHOP', name: 'Valkyrie Rae',       img: 'assets/shop/space_bishop.png',  title: 'Valkyrie Rae (Bishop)',         desc: 'Recon Bishop • Rail-lance precision beam.', cost: 25 },
+  { id: 'space-rook',        category: 'space',  role: 'ROOK',   name: 'Titan Flamingo',     img: 'assets/shop/space_rook.png',    title: 'Titan Flamingo (Rook)',         desc: 'Mech Rook • Armored charge & ground pound.', cost: 25 },
+  { id: 'space-queen',       category: 'space',  role: 'QUEEN',  name: 'Astra Barbara',      img: 'assets/shop/space_queen.png',   title: 'Astra Barbara (Queen)',         desc: 'Command Queen • Nova burst energy volley.', cost: 25 },
+  { id: 'space-king',        category: 'space',  role: 'KING',   name: 'Hyperion Mech',      img: 'assets/shop/space_king.png',    title: 'Hyperion Mech (King)',          desc: 'Orbital King • Titan chassis • Free at Player Lv.15!', cost: 0, unlockLevel: 15 },
+
+  // Aetherguard Heroes (RPG)
+  { id: 'board-rpg',         category: 'rpg',    role: 'BOARD',  name: 'Aetherguard Keep',   img: 'assets/shop/rpg_board.png',     title: 'Aetherguard Keep (Board)',      desc: 'Castle barracks, archery range, temple & golden mine.', cost: 520 },
+  { id: 'rpg-pawn',          category: 'rpg',    role: 'PAWN',   name: 'Shadow Rogue',       img: 'assets/shop/rpg_pawn.png',      title: 'Shadow Rogue (Pawn)',           desc: 'Stealth Pawn • Swift lunge & twin dagger stab.', cost: 60 },
+  { id: 'rpg-knight',        category: 'rpg',    role: 'KNIGHT', name: 'Hawk Ranger',        img: 'assets/shop/rpg_knight.png',    title: 'Hawk Ranger (Knight)',          desc: 'Marksman Knight • Vaulting leap + bow snipe.', cost: 60 },
+  { id: 'rpg-bishop',        category: 'rpg',    role: 'BISHOP', name: 'Sunburst Cleric',    img: 'assets/shop/rpg_bishop.png',    title: 'Sunburst Cleric (Bishop)',      desc: 'Mystic Bishop • Radiant staff shockwave.', cost: 60 },
+  { id: 'rpg-rook',          category: 'rpg',    role: 'ROOK',   name: 'Greatsword Titan',   img: 'assets/shop/rpg_rook.png',      title: 'Greatsword Titan (Rook)',       desc: 'Vanguard Rook • Heavy overhead cleave.', cost: 60 },
+  { id: 'rpg-queen',         category: 'rpg',    role: 'QUEEN',  name: 'Tempest Monk',       img: 'assets/shop/rpg_queen.png',     title: 'Tempest Monk (Queen)',          desc: 'Striker Queen • Spinning martial flurry.', cost: 60 },
+  { id: 'rpg-king',          category: 'rpg',    role: 'KING',   name: 'Archon Sage',        img: 'assets/shop/rpg_king.png',      title: 'Archon Sage (King)',            desc: 'Arcane King • Free at Player Lv.100!', cost: 0, unlockLevel: 100 },
+
+  // Ironkeep Legends (Adventurers)
+  { id: 'board-adv',         category: 'adv',    role: 'BOARD',  name: 'Ironkeep Citadel',   img: 'assets/shop/adv_board.png',     title: 'Ironkeep Citadel (Board)',      desc: 'Stone arches, horse statues, campfires & loot chests.', cost: 440 },
+  { id: 'adv-pawn',          category: 'adv',    role: 'PAWN',   name: 'Longbow Scout',      img: 'assets/shop/adv_pawn.png',      title: 'Longbow Scout (Pawn)',          desc: 'Archer Pawn • Quick-draw wooden bow shot.', cost: 50 },
+  { id: 'adv-knight',        category: 'adv',    role: 'KNIGHT', name: 'Bolt Stalker',       img: 'assets/shop/adv_knight.png',    title: 'Bolt Stalker (Knight)',         desc: 'Crossbow Knight • Agile L-jump + bolt snap.', cost: 50 },
+  { id: 'adv-bishop',        category: 'adv',    role: 'BISHOP', name: 'Sylvan Warden',      img: 'assets/shop/adv_bishop.png',    title: 'Sylvan Warden (Bishop)',        desc: 'Druid Bishop • Nature staff shockwave.', cost: 50 },
+  { id: 'adv-rook',          category: 'adv',    role: 'ROOK',   name: 'Bastion Paladin',    img: 'assets/shop/adv_rook.png',      title: 'Bastion Paladin (Rook)',        desc: 'Shield Rook • Steel sword & tower bash.', cost: 50 },
+  { id: 'adv-queen',         category: 'adv',    role: 'QUEEN',  name: 'Hex Enchantress',    img: 'assets/shop/adv_queen.png',     title: 'Hex Enchantress (Queen)',       desc: 'Spell Queen • Wand & grimoire arcane barrage.', cost: 50 },
+  { id: 'adv-king',          category: 'adv',    role: 'KING',   name: 'Ironfang Warlord',   img: 'assets/shop/adv_king.png',      title: 'Ironfang Warlord (King)',       desc: 'Citadel King • Battle axe • Free at Player Lv.80!', cost: 0, unlockLevel: 80 },
+
+  // Prism Voxel Realm (Cube)
+  { id: 'board-cube',        category: 'cube',   role: 'BOARD',  name: 'Prism Voxel Valley', img: 'assets/shop/cube_board.png',    title: 'Prism Voxel Valley (Board)',    desc: 'Voxel groves, giant crystals, minecart & golden chest.', cost: 280 },
+  { id: 'cube-pawn',         category: 'cube',   role: 'PAWN',   name: 'Crypt Miner',        img: 'assets/shop/cube_pawn.png',     title: 'Crypt Miner (Pawn)',            desc: 'Voxel Pawn • Diamond shovel quick rush.', cost: 35 },
+  { id: 'cube-knight',       category: 'cube',   role: 'KNIGHT', name: 'Ember Imp',          img: 'assets/shop/cube_knight.png',   title: 'Ember Imp (Knight)',            desc: 'Demon Knight • Gold pickaxe leap slam.', cost: 35 },
+  { id: 'cube-bishop',       category: 'cube',   role: 'BISHOP', name: 'Prism Weaver',       img: 'assets/shop/cube_bishop.png',   title: 'Prism Weaver (Bishop)',         desc: 'Crystal Bishop • Arcane prism diagonal blast.', cost: 35 },
+  { id: 'cube-rook',         category: 'cube',   role: 'ROOK',   name: 'Frost Yeti',         img: 'assets/shop/cube_rook.png',     title: 'Frost Yeti (Rook)',             desc: 'Glacier Rook • Diamond axe frost cleave.', cost: 35 },
+  { id: 'cube-queen',        category: 'cube',   role: 'QUEEN',  name: 'Voxel Blade',        img: 'assets/shop/cube_queen.png',    title: 'Voxel Blade (Queen)',           desc: 'Hero Queen • Diamond sword & key flurry.', cost: 35 },
+  { id: 'cube-king',         category: 'cube',   role: 'KING',   name: 'Obsidian Troll',     img: 'assets/shop/cube_king.png',     title: 'Obsidian Troll (King)',         desc: 'Voxel King • Giant smash • Free at Player Lv.35!', cost: 0, unlockLevel: 35 },
+
+  // Brickforge Kingdom (Blocky)
+  { id: 'board-blocky',      category: 'blocky', role: 'BOARD',  name: 'Brickforge Fort',    img: 'assets/shop/blocky_board.png',  title: 'Brickforge Fort (Board)',       desc: 'Brick towers, gatehouse, bridge, well & practice targets.', cost: 320 },
+  { id: 'blocky-pawn',       category: 'blocky', role: 'PAWN',   name: 'Block Vanguard',     img: 'assets/shop/blocky_pawn.png',   title: 'Block Vanguard (Pawn)',         desc: 'Brick Pawn • Quick dash + knockback punch.', cost: 40 },
+  { id: 'blocky-knight',     category: 'blocky', role: 'KNIGHT', name: 'Pegleg Blade',       img: 'assets/shop/blocky_knight.png', title: 'Pegleg Blade (Knight)',         desc: 'Pirate Knight • L-jump + cutlass slash.', cost: 40 },
+  { id: 'blocky-bishop',     category: 'blocky', role: 'BISHOP', name: 'Glyph Sage',         img: 'assets/shop/blocky_bishop.png', title: 'Glyph Sage (Bishop)',           desc: 'Mage Bishop • Diagonal dash + wand bolt.', cost: 40 },
+  { id: 'blocky-rook',       category: 'blocky', role: 'ROOK',   name: 'Star Hopper',        img: 'assets/shop/blocky_king.png',   title: 'Star Hopper (Rook)',            desc: 'Astro Rook • Jetpack slam + shockwave.', cost: 40 },
+  { id: 'blocky-queen',      category: 'blocky', role: 'QUEEN',  name: 'Crown Aurora',       img: 'assets/shop/blocky_queen.png',  title: 'Crown Aurora (Queen)',          desc: 'Royal Queen • Spin cast + sparkle volley.', cost: 40 },
+  { id: 'blocky-king',       category: 'blocky', role: 'KING',   name: 'Valor Knight',       img: 'assets/shop/blocky_rook.png',   title: 'Valor Knight (King)',           desc: 'Citadel King • Armored sword • Free at Player Lv.45!', cost: 0, unlockLevel: 45 },
+
+  // Bloodmoon Arcane (Wizards)
+  { id: 'board-wiz',         category: 'wiz',    role: 'BOARD',  name: 'Bloodmoon Citadel',  img: 'assets/shop/wiz_board.png',     title: 'Bloodmoon Citadel (Board)',     desc: 'Gothic manors, clock towers, cemetery & glowing lanterns.', cost: 650 },
+  { id: 'wiz-pawn',          category: 'wiz',    role: 'PAWN',   name: 'Thornbound Druid',   img: 'assets/shop/wiz_pawn.png',      title: 'Thornbound Druid (Pawn)',       desc: 'Nature Pawn • Swift vine root-snap strike.', cost: 75 },
+  { id: 'wiz-knight',        category: 'wiz',    role: 'KNIGHT', name: 'Void Umbra',         img: 'assets/shop/wiz_king.png',      title: 'Void Umbra (Knight)',           desc: 'Shadow Knight • L-jump + void shockwave.', cost: 75 },
+  { id: 'wiz-bishop',        category: 'wiz',    role: 'BISHOP', name: 'Tempest Zephyr',     img: 'assets/shop/wiz_bishop.png',    title: 'Tempest Zephyr (Bishop)',       desc: 'Air Bishop • Diagonal wind-gale beam.', cost: 75 },
+  { id: 'wiz-rook',          category: 'wiz',    role: 'ROOK',   name: 'Solaris Sentinel',   img: 'assets/shop/wiz_rook.png',      title: 'Solaris Sentinel (Rook)',       desc: 'Light Rook • Solar pillar charge & slam.', cost: 75 },
+  { id: 'wiz-queen',         category: 'wiz',    role: 'QUEEN',  name: 'Pyromancer Ignis',   img: 'assets/shop/wiz_knight.png',    title: 'Pyromancer Ignis (Queen)',      desc: 'Fire Queen • Spin cast + fireball volley.', cost: 75 },
+  { id: 'wiz-king',          category: 'wiz',    role: 'KING',   name: 'Bloodmoon Archmage', img: 'assets/shop/wiz_queen.png',     title: 'Bloodmoon Archmage (King)',     desc: 'Supreme King • Arcane storm • Free at Player Lv.125!', cost: 0, unlockLevel: 125 }
 ];
+
+let selectedShopItemId = 'skin-pawn-adventurer';
+const storePreview = new StorePreview3D(
+  document.getElementById('shopPreviewStage'),
+  document.getElementById('shopPreviewLoading')
+);
+const ROLE_ICONS = {
+  KING: '👑', QUEEN: '♛', ROOK: '♜', BISHOP: '♝', KNIGHT: '♞', PAWN: '♟', BOARD: '🗺️', COINS: '🪙'
+};
 
 let activeShopCategory = 'tactical';
 
@@ -1168,47 +1195,6 @@ const DEFAULT_INVITES = {
   incoming: [],
   sent: []
 };
-let activeReqTab = 'friends';
-const liveMatchInvites = []; // { key, kind: 'online'|'squad'|'team', data }
-
-function isFriendInviteItem(item) {
-  if (!item) return false;
-  if (item.kind === 'friend') return true;
-  if (item.kind === 'match') return false;
-  return /friend|add/i.test(String(item.type || ''));
-}
-
-function upsertLiveMatchInvite(kind, data) {
-  if (!data || !data.id) return;
-  const key = `${kind}:${data.id}`;
-  const idx = liveMatchInvites.findIndex((x) => x.key === key);
-  const entry = { key, kind, data };
-  if (idx >= 0) liveMatchInvites[idx] = entry;
-  else liveMatchInvites.unshift(entry);
-  updateInviteBadge();
-  if (invitationsModal && !invitationsModal.classList.contains('hidden')) {
-    renderInvitationsModal();
-  }
-}
-
-function removeLiveMatchInvite(kind, id) {
-  const key = `${kind}:${id}`;
-  const idx = liveMatchInvites.findIndex((x) => x.key === key);
-  if (idx >= 0) liveMatchInvites.splice(idx, 1);
-  updateInviteBadge();
-  if (invitationsModal && !invitationsModal.classList.contains('hidden')) {
-    renderInvitationsModal();
-  }
-}
-
-function setReqTab(tab) {
-  activeReqTab = tab === 'matches' ? 'matches' : 'friends';
-  document.querySelectorAll('#reqSectionTabs [data-req-tab]').forEach((b) => {
-    b.classList.toggle('active', b.getAttribute('data-req-tab') === activeReqTab);
-  });
-  document.getElementById('reqTabFriends')?.classList.toggle('hidden', activeReqTab !== 'friends');
-  document.getElementById('reqTabMatches')?.classList.toggle('hidden', activeReqTab !== 'matches');
-}
 
 function loadInvites() {
   try {
@@ -1224,122 +1210,55 @@ function saveInvites(inv) {
 
 function updateInviteBadge() {
   const inv = loadInvites();
-  const totalIncoming = inv.incoming.length + liveMatchInvites.length;
   const lbl = document.getElementById('inviteRailLabel');
-  if (lbl) lbl.textContent = totalIncoming ? `Req (${totalIncoming})` : 'Requests';
+  if (lbl) lbl.textContent = inv.incoming.length ? `Req (${inv.incoming.length})` : 'Requests';
 }
 
 function renderInvitationsModal() {
   const inv = loadInvites();
-  const inFriendItems = inv.incoming.filter(isFriendInviteItem);
-  const inMatchLocalItems = inv.incoming.filter((it) => !isFriendInviteItem(it));
-  const sentFriendItems = inv.sent.filter(isFriendInviteItem);
-  const sentMatchItems = inv.sent.filter((it) => !isFriendInviteItem(it));
+  const inEl = document.getElementById('incomingInvitesList');
+  const sentEl = document.getElementById('sentInvitesList');
 
-  const friendBtn = document.getElementById('reqTabBtnFriends');
-  const matchBtn = document.getElementById('reqTabBtnMatches');
-  const matchInCount = liveMatchInvites.length + inMatchLocalItems.length;
-  if (friendBtn) friendBtn.textContent = `🤝 Friend Requests (${inFriendItems.length})`;
-  if (matchBtn) matchBtn.textContent = `⚔️ Match Invitations (${matchInCount})`;
-  setReqTab(activeReqTab);
-
-  const inFriendEl = document.getElementById('incomingFriendReqList');
-  const sentFriendEl = document.getElementById('sentFriendReqList');
-  const inMatchEl = document.getElementById('incomingMatchInvList');
-  const sentMatchEl = document.getElementById('sentMatchInvList');
-
-  if (inFriendEl) {
-    inFriendEl.innerHTML = inFriendItems.length
-      ? inFriendItems.map((item) => `
-          <div class="history-item" style="align-items:center; gap:8px;">
-            <div>
-              <strong>${item.name}</strong> (${item.email})<br/>
-              <small style="color:#94a3b8;">${item.type || 'Friend Request'}</small>
-            </div>
-            <div style="display:flex; gap:6px;">
-              <button class="lobby-btn" data-accept-local="${item.id}">Accept</button>
-              <button class="close-btn" data-decline-local="${item.id}">✕</button>
-            </div>
-          </div>
-        `).join('')
-      : '<div class="history-item"><span>No incoming friend requests.</span></div>';
-  }
-
-  if (sentFriendEl) {
-    sentFriendEl.innerHTML = sentFriendItems.length
-      ? sentFriendItems.map((item) => `
-          <div class="history-item">
-            <span>🤝 ${item.email}</span>
-            <strong style="color:#fde047;">Pending</strong>
-          </div>
-        `).join('')
-      : '<div class="history-item"><span>No sent friend requests.</span></div>';
-  }
-
-  if (inMatchEl) {
-    const liveHtml = liveMatchInvites.map((entry) => {
-      const d = entry.data || {};
-      const label = entry.kind === 'online'
-        ? 'Online 1v1 Match'
-        : entry.kind === 'squad'
-          ? `${Number(d.teamSize) || 2}v${Number(d.teamSize) || 2} Squad Join`
-          : `${Number(d.teamSize) || 2}v${Number(d.teamSize) || 2} Adventure Challenge`;
-      const who = entry.kind === 'team' ? (d.fromSquadName || d.fromName || 'Squad') : (d.fromName || 'Player');
-      return `
+  inEl.innerHTML = inv.incoming.length
+    ? inv.incoming.map((item) => `
         <div class="history-item" style="align-items:center; gap:8px;">
           <div>
-            <strong>${who}</strong><br/>
-            <small style="color:#93c5fd;">⚔️ ${label}</small>
+            <strong>${item.name}</strong> (${item.email})<br/>
+            <small style="color:#94a3b8;">${item.type}</small>
           </div>
           <div style="display:flex; gap:6px;">
-            <button class="lobby-btn" data-accept-live="${entry.key}">Accept</button>
-            <button class="close-btn" data-decline-live="${entry.key}">✕</button>
+            <button class="lobby-btn" data-accept="${item.id}">Accept</button>
+            <button class="close-btn" data-decline="${item.id}">✕</button>
           </div>
         </div>
-      `;
-    }).join('');
-    const localHtml = inMatchLocalItems.map((item) => `
-      <div class="history-item" style="align-items:center; gap:8px;">
-        <div>
-          <strong>${item.name}</strong> (${item.email})<br/>
-          <small style="color:#94a3b8;">${item.type || 'Match Invitation'}</small>
-        </div>
-        <div style="display:flex; gap:6px;">
-          <button class="lobby-btn" data-accept-local="${item.id}">Accept</button>
-          <button class="close-btn" data-decline-local="${item.id}">✕</button>
-        </div>
-      </div>
-    `).join('');
-    inMatchEl.innerHTML = (liveHtml + localHtml) || '<div class="history-item"><span>No incoming match invitations.</span></div>';
-  }
+      `).join('')
+    : '<div class="history-item"><span>No incoming invitations.</span></div>';
 
-  if (sentMatchEl) {
-    sentMatchEl.innerHTML = sentMatchItems.length
-      ? sentMatchItems.map((item) => `
-          <div class="history-item">
-            <span>⚔️ ${item.email} <small style="color:#94a3b8;">(${item.type || 'Match Invite'})</small></span>
-            <strong style="color:#fde047;">Pending</strong>
-          </div>
-        `).join('')
-      : '<div class="history-item"><span>No sent match invitations yet.</span></div>';
-  }
+  sentEl.innerHTML = inv.sent.length
+    ? inv.sent.map((item) => `
+        <div class="history-item">
+          <span>✉️ ${item.email}</span>
+          <strong style="color:#fde047;">Pending</strong>
+        </div>
+      `).join('')
+    : '<div class="history-item"><span>No sent invitations yet.</span></div>';
 
-  invitationsModal?.querySelectorAll('[data-accept-local]').forEach((btn) => {
+  inEl.querySelectorAll('[data-accept]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const id = Number(btn.getAttribute('data-accept-local'));
+      const id = Number(btn.getAttribute('data-accept'));
       const data = loadInvites();
       const target = data.incoming.find((x) => x.id === id);
       data.incoming = data.incoming.filter((x) => x.id !== id);
       saveInvites(data);
       updateInviteBadge();
-      renderInvitationsModal();
-      recruitTicker.textContent = `✅ Accepted request from ${target ? target.name : 'Player'}!`;
+      invitationsModal.classList.add('hidden');
+      recruitTicker.textContent = `✅ Accepted invite from ${target ? target.name : 'Friend'}!`;
     });
   });
 
-  invitationsModal?.querySelectorAll('[data-decline-local]').forEach((btn) => {
+  inEl.querySelectorAll('[data-decline]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const id = Number(btn.getAttribute('data-decline-local'));
+      const id = Number(btn.getAttribute('data-decline'));
       const data = loadInvites();
       data.incoming = data.incoming.filter((x) => x.id !== id);
       saveInvites(data);
@@ -1347,63 +1266,12 @@ function renderInvitationsModal() {
       renderInvitationsModal();
     });
   });
-
-  invitationsModal?.querySelectorAll('[data-accept-live]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const key = btn.getAttribute('data-accept-live');
-      const entry = liveMatchInvites.find((x) => x.key === key);
-      if (!entry) return;
-      const curU = getUser();
-      const d = entry.data;
-      removeLiveMatchInvite(entry.kind, d.id);
-      invitationsModal.classList.add('hidden');
-      if (entry.kind === 'online') {
-        await acceptCloudInvite(curU.email, d, getMyMatchMeta());
-        window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(d.matchId)}&side=b`;
-      } else if (entry.kind === 'squad') {
-        const sz = Number(d.teamSize) || 2;
-        const sqId = await acceptSquadInvite(getMyMatchMeta(), d);
-        if (sqId) {
-          selectedMode = 'squad';
-          selectedSquadSize = sz;
-          localStorage.setItem('soldierChessSquadSize', String(sz));
-          bindSquadListener(sqId);
-          recruitTicker.textContent = `🤝 Joined ${d.fromName}'s ${sz}v${sz} Squad Lobby!`;
-        }
-      } else if (entry.kind === 'team') {
-        const sz = Number(d.teamSize) || 2;
-        const mySq = (sz > 1 && currentSquad?.id && !String(currentSquad.id).startsWith('sq_solo_'))
-          ? currentSquad
-          : { id: `sq_solo_${Date.now()}`, teamSize: sz, leader: getMyMatchMeta(), members: [getMyMatchMeta()] };
-        await acceptTeamInvite(curU.email, mySq, d);
-        window.location.href = `index.html?mode=squad&matchId=${encodeURIComponent(d.matchId)}&side=b&size=${sz}`;
-      }
-    });
-  });
-
-  invitationsModal?.querySelectorAll('[data-decline-live]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const key = btn.getAttribute('data-decline-live');
-      const entry = liveMatchInvites.find((x) => x.key === key);
-      if (!entry) return;
-      const curU = getUser();
-      const d = entry.data;
-      removeLiveMatchInvite(entry.kind, d.id);
-      if (entry.kind === 'online') await declineCloudInvite(curU.email, d.id);
-      else if (entry.kind === 'squad') await declineSquadInvite(curU.email, d.id);
-      else if (entry.kind === 'team') await declineTeamInvite(curU.email, d.id);
-    });
-  });
 }
 
-document.querySelectorAll('#reqSectionTabs [data-req-tab]').forEach((btn) => {
-  btn.addEventListener('click', () => setReqTab(btn.getAttribute('data-req-tab')));
-});
-
-function recordSentInvite(email, kind = 'match', typeLabel = 'Match Invite') {
+function recordSentInvite(email) {
   const data = loadInvites();
-  if (!data.sent.some((s) => s.email === email && (s.kind || 'match') === kind)) {
-    data.sent.unshift({ email, kind, type: typeLabel, at: new Date().toISOString() });
+  if (!data.sent.some((s) => s.email === email)) {
+    data.sent.unshift({ email, at: new Date().toISOString() });
     saveInvites(data);
   }
 }
@@ -1573,9 +1441,8 @@ function setProfileTab(tab) {
 
 function applyBannerClass(el, bannerId) {
   if (!el) return;
-  const safeId = isBannerUnlocked(bannerId) ? bannerId : 'banner_olive';
   PROFILE_BANNERS.forEach((b) => el.classList.remove(b.css));
-  el.classList.add(getBannerById(safeId).css);
+  el.classList.add(getBannerById(bannerId).css);
 }
 
 function renderMoodAvatarsPicker() {
@@ -1589,12 +1456,6 @@ function renderMoodAvatarsPicker() {
   const photoBtn = document.getElementById('useOwnPhotoBtn');
   if (photoBtn) {
     photoBtn.textContent = extras.avatarMode === 'photo' ? '✅ Using My Photo' : '📷 Use My Photo';
-  }
-  const galleryBtn = document.getElementById('uploadGalleryPhotoBtn');
-  if (galleryBtn) {
-    galleryBtn.textContent = extras.avatarMode === 'custom' && extras.customPhotoDataUrl
-      ? '✅ Gallery Photo (Change)'
-      : '📁 Upload from Gallery';
   }
 
   grid.innerHTML = MOOD_AVATARS.map((a) => {
@@ -1627,27 +1488,15 @@ function renderBannersPicker() {
   const grid = document.getElementById('bannerPickerGrid');
   if (!grid) return;
   const extras = loadProfileExtras();
-  const activeBannerId = isBannerUnlocked(extras.selectedBannerId) ? extras.selectedBannerId : 'banner_olive';
-  const achMap = new Map(evaluateAchievements().map((a) => [a.banner, a]).filter(([k]) => Boolean(k)));
   const unlockedCount = PROFILE_BANNERS.filter((b) => isBannerUnlocked(b.id)).length;
   const cntEl = document.getElementById('bannerUnlockedCount');
   if (cntEl) cntEl.textContent = `${unlockedCount} / ${PROFILE_BANNERS.length} Banners Unlocked`;
 
   grid.innerHTML = PROFILE_BANNERS.map((b) => {
     const unlocked = isBannerUnlocked(b.id);
-    const active = activeBannerId === b.id;
-    const srcAch = !unlocked ? (achMap.get(b.id) || getAchievementUnlockSource('banner', b.id)) : null;
+    const active = extras.selectedBannerId === b.id;
+    const srcAch = !unlocked ? getAchievementUnlockSource('banner', b.id) : null;
     const tm = TIER_META[b.tier] || TIER_META.easy;
-    const statusText = unlocked
-      ? (active ? 'Equipped' : 'Tap to equip')
-      : (srcAch
-        ? (srcAch.ready
-          ? `Ready! Claim "${srcAch.title}" in Achievements`
-          : `${srcAch.desc} (${srcAch.current}/${srcAch.target})`)
-        : 'Achievement required');
-    const progHtml = !unlocked && srcAch
-      ? `<div class="banner-pick-progress"><i style="width:${srcAch.pct}%;background:${tm.color};"></i></div>`
-      : '';
     return `
       <button type="button" class="banner-pick-card ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-banner-id="${b.id}" ${unlocked ? '' : 'disabled'}>
         <div class="banner-swatch ${b.css}"></div>
@@ -1655,8 +1504,7 @@ function renderBannersPicker() {
           <strong>${active ? '✅ ' : (unlocked ? '' : '🔒 ')}${b.name}</strong>
           <span style="color:${tm.color};border-color:${tm.border};background:${tm.bg};">${tm.label}</span>
         </div>
-        ${progHtml}
-        <small>${statusText}</small>
+        <small>${unlocked ? (active ? 'Equipped' : 'Tap to equip') : (srcAch ? `Unlock: ${srcAch.title}` : 'Achievement required')}</small>
       </button>
     `;
   }).join('');
@@ -1789,10 +1637,8 @@ function openProfile() {
     statsGrid.innerHTML = `
       <div class="stat-box"><strong>${prog.rankPoints || 0}</strong><span>Rank RP</span></div>
       <div class="stat-box"><strong>${prog.onlineWins || 0}</strong><span>Online Wins</span></div>
-      <div class="stat-box"><strong>${prog.squadWins || 0}</strong><span>Adv Wins</span></div>
       <div class="stat-box"><strong>${prog.aiWins || prog.wins || 0}</strong><span>AI Wins</span></div>
       <div class="stat-box"><strong>${prog.pvpMatches || 0}</strong><span>2P Matches</span></div>
-      <div class="stat-box"><strong>${prog.totalCaptures || 0}</strong><span>Captures</span></div>
       <div class="stat-box"><strong>${total}</strong><span>Total Matches</span></div>
       <div class="stat-box"><strong>${winRate}%</strong><span>Win Rate</span></div>
     `;
@@ -1937,52 +1783,6 @@ document.getElementById('useOwnPhotoBtn')?.addEventListener('click', () => {
   renderHUD();
   openProfile();
   recruitTicker.textContent = '📷 Switched back to your profile photo!';
-});
-
-const galleryAvatarInput = document.getElementById('galleryAvatarInput');
-document.getElementById('uploadGalleryPhotoBtn')?.addEventListener('click', () => {
-  galleryAvatarInput?.click();
-});
-galleryAvatarInput?.addEventListener('change', (ev) => {
-  const file = ev.target.files && ev.target.files[0];
-  galleryAvatarInput.value = '';
-  if (!file) return;
-  if (!file.type.startsWith('image/')) {
-    recruitTicker.textContent = '⚠️ Please choose an image file (JPG/PNG/WebP).';
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const size = 160;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        const side = Math.min(img.width, img.height);
-        const sx = (img.width - side) / 2;
-        const sy = (img.height - side) / 2;
-        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
-        saveProfileExtras({ avatarMode: 'custom', customPhotoDataUrl: dataUrl });
-        renderHUD();
-        openProfile();
-        recruitTicker.textContent = '🖼️ Gallery photo uploaded & set as your avatar!';
-      } catch (_) {
-        recruitTicker.textContent = '⚠️ Could not process that photo. Try another image.';
-      }
-    };
-    img.onerror = () => {
-      recruitTicker.textContent = '⚠️ Could not load that image. Try another photo.';
-    };
-    img.src = String(reader.result || '');
-  };
-  reader.onerror = () => {
-    recruitTicker.textContent = '⚠️ Could not read file from gallery.';
-  };
-  reader.readAsDataURL(file);
 });
 
 document.getElementById('saveBioBtn')?.addEventListener('click', () => {
@@ -2283,29 +2083,11 @@ function openShop() {
   const unlocked = prog.unlockedItems || [];
   const equipped = prog.equippedItems || [];
 
-  // Show ALL bundle tabs, keeping locked themes visibly gated by Player Level
-  const pLevel = getPlayerLevelInfo(prog).level;
+  // Show only theme tabs the player has unlocked (plus Buy Coins & any owned legacy theme)
   document.querySelectorAll('.shop-tab').forEach((tab) => {
     const cat = tab.dataset.shopCat || 'tactical';
-    if (!tab.dataset.origLabel) tab.dataset.origLabel = tab.textContent.trim();
-    const isUnlockedTab = cat === 'coins' || isBundleUnlocked(cat, prog, SHOP_ITEMS);
-    tab.classList.remove('hidden');
-    tab.classList.toggle('locked-bundle', !isUnlockedTab);
-    if (!isUnlockedTab) {
-      const b = getThemeBundle(cat);
-      const reqLvl = b ? b.unlockLevel : 1;
-      const left = Math.max(0, reqLvl - pLevel);
-      const lockMsg = `Will be unlocked after Player Level ${reqLvl}`;
-      tab.textContent = `🔒 ${tab.dataset.origLabel} (Lv.${reqLvl})`;
-      tab.title = `${lockMsg} (${left} lvl left)`;
-      tab.dataset.lockMsg = `${lockMsg} (${left} lvl left)`;
-      tab.setAttribute('aria-disabled', 'true');
-    } else {
-      tab.textContent = tab.dataset.origLabel;
-      tab.removeAttribute('title');
-      tab.removeAttribute('data-lock-msg');
-      tab.removeAttribute('aria-disabled');
-    }
+    const isVisible = cat === 'coins' || isBundleUnlocked(cat, prog, SHOP_ITEMS);
+    tab.classList.toggle('hidden', !isVisible);
   });
   if (activeShopCategory !== 'coins' && !isBundleUnlocked(activeShopCategory, prog, SHOP_ITEMS)) {
     activeShopCategory = 'tactical';
@@ -2334,22 +2116,42 @@ function openShop() {
 
   const bundleBannerEl = document.getElementById('shopBundleBanner');
   const grid = document.getElementById('shopGrid');
-  if (activeShopCategory === 'coins') {
-    if (bundleBannerEl) bundleBannerEl.classList.add('hidden');
-    grid.innerHTML = COIN_PACKS.map((pack) => `
-      <div class="shop-item">
-        <div class="shop-media"><span class="shop-emoji-badge">🪙</span></div>
-        <h4>+${pack.coins.toLocaleString('en-IN')} Coins</h4>
-        <p>${pack.badge} • Instant Top-Up</p>
-        <button class="lobby-btn" style="background:rgba(250,204,21,0.18);border-color:#facc15;color:#fef08a;" data-buy-coins="${pack.sku}">💳 Buy for ₹${pack.inr}</button>
-      </div>
-    `).join('');
+  const animBarEl = document.getElementById('shopAnimBar');
+  const roleEl = document.getElementById('shopStageRole');
+  const nameEl = document.getElementById('shopStageName');
+  const packEl = document.getElementById('shopStagePack');
+  const descEl = document.getElementById('shopStageDesc');
+  const actionsEl = document.getElementById('shopStageActions');
 
-    grid.querySelectorAll('[data-buy-coins]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const sku = btn.getAttribute('data-buy-coins');
-        const pack = COIN_PACKS.find((p) => p.sku === sku);
-        if (!pack) return;
+  function syncAnimButtons(avail = { hasIdle: true, hasAttack: true, hasWalk: false }, active = 'idle') {
+    document.querySelectorAll('[data-shop-anim]').forEach((b) => {
+      const k = b.getAttribute('data-shop-anim');
+      b.classList.toggle('active', k === active);
+      if (k === 'idle') b.disabled = false;
+      else if (k === 'attack') b.disabled = false; // falls back to lunge pulse if no clip
+      else if (k === 'walk') b.disabled = !avail.hasWalk;
+    });
+  }
+
+  function ensureExclusiveSlot(id) {
+    const slotMatch = getSkinSlotMatcher(id);
+    if (!slotMatch) return;
+    const p = loadProgress();
+    p.equippedItems = (p.equippedItems || []).filter((x) => x === id || !slotMatch(x));
+    saveProgress(p);
+  }
+
+  function renderSelectedCoinPack(pack) {
+    if (!pack) return;
+    if (roleEl) roleEl.textContent = '🪙 COINS';
+    if (nameEl) nameEl.textContent = `+${pack.coins.toLocaleString('en-IN')} Military Coins`;
+    if (packEl) packEl.textContent = `${pack.badge} • Instant Top-Up`;
+    if (descEl) descEl.textContent = 'Spend Military Coins on characters, boards, 360° lobby skies & decor.';
+    if (animBarEl) animBarEl.classList.add('hidden');
+    storePreview.showCoinPreview();
+    if (actionsEl) {
+      actionsEl.innerHTML = `<button type="button" class="ff-start-btn" id="stageBuyCoinsBtn">💳 Buy for ₹${pack.inr}</button>`;
+      document.getElementById('stageBuyCoinsBtn')?.addEventListener('click', async () => {
         if (typeof window.purchasePlayBillingSku === 'function') {
           const ok = await window.purchasePlayBillingSku(pack.sku);
           if (!ok) return;
@@ -2362,9 +2164,33 @@ function openShop() {
         openShop();
         recruitTicker.textContent = `🪙 Added +${pack.coins.toLocaleString('en-IN')} Coins (₹${pack.inr} pack)!`;
       });
+    }
+    grid.querySelectorAll('[data-select-coin]').forEach((el) => {
+      el.classList.toggle('is-selected', el.getAttribute('data-select-coin') === pack.sku);
     });
+  }
 
+  if (activeShopCategory === 'coins') {
+    if (bundleBannerEl) bundleBannerEl.classList.add('hidden');
+    const selectedPack = COIN_PACKS.find((p) => p.sku === selectedShopItemId) || COIN_PACKS[2] || COIN_PACKS[0];
+    selectedShopItemId = selectedPack.sku;
+    grid.innerHTML = COIN_PACKS.map((pack) => `
+      <button type="button" class="shop-ff-item ${pack.sku === selectedPack.sku ? 'is-selected' : ''}" data-select-coin="${pack.sku}">
+        <div class="shop-ff-media"><span class="shop-emoji-badge" style="font-size:2rem;">🪙</span><span class="shop-ff-role-tag">COINS</span></div>
+        <div class="shop-ff-name">+${pack.coins.toLocaleString('en-IN')}</div>
+        <div class="shop-ff-price">₹${pack.inr} • ${pack.badge}</div>
+      </button>
+    `).join('');
+    grid.querySelectorAll('[data-select-coin]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedShopItemId = btn.getAttribute('data-select-coin');
+        renderSelectedCoinPack(COIN_PACKS.find((p) => p.sku === selectedShopItemId));
+      });
+    });
     shopModal.classList.remove('hidden');
+    invalidateModalPauseCache();
+    storePreview.start();
+    renderSelectedCoinPack(selectedPack);
     return;
   }
 
@@ -2374,16 +2200,8 @@ function openShop() {
   const rawRemainingCost = remainingPaidItems.reduce((sum, it) => sum + getBundleItemCost(it), 0);
   const discountedBundleCost = Math.max(0, Math.round(rawRemainingCost * (1 - BUNDLE_DISCOUNT_RATE)));
 
-  function ensureExclusiveSlot(id) {
-    const slotMatch = getSkinSlotMatcher(id);
-    if (!slotMatch) return;
-    const p = loadProgress();
-    p.equippedItems = (p.equippedItems || []).filter((x) => x === id || !slotMatch(x));
-    saveProgress(p);
-  }
-
   if (bundleBannerEl) {
-    if (!TEMP_UNLOCK_ALL_FOR_TESTING && remainingPaidItems.length >= 2) {
+    if (remainingPaidItems.length >= 2) {
       const canBuyBundle = coins >= discountedBundleCost;
       bundleBannerEl.innerHTML = `
         <div class="bundle-info">
@@ -2409,68 +2227,205 @@ function openShop() {
     }
   }
 
+  // Pick selected item inside current pack (default to first character in pack for instant 3D showcase!)
+  let selectedItem = filteredItems.find((it) => it.id === selectedShopItemId);
+  if (!selectedItem) {
+    selectedItem = filteredItems.find((it) => SHOP_CHAR_MODELS[it.id]) || filteredItems[0];
+    if (selectedItem) selectedShopItemId = selectedItem.id;
+  }
+
+  function renderSelectedStage(item, forceReloadModel = true) {
+    if (!item) return;
+    const curProg = loadProgress();
+    const curCoins = curProg.coins ?? 0;
+    const curUnlocked = curProg.unlockedItems || [];
+    const curEquipped = curProg.equippedItems || [];
+    const itemCost = getBundleItemCost(item);
+    const isOwned = curUnlocked.includes(item.id);
+    const isEquipped = curEquipped.includes(item.id);
+    const role = item.role || (item.id.startsWith('board-') ? 'BOARD' : 'UNIT');
+    const roleIcon = ROLE_ICONS[role] || '🎖️';
+
+    if (roleEl) roleEl.textContent = `${roleIcon} ${role}`;
+    if (nameEl) nameEl.textContent = item.name || item.title;
+    if (packEl) packEl.textContent = `${activeBundle.icon} ${activeBundle.name}`;
+    if (descEl) descEl.textContent = item.desc || '';
+
+    const isBoard = item.id.startsWith('board-');
+    if (animBarEl) animBarEl.classList.toggle('hidden', isBoard);
+
+    if (forceReloadModel) {
+      if (isBoard) {
+        storePreview.showBoardPreview(item.id, '#facc15');
+      } else {
+        syncAnimButtons({ hasIdle: true, hasAttack: true, hasWalk: false }, 'idle');
+        storePreview.loadCharacter(item.id, (avail) => {
+          syncAnimButtons(avail, 'idle');
+        });
+      }
+    }
+
+    if (actionsEl) {
+      let primaryBtn = '';
+      if (isEquipped) {
+        primaryBtn = `<button type="button" class="lobby-btn" id="stagePrimaryBtn" style="background:rgba(34,197,94,0.22);border-color:#22c55e;color:#86efac;">✅ Equipped (Tap for Default)</button>`;
+      } else if (isOwned) {
+        primaryBtn = `<button type="button" class="ff-start-btn" id="stagePrimaryBtn">⚔️ Equip ${role}</button>`;
+      } else if (item.unlockLevel) {
+        const kDef = KING_LEVEL_UNLOCKS.find((k) => k.id === item.id);
+        const reqLvl = kDef ? kDef.level : item.unlockLevel;
+        primaryBtn = `<button type="button" class="lobby-btn" disabled style="opacity:0.7;">🔒 Free at Player Lv.${reqLvl}</button>`;
+      } else if (curCoins >= itemCost) {
+        primaryBtn = itemCost === 0
+          ? `<button type="button" class="ff-start-btn" id="stagePrimaryBtn">🎁 Claim Free</button>`
+          : `<button type="button" class="ff-start-btn" id="stagePrimaryBtn">🪙 Buy (${itemCost})</button>`;
+      } else {
+        primaryBtn = `<button type="button" class="lobby-btn" disabled style="opacity:0.6;">🔒 Need ${itemCost} 🪙</button>`;
+      }
+      const previewBtn = isBoard
+        ? `<button type="button" class="lobby-btn" id="stagePreviewBoardBtn" style="border-color:#38bdf8;color:#bae6fd;flex:0.8;">👁️ Lobby View</button>`
+        : '';
+      actionsEl.innerHTML = `${previewBtn}${primaryBtn}`;
+
+      document.getElementById('stagePreviewBoardBtn')?.addEventListener('click', () => {
+        previewBoardThemeId = item.id;
+        storePreview.stop();
+        shopModal.classList.add('hidden');
+        invalidateModalPauseCache();
+        refreshLobbyStage();
+        const bar = document.getElementById('lobbyPreviewBar');
+        const barTxt = document.getElementById('lobbyPreviewText');
+        if (bar && barTxt) {
+          barTxt.textContent = `👁️ Previewing: ${getLobbyBoardTheme(item.id).name}`;
+          bar.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('stagePrimaryBtn')?.addEventListener('click', () => {
+        if (isEquipped || isOwned) {
+          toggleEquipItem(item.id);
+          if ((loadProgress().equippedItems || []).includes(item.id)) {
+            ensureExclusiveSlot(item.id);
+          }
+          renderHUD();
+        } else if (!item.unlockLevel && curCoins >= itemCost) {
+          const res = buyStoreItem(item.id, itemCost);
+          if (!res.ok) return;
+          ensureExclusiveSlot(item.id);
+          renderHUD();
+          recruitTicker.textContent = `🛒 Unlocked & Equipped ${item.name || item.title} (${role})!`;
+        }
+        // Refresh card states & balance WITHOUT interrupting the loaded 3D character!
+        refreshShopCardStates();
+        renderSelectedStage(item, false);
+      });
+    }
+
+    grid.querySelectorAll('[data-select-item]').forEach((el) => {
+      el.classList.toggle('is-selected', el.getAttribute('data-select-item') === item.id);
+    });
+  }
+
+  function refreshShopCardStates() {
+    const curProg = loadProgress();
+    const curCoins = curProg.coins ?? 0;
+    const curUnlocked = curProg.unlockedItems || [];
+    const curEquipped = curProg.equippedItems || [];
+    document.getElementById('shopCoinBalance').textContent = String(curCoins);
+    grid.querySelectorAll('[data-select-item]').forEach((cardEl) => {
+      const id = cardEl.getAttribute('data-select-item');
+      const it = filteredItems.find((x) => x.id === id);
+      if (!it) return;
+      const cost = getBundleItemCost(it);
+      const owned = curUnlocked.includes(id);
+      const eq = curEquipped.includes(id);
+      cardEl.classList.toggle('is-equipped', eq);
+      const dot = cardEl.querySelector('.shop-ff-state-dot');
+      if (dot) dot.textContent = eq ? '✅' : (owned ? '📦' : (it.unlockLevel ? '🔒' : ''));
+      const priceEl = cardEl.querySelector('.shop-ff-price');
+      if (priceEl) {
+        priceEl.classList.toggle('is-owned', owned);
+        priceEl.classList.toggle('is-locked', !owned && Boolean(it.unlockLevel));
+        if (eq) priceEl.textContent = 'Equipped';
+        else if (owned) priceEl.textContent = 'Owned';
+        else if (it.unlockLevel) priceEl.textContent = `Lv.${it.unlockLevel} Free`;
+        else priceEl.textContent = `🪙 ${cost}`;
+      }
+    });
+  }
+
   grid.innerHTML = filteredItems.map((item) => {
     const itemCost = getBundleItemCost(item);
-    const isOwned = TEMP_UNLOCK_ALL_FOR_TESTING || unlocked.includes(item.id);
+    const isOwned = unlocked.includes(item.id);
     const isEquipped = equipped.includes(item.id);
-    let btnHtml = '';
-    if (isEquipped) {
-      btnHtml = `<button class="lobby-btn" style="background:rgba(34,197,94,0.22);border-color:#22c55e;color:#86efac;" data-equip="${item.id}">✅ Active (Tap for Default)</button>`;
-    } else if (isOwned) {
-      btnHtml = `<button class="lobby-btn" style="background:rgba(56,189,248,0.16);border-color:#38bdf8;color:#bae6fd;" data-equip="${item.id}">⚔️ Use / Equip</button>`;
-    } else if (item.unlockLevel) {
-      const kDef = KING_LEVEL_UNLOCKS.find((k) => k.id === item.id);
-      const reqLvl = kDef ? kDef.level : item.unlockLevel;
-      btnHtml = `<button class="lobby-btn" disabled style="opacity:0.65;">🔒 Free at Player Lv.${reqLvl}</button>`;
-    } else if (coins >= itemCost) {
-      btnHtml = itemCost === 0
-        ? `<button class="lobby-btn" data-buy="${item.id}" data-cost="0">🎁 Claim Free (0 🪙)</button>`
-        : `<button class="lobby-btn" data-buy="${item.id}" data-cost="${itemCost}">🪙 Buy (${itemCost} Coins)</button>`;
-    } else {
-      btnHtml = `<button class="lobby-btn" disabled style="opacity:0.55;">🔒 Need ${itemCost} Coins</button>`;
-    }
+    const isSel = selectedItem && item.id === selectedItem.id;
+    const role = item.role || (item.id.startsWith('board-') ? 'BOARD' : 'UNIT');
+    const stateDot = isEquipped ? '✅' : (isOwned ? '📦' : (item.unlockLevel ? '🔒' : ''));
+    const priceCls = isOwned ? 'is-owned' : (item.unlockLevel ? 'is-locked' : '');
+    const priceTxt = isEquipped ? 'Equipped' : (isOwned ? 'Owned' : (item.unlockLevel ? `Lv.${item.unlockLevel} Free` : `🪙 ${itemCost}`));
     const mediaHtml = item.img
-      ? `<div class="shop-media"><img src="${item.img}" alt="${item.title}" /></div>`
-      : `<div class="shop-media"><span class="shop-emoji-badge">${item.icon || '🎖️'}</span></div>`;
+      ? `<img src="${item.img}" alt="${item.name || item.title}" loading="lazy" />`
+      : `<span class="shop-emoji-badge">${item.icon || '🎖️'}</span>`;
     return `
-      <div class="shop-item">
-        ${mediaHtml}
-        <h4>${item.title}</h4>
-        <p>${item.desc}</p>
-        ${btnHtml}
-      </div>
+      <button type="button" class="shop-ff-item ${isSel ? 'is-selected' : ''} ${isEquipped ? 'is-equipped' : ''}" data-select-item="${item.id}">
+        <div class="shop-ff-media">
+          ${mediaHtml}
+          <span class="shop-ff-role-tag">${role}</span>
+          ${stateDot ? `<span class="shop-ff-state-dot">${stateDot}</span>` : '<span class="shop-ff-state-dot"></span>'}
+        </div>
+        <div class="shop-ff-name">${item.name || item.title}</div>
+        <div class="shop-ff-price ${priceCls}">${priceTxt}</div>
+      </button>
     `;
   }).join('');
 
-  grid.querySelectorAll('[data-buy]').forEach((btn) => {
+  grid.querySelectorAll('[data-select-item]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const id = btn.getAttribute('data-buy');
-      const rawCost = btn.getAttribute('data-cost');
-      const cost = rawCost != null ? Number(rawCost) : 0;
-      const res = buyStoreItem(id, cost);
-      if (res.ok) {
-        ensureExclusiveSlot(id);
-        renderHUD();
-        openShop();
-        recruitTicker.textContent = `🛒 Unlocked & Equipped new Armory reward!`;
-      }
-    });
-  });
-
-  grid.querySelectorAll('[data-equip]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.getAttribute('data-equip');
-      toggleEquipItem(id);
-      if ((loadProgress().equippedItems || []).includes(id)) {
-        ensureExclusiveSlot(id);
-      }
-      renderHUD();
-      openShop();
+      const id = btn.getAttribute('data-select-item');
+      if (selectedShopItemId === id) return;
+      selectedShopItemId = id;
+      const item = filteredItems.find((x) => x.id === id);
+      renderSelectedStage(item, true);
     });
   });
 
   shopModal.classList.remove('hidden');
+  invalidateModalPauseCache();
+  storePreview.start();
+  renderSelectedStage(selectedItem, true);
 }
+
+// Store Animation Controls (Idle / Attack / Walk / 360° Auto-Spin)
+document.querySelectorAll('[data-shop-anim]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const kind = btn.getAttribute('data-shop-anim') || 'idle';
+    storePreview.playAnim(kind);
+    document.querySelectorAll('[data-shop-anim]').forEach((b) => {
+      b.classList.toggle('active', b === btn);
+    });
+    if (kind === 'attack') {
+      setTimeout(() => {
+        if (storePreview.currentAnim === 'idle') {
+          document.querySelectorAll('[data-shop-anim]').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-shop-anim') === 'idle');
+          });
+        }
+      }, 900);
+    }
+  });
+});
+
+document.getElementById('shopSpinToggleBtn')?.addEventListener('click', (e) => {
+  const next = !storePreview.autoSpin;
+  storePreview.setAutoSpin(next);
+  e.currentTarget.classList.toggle('active', next);
+});
+
+window.addEventListener('resize', () => {
+  if (shopModal && !shopModal.classList.contains('hidden')) {
+    storePreview.resize();
+  }
+});
 
 document.getElementById('resetDefaultSkinsBtn')?.addEventListener('click', () => {
   const p = loadProgress();
@@ -2482,75 +2437,27 @@ document.getElementById('resetDefaultSkinsBtn')?.addEventListener('click', () =>
 });
 
 document.getElementById('openProfileBtn').addEventListener('click', openProfile);
-document.getElementById('closeProfileBtn').addEventListener('click', () => profileModal.classList.add('hidden'));
+document.getElementById('closeProfileBtn').addEventListener('click', () => {
+  profileModal.classList.add('hidden');
+  invalidateModalPauseCache();
+});
 
 document.getElementById('openShopBtn').addEventListener('click', openShop);
 document.getElementById('railShopBtn').addEventListener('click', openShop);
 document.getElementById('closeShopBtn').addEventListener('click', () => {
+  storePreview.stop();
   shopModal.classList.add('hidden');
+  invalidateModalPauseCache();
+  if (previewBoardThemeId) {
+    previewBoardThemeId = null;
+    document.getElementById('lobbyPreviewBar')?.classList.add('hidden');
+    refreshLobbyStage();
+  }
 });
-function showLockedBundleNotice(cat, pulse = false) {
-  const prog = loadProgress();
-  const pLevel = getPlayerLevelInfo(prog).level;
-  const b = getThemeBundle(cat);
-  if (!b) return;
-  const left = Math.max(0, b.unlockLevel - pLevel);
-  const pct = Math.max(4, Math.min(100, Math.round((pLevel / Math.max(1, b.unlockLevel)) * 100)));
-  const msg = `🔒 ${b.icon} ${b.name} will be unlocked after Player Level ${b.unlockLevel} (You are Lv.${pLevel} • ${left} lvl left)`;
-  const teaserEl = document.getElementById('shopUnlockTeaser');
-  if (teaserEl) {
-    teaserEl.innerHTML = `
-      <span>${msg.replace(`Player Level ${b.unlockLevel}`, `<strong>Player Level ${b.unlockLevel}</strong>`)}</span>
-      <div class="teaser-progress"><div class="teaser-fill" style="width:${pct}%;"></div></div>
-    `;
-    teaserEl.classList.remove('hidden');
-    if (pulse) {
-      teaserEl.classList.remove('lock-flash');
-      void teaserEl.offsetWidth;
-      teaserEl.classList.add('lock-flash');
-    }
-  }
-  if (pulse && recruitTicker) recruitTicker.textContent = msg;
-}
-
-function restoreShopUnlockTeaser() {
-  const teaserEl = document.getElementById('shopUnlockTeaser');
-  if (!teaserEl) return;
-  const nextInfo = getNextLockedBundle(loadProgress(), SHOP_ITEMS);
-  if (nextInfo) {
-    const nb = nextInfo.bundle;
-    teaserEl.innerHTML = `
-      <span>🔒 Next Store Theme: <strong>${nb.icon} ${nb.name}</strong> unlocks at <strong>Player Lv.${nb.unlockLevel}</strong> (${nextInfo.levelsRemaining} lvl left)</span>
-      <div class="teaser-progress"><div class="teaser-fill" style="width:${nextInfo.progressPct}%;"></div></div>
-    `;
-    teaserEl.classList.remove('hidden', 'lock-flash');
-  } else {
-    teaserEl.classList.add('hidden');
-  }
-}
-
 document.querySelectorAll('.shop-tab').forEach((tab) => {
-  tab.addEventListener('mouseenter', () => {
-    const cat = tab.dataset.shopCat || 'tactical';
-    if (cat !== 'coins' && tab.classList.contains('locked-bundle')) {
-      showLockedBundleNotice(cat, false);
-    }
-  });
-  tab.addEventListener('mouseleave', () => {
-    if (tab.classList.contains('locked-bundle') && !tab.dataset.tappedLock) {
-      restoreShopUnlockTeaser();
-    }
-  });
   tab.addEventListener('click', () => {
-    const cat = tab.dataset.shopCat || 'tactical';
-    if (cat !== 'coins' && !isBundleUnlocked(cat, loadProgress(), SHOP_ITEMS)) {
-      document.querySelectorAll('.shop-tab').forEach((t) => delete t.dataset.tappedLock);
-      tab.dataset.tappedLock = '1';
-      showLockedBundleNotice(cat, true);
-      return;
-    }
-    document.querySelectorAll('.shop-tab').forEach((t) => delete t.dataset.tappedLock);
-    activeShopCategory = cat;
+    activeShopCategory = tab.dataset.shopCat || 'tactical';
+    selectedShopItemId = '';
     openShop();
   });
 });
@@ -2799,7 +2706,7 @@ document.getElementById('modalSendInviteBtn').addEventListener('click', async ()
   }
   const email = target.email;
   const displayTag = target.username ? `@${target.username}` : target.name || idInput;
-  recordSentInvite(displayTag, 'match', 'Online 1v1');
+  recordSentInvite(displayTag);
   onlineStatusMsg.textContent = `✉️ Invite sent to ${displayTag}! Waiting for them to accept...`;
   const res = await sendCloudInvite(getUser(), email, getMyMatchMeta());
   if (res && res.matchId) {
@@ -2858,23 +2765,12 @@ function updateDailyBadges() {
   const daily = getDailyLoginStatus();
   const missions = loadDailyMissions();
   const quests = getCardQuestsStatus();
-  const cardState = loadCardState();
-  const totalOwnedCards = Object.values(cardState.inventory || {}).reduce((s, v) => s + (Number(v) || 0), 0);
-  const totalReadyCards = quests.reduce((s, q) => s + (q.readyCount || 0), 0);
   const hasMissionClaim = missions.some((m) => m.completed && !m.claimed);
-  const hasQuestClaim = totalReadyCards > 0;
+  const hasQuestClaim = quests.some((q) => q.ready);
   const dailyBtn = document.getElementById('railDailyBtn');
   const missionBtn = document.getElementById('railMissionsBtn');
-  const cardsBtn = document.getElementById('railCardsBtn');
-  const cardsLbl = document.getElementById('cardsRailLabel');
   if (dailyBtn) dailyBtn.classList.toggle('has-alert', daily.canClaim || hasQuestClaim || hasMissionClaim);
   if (missionBtn) missionBtn.classList.toggle('has-alert', hasMissionClaim);
-  if (cardsBtn) cardsBtn.classList.toggle('has-alert', hasQuestClaim);
-  if (cardsLbl) {
-    cardsLbl.textContent = totalReadyCards > 0
-      ? `Cards (+${totalReadyCards})`
-      : (totalOwnedCards > 0 ? `Cards (${totalOwnedCards})` : 'Cards');
-  }
 }
 
 function openInspectProfile(friend) {
@@ -2919,7 +2815,7 @@ function openInspectProfile(friend) {
   }
 
   document.getElementById('inspectChallengeBtn').onclick = async () => {
-    recordSentInvite(friend.email, 'match', 'Online 1v1');
+    recordSentInvite(friend.email);
     modal.classList.add('hidden');
     recruitTicker.textContent = `✉️ Live challenge sent to ${friend.name} (${friend.email})!`;
     const res = await sendCloudInvite(getUser(), friend.email, getMyMatchMeta());
@@ -2973,16 +2869,21 @@ function renderCardQuestsList() {
   const quests = getCardQuestsStatus();
   list.innerHTML = quests.map((q) => {
     const pct = Math.min(100, Math.round((q.current / q.target) * 100));
-    const btnHtml = q.readyCount > 0
-      ? `<button class="lobby-btn" data-claim-quest="${q.id}" style="background:rgba(34,197,94,0.24);border-color:#22c55e;color:#86efac;font-size:11px;padding:5px 9px;">🎁 Claim +${q.readyCount}</button>`
-      : `<button class="lobby-btn" disabled style="opacity:0.6;font-size:11px;padding:5px 8px;">${q.current}/${q.target}</button>`;
+    let btnHtml = '';
+    if (q.claimed) {
+      btnHtml = '<button class="lobby-btn" disabled style="opacity:0.55;font-size:11px;padding:5px 8px;">✅ Claimed</button>';
+    } else if (q.ready) {
+      btnHtml = `<button class="lobby-btn" data-claim-quest="${q.id}" style="background:rgba(34,197,94,0.24);border-color:#22c55e;color:#86efac;font-size:11px;padding:5px 9px;">🎁 Claim</button>`;
+    } else {
+      btnHtml = `<button class="lobby-btn" disabled style="opacity:0.6;font-size:11px;padding:5px 8px;">${q.current}/${q.target}</button>`;
+    }
     return `
       <div class="cq-row rarity-${q.def?.rarity || 'common'}">
         <div class="cq-info">
-          <div class="cq-title">${q.def?.icon || '🃏'} ${q.def?.name || q.id} <span style="font-size:10px;color:#94a3b8;text-transform:uppercase;">(${q.def?.rarity || 'common'} • Repeatable)</span></div>
-          <div class="cq-label">Earn: ${q.label} • Claimed ×${q.claimedCount}</div>
+          <div class="cq-title">${q.def?.icon || '🃏'} ${q.def?.name || q.id} <span style="font-size:10px;color:#94a3b8;text-transform:uppercase;">(${q.def?.rarity || 'common'})</span></div>
+          <div class="cq-label">Criteria: ${q.label}</div>
           <div class="cq-bar"><div class="cq-fill" style="width:${pct}%"></div></div>
-          <div class="cq-meta">${q.current} / ${q.target}${q.readyCount > 0 ? ` • ${q.readyCount} ready!` : ''}</div>
+          <div class="cq-meta">${q.current} / ${q.target}</div>
         </div>
         ${btnHtml}
       </div>
@@ -2998,9 +2899,8 @@ function renderCardQuestsList() {
       const res = claimCardQuest(cid);
       if (res.ok) {
         renderCardQuestsList();
-        renderCardsModal();
         updateDailyBadges();
-        recruitTicker.textContent = `🃏 Claimed +${res.count} ${res.card.icon} ${res.card.name} Card${res.count > 1 ? 's' : ''}!`;
+        recruitTicker.textContent = `🃏 Quest Reward claimed: ${res.card.icon} ${res.card.name} Card!`;
       }
     });
   }
@@ -3071,13 +2971,13 @@ function renderDailyLoginModal() {
 
   if (sub) {
     sub.textContent = status.canClaim
-      ? `Claim +${status.todayReward} Coins today! (Earn Power Cards infinitely via Cards button)`
-      : `Today's coins claimed! Check the Cards button next to Requests to earn & equip cards.`;
+      ? `Welcome back! Claim +${status.todayReward} Coins + 1 Random Power Card!`
+      : `Today's reward already claimed! Check Card Quests tab for more cards.`;
   }
 
   claimBtn.disabled = !status.canClaim;
   claimBtn.textContent = status.canClaim
-    ? `🎁 Claim +${status.todayReward} Coins`
+    ? `🎁 Claim +${status.todayReward} Coins + Card`
     : '✅ Claimed Today';
 }
 
@@ -3151,84 +3051,77 @@ document.getElementById('claimDailyBtn').addEventListener('click', () => {
   }
 });
 
-// ==================== POWER CARDS MODAL (ADVENTURE EQUIP + REPEATABLE EARNING) ====================
+// ==================== POWER CARDS MODAL (ADVENTURE 2v2) ====================
 const cardsModal = document.getElementById('cardsModal');
+function syncCardsGridState() {
+  const state = loadCardState();
+  const inv = state.inventory || {};
+  const loadout = state.loadout || [];
+  const loadEl = document.getElementById('cardsLoadoutStatus');
+  const mileEl = document.getElementById('cardsMilestoneStatus');
+  const gridEl = document.getElementById('cardsGrid');
+  if (loadEl) loadEl.textContent = `Loadout: ${loadout.length} / ${MAX_CARD_LOADOUT} Equipped`;
+  if (mileEl) {
+    const rem = 5 - ((state.milestoneWins || 0) % 5);
+    mileEl.textContent = `🎁 Next Card Crate: ${rem} Win${rem === 1 ? '' : 's'} away`;
+  }
+  if (!gridEl) return;
+  gridEl.querySelectorAll('.tcard-item[data-card-id]').forEach((cardEl) => {
+    const cid = cardEl.getAttribute('data-card-id');
+    const count = inv[cid] || 0;
+    const isEq = loadout.includes(cid);
+    cardEl.classList.toggle('equipped', isEq);
+    const cntEl = cardEl.querySelector('.tcard-count');
+    if (cntEl) cntEl.textContent = `×${count}`;
+    const btn = cardEl.querySelector('[data-card-toggle]');
+    if (btn) {
+      btn.disabled = count <= 0;
+      btn.style.opacity = count <= 0 ? '0.5' : '1';
+      btn.textContent = count <= 0 ? '🔒 Locked' : (isEq ? '✅ Equipped' : 'Equip');
+    }
+  });
+}
+
 function renderCardsModal() {
   const state = loadCardState();
   const inv = state.inventory || {};
   const loadout = state.loadout || [];
-  const quests = getCardQuestsStatus();
-  const questById = Object.fromEntries(quests.map((q) => [q.id, q]));
-  const totalOwned = CARD_DEFS.reduce((s, c) => s + (TEMP_UNLOCK_ALL_FOR_TESTING ? Math.max(inv[c.id] || 0, 10) : (inv[c.id] || 0)), 0);
-  const totalReady = quests.reduce((s, q) => s + (q.readyCount || 0), 0);
-
   const loadEl = document.getElementById('cardsLoadoutStatus');
   const mileEl = document.getElementById('cardsMilestoneStatus');
   const gridEl = document.getElementById('cardsGrid');
-  if (loadEl) loadEl.textContent = `🃏 Total Owned: ${totalOwned} • Adventure Loadout: ${loadout.length} / ${MAX_CARD_LOADOUT} Equipped`;
+  if (loadEl) loadEl.textContent = `Loadout: ${loadout.length} / ${MAX_CARD_LOADOUT} Equipped`;
   if (mileEl) {
-    mileEl.textContent = TEMP_UNLOCK_ALL_FOR_TESTING
-      ? '🧪 TEST MODE: All 10 cards unlocked (×10)!'
-      : (totalReady > 0
-        ? `🎁 ${totalReady} Card${totalReady > 1 ? 's' : ''} Ready to Claim!`
-        : '♻️ Repeatable Criteria — No Daily Limit!');
+    const rem = 5 - ((state.milestoneWins || 0) % 5);
+    mileEl.textContent = `🎁 Next Card Crate: ${rem} Win${rem === 1 ? '' : 's'} away`;
   }
   if (!gridEl) return;
-
-  gridEl.innerHTML = CARD_DEFS.map((c) => {
-    const count = TEMP_UNLOCK_ALL_FOR_TESTING ? Math.max(inv[c.id] || 0, 10) : (inv[c.id] || 0);
-    const isEq = loadout.includes(c.id);
-    const q = questById[c.id];
-    const pct = q ? Math.min(100, Math.round((q.current / q.target) * 100)) : 0;
-    const reqHtml = q ? `
-      <div class="tcard-quest">
-        <div class="tcard-quest-txt">♻️ ${q.label} <strong>(${q.current}/${q.target})</strong></div>
-        <div class="tcard-quest-bar"><i style="width:${pct}%;"></i></div>
-      </div>
-    ` : '';
-    const claimBtn = q && q.readyCount > 0
-      ? `<button type="button" class="lobby-btn tcard-claim-btn" data-card-claim="${c.id}">🎁 Claim +${q.readyCount}</button>`
-      : '';
-    const equipTxt = count <= 0 ? '🔒 Need Card (×0)' : (isEq ? '✅ Equipped for Adventure' : '⚔️ Equip for Adventure');
-    return `
-      <div class="tcard-item rarity-${c.rarity} ${isEq ? 'equipped' : ''}" data-card-id="${c.id}">
-        <div class="tcard-head">
-          <span>${c.icon} ${c.name}</span>
-          <span class="tcard-count">×${count}</span>
+  if (!gridEl.dataset.built) {
+    gridEl.dataset.built = '1';
+    gridEl.innerHTML = CARD_DEFS.map((c) => {
+      const count = inv[c.id] || 0;
+      const isEq = loadout.includes(c.id);
+      const btnTxt = count <= 0 ? '🔒 Locked' : (isEq ? '✅ Equipped' : 'Equip');
+      return `
+        <div class="tcard-item rarity-${c.rarity} ${isEq ? 'equipped' : ''}" data-card-id="${c.id}">
+          <div class="tcard-head">
+            <span>${c.icon} ${c.name}</span>
+            <span class="tcard-count">×${count}</span>
+          </div>
+          <div style="font-size:10px;text-transform:uppercase;color:#94a3b8;">${c.rarity}</div>
+          <div class="tcard-desc">${c.desc}</div>
+          <button type="button" class="lobby-btn" data-card-toggle="${c.id}" ${count <= 0 ? 'disabled style="opacity:0.5;padding:5px;font-size:11px;"' : 'style="padding:5px;font-size:11px;"'}>${btnTxt}</button>
         </div>
-        <div style="font-size:10px;text-transform:uppercase;color:#94a3b8;">${c.rarity}</div>
-        <div class="tcard-desc">${c.desc}</div>
-        ${reqHtml}
-        <div class="tcard-actions">
-          ${claimBtn}
-          <button type="button" class="lobby-btn" data-card-toggle="${c.id}" ${count <= 0 ? 'disabled style="opacity:0.5;padding:5px;font-size:11px;"' : 'style="padding:5px;font-size:11px;"'}>${equipTxt}</button>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  if (!gridEl.dataset.boundCardsActions) {
-    gridEl.dataset.boundCardsActions = '1';
+      `;
+    }).join('');
     gridEl.addEventListener('click', (e) => {
-      const claimEl = e.target.closest('[data-card-claim]');
-      if (claimEl) {
-        const res = claimCardQuest(claimEl.getAttribute('data-card-claim'));
-        if (res.ok) {
-          renderCardsModal();
-          renderCardQuestsList();
-          updateDailyBadges();
-          recruitTicker.textContent = `🃏 Claimed +${res.count} ${res.card.icon} ${res.card.name} Card${res.count > 1 ? 's' : ''}!`;
-        }
-        return;
-      }
-      const toggleEl = e.target.closest('[data-card-toggle]');
-      if (!toggleEl || toggleEl.disabled) return;
-      toggleCardLoadout(toggleEl.getAttribute('data-card-toggle'));
-      renderCardsModal();
-      updateDailyBadges();
+      const btn = e.target.closest('[data-card-toggle]');
+      if (!btn || btn.disabled) return;
+      toggleCardLoadout(btn.getAttribute('data-card-toggle'));
+      syncCardsGridState();
     });
+  } else {
+    syncCardsGridState();
   }
-  updateDailyBadges();
 }
 
 function openCardsModal() {
@@ -3521,34 +3414,27 @@ renderHUD();
 renderFriends();
 updateInviteBadge();
 updateDailyBadges();
-if (TEMP_UNLOCK_ALL_FOR_TESTING && recruitTicker) {
-  recruitTicker.textContent = '🧪 TEST MODE ON: All themes, skins, kings, banners, avatars, stage FX & cards temporarily unlocked!';
-}
 setTimeout(showInviteToastIfAny, 900);
 const curUser = getUser();
 if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
   listenForInvites(curUser.email, (inv) => {
-    upsertLiveMatchInvite('online', inv);
     const toast = document.getElementById('inviteToast');
     if (!toast) return;
     document.getElementById('inviteToastText').textContent = `✉️ ${inv.fromName} challenged you to an Online Match!`;
     toast.classList.remove('hidden');
     document.getElementById('toastAcceptBtn').onclick = async () => {
       toast.classList.add('hidden');
-      removeLiveMatchInvite('online', inv.id);
       await acceptCloudInvite(curUser.email, inv, getMyMatchMeta());
       window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(inv.matchId)}&side=b`;
     };
     document.getElementById('toastDeclineBtn').onclick = async () => {
       toast.classList.add('hidden');
-      removeLiveMatchInvite('online', inv.id);
       await declineCloudInvite(curUser.email, inv.id);
     };
   });
 
   // Live Squad Invites (joins leader's lobby as 2nd or 3rd King!)
   listenSquadInvites(curUser.email, (inv) => {
-    upsertLiveMatchInvite('squad', inv);
     const toast = document.getElementById('inviteToast');
     if (!toast) return;
     const sz = Number(inv.teamSize) || 2;
@@ -3556,7 +3442,6 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
     toast.classList.remove('hidden');
     document.getElementById('toastAcceptBtn').onclick = async () => {
       toast.classList.add('hidden');
-      removeLiveMatchInvite('squad', inv.id);
       const sqId = await acceptSquadInvite(getMyMatchMeta(), inv);
       if (sqId) {
         selectedMode = 'squad';
@@ -3568,14 +3453,12 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
     };
     document.getElementById('toastDeclineBtn').onclick = async () => {
       toast.classList.add('hidden');
-      removeLiveMatchInvite('squad', inv.id);
       await declineSquadInvite(curUser.email, inv.id);
     };
   });
 
   // Live 1v1 / 2v2 / 3v3 Adventure Challenge Invites
   listenTeamInvites(curUser.email, (inv) => {
-    upsertLiveMatchInvite('team', inv);
     const toast = document.getElementById('inviteToast');
     if (!toast) return;
     const sz = Number(inv.teamSize) || 2;
@@ -3583,7 +3466,6 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
     toast.classList.remove('hidden');
     document.getElementById('toastAcceptBtn').onclick = async () => {
       toast.classList.add('hidden');
-      removeLiveMatchInvite('team', inv.id);
       const mySq = (sz > 1 && currentSquad?.id && !String(currentSquad.id).startsWith('sq_solo_'))
         ? currentSquad
         : { id: `sq_solo_${Date.now()}`, teamSize: sz, leader: getMyMatchMeta(), members: [getMyMatchMeta()] };
@@ -3592,7 +3474,6 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
     };
     document.getElementById('toastDeclineBtn').onclick = async () => {
       toast.classList.add('hidden');
-      removeLiveMatchInvite('team', inv.id);
       await declineTeamInvite(curUser.email, inv.id);
     };
   });
@@ -3609,8 +3490,7 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
       label = `🎁 ${gift.fromName} sent you +${gift.amount} Coins!`;
     } else {
       const def = getCardDef(gift.cardId);
-      const qty = Math.max(1, Math.floor(Number(gift.count) || 1));
-      label = `🎁 ${gift.fromName} sent you +${qty} ${def ? def.icon + ' ' + def.name : 'Power Card'}${qty > 1 ? 's' : ''}!`;
+      label = `🎁 ${gift.fromName} sent you ${def ? def.icon + ' ' + def.name : 'a Power Card'}!`;
     }
     document.getElementById('inviteToastText').textContent = label;
     const acceptBtn = document.getElementById('toastAcceptBtn');
@@ -3627,12 +3507,9 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
         renderHUD();
         recruitTicker.textContent = `🪙 Claimed +${claimed.amount} Coins from ${claimed.fromName}!`;
       } else if (claimed.type === 'card' && claimed.cardId) {
-        const qty = Math.max(1, Math.floor(Number(claimed.count) || 1));
-        const res = addCardToInventory(claimed.cardId, qty);
+        const res = addCardToInventory(claimed.cardId, 1);
         if (res.ok) {
-          renderCardsModal();
-          updateDailyBadges();
-          recruitTicker.textContent = `🃏 Claimed +${qty} ${res.card.icon} ${res.card.name} Card${qty > 1 ? 's' : ''} from ${claimed.fromName}!`;
+          recruitTicker.textContent = `🃏 Claimed ${res.card.icon} ${res.card.name} Card from ${claimed.fromName}!`;
         }
       }
     };
@@ -3647,38 +3524,18 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
 let giftMode = 'coins';
 const giftModal = document.getElementById('giftModal');
 
-function syncGiftCardQtyLimits() {
-  const sel = document.getElementById('giftCardSelect');
-  const qtyEl = document.getElementById('giftCardQtyInput');
-  const maxEl = document.getElementById('giftCardOwnedMax');
-  const inv = loadCardState().inventory || {};
-  const cardId = sel?.value || '';
-  const owned = cardId ? Math.max(0, Number(inv[cardId]) || 0) : 0;
-  if (maxEl) maxEl.textContent = String(owned);
-  if (qtyEl) {
-    qtyEl.min = owned > 0 ? '1' : '0';
-    qtyEl.max = String(Math.max(1, owned));
-    const cur = Math.floor(Number(qtyEl.value) || 1);
-    qtyEl.value = owned > 0 ? String(Math.max(1, Math.min(owned, cur))) : '0';
-    qtyEl.disabled = owned <= 0;
-  }
-}
-
 function refreshGiftModal() {
   const prog = loadProgress();
   const cEl = document.getElementById('giftMyCoins');
   if (cEl) cEl.textContent = String(prog.coins ?? 0);
   const sel = document.getElementById('giftCardSelect');
   if (sel) {
-    const prevVal = sel.value;
     const inv = loadCardState().inventory || {};
     const owned = CARD_DEFS.filter((c) => (inv[c.id] || 0) > 0);
     sel.innerHTML = owned.length
       ? owned.map((c) => `<option value="${c.id}">${c.icon} ${c.name} (Owned: ×${inv[c.id]})</option>`).join('')
       : '<option value="">No cards owned to send</option>';
-    if (prevVal && owned.some((c) => c.id === prevVal)) sel.value = prevVal;
   }
-  syncGiftCardQtyLimits();
   document.getElementById('giftTabCoins')?.classList.toggle('active', giftMode === 'coins');
   document.getElementById('giftTabCard')?.classList.toggle('active', giftMode === 'card');
   document.getElementById('giftCoinsPanel')?.classList.toggle('hidden', giftMode !== 'coins');
@@ -3703,32 +3560,6 @@ document.querySelectorAll('[data-gift-amt]').forEach((btn) => {
     const amtEl = document.getElementById('giftCoinAmountInput');
     if (amtEl) amtEl.value = btn.getAttribute('data-gift-amt');
   });
-});
-document.getElementById('giftCardSelect')?.addEventListener('change', syncGiftCardQtyLimits);
-document.querySelectorAll('[data-gift-card-qty]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const sel = document.getElementById('giftCardSelect');
-    const qtyEl = document.getElementById('giftCardQtyInput');
-    const inv = loadCardState().inventory || {};
-    const owned = sel?.value ? Math.max(0, Number(inv[sel.value]) || 0) : 0;
-    if (!qtyEl || owned <= 0) return;
-    const val = btn.getAttribute('data-gift-card-qty');
-    const next = val === 'all' ? owned : Math.min(owned, Math.max(1, Number(val) || 1));
-    qtyEl.value = String(next);
-  });
-});
-document.getElementById('giftCardQtyDec')?.addEventListener('click', () => {
-  const qtyEl = document.getElementById('giftCardQtyInput');
-  if (!qtyEl || qtyEl.disabled) return;
-  qtyEl.value = String(Math.max(1, (Math.floor(Number(qtyEl.value) || 1) - 1)));
-});
-document.getElementById('giftCardQtyInc')?.addEventListener('click', () => {
-  const sel = document.getElementById('giftCardSelect');
-  const qtyEl = document.getElementById('giftCardQtyInput');
-  const inv = loadCardState().inventory || {};
-  const owned = sel?.value ? Math.max(0, Number(inv[sel.value]) || 0) : 0;
-  if (!qtyEl || owned <= 0) return;
-  qtyEl.value = String(Math.min(owned, (Math.floor(Number(qtyEl.value) || 1) + 1)));
 });
 
 document.getElementById('sendGiftConfirmBtn')?.addEventListener('click', async () => {
@@ -3762,20 +3593,13 @@ document.getElementById('sendGiftConfirmBtn')?.addEventListener('click', async (
     if (!cardId) return showMsg('⚠️ You have no Power Cards to send.');
     const def = getCardDef(cardId);
     const inv = loadCardState().inventory || {};
-    const ownedCount = Math.max(0, Number(inv[cardId]) || 0);
-    if (ownedCount <= 0) return showMsg('⚠️ Card not in inventory.');
-    const qty = Math.floor(Number(document.getElementById('giftCardQtyInput')?.value) || 0);
-    if (qty < 1) return showMsg('⚠️ Enter at least 1 card to send.');
-    if (qty > ownedCount) return showMsg(`⚠️ You only own ×${ownedCount} of this card.`);
-    const sent = await sendCloudGift(me, toEmail, { type: 'card', cardId, count: qty });
+    if ((inv[cardId] || 0) <= 0) return showMsg('⚠️ Card not in inventory.');
+    const sent = await sendCloudGift(me, toEmail, { type: 'card', cardId });
     if (!sent) return showMsg('⚠️ Could not send card right now. Check connection.');
-    consumeCard(cardId, qty);
+    consumeCard(cardId);
     refreshGiftModal();
-    renderCardsModal();
-    updateDailyBadges();
-    const label = `${qty}× ${def ? def.icon + ' ' + def.name : cardId}`;
-    showMsg(`✅ Sent ${label} to ${toTag}!`);
-    recruitTicker.textContent = `🃏 Gifted ${label} to ${toTag}!`;
+    showMsg(`✅ Sent ${def ? def.icon + ' ' + def.name : cardId} to ${toTag}!`);
+    recruitTicker.textContent = `🃏 Gifted ${def ? def.name : 'Power Card'} to ${toTag}!`;
   }
 });
 
@@ -4198,6 +4022,20 @@ function refreshLobbyStage() {
   const pLvl = getPlayerLevelInfo(prog).level;
   const prefs = loadLobbyStagePrefs();
 
+  // 1) Live Store Preview takes top priority
+  if (previewBoardThemeId) {
+    const t = getLobbyBoardTheme(previewBoardThemeId);
+    applyLobbyStage({
+      boardThemeId: t.id,
+      skyId: t.defaultSky,
+      decorId: t.defaultDecor,
+      ringId: t.defaultRing,
+      particles: prefs.particles,
+      isLeaderOverride: false
+    });
+    return;
+  }
+
   // 2) Active Squad where ANOTHER player is Team Lead -> show Leader's lobby background!
   const myEmail = (getUser().email || '').toLowerCase();
   const lead = currentSquad?.id ? currentSquad.leader : null;
@@ -4253,9 +4091,7 @@ function renderLobbyStageModal() {
   if (!modal || !content) return;
 
   const prog = loadProgress();
-  const ownedBoards = TEMP_UNLOCK_ALL_FOR_TESTING
-    ? new Set(Object.keys(LOBBY_BOARD_THEMES))
-    : new Set(['default', ...(prog.unlockedItems || []).filter((id) => id.startsWith('board-'))]);
+  const ownedBoards = new Set(['default', ...(prog.unlockedItems || []).filter((id) => id.startsWith('board-'))]);
   const pLvl = getPlayerLevelInfo(prog).level;
   const coins = prog.coins ?? 0;
   const prefs = loadLobbyStagePrefs();
@@ -4445,6 +4281,18 @@ document.getElementById('stageSyncWithBoardChk')?.addEventListener('change', (e)
 });
 document.getElementById('stageParticlesChk')?.addEventListener('change', (e) => {
   saveLobbyStagePrefs({ particles: Boolean(e.target.checked) });
+  refreshLobbyStage();
+});
+document.getElementById('lobbyPreviewBackBtn')?.addEventListener('click', () => {
+  previewBoardThemeId = null;
+  document.getElementById('lobbyPreviewBar')?.classList.add('hidden');
+  invalidateModalPauseCache();
+  refreshLobbyStage();
+  openShop();
+});
+document.getElementById('lobbyPreviewExitBtn')?.addEventListener('click', () => {
+  previewBoardThemeId = null;
+  document.getElementById('lobbyPreviewBar')?.classList.add('hidden');
   refreshLobbyStage();
 });
 
