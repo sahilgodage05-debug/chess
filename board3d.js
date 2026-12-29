@@ -143,6 +143,7 @@ const coinRewardBox = document.getElementById('coinRewardBox');
 const coinRewardText = document.getElementById('coinRewardText');
 const retryLevelBtn = document.getElementById('retryLevelBtn');
 const nextLevelBtn = document.getElementById('nextLevelBtn');
+const exitMatchBtn = document.getElementById('exitMatchBtn');
 
 const milestoneModal = document.getElementById('milestoneModal');
 const milestoneTitleEl = document.getElementById('milestoneTitle');
@@ -1602,6 +1603,22 @@ function renderResultStickerHtml(kind, src, alt) {
 
 function openResultModal(kind = 'victory') {
   if (!resultModal) return;
+  if (isOnlineMatch) {
+    if (retryLevelBtn) retryLevelBtn.style.display = 'none';
+    if (nextLevelBtn) nextLevelBtn.style.display = 'none';
+    if (exitMatchBtn) {
+      exitMatchBtn.style.display = 'inline-block';
+      exitMatchBtn.classList.add('accent-btn');
+      exitMatchBtn.textContent = '🏠 Exit to Lobby';
+    }
+  } else {
+    if (retryLevelBtn) retryLevelBtn.style.display = 'inline-block';
+    if (exitMatchBtn) {
+      exitMatchBtn.style.display = 'inline-block';
+      exitMatchBtn.classList.remove('accent-btn');
+      exitMatchBtn.textContent = '🏠 Lobby';
+    }
+  }
   resultModal.classList.remove('hidden', 'res-victory', 'res-defeat', 'res-draw');
   void resultModal.offsetWidth;
   const cls = kind === 'defeat' ? 'res-defeat' : (kind === 'draw' ? 'res-draw' : 'res-victory');
@@ -3558,6 +3575,9 @@ sfxVolSlider.addEventListener('input', () => {
 });
 retryLevelBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
 nextLevelBtn.addEventListener('click', () => startLevel(Math.min(MAX_LEVELS, currentLevelCfg.level + 1)));
+exitMatchBtn?.addEventListener('click', () => {
+  window.location.href = 'lobby.html';
+});
 
 function showMilestonePopup(milestone) {
   if (!milestoneModal || !milestone) return;
