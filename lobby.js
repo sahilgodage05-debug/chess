@@ -46,7 +46,7 @@ import {
   buyBundlePack,
   getPlayerLevelInfo,
   KING_LEVEL_UNLOCKS
-} from './progression.js?v=40';
+} from './progression.js?v=41';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -62,7 +62,7 @@ import {
   evaluateAchievements,
   claimAchievement,
   claimAllReadyAchievements
-} from './achievements.js?v=5';
+} from './achievements.js?v=6';
 import {
   LOBBY_BOARD_THEMES,
   BOARD_THEME_ORDER,

@@ -260,15 +260,15 @@ export const KING_LEVEL_UNLOCKS = [
 
 // ==================== PROFESSIONAL COIN ECONOMY & PLAYER-LEVEL-GATED BUNDLES ====================
 export const THEME_BUNDLES = [
-  { id: 'tactical', icon: '⚔️',  name: 'Tactical Urban City',   unlockLevel: 1,   boardId: 'board-tactical', boardCost: 180, pieceCost: 20, freeKingId: 'skin-king-royal', freeKingLevel: 10 },
-  { id: 'space',    icon: '🚀',  name: 'Lunar Space Base',      unlockLevel: 5,   boardId: 'board-space',    boardCost: 210, pieceCost: 25, freeKingId: 'space-king',      freeKingLevel: 15 },
-  { id: 'pirate',   icon: '🏴‍☠️', name: 'Pirate Cove',           unlockLevel: 10,  boardId: 'board-pirate',   boardCost: 240, pieceCost: 30, freeKingId: 'pirate-king',     freeKingLevel: 25 },
-  { id: 'cube',     icon: '🧊',  name: 'Cube World Valley',     unlockLevel: 20,  boardId: 'board-cube',     boardCost: 280, pieceCost: 35, freeKingId: 'cube-king',       freeKingLevel: 35 },
-  { id: 'blocky',   icon: '🧱',  name: 'Blocky Citadel',        unlockLevel: 30,  boardId: 'board-blocky',   boardCost: 320, pieceCost: 40, freeKingId: 'blocky-king',     freeKingLevel: 45 },
-  { id: 'zombie',   icon: '🧟',  name: 'Zombie Wasteland',      unlockLevel: 45,  boardId: 'board-zombie',   boardCost: 380, pieceCost: 45, freeKingId: 'zombie-king',     freeKingLevel: 60 },
-  { id: 'adv',      icon: '🏹',  name: 'Dungeon Citadel',       unlockLevel: 60,  boardId: 'board-adv',      boardCost: 440, pieceCost: 50, freeKingId: 'adv-king',        freeKingLevel: 80 },
-  { id: 'rpg',      icon: '🧙',  name: 'Fantasy Kingdom',       unlockLevel: 80,  boardId: 'board-rpg',      boardCost: 520, pieceCost: 60, freeKingId: 'rpg-king',        freeKingLevel: 100 },
-  { id: 'wiz',      icon: '🔮',  name: 'Transylvania Citadel',  unlockLevel: 100, boardId: 'board-wiz',      boardCost: 650, pieceCost: 75, freeKingId: 'wiz-king',        freeKingLevel: 125 }
+  { id: 'tactical', icon: '⚔️',  name: 'Tactical Urban City',   unlockLevel: 1,   boardId: 'board-tactical', boardCost: 240, pieceCost: 30,  freeKingId: 'skin-king-royal', freeKingLevel: 10 },
+  { id: 'space',    icon: '🚀',  name: 'Lunar Space Base',      unlockLevel: 5,   boardId: 'board-space',    boardCost: 280, pieceCost: 35,  freeKingId: 'space-king',      freeKingLevel: 15 },
+  { id: 'pirate',   icon: '🏴‍☠️', name: 'Pirate Cove',           unlockLevel: 10,  boardId: 'board-pirate',   boardCost: 320, pieceCost: 40,  freeKingId: 'pirate-king',     freeKingLevel: 25 },
+  { id: 'cube',     icon: '🧊',  name: 'Cube World Valley',     unlockLevel: 20,  boardId: 'board-cube',     boardCost: 380, pieceCost: 50,  freeKingId: 'cube-king',       freeKingLevel: 35 },
+  { id: 'blocky',   icon: '🧱',  name: 'Blocky Citadel',        unlockLevel: 30,  boardId: 'board-blocky',   boardCost: 440, pieceCost: 55,  freeKingId: 'blocky-king',     freeKingLevel: 45 },
+  { id: 'zombie',   icon: '🧟',  name: 'Zombie Wasteland',      unlockLevel: 45,  boardId: 'board-zombie',   boardCost: 520, pieceCost: 65,  freeKingId: 'zombie-king',     freeKingLevel: 60 },
+  { id: 'adv',      icon: '🏹',  name: 'Dungeon Citadel',       unlockLevel: 60,  boardId: 'board-adv',      boardCost: 600, pieceCost: 75,  freeKingId: 'adv-king',        freeKingLevel: 80 },
+  { id: 'rpg',      icon: '🧙',  name: 'Fantasy Kingdom',       unlockLevel: 80,  boardId: 'board-rpg',      boardCost: 720, pieceCost: 90,  freeKingId: 'rpg-king',        freeKingLevel: 100 },
+  { id: 'wiz',      icon: '🔮',  name: 'Transylvania Citadel',  unlockLevel: 100, boardId: 'board-wiz',      boardCost: 900, pieceCost: 110, freeKingId: 'wiz-king',        freeKingLevel: 125 }
 ];
 
 export const BUNDLE_DISCOUNT_RATE = 0.10; // 10% off when buying remaining bundle items together
