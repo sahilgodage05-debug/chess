@@ -947,6 +947,49 @@ html[data-gfx="low"] .mode-opt::after {
   height: 100%;
   background: linear-gradient(90deg, #38bdf8, #facc15);
 }
+.shop-unlock-teaser.lock-flash {
+  border-color: #facc15;
+  border-left-color: #f59e0b;
+  background: rgba(120, 53, 15, 0.36);
+  animation: shopLockFlash 0.45s ease;
+}
+@keyframes shopLockFlash {
+  0% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  55% { transform: translateX(3px); }
+  100% { transform: translateX(0); }
+}
+.shop-tab.locked-bundle {
+  position: relative;
+  overflow: visible;
+  opacity: 0.62;
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.62);
+  cursor: not-allowed;
+}
+.shop-tab.locked-bundle:hover {
+  opacity: 0.9;
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fde68a;
+  z-index: 25;
+}
+.shop-tab.locked-bundle:hover::before {
+  content: attr(data-lock-msg);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  padding: 5px 8px;
+  background: rgba(2, 6, 23, 0.96);
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  color: #fef08a;
+  font-size: 0.66rem;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 60;
+}
 .shop-bundle-banner {
   display: flex;
   align-items: center;

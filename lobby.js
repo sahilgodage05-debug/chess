@@ -2124,11 +2124,29 @@ function openShop() {
   const unlocked = prog.unlockedItems || [];
   const equipped = prog.equippedItems || [];
 
-  // Show only theme tabs the player has unlocked (plus Buy Coins & any owned legacy theme)
+  // Show ALL bundle tabs, keeping locked themes visibly gated by Player Level
+  const pLevel = getPlayerLevelInfo(prog).level;
   document.querySelectorAll('.shop-tab').forEach((tab) => {
     const cat = tab.dataset.shopCat || 'tactical';
-    const isVisible = cat === 'coins' || isBundleUnlocked(cat, prog, SHOP_ITEMS);
-    tab.classList.toggle('hidden', !isVisible);
+    if (!tab.dataset.origLabel) tab.dataset.origLabel = tab.textContent.trim();
+    const isUnlockedTab = cat === 'coins' || isBundleUnlocked(cat, prog, SHOP_ITEMS);
+    tab.classList.remove('hidden');
+    tab.classList.toggle('locked-bundle', !isUnlockedTab);
+    if (!isUnlockedTab) {
+      const b = getThemeBundle(cat);
+      const reqLvl = b ? b.unlockLevel : 1;
+      const left = Math.max(0, reqLvl - pLevel);
+      const lockMsg = `Will be unlocked after Player Level ${reqLvl}`;
+      tab.textContent = `🔒 ${tab.dataset.origLabel} (Lv.${reqLvl})`;
+      tab.title = `${lockMsg} (${left} lvl left)`;
+      tab.dataset.lockMsg = `${lockMsg} (${left} lvl left)`;
+      tab.setAttribute('aria-disabled', 'true');
+    } else {
+      tab.textContent = tab.dataset.origLabel;
+      tab.removeAttribute('title');
+      tab.removeAttribute('data-lock-msg');
+      tab.removeAttribute('aria-disabled');
+    }
   });
   if (activeShopCategory !== 'coins' && !isBundleUnlocked(activeShopCategory, prog, SHOP_ITEMS)) {
     activeShopCategory = 'tactical';
@@ -2336,9 +2354,68 @@ document.getElementById('closeShopBtn').addEventListener('click', () => {
     refreshLobbyStage();
   }
 });
+function showLockedBundleNotice(cat, pulse = false) {
+  const prog = loadProgress();
+  const pLevel = getPlayerLevelInfo(prog).level;
+  const b = getThemeBundle(cat);
+  if (!b) return;
+  const left = Math.max(0, b.unlockLevel - pLevel);
+  const pct = Math.max(4, Math.min(100, Math.round((pLevel / Math.max(1, b.unlockLevel)) * 100)));
+  const msg = `🔒 ${b.icon} ${b.name} will be unlocked after Player Level ${b.unlockLevel} (You are Lv.${pLevel} • ${left} lvl left)`;
+  const teaserEl = document.getElementById('shopUnlockTeaser');
+  if (teaserEl) {
+    teaserEl.innerHTML = `
+      <span>${msg.replace(`Player Level ${b.unlockLevel}`, `<strong>Player Level ${b.unlockLevel}</strong>`)}</span>
+      <div class="teaser-progress"><div class="teaser-fill" style="width:${pct}%;"></div></div>
+    `;
+    teaserEl.classList.remove('hidden');
+    if (pulse) {
+      teaserEl.classList.remove('lock-flash');
+      void teaserEl.offsetWidth;
+      teaserEl.classList.add('lock-flash');
+    }
+  }
+  if (pulse && recruitTicker) recruitTicker.textContent = msg;
+}
+
+function restoreShopUnlockTeaser() {
+  const teaserEl = document.getElementById('shopUnlockTeaser');
+  if (!teaserEl) return;
+  const nextInfo = getNextLockedBundle(loadProgress(), SHOP_ITEMS);
+  if (nextInfo) {
+    const nb = nextInfo.bundle;
+    teaserEl.innerHTML = `
+      <span>🔒 Next Store Theme: <strong>${nb.icon} ${nb.name}</strong> unlocks at <strong>Player Lv.${nb.unlockLevel}</strong> (${nextInfo.levelsRemaining} lvl left)</span>
+      <div class="teaser-progress"><div class="teaser-fill" style="width:${nextInfo.progressPct}%;"></div></div>
+    `;
+    teaserEl.classList.remove('hidden', 'lock-flash');
+  } else {
+    teaserEl.classList.add('hidden');
+  }
+}
+
 document.querySelectorAll('.shop-tab').forEach((tab) => {
+  tab.addEventListener('mouseenter', () => {
+    const cat = tab.dataset.shopCat || 'tactical';
+    if (cat !== 'coins' && tab.classList.contains('locked-bundle')) {
+      showLockedBundleNotice(cat, false);
+    }
+  });
+  tab.addEventListener('mouseleave', () => {
+    if (tab.classList.contains('locked-bundle') && !tab.dataset.tappedLock) {
+      restoreShopUnlockTeaser();
+    }
+  });
   tab.addEventListener('click', () => {
-    activeShopCategory = tab.dataset.shopCat || 'tactical';
+    const cat = tab.dataset.shopCat || 'tactical';
+    if (cat !== 'coins' && !isBundleUnlocked(cat, loadProgress(), SHOP_ITEMS)) {
+      document.querySelectorAll('.shop-tab').forEach((t) => delete t.dataset.tappedLock);
+      tab.dataset.tappedLock = '1';
+      showLockedBundleNotice(cat, true);
+      return;
+    }
+    document.querySelectorAll('.shop-tab').forEach((t) => delete t.dataset.tappedLock);
+    activeShopCategory = cat;
     openShop();
   });
 });
