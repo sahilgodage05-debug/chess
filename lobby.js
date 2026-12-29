@@ -47,7 +47,7 @@ import {
   getPlayerLevelInfo,
   KING_LEVEL_UNLOCKS,
   TEMP_UNLOCK_ALL_FOR_TESTING
-} from './progression.js?v=46';
+} from './progression.js?v=47';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -1466,6 +1466,47 @@ function showGlobalToast(msg, isWarn = false, ms = 2500) {
   _globalToastTimer = setTimeout(() => el.classList.add('hidden'), ms);
 }
 
+let _rewardEquipCallback = null;
+function closeRewardUnlockModal() {
+  document.getElementById('rewardUnlockModal')?.classList.add('hidden');
+  _rewardEquipCallback = null;
+}
+function showRewardUnlockPopup({ typeLabel = 'UNLOCKED', title = 'New Reward!', sub = 'Ready to equip anytime.', img = '', icon = '🎁', equipLabel = '⚡ Equip', onEquip = null }) {
+  const modal = document.getElementById('rewardUnlockModal');
+  if (!modal) return;
+  const mediaEl = document.getElementById('rewardUnlockMedia');
+  const typeEl = document.getElementById('rewardUnlockType');
+  const titleEl = document.getElementById('rewardUnlockTitle');
+  const subEl = document.getElementById('rewardUnlockSub');
+  const equipBtn = document.getElementById('rewardUnlockEquipBtn');
+  if (mediaEl) {
+    mediaEl.innerHTML = img
+      ? `<img src="${img}" alt="${title}" />`
+      : `<span>${icon}</span>`;
+  }
+  if (typeEl) typeEl.textContent = typeLabel;
+  if (titleEl) titleEl.textContent = title;
+  if (subEl) subEl.textContent = sub;
+  _rewardEquipCallback = typeof onEquip === 'function' ? onEquip : null;
+  if (equipBtn) {
+    equipBtn.textContent = equipLabel;
+    equipBtn.classList.toggle('hidden', !_rewardEquipCallback);
+  }
+  const card = modal.querySelector('.reward-unlock-card');
+  if (card) {
+    card.style.animation = 'none';
+    void card.offsetWidth;
+    card.style.animation = '';
+  }
+  modal.classList.remove('hidden');
+}
+document.getElementById('rewardUnlockOkBtn')?.addEventListener('click', closeRewardUnlockModal);
+document.getElementById('rewardUnlockEquipBtn')?.addEventListener('click', () => {
+  const fn = _rewardEquipCallback;
+  closeRewardUnlockModal();
+  if (fn) fn();
+});
+
 let _cloudSyncTimer = null;
 let _lastCloudSyncPayload = null;
 function scheduleCloudSync(payload) {
@@ -1809,11 +1850,33 @@ function renderAchievementsTab() {
           res.unlockedBanner ? `🚩 ${res.unlockedBanner.name} Banner` : ''
         ].filter(Boolean).join(' + ');
         const msg = `🏆 ${res.achievement.title}: +${res.coins} Coins${extrasMsg ? ' + ' + extrasMsg : ''}!`;
-        // Update modal IMMEDIATELY before background HUD/cloud sync
         openProfile();
-        showGlobalToast(msg);
         recruitTicker.textContent = msg;
         try { renderHUD(); } catch (_) {}
+        if (res.unlockedAvatar || res.unlockedBanner) {
+          const av = res.unlockedAvatar;
+          const bn = res.unlockedBanner;
+          const title = av && bn ? `${av.name} + ${bn.name}` : (av ? av.name : bn.name);
+          const typeLabel = av && bn ? 'AVATAR + BANNER' : (av ? 'AVATAR STICKER' : 'PROFILE BANNER');
+          showRewardUnlockPopup({
+            typeLabel,
+            title,
+            sub: `+${res.coins} Coins claimed! Equip now or anytime in Profile.`,
+            icon: av ? (av.glyph || '🎭') : '🚩',
+            equipLabel: '⚡ Equip Now',
+            onEquip: () => {
+              const patch = {};
+              if (av) { patch.avatarMode = 'mood'; patch.selectedMoodId = av.id; }
+              if (bn) { patch.selectedBannerId = bn.id; }
+              saveProfileExtras(patch);
+              openProfile();
+              showGlobalToast(`✅ Equipped ${title}!`);
+              try { renderHUD(); } catch (_) {}
+            }
+          });
+        } else {
+          showGlobalToast(msg);
+        }
       }
     });
   });
@@ -1989,9 +2052,30 @@ document.getElementById('claimAllAchBtn')?.addEventListener('click', () => {
   if (res.count > 0) {
     const msg = `🎁 Claimed ${res.count} achievement(s): +${res.coins} Coins${res.avatars.length ? ` + ${res.avatars.length} Avatar(s)` : ''}${res.banners.length ? ` + ${res.banners.length} Banner(s)` : ''}!`;
     openProfile();
-    showGlobalToast(msg);
     recruitTicker.textContent = msg;
     try { renderHUD(); } catch (_) {}
+    const lastAv = res.avatars.length ? res.avatars[res.avatars.length - 1] : null;
+    const lastBn = res.banners.length ? res.banners[res.banners.length - 1] : null;
+    if (lastAv || lastBn) {
+      showRewardUnlockPopup({
+        typeLabel: `${res.count} ACHIEVEMENTS`,
+        title: `${res.avatars.length + res.banners.length} New Cosmetic(s)!`,
+        sub: `+${res.coins} Coins + ${res.avatars.length} Avatar(s) & ${res.banners.length} Banner(s). Equip latest now or anytime in Profile.`,
+        icon: lastAv ? (lastAv.glyph || '🎁') : '🚩',
+        equipLabel: '⚡ Equip Latest',
+        onEquip: () => {
+          const patch = {};
+          if (lastAv) { patch.avatarMode = 'mood'; patch.selectedMoodId = lastAv.id; }
+          if (lastBn) { patch.selectedBannerId = lastBn.id; }
+          saveProfileExtras(patch);
+          openProfile();
+          showGlobalToast('✅ Equipped latest rewards!');
+          try { renderHUD(); } catch (_) {}
+        }
+      });
+    } else {
+      showGlobalToast(msg);
+    }
   }
 });
 
@@ -2524,19 +2608,37 @@ function openShop() {
         const freshMissing = filteredItems.filter((it) => !it.unlockLevel && !freshUnlocked.includes(it.id));
         const freshRaw = freshMissing.reduce((sum, it) => sum + getBundleItemCost(it), 0);
         const freshCost = Math.max(0, Math.round(freshRaw * (1 - BUNDLE_DISCOUNT_RATE)));
-        const res = buyBundlePack(freshMissing.map((it) => it.id), freshCost);
+        const res = buyBundlePack(freshMissing.map((it) => it.id), freshCost, false);
         if (!res.ok) {
           showShopConfirmToast(`⚠️ Need ${freshCost} Coins for bundle.`);
           return;
         }
-        res.added.forEach((id) => ensureExclusiveSlot(id));
         refreshShopCardStates();
         refreshBundleBanner();
         const curSel = filteredItems.find((it) => it.id === selectedShopItemId) || filteredItems[0];
         if (curSel) renderSelectedStage(curSel, false);
         safeRenderHUD();
-        showShopConfirmToast(`✅ ${activeBundle.name} Bundle Purchased!`);
-        recruitTicker.textContent = `🎁 Unlocked the ${activeBundle.name} Bundle (10% saved)!`;
+        recruitTicker.textContent = `🎁 Purchased the ${activeBundle.name} Bundle (10% saved)!`;
+        showRewardUnlockPopup({
+          typeLabel: 'BUNDLE UNLOCKED',
+          title: activeBundle.name,
+          sub: `${res.added.length} item(s) added to your Armory! Equip all now or individually anytime in Store.`,
+          icon: activeBundle.icon || '🎁',
+          equipLabel: '⚡ Equip All',
+          onEquip: () => {
+            const p = loadProgress();
+            res.added.forEach((id) => {
+              const slotMatch = getSkinSlotMatcher(id);
+              if (slotMatch) p.equippedItems = (p.equippedItems || []).filter((x) => !slotMatch(x));
+              if (!p.equippedItems.includes(id)) p.equippedItems.push(id);
+            });
+            saveProgress(p);
+            refreshShopCardStates();
+            if (curSel) renderSelectedStage(curSel, false);
+            showGlobalToast(`✅ Equipped ${activeBundle.name} Bundle!`);
+            safeRenderHUD();
+          }
+        });
       });
     } else {
       bundleBannerEl.classList.add('hidden');
@@ -2613,7 +2715,7 @@ function openShop() {
           if (nowEq) ensureExclusiveSlot(item.id);
           toastMsg = nowEq ? `✅ Equipped ${item.name || item.title}!` : `Switched ${role} to Default`;
         } else if (!item.unlockLevel) {
-          const res = buyStoreItem(item.id, liveCost);
+          const res = buyStoreItem(item.id, liveCost, false);
           if (!res.ok) {
             showShopConfirmToast(`⚠️ Need ${liveCost} Coins.`);
             refreshShopCardStates();
@@ -2621,9 +2723,31 @@ function openShop() {
             renderSelectedStage(item, false);
             return;
           }
-          ensureExclusiveSlot(item.id);
-          toastMsg = `✅ Purchased & Equipped ${item.name || item.title}!`;
-          recruitTicker.textContent = `🛒 Unlocked & Equipped ${item.name || item.title} (${role})!`;
+          recruitTicker.textContent = `🛒 Purchased ${item.name || item.title} (${role})! Tap Equip anytime in Store.`;
+          refreshShopCardStates();
+          refreshBundleBanner();
+          renderSelectedStage(item, false);
+          safeRenderHUD();
+          showRewardUnlockPopup({
+            typeLabel: `${roleIcon} ${role}`,
+            title: item.name || item.title,
+            sub: `Purchased for ${liveCost} Coins! Tap Equip now or anytime from the Store.`,
+            img: item.img || '',
+            icon: roleIcon,
+            equipLabel: '⚡ Equip',
+            onEquip: () => {
+              const cur = loadProgress();
+              if (!(cur.equippedItems || []).includes(item.id)) {
+                toggleEquipItem(item.id);
+              }
+              ensureExclusiveSlot(item.id);
+              refreshShopCardStates();
+              renderSelectedStage(item, false);
+              showGlobalToast(`✅ Equipped ${item.name || item.title}!`);
+              safeRenderHUD();
+            }
+          });
+          return;
         }
 
         // Update ALL Store UI immediately BEFORE running any background Lobby/Cloud sync
@@ -3276,8 +3400,20 @@ function renderCardQuestsList() {
         renderCardQuestsList();
         renderCardsModal();
         updateDailyBadges();
-        showGlobalToast(msg);
         recruitTicker.textContent = msg;
+        showRewardUnlockPopup({
+          typeLabel: 'POWER CARD',
+          title: `${res.card.name} ×${res.count}`,
+          sub: `${res.card.desc || 'Adventure Power Card'} • Equip for Adventure now or anytime in Cards.`,
+          icon: res.card.icon || '🃏',
+          equipLabel: '⚡ Equip',
+          onEquip: () => {
+            const st = loadCardState();
+            if (!(st.loadout || []).includes(res.card.id)) toggleCardLoadout(res.card.id);
+            renderCardsModal();
+            showGlobalToast(`✅ Equipped ${res.card.name}!`);
+          }
+        });
       } else {
         renderCardQuestsList();
       }
@@ -3520,8 +3656,20 @@ function renderCardsModal() {
           const msg = `🃏 Claimed +${res.count} ${res.card.icon} ${res.card.name} Card${res.count > 1 ? 's' : ''}!`;
           renderCardsModal();
           renderCardQuestsList();
-          showGlobalToast(msg);
           recruitTicker.textContent = msg;
+          showRewardUnlockPopup({
+            typeLabel: 'POWER CARD',
+            title: `${res.card.name} ×${res.count}`,
+            sub: `${res.card.desc || 'Adventure Power Card'} • Equip for Adventure now or anytime in Cards.`,
+            icon: res.card.icon || '🃏',
+            equipLabel: '⚡ Equip',
+            onEquip: () => {
+              const st = loadCardState();
+              if (!(st.loadout || []).includes(res.card.id)) toggleCardLoadout(res.card.id);
+              renderCardsModal();
+              showGlobalToast(`✅ Equipped ${res.card.name}!`);
+            }
+          });
         } else {
           renderCardsModal();
         }
@@ -4718,16 +4866,34 @@ function renderLobbyStageModal() {
       if (!res.ok) return;
       const cur = loadLobbyStagePrefs();
       const nextPatch = { ownedExtras: [...cur.ownedExtras, id] };
-      if (activeStageTab === 'sky') nextPatch.skyId = id;
-      else if (activeStageTab === 'decor') nextPatch.decorId = id;
-      else if (activeStageTab === 'ring') nextPatch.ringId = id;
       saveLobbyStagePrefs(nextPatch);
-      refreshLobbyStage();
+      const tabAtBuy = activeStageTab;
+      const meta = tabAtBuy === 'sky'
+        ? LOBBY_SKY_OPTIONS.find((x) => x.id === id)
+        : tabAtBuy === 'decor'
+          ? LOBBY_DECOR_OPTIONS.find((x) => x.id === id)
+          : LOBBY_RING_OPTIONS.find((x) => x.id === id);
       renderLobbyStageModal();
-      const msg = `🏠 Unlocked & equipped new Lobby Stage cosmetic!`;
-      showGlobalToast(msg);
-      recruitTicker.textContent = msg;
       try { renderHUD(); } catch (_) {}
+      const typeLabel = tabAtBuy === 'sky' ? '360° SKY' : (tabAtBuy === 'decor' ? 'DECOR PROPS' : 'RING FX');
+      showRewardUnlockPopup({
+        typeLabel,
+        title: meta ? meta.name : id,
+        sub: `Unlocked! Equip now or anytime under Stage → ${typeLabel}.`,
+        img: meta?.preview || '',
+        icon: meta?.icon || '🏠',
+        equipLabel: '⚡ Equip',
+        onEquip: () => {
+          const p = {};
+          if (tabAtBuy === 'sky') p.skyId = id;
+          else if (tabAtBuy === 'decor') p.decorId = id;
+          else if (tabAtBuy === 'ring') p.ringId = id;
+          saveLobbyStagePrefs(p);
+          refreshLobbyStage();
+          renderLobbyStageModal();
+          showGlobalToast(`✅ Equipped ${meta ? meta.name : id}!`);
+        }
+      });
     });
   });
 

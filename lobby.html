@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=13" />
-  <link rel="stylesheet" href="lobby-polish.css?v=24" />
+  <link rel="stylesheet" href="lobby-polish.css?v=25" />
   <script type="importmap">
     {
       "imports": {
@@ -847,9 +847,27 @@
     </div>
   </div>
 
+  <!-- Animated Purchase & Equipable Reward Unlock Popup (OK / Equip) -->
+  <div class="modal-backdrop hidden reward-unlock-backdrop" id="rewardUnlockModal" role="dialog" aria-modal="true" aria-labelledby="rewardUnlockTitle">
+    <div class="modal-card reward-unlock-card">
+      <div class="reward-unlock-badge-wrap">
+        <span class="reward-unlock-halo" aria-hidden="true"></span>
+        <span class="reward-unlock-ring" aria-hidden="true"></span>
+        <div class="reward-unlock-media" id="rewardUnlockMedia">🎁</div>
+      </div>
+      <span class="reward-unlock-type" id="rewardUnlockType">UNLOCKED</span>
+      <h2 id="rewardUnlockTitle" class="reward-unlock-title">New Reward Unlocked!</h2>
+      <p id="rewardUnlockSub" class="reward-unlock-sub">Ready to equip or keep in your Armory.</p>
+      <div class="reward-unlock-actions">
+        <button type="button" class="lobby-btn reward-ok-btn" id="rewardUnlockOkBtn">OK</button>
+        <button type="button" class="ff-start-btn reward-equip-btn" id="rewardUnlockEquipBtn">⚡ Equip</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Global Top-Layer Confirmation Toast (visible above ALL modals) -->
   <div id="globalActionToast" class="global-action-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="lobby.js?v=110"></script>
+  <script type="module" src="lobby.js?v=111"></script>
 </body>
 </html>

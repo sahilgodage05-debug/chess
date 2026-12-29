@@ -392,7 +392,7 @@ export function claimLevelMilestoneReward(wonLevel) {
   return { claimed: false, level: wonLevel, coins: 0, bonusCard: null, unlockedBundles: [], unlockedKings: [], prog: loadProgress() };
 }
 
-export function buyBundlePack(itemIds, discountedCost) {
+export function buyBundlePack(itemIds, discountedCost, autoEquip = true) {
   const prog = loadProgress();
   const missing = itemIds.filter((id) => !prog.unlockedItems.includes(id));
   if (missing.length === 0) return { ok: true, added: [], prog };
@@ -400,7 +400,7 @@ export function buyBundlePack(itemIds, discountedCost) {
   prog.coins -= discountedCost;
   for (const id of missing) {
     prog.unlockedItems.push(id);
-    if (!prog.equippedItems.includes(id)) {
+    if (autoEquip && !prog.equippedItems.includes(id)) {
       prog.equippedItems.push(id);
     }
   }
@@ -492,7 +492,7 @@ export function recordCaptureStat(count = 1) {
   return prog;
 }
 
-export function buyStoreItem(itemId, cost) {
+export function buyStoreItem(itemId, cost, autoEquip = true) {
   const prog = loadProgress();
   if (prog.unlockedItems.includes(itemId)) {
     return { ok: true, prog };
@@ -502,7 +502,7 @@ export function buyStoreItem(itemId, cost) {
   }
   prog.coins -= cost;
   prog.unlockedItems.push(itemId);
-  if (!prog.equippedItems.includes(itemId)) {
+  if (autoEquip && !prog.equippedItems.includes(itemId)) {
     prog.equippedItems.push(itemId);
   }
   saveProgress(prog);
