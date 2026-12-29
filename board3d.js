@@ -1566,19 +1566,18 @@ function openResultModal(kind = 'victory') {
   resultModal.classList.add(cls);
 }
 
-function showEventSticker(src = 'assets/sticker-first-blood.png', durationMs = 2100) {
+function showEventSticker(src = 'assets/sticker-first-blood.png', durationMs = 2800) {
   if (!firstBloodStickerEl || !eventStickerImgEl) return;
   const fxClass = src.includes('check')
     ? 'fx-check'
     : (src.includes('castling') || src.includes('en-passant') ? 'fx-special' : 'fx-first-blood');
   eventStickerImgEl.src = src;
   firstBloodStickerEl.classList.remove('hidden', 'is-active', 'is-exit', 'fx-first-blood', 'fx-check', 'fx-special');
-  // Force reflow so rapid consecutive stickers always replay the full slam animation
   void firstBloodStickerEl.offsetWidth;
   firstBloodStickerEl.classList.add(fxClass, 'is-active');
   clearTimeout(firstBloodTimer);
   clearTimeout(firstBloodExitTimer);
-  const exitDelay = Math.max(400, durationMs - 300);
+  const exitDelay = Math.max(900, durationMs - 650);
   firstBloodExitTimer = setTimeout(() => {
     firstBloodStickerEl.classList.remove('is-active');
     firstBloodStickerEl.classList.add('is-exit');
@@ -1598,11 +1597,11 @@ function showKillBanner(text) {
   clearTimeout(killBannerExitTimer);
   killBannerExitTimer = setTimeout(() => {
     killBannerEl.classList.add('is-exit');
-  }, 1620);
+  }, 2150);
   killBannerTimer = setTimeout(() => {
     killBannerEl.classList.add('hidden');
     killBannerEl.classList.remove('is-exit');
-  }, 1900);
+  }, 2800);
 }
 
 function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, onComplete) {
