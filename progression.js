@@ -5,7 +5,7 @@ import { rollRandomCard, getCardDef, MAX_CARD_LOADOUT } from './cards.js?v=1';
  */
 export const MAX_LEVELS = 2000;
 // TEMPORARY TEST SWITCH: Set to false to immediately restore all normal locks & progression!
-export const TEMP_UNLOCK_ALL_FOR_TESTING = true;
+export const TEMP_UNLOCK_ALL_FOR_TESTING = false;
 const STORAGE_KEY = 'soldierChessCampaign_v1';
 
 const RANK_TIERS = [

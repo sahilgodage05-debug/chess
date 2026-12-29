@@ -47,7 +47,7 @@ import {
   getPlayerLevelInfo,
   KING_LEVEL_UNLOCKS,
   TEMP_UNLOCK_ALL_FOR_TESTING
-} from './progression.js?v=45';
+} from './progression.js?v=46';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -63,7 +63,7 @@ import {
   evaluateAchievements,
   claimAchievement,
   claimAllReadyAchievements
-} from './achievements.js?v=9';
+} from './achievements.js?v=10';
 import {
   LOBBY_BOARD_THEMES,
   BOARD_THEME_ORDER,
@@ -77,8 +77,8 @@ import {
   loadLobbyStagePrefs,
   saveLobbyStagePrefs,
   isLobbyExtraUnlocked
-} from './lobbyThemes.js?v=3';
-import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=1';
+} from './lobbyThemes.js?v=4';
+import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=2';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=1';
 import { analyzeGameMoves } from './chessEngine.js?v=10';
 import {

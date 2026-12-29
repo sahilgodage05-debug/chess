@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getGraphicsConfig } from './graphicsSettings.js?v=2';
-import { getLobbyBoardTheme } from './lobbyThemes.js?v=3';
+import { getLobbyBoardTheme } from './lobbyThemes.js?v=4';
 
 export const SHOP_CHAR_MODELS = {
   // Iron Strike Spec-Ops (Tactical)
@@ -200,27 +200,27 @@ export class StorePreview3D {
     this.scene.add(this.stageGroup);
 
     const baseMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.08, 1.24, 0.18, 40),
+      new THREE.CylinderGeometry(1.16, 1.32, 0.18, 44),
       new THREE.MeshStandardMaterial({ color: '#141c2b', metalness: 0.55, roughness: 0.35 })
     );
     baseMesh.position.y = -0.09;
     this.stageGroup.add(baseMesh);
 
     const topPlate = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.96, 0.98, 0.04, 40),
+      new THREE.CylinderGeometry(1.04, 1.06, 0.04, 44),
       new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.4, roughness: 0.5 })
     );
     topPlate.position.y = 0.01;
     this.stageGroup.add(topPlate);
 
     this.podiumRingMat = new THREE.MeshBasicMaterial({ color: '#facc15', side: THREE.DoubleSide });
-    this.podiumRing = new THREE.Mesh(new THREE.RingGeometry(0.96, 1.05, 48), this.podiumRingMat);
+    this.podiumRing = new THREE.Mesh(new THREE.RingGeometry(1.04, 1.13, 48), this.podiumRingMat);
     this.podiumRing.rotation.x = -Math.PI / 2;
     this.podiumRing.position.y = 0.036;
     this.stageGroup.add(this.podiumRing);
 
     this.pulseRingMat = new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
-    this.pulseRing = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.02, 48), this.pulseRingMat);
+    this.pulseRing = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.09, 48), this.pulseRingMat);
     this.pulseRing.rotation.x = -Math.PI / 2;
     this.pulseRing.position.y = 0.042;
     this.stageGroup.add(this.pulseRing);
@@ -364,6 +364,9 @@ export class StorePreview3D {
       m.position.set(x, 0.56, z);
       grp.add(m);
     });
+    // Softly scale & center board preview nicely above podium top plate
+    const bScale = 0.88;
+    grp.scale.setScalar(bScale);
     grp.rotation.x = 0.18;
     this.basePos.set(0, 0.42, 0);
     grp.position.copy(this.basePos);
@@ -426,32 +429,22 @@ export class StorePreview3D {
           return;
         }
         const model = gltf.scene;
-        const box = new THREE.Box3().setFromObject(model);
-        const size = new THREE.Vector3();
-        box.getSize(size);
-        const scale = size.y > 0.01 ? 1.85 / size.y : 1;
-        model.scale.setScalar(scale);
-        this.baseScale = scale;
-
-        const sBox = new THREE.Box3().setFromObject(model);
-        const center = new THREE.Vector3();
-        sBox.getCenter(center);
-        this.basePos.set(-center.x, 0.03 - sBox.min.y, -center.z);
-        model.position.copy(this.basePos);
-
-        this.scene.add(model);
-        this.currentRoot = model;
+        const pivot = new THREE.Group();
+        pivot.add(model);
 
         const clips = gltf.animations || [];
         let hasIdle = false, hasWalk = false, hasAttack = false;
+        let idleClip = null;
         if (clips.length > 0) {
           this.mixer = new THREE.AnimationMixer(model);
-          const idleClip = findClip(clips, ['idle', 'stand', 'breath'], ['death', 'walk', 'run', 'shoot', 'attack']) || clips[0];
+          idleClip = findClip(clips, ['idle', 'stand', 'breath'], ['death', 'walk', 'run', 'shoot', 'attack']) || clips[0];
           const walkClip = findClip(clips, ['walk', 'run', 'move', 'jog'], ['death', 'idle', 'shoot', 'attack']);
           const atkClip = findClip(clips, ['shoot', 'attack', 'slash', 'swing', 'punch', 'strike', 'bite', 'cast', 'fire', 'kick', 'stab', 'throw', 'hit'], ['death', 'idle', 'walk', 'run']);
 
           if (idleClip) {
             this.actions.idle = this.mixer.clipAction(idleClip);
+            this.actions.idle.play();
+            this.mixer.update(0.016);
             hasIdle = true;
           }
           if (walkClip) {
@@ -470,14 +463,52 @@ export class StorePreview3D {
               this.playAnim('idle');
             }
           });
+        }
 
-          this.playAnim('idle');
+        // Measure REAL posed bounding box (after Idle frame 0) so feet & center match the podium
+        model.updateMatrixWorld(true);
+        const rawBox = new THREE.Box3().setFromObject(model);
+        const rawSize = new THREE.Vector3();
+        rawBox.getSize(rawSize);
+
+        // Fit BOTH height AND horizontal footprint cleanly inside the podium top plate (radius <= 0.86)
+        const MAX_HEIGHT = 1.74;
+        const MAX_SPAN = 1.56;
+        const scaleY = rawSize.y > 0.01 ? MAX_HEIGHT / rawSize.y : 1;
+        const horizMax = Math.max(rawSize.x, rawSize.z);
+        const horizDiag = Math.hypot(rawSize.x, rawSize.z);
+        // Use conservative bound so wide props/capes/weapons never leave the circle when spinning 360°
+        const scaleXZ = horizDiag > 0.01 ? Math.min(MAX_SPAN / Math.max(horizMax, 0.01), 1.88 / horizDiag) : 1;
+        const scale = Math.min(scaleY, scaleXZ);
+        model.scale.setScalar(scale);
+        this.baseScale = 1;
+
+        model.updateMatrixWorld(true);
+        const fitBox = new THREE.Box3().setFromObject(model);
+        const fitCenter = new THREE.Vector3();
+        const fitSize = new THREE.Vector3();
+        fitBox.getCenter(fitCenter);
+        fitBox.getSize(fitSize);
+
+        // Center model inside turntable pivot so rotating pivot.rotation.y spins DEAD-CENTER on the base!
+        model.position.set(-fitCenter.x, 0.032 - fitBox.min.y, -fitCenter.z);
+        this.basePos.set(0, 0, 0);
+        pivot.position.set(0, 0, 0);
+
+        this.scene.add(pivot);
+        this.currentRoot = pivot;
+
+        if (this.mixer && idleClip) {
+          this.currentAnim = 'idle';
         } else {
           this.currentAnim = 'idle';
         }
 
-        this.camera.position.set(0, 1.55, 4.15);
-        this.controls.target.set(0, 0.92, 0);
+        // Pull camera slightly back for wide or short horizontal models so nothing clips the frame
+        const camY = Math.max(1.25, fitSize.y * 0.82 + 0.25);
+        const camZ = Math.max(3.6, Math.min(5.2, Math.max(fitSize.y * 2.15, Math.max(fitSize.x, fitSize.z) * 2.55)));
+        this.camera.position.set(0, camY, camZ);
+        this.controls.target.set(0, Math.max(0.45, fitSize.y * 0.5), 0);
         this.controls.update();
         this.setLoading(false);
         onReady?.({ hasIdle, hasAttack, hasWalk, role: cfg.role });
