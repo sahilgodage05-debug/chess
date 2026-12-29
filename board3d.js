@@ -2116,6 +2116,7 @@ function shiftCardCoordsOnMove(move) {
 }
 
 function applyCardEventLocal(ev) {
+  if (gameMode !== 'squad' && !isTestCardsMode) return;
   if (!ev || !ev.cardId) return;
   const def = getCardDef(ev.cardId);
   if (!def) return;
@@ -2276,6 +2277,7 @@ function renderCardTray() {
 }
 
 async function fireCardPlay(cardId, target, target2) {
+  if (gameMode !== 'squad' && !isTestCardsMode) return;
   if (!isTestCardsMode) {
     usedMatchCards.add(cardId);
     consumeCard(cardId);
@@ -2558,6 +2560,18 @@ function checkGameEnd() {
     if (inCheck) {
       const whiteWon = gameState.turn === 'b';
       if (gameMode === 'ai' && whiteWon === (playerSide === 'w')) {
+        if (isTestCardsMode) {
+          playSound('win');
+          resultIconEl.innerHTML = renderResultStickerHtml('victory', 'assets/sticker-victory.png', 'Practice Complete');
+          resultTitleEl.textContent = 'Practice Win!';
+          resultDescEl.textContent = 'Card Test Sandbox complete — no Coins, XP, or Stage rewards earned.';
+          rankUnlockBox.classList.add('hidden');
+          if (coinRewardBox) coinRewardBox.classList.add('hidden');
+          nextLevelBtn.style.display = 'none';
+          openResultModal('victory');
+          updateHUD();
+          return true;
+        }
         const wonLvl = currentLevelCfg.level;
         const winCoins = getAiLevelCoinReward(wonLvl);
         progress = unlockNextLevel(wonLvl);
@@ -2662,7 +2676,7 @@ function checkGameEnd() {
             showMilestonePopup(xpRes.milestone);
           }
         } else {
-          if (gameMode === 'ai') {
+          if (gameMode === 'ai' && !isTestCardsMode) {
             recordAiLoss();
             const xpRes = awardPlayerXP(20, true);
             progress = xpRes.prog;
@@ -2670,20 +2684,35 @@ function checkGameEnd() {
             if (xpRes.milestone.claimed && milestoneModal) {
               showMilestonePopup(xpRes.milestone);
             }
+          } else if (gameMode === 'ai' && isTestCardsMode) {
+            resultDescEl.textContent = `Checkmate! ${winner} wins. (Card Test Sandbox — no rewards/losses recorded.)`;
           }
-          recordMatchHistory({
-            mode: 'ai',
-            result: 'loss',
-            detail: `Defeat on Level ${currentLevelCfg.level}`,
-            coinsEarned: 0,
-            moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
-          });
+          if (!isTestCardsMode) {
+            recordMatchHistory({
+              mode: 'ai',
+              result: 'loss',
+              detail: `Defeat on Level ${currentLevelCfg.level}`,
+              coinsEarned: 0,
+              moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
+            });
+          }
           if (coinRewardBox) coinRewardBox.classList.add('hidden');
         }
         nextLevelBtn.style.display = 'none';
         openResultModal(isVictory ? 'victory' : 'defeat');
       }
       statusEl.textContent = `Checkmate! ${gameState.turn === 'b' ? 'White' : 'Black'} wins!`;
+    } else if (isTestCardsMode) {
+      gameState.gameOver = true;
+      resultIconEl.innerHTML = renderResultStickerHtml('draw', 'assets/sticker-draw.png', 'Match Draw');
+      resultTitleEl.textContent = 'Stalemate';
+      resultDescEl.textContent = 'Card Test Sandbox draw — no rewards recorded.';
+      rankUnlockBox.classList.add('hidden');
+      if (coinRewardBox) coinRewardBox.classList.add('hidden');
+      nextLevelBtn.style.display = 'none';
+      openResultModal('draw');
+      updateHUD();
+      return true;
     } else {
       gameState.gameOver = true;
       const drawXp = awardPlayerXP(30, true);
@@ -2710,6 +2739,17 @@ function checkGameEnd() {
 
   if (gameState.halfMoveClock >= 100 || isInsufficientMaterial(gameState.board)) {
     gameState.gameOver = true;
+    if (isTestCardsMode) {
+      resultIconEl.innerHTML = renderResultStickerHtml('draw', 'assets/sticker-draw.png', 'Match Draw');
+      resultTitleEl.textContent = 'Draw';
+      resultDescEl.textContent = 'Card Test Sandbox draw — no rewards recorded.';
+      rankUnlockBox.classList.add('hidden');
+      if (coinRewardBox) coinRewardBox.classList.add('hidden');
+      nextLevelBtn.style.display = 'none';
+      openResultModal('draw');
+      updateHUD();
+      return true;
+    }
     const drawXp = awardPlayerXP(30, true);
     progress = drawXp.prog;
     recordMatchHistory({
