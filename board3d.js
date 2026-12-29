@@ -27,7 +27,7 @@ import {
   createSoldierPawn,
   getCachedLuteMesh,
   disposePieceInstance
-} from './pieces3d.js?v=73';
+} from './pieces3d.js?v=74';
 import {
   createInitialState,
   cloneState,
@@ -3880,8 +3880,13 @@ function animate() {
       piece.scale.y = baseY * (1 + Math.sin(t * 2.4 + idx * 0.7) * 0.012);
     }
     if (piece.userData.isDying) continue;
+    // Intentional smooth hover bob ONLY for floating/flying/swimming characters; legged pieces stay firmly grounded!
+    if (piece.userData.isFloater && piece.userData.modelRoot) {
+      const baseM = piece.userData.modelBaseY ?? 0.16;
+      piece.userData.modelRoot.position.y = baseM + Math.sin(t * 2.2 + idx * 0.9) * 0.055;
+    }
     if (piece.userData.rig) {
-      piece.userData.rig.position.y = 0.08 + Math.sin(t * 2.2 + idx) * 0.008;
+      piece.userData.rig.position.y = 0.08;
     }
     if (piece.userData.head) {
       piece.userData.head.rotation.y = Math.sin(t * 0.8 + idx) * 0.1;
@@ -3928,16 +3933,23 @@ function animate() {
     w.mesh.position.lerpVectors(w.startPos, w.targetPos, eased);
 
     const swing = Math.sin(p * Math.PI * totalSteps);
-    if (!walkAction) {
+    if (w.mesh.userData.isFloater) {
+      // Smooth hovering glide for flying / levitating / swimming characters
+      w.mesh.position.y = w.startPos.y + Math.sin(p * Math.PI) * 0.14;
+      w.mesh.rotation.x = Math.sin(p * Math.PI) * 0.16;
+      w.mesh.rotation.z = Math.sin(p * Math.PI * 2) * 0.06;
+    } else if (!walkAction) {
+      // Grounded stride for static legged pieces (no floating bounce!)
       if (w.mesh.userData.leftLeg) w.mesh.userData.leftLeg.rotation.x = swing * 0.55;
       if (w.mesh.userData.rightLeg) w.mesh.userData.rightLeg.rotation.x = -swing * 0.55;
       if (w.mesh.userData.leftArm) w.mesh.userData.leftArm.rotation.x = -swing * 0.35;
       if (w.mesh.userData.rightArm) w.mesh.userData.rightArm.rotation.x = swing * 0.35;
-      w.mesh.position.y = w.startPos.y + Math.abs(swing) * 0.14;
-      w.mesh.rotation.x = Math.sin(p * Math.PI) * 0.14;
-      w.mesh.rotation.z = swing * 0.09;
+      w.mesh.position.y = w.startPos.y + Math.abs(swing) * 0.032;
+      w.mesh.rotation.x = 0.04;
+      w.mesh.rotation.z = swing * 0.045;
     } else {
-      w.mesh.position.y = w.startPos.y + Math.abs(swing) * 0.025;
+      // Firmly planted real walk animation — zero float!
+      w.mesh.position.y = w.startPos.y;
     }
 
     if (p >= 1) {

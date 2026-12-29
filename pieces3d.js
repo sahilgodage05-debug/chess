@@ -41,6 +41,16 @@ const MODEL_PATHS = {
   P: './models/pawn.glb?v=2'
 };
 
+// Characters that unmistakably fly, swim, levitate, or hover on jetpacks/magic.
+// Every other character (soldiers, skeletons, knights, kings, queens, dogs, mechs) stays FIRMLY GROUNDED!
+const FLOATING_SKIN_IDS = new Set([
+  'pirate-rook', // Jaws Leviathan (shark — glides/swims)
+  'blocky-rook', // Star Hopper (jetpack astro)
+  'wiz-bishop',  // Tempest Zephyr (air/wind mage)
+  'wiz-knight',  // Void Umbra (shadow wraith)
+  'wiz-king'     // Bloodmoon Archmage (levitating mage)
+]);
+
 const SKIN_MAP = {
   'skin-king-royal':     { type: 'K', path: './models/skins/king_royal.glb' },
   'skin-queen-suit':     { type: 'Q', path: './models/skins/queen_suit.glb' },
@@ -247,18 +257,70 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
   const scaleFactor = Math.min(heightFit, horizFit) * mult;
   model.scale.setScalar(scaleFactor);
 
+  const isFloater = Boolean(hasCustomSkin && FLOATING_SKIN_IDS.has(skinKey));
+  group.userData.isFloater = isFloater;
+  group.userData.hoverBaseY = isFloater ? 0.16 : 0;
+
+  const clips = gltf.animations || [];
+  let mixer = null;
+  let idleAction = null;
+  let walkAction = null;
+  let shootAction = null;
+  let deathAction = null;
+  if (clips.length > 0) {
+    mixer = new THREE.AnimationMixer(model);
+
+    const idleClip =
+      findClipByKeywords(clips, ['idle', 'stand', 'breath']) || clips[0];
+    const walkClip =
+      findClipByKeywords(clips, ['walk', 'run', 'march', 'move'], ['shoot', 'fire', 'death', 'die']) ||
+      (clips[1] && !/shoot|fire|attack|throw|death|die|dead/i.test(clips[1].name || '') ? clips[1] : null);
+    const shootClip = findClipByKeywords(clips, ['shoot', 'fire', 'attack', 'launch', 'throw']);
+    const deathClip = findClipByKeywords(clips, ['death', 'die', 'dead', 'fall']);
+
+    idleAction = idleClip ? mixer.clipAction(idleClip) : null;
+    walkAction = walkClip ? mixer.clipAction(walkClip) : null;
+    shootAction = shootClip ? mixer.clipAction(shootClip) : null;
+    deathAction = deathClip ? mixer.clipAction(deathClip) : null;
+
+    if (idleAction) {
+      idleAction.play();
+      // Evaluate Idle frame 0 BEFORE measuring bounds so feet match actual standing pose!
+      mixer.update(0.016);
+    }
+    if (shootAction) {
+      shootAction.setLoop(THREE.LoopOnce, 1);
+      shootAction.clampWhenFinished = true;
+    }
+    if (deathAction) {
+      deathAction.setLoop(THREE.LoopOnce, 1);
+      deathAction.clampWhenFinished = true;
+    }
+
+    group.userData.mixer = mixer;
+    group.userData.idleAction = idleAction;
+    group.userData.walkAction = walkAction;
+    group.userData.shootAction = shootAction;
+    group.userData.deathAction = deathAction;
+  }
+
+  model.updateMatrixWorld(true);
   const scaledBox = new THREE.Box3().setFromObject(model);
-  // Center by body meshes (ignoring protruding weapons) so feet stand dead-center on the tile
+  // Center AND ground by body meshes (ignoring protruding weapons/capes) so feet plant dead-flush on the tile!
   const bodyBox = new THREE.Box3();
   model.traverse((c) => {
-    if (c.isMesh && !/axe|guitar|knife|pistol|rifle|shotgun|smg|spear|bat|weapon|cutlass|sword|lute/i.test(c.name || '')) {
+    if (c.isMesh && !/axe|guitar|knife|pistol|rifle|shotgun|smg|spear|bat|weapon|cutlass|sword|lute|staff|wand/i.test(c.name || '')) {
       bodyBox.expandByObject(c);
     }
   });
-  const centerBox = bodyBox.isEmpty() ? scaledBox : bodyBox;
+  const fitBox = bodyBox.isEmpty() ? scaledBox : bodyBox;
   const center = new THREE.Vector3();
-  centerBox.getCenter(center);
-  model.position.set(-center.x, -scaledBox.min.y, -center.z);
+  fitBox.getCenter(center);
+  // Grounded pieces sink -0.008m snugly into the tile surface (zero daylight gap); floaters hover intentionally!
+  const groundOffsetY = isFloater ? 0.16 : -0.008;
+  model.position.set(-center.x, -fitBox.min.y + groundOffsetY, -center.z);
+  group.userData.modelRoot = model;
+  group.userData.modelBaseY = model.position.y;
 
   model.traverse((child) => {
     if (child.isMesh) {
@@ -315,40 +377,6 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
   const muzzleNode = model.getObjectByName('MuzzlePoint') || null;
   if (muzzleNode) {
     group.userData.muzzleNode = muzzleNode;
-  }
-
-  const clips = gltf.animations || [];
-  if (clips.length > 0) {
-    const mixer = new THREE.AnimationMixer(model);
-
-    const idleClip =
-      findClipByKeywords(clips, ['idle', 'stand', 'breath']) || clips[0];
-    const walkClip =
-      findClipByKeywords(clips, ['walk', 'run', 'march', 'move'], ['shoot', 'fire', 'death', 'die']) ||
-      (clips[1] && !/shoot|fire|attack|throw|death|die|dead/i.test(clips[1].name || '') ? clips[1] : null);
-    const shootClip = findClipByKeywords(clips, ['shoot', 'fire', 'attack', 'launch', 'throw']);
-    const deathClip = findClipByKeywords(clips, ['death', 'die', 'dead', 'fall']);
-
-    const idleAction = idleClip ? mixer.clipAction(idleClip) : null;
-    const walkAction = walkClip ? mixer.clipAction(walkClip) : null;
-    const shootAction = shootClip ? mixer.clipAction(shootClip) : null;
-    const deathAction = deathClip ? mixer.clipAction(deathClip) : null;
-
-    if (idleAction) idleAction.play();
-    if (shootAction) {
-      shootAction.setLoop(THREE.LoopOnce, 1);
-      shootAction.clampWhenFinished = true;
-    }
-    if (deathAction) {
-      deathAction.setLoop(THREE.LoopOnce, 1);
-      deathAction.clampWhenFinished = true;
-    }
-
-    group.userData.mixer = mixer;
-    group.userData.idleAction = idleAction;
-    group.userData.walkAction = walkAction;
-    group.userData.shootAction = shootAction;
-    group.userData.deathAction = deathAction;
   }
 
   return group;
