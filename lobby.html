@@ -632,7 +632,19 @@
           <input type="number" id="giftCoinAmountInput" min="1" max="10000" value="10" style="width:100%;margin-top:6px;padding:8px;background:rgba(15,23,42,0.92);border:1px solid rgba(148,163,184,0.35);color:#f8fafc;" />
         </div>
         <div id="giftCardPanel" class="hidden">
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;">Select Card &amp; Quantity (Owned: <strong id="giftCardOwnedMax">0</strong>)</div>
           <select id="giftCardSelect" style="width:100%;padding:8px;background:rgba(15,23,42,0.95);border:1px solid rgba(148,163,184,0.35);color:#f8fafc;"></select>
+          <div class="gift-chip-row" style="margin-top:6px;">
+            <button type="button" data-gift-card-qty="1">1</button>
+            <button type="button" data-gift-card-qty="2">2</button>
+            <button type="button" data-gift-card-qty="5">5</button>
+            <button type="button" data-gift-card-qty="all">All</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:6px;">
+            <button type="button" class="lobby-btn" id="giftCardQtyDec" style="padding:7px 12px;font-size:14px;">−</button>
+            <input type="number" id="giftCardQtyInput" min="1" max="1" value="1" style="flex:1;text-align:center;padding:8px;background:rgba(15,23,42,0.92);border:1px solid rgba(148,163,184,0.35);color:#f8fafc;" />
+            <button type="button" class="lobby-btn" id="giftCardQtyInc" style="padding:7px 12px;font-size:14px;">+</button>
+          </div>
         </div>
         <button type="button" class="ff-start-btn" id="sendGiftConfirmBtn" style="padding:10px;font-size:0.95rem;">🎁 Send Gift Now</button>
         <p id="giftStatusMsg" class="online-msg hidden"></p>
@@ -779,6 +791,6 @@
     </div>
   </div>
 
-  <script type="module" src="lobby.js?v=103"></script>
+  <script type="module" src="lobby.js?v=104"></script>
 </body>
 </html>

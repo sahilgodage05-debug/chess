@@ -46,7 +46,7 @@ import {
   buyBundlePack,
   getPlayerLevelInfo,
   KING_LEVEL_UNLOCKS
-} from './progression.js?v=42';
+} from './progression.js?v=43';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -62,7 +62,7 @@ import {
   evaluateAchievements,
   claimAchievement,
   claimAllReadyAchievements
-} from './achievements.js?v=7';
+} from './achievements.js?v=8';
 import {
   LOBBY_BOARD_THEMES,
   BOARD_THEME_ORDER,
@@ -110,7 +110,7 @@ import {
   isUsernameAvailable,
   claimUniqueUsername,
   resolvePlayerByIdentifier
-} from './firebaseClient.js?v=7';
+} from './firebaseClient.js?v=8';
 
 function getMyMatchMeta() {
   const u = getUser();
@@ -3603,7 +3603,8 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
       label = `🎁 ${gift.fromName} sent you +${gift.amount} Coins!`;
     } else {
       const def = getCardDef(gift.cardId);
-      label = `🎁 ${gift.fromName} sent you ${def ? def.icon + ' ' + def.name : 'a Power Card'}!`;
+      const qty = Math.max(1, Math.floor(Number(gift.count) || 1));
+      label = `🎁 ${gift.fromName} sent you +${qty} ${def ? def.icon + ' ' + def.name : 'Power Card'}${qty > 1 ? 's' : ''}!`;
     }
     document.getElementById('inviteToastText').textContent = label;
     const acceptBtn = document.getElementById('toastAcceptBtn');
@@ -3620,9 +3621,12 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
         renderHUD();
         recruitTicker.textContent = `🪙 Claimed +${claimed.amount} Coins from ${claimed.fromName}!`;
       } else if (claimed.type === 'card' && claimed.cardId) {
-        const res = addCardToInventory(claimed.cardId, 1);
+        const qty = Math.max(1, Math.floor(Number(claimed.count) || 1));
+        const res = addCardToInventory(claimed.cardId, qty);
         if (res.ok) {
-          recruitTicker.textContent = `🃏 Claimed ${res.card.icon} ${res.card.name} Card from ${claimed.fromName}!`;
+          renderCardsModal();
+          updateDailyBadges();
+          recruitTicker.textContent = `🃏 Claimed +${qty} ${res.card.icon} ${res.card.name} Card${qty > 1 ? 's' : ''} from ${claimed.fromName}!`;
         }
       }
     };
@@ -3637,18 +3641,38 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
 let giftMode = 'coins';
 const giftModal = document.getElementById('giftModal');
 
+function syncGiftCardQtyLimits() {
+  const sel = document.getElementById('giftCardSelect');
+  const qtyEl = document.getElementById('giftCardQtyInput');
+  const maxEl = document.getElementById('giftCardOwnedMax');
+  const inv = loadCardState().inventory || {};
+  const cardId = sel?.value || '';
+  const owned = cardId ? Math.max(0, Number(inv[cardId]) || 0) : 0;
+  if (maxEl) maxEl.textContent = String(owned);
+  if (qtyEl) {
+    qtyEl.min = owned > 0 ? '1' : '0';
+    qtyEl.max = String(Math.max(1, owned));
+    const cur = Math.floor(Number(qtyEl.value) || 1);
+    qtyEl.value = owned > 0 ? String(Math.max(1, Math.min(owned, cur))) : '0';
+    qtyEl.disabled = owned <= 0;
+  }
+}
+
 function refreshGiftModal() {
   const prog = loadProgress();
   const cEl = document.getElementById('giftMyCoins');
   if (cEl) cEl.textContent = String(prog.coins ?? 0);
   const sel = document.getElementById('giftCardSelect');
   if (sel) {
+    const prevVal = sel.value;
     const inv = loadCardState().inventory || {};
     const owned = CARD_DEFS.filter((c) => (inv[c.id] || 0) > 0);
     sel.innerHTML = owned.length
       ? owned.map((c) => `<option value="${c.id}">${c.icon} ${c.name} (Owned: ×${inv[c.id]})</option>`).join('')
       : '<option value="">No cards owned to send</option>';
+    if (prevVal && owned.some((c) => c.id === prevVal)) sel.value = prevVal;
   }
+  syncGiftCardQtyLimits();
   document.getElementById('giftTabCoins')?.classList.toggle('active', giftMode === 'coins');
   document.getElementById('giftTabCard')?.classList.toggle('active', giftMode === 'card');
   document.getElementById('giftCoinsPanel')?.classList.toggle('hidden', giftMode !== 'coins');
@@ -3673,6 +3697,32 @@ document.querySelectorAll('[data-gift-amt]').forEach((btn) => {
     const amtEl = document.getElementById('giftCoinAmountInput');
     if (amtEl) amtEl.value = btn.getAttribute('data-gift-amt');
   });
+});
+document.getElementById('giftCardSelect')?.addEventListener('change', syncGiftCardQtyLimits);
+document.querySelectorAll('[data-gift-card-qty]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const sel = document.getElementById('giftCardSelect');
+    const qtyEl = document.getElementById('giftCardQtyInput');
+    const inv = loadCardState().inventory || {};
+    const owned = sel?.value ? Math.max(0, Number(inv[sel.value]) || 0) : 0;
+    if (!qtyEl || owned <= 0) return;
+    const val = btn.getAttribute('data-gift-card-qty');
+    const next = val === 'all' ? owned : Math.min(owned, Math.max(1, Number(val) || 1));
+    qtyEl.value = String(next);
+  });
+});
+document.getElementById('giftCardQtyDec')?.addEventListener('click', () => {
+  const qtyEl = document.getElementById('giftCardQtyInput');
+  if (!qtyEl || qtyEl.disabled) return;
+  qtyEl.value = String(Math.max(1, (Math.floor(Number(qtyEl.value) || 1) - 1)));
+});
+document.getElementById('giftCardQtyInc')?.addEventListener('click', () => {
+  const sel = document.getElementById('giftCardSelect');
+  const qtyEl = document.getElementById('giftCardQtyInput');
+  const inv = loadCardState().inventory || {};
+  const owned = sel?.value ? Math.max(0, Number(inv[sel.value]) || 0) : 0;
+  if (!qtyEl || owned <= 0) return;
+  qtyEl.value = String(Math.min(owned, (Math.floor(Number(qtyEl.value) || 1) + 1)));
 });
 
 document.getElementById('sendGiftConfirmBtn')?.addEventListener('click', async () => {
@@ -3706,13 +3756,20 @@ document.getElementById('sendGiftConfirmBtn')?.addEventListener('click', async (
     if (!cardId) return showMsg('⚠️ You have no Power Cards to send.');
     const def = getCardDef(cardId);
     const inv = loadCardState().inventory || {};
-    if ((inv[cardId] || 0) <= 0) return showMsg('⚠️ Card not in inventory.');
-    const sent = await sendCloudGift(me, toEmail, { type: 'card', cardId });
+    const ownedCount = Math.max(0, Number(inv[cardId]) || 0);
+    if (ownedCount <= 0) return showMsg('⚠️ Card not in inventory.');
+    const qty = Math.floor(Number(document.getElementById('giftCardQtyInput')?.value) || 0);
+    if (qty < 1) return showMsg('⚠️ Enter at least 1 card to send.');
+    if (qty > ownedCount) return showMsg(`⚠️ You only own ×${ownedCount} of this card.`);
+    const sent = await sendCloudGift(me, toEmail, { type: 'card', cardId, count: qty });
     if (!sent) return showMsg('⚠️ Could not send card right now. Check connection.');
-    consumeCard(cardId);
+    consumeCard(cardId, qty);
     refreshGiftModal();
-    showMsg(`✅ Sent ${def ? def.icon + ' ' + def.name : cardId} to ${toTag}!`);
-    recruitTicker.textContent = `🃏 Gifted ${def ? def.name : 'Power Card'} to ${toTag}!`;
+    renderCardsModal();
+    updateDailyBadges();
+    const label = `${qty}× ${def ? def.icon + ' ' + def.name : cardId}`;
+    showMsg(`✅ Sent ${label} to ${toTag}!`);
+    recruitTicker.textContent = `🃏 Gifted ${label} to ${toTag}!`;
   }
 });
 

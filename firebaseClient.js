@@ -642,6 +642,7 @@ export async function sendCloudGift(fromUser, toEmail, gift) {
       type: gift.type,
       amount: gift.type === 'coins' ? Math.max(1, Math.floor(Number(gift.amount) || 0)) : 0,
       cardId: gift.type === 'card' ? String(gift.cardId || '') : null,
+      count: gift.type === 'card' ? Math.max(1, Math.floor(Number(gift.count) || 1)) : 0,
       status: 'pending',
       ts: Date.now()
     });

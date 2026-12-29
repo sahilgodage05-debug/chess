@@ -699,10 +699,11 @@ export function grantRandomCard(source = 'crate') {
   return card;
 }
 
-export function consumeCard(cardId) {
+export function consumeCard(cardId, count = 1) {
   const state = loadCardState();
-  if ((state.inventory[cardId] || 0) <= 0) return { ok: false, state };
-  state.inventory[cardId] = Math.max(0, state.inventory[cardId] - 1);
+  const qty = Math.max(1, Math.floor(Number(count) || 1));
+  if ((state.inventory[cardId] || 0) < qty) return { ok: false, state };
+  state.inventory[cardId] = Math.max(0, state.inventory[cardId] - qty);
   if (state.inventory[cardId] === 0) {
     state.loadout = state.loadout.filter((id) => id !== cardId);
   }
