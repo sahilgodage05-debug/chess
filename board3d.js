@@ -47,7 +47,7 @@ import {
   pushCardPlay,
   listenCardPlays
 } from './firebaseClient.js?v=9';
-import { CARD_DEFS, getCardDef } from './cards.js?v=1';
+import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=2';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -1937,9 +1937,70 @@ const isTestCardsMode = urlParams.get('testCards') === '1';
 let cardViewPerspective = playerSide;
 let myMatchCards = isTestCardsMode
   ? CARD_DEFS.map((c) => c.id)
-  : (gameMode === 'squad' ? (loadCardState().loadout || []).slice(0, 2) : []);
-const usedMatchCards = new Set();
+  : (gameMode === 'squad' ? (loadCardState().loadout || []).slice(0, MAX_CARD_LOADOUT) : []);
+const cardRecoilMap = new Map(); // cardId -> { until: tsMs, totalMs: ms }
+const exhaustedMatchCards = new Set(); // cards whose inventory dropped to 0
+let cardRecoilTimer = null;
 let teamCardUsedTurnIdx = -1;
+let hoveredOrFocusedCardId = null;
+
+function getCardRecoilState(cid) {
+  const rec = cardRecoilMap.get(cid);
+  if (!rec) return { remainingSec: 0, pct: 0, active: false };
+  const remMs = rec.until - Date.now();
+  if (remMs <= 0) {
+    cardRecoilMap.delete(cid);
+    return { remainingSec: 0, pct: 0, active: false };
+  }
+  return {
+    remainingSec: Math.ceil(remMs / 1000),
+    pct: Math.min(100, Math.max(0, (remMs / rec.totalMs) * 100)),
+    active: true
+  };
+}
+
+function updateRecoilDOMTicks() {
+  let anyActive = false;
+  const tray = document.getElementById('cardTray');
+  if (tray) {
+    tray.querySelectorAll('[data-cast-card]').forEach((btn) => {
+      const cid = btn.getAttribute('data-cast-card');
+      const st = getCardRecoilState(cid);
+      const ov = btn.querySelector('.pcm-recoil-ov');
+      if (st.active) {
+        anyActive = true;
+        btn.classList.add('is-recoiling');
+        btn.disabled = true;
+        if (ov) {
+          ov.style.setProperty('--recoil-pct', `${st.pct}%`);
+          const lbl = ov.querySelector('.pcm-recoil-sec');
+          if (lbl) lbl.textContent = `${st.remainingSec}s`;
+          ov.classList.remove('hidden');
+        }
+      } else if (btn.classList.contains('is-recoiling')) {
+        btn.classList.remove('is-recoiling');
+        if (!exhaustedMatchCards.has(cid)) {
+          btn.disabled = false;
+          btn.classList.add('just-ready');
+          setTimeout(() => btn.classList.remove('just-ready'), 700);
+        }
+        if (ov) ov.classList.add('hidden');
+      }
+    });
+  }
+  if (!anyActive && cardRecoilTimer) {
+    clearInterval(cardRecoilTimer);
+    cardRecoilTimer = null;
+  }
+}
+
+function startCardRecoil(cid, seconds) {
+  const sec = Math.max(1, Number(seconds) || 18);
+  cardRecoilMap.set(cid, { until: Date.now() + sec * 1000, totalMs: sec * 1000 });
+  if (!cardRecoilTimer) {
+    cardRecoilTimer = setInterval(updateRecoilDOMTicks, 250);
+  }
+}
 
 function clearCardVisualsOnly() {
   while (cardEffectsGroup.children.length > 0) {
@@ -2214,33 +2275,53 @@ function renderCardTray() {
   tray.classList.remove('hidden');
   document.body.classList.add('has-card-tray');
   if (!myMatchCards.length) {
-    tray.innerHTML = '<span class="card-util-btn" style="opacity:0.65;">No Cards Loaded</span>';
+    tray.innerHTML = '<div class="card-tray-util"><span class="card-util-btn" style="opacity:0.65;">No Cards Loaded</span></div>';
     return;
   }
+  const n = myMatchCards.length;
+  const isCompactStack = n > 3;
+  tray.classList.toggle('is-poker-3', !isCompactStack);
+  tray.classList.toggle('is-stack-many', isCompactStack);
+
+  const mid = (n - 1) / 2;
+  const html = myMatchCards.map((cid, idx) => {
+    const def = getCardDef(cid);
+    if (!def) return '';
+    const rec = getCardRecoilState(cid);
+    const empty = !isTestCardsMode && exhaustedMatchCards.has(cid);
+    const active = activeCardCastId === cid;
+    const tag = def.tag || (CARD_SHORT_META[cid]?.tag) || 'CARD';
+    const cost = def.durationTurns ? `${def.durationTurns}T` : 'INST';
+    const recoilSec = def.recoilSec || 20;
+    const stars = getRarityStars(def.rarity);
+    // Poker-hand fan angle & vertical lift
+    const spread = idx - mid;
+    const maxAngle = isCompactStack ? 2.4 : 11;
+    const angle = (spread * maxAngle).toFixed(1);
+    const liftY = Math.round(Math.abs(spread) * (isCompactStack ? 2.2 : 8));
+    const shortInfo = def.desc.length > 68 ? def.desc.slice(0, 66) + '…' : def.desc;
+    const miniTag = shortInfo.length > 34 ? shortInfo.slice(0, 32) + '…' : shortInfo;
+    return `<button type="button" class="poke-card-mini rarity-${def.rarity} ${active ? 'active' : ''} ${rec.active ? 'is-recoiling' : ''}" data-cast-card="${cid}" style="--fan-deg:${angle}deg;--fan-y:${liftY}px;--z:${idx + 1};" ${(rec.active || empty) ? 'disabled' : ''}>
+      <span class="pcm-top"><span class="pcm-name">${def.name}</span><span class="pcm-cost">${cost}</span></span>
+      <span class="pcm-art" aria-hidden="true">${def.icon}<span class="pcm-recoil-chip">⏱${recoilSec}s</span></span>
+      <span class="pcm-mini-desc">${miniTag}</span>
+      <span class="pcm-foot"><span class="pcm-tag">${tag}</span><span class="pcm-stars">${stars}</span></span>
+      <span class="pcm-recoil-ov ${rec.active ? '' : 'hidden'}" style="--recoil-pct:${rec.pct}%;"><span class="pcm-recoil-sec">${rec.remainingSec}s</span></span>
+      ${empty ? '<span class="pcm-used-stamp">EMPTY</span>' : ''}
+      <span class="pcm-info-pop"><strong>${def.icon} ${def.name}</strong><span>${shortInfo}</span><em>⏱ ${recoilSec}s Recoil • ${def.rarity.toUpperCase()}</em></span>
+    </button>`;
+  }).join('');
+
   const testControls = isTestCardsMode
     ? `<div class="card-tray-util">
          <button type="button" class="card-util-btn ${cardViewPerspective !== playerSide ? 'active' : ''}" id="toggleCardViewBtn">${cardViewPerspective === playerSide ? '👁️ Enemy' : '👁️ Ally'}</button>
          <button type="button" class="card-util-btn" id="clearCardFxBtn">♻️ Clear</button>
        </div>`
     : '';
-  const html = myMatchCards.map((cid) => {
-    const def = getCardDef(cid);
-    if (!def) return '';
-    const used = !isTestCardsMode && usedMatchCards.has(cid);
-    const active = activeCardCastId === cid;
-    const meta = CARD_SHORT_META[cid] || { tag: 'CARD', cost: def.durationTurns ? `${def.durationTurns}T` : 'INST' };
-    const stars = getRarityStars(def.rarity);
-    return `<button type="button" class="poke-card-mini rarity-${def.rarity} ${active ? 'active' : ''}" data-cast-card="${cid}" title="${def.name}: ${def.desc}" ${used ? 'disabled' : ''}>
-      <span class="pcm-top"><span class="pcm-name">${def.name}</span><span class="pcm-cost">${meta.cost}</span></span>
-      <span class="pcm-art" aria-hidden="true">${def.icon}</span>
-      <span class="pcm-foot"><span class="pcm-tag">${meta.tag}</span><span class="pcm-stars">${stars}</span></span>
-      ${used ? '<span class="pcm-used-stamp">USED</span>' : ''}
-    </button>`;
-  }).join('');
   const cancelBtn = activeCardCastId
     ? `<div class="card-tray-util"><button type="button" class="card-util-btn cancel" id="cancelCardCastBtn">✕ Cancel</button></div>`
     : '';
-  tray.innerHTML = testControls + html + cancelBtn;
+  tray.innerHTML = `<div class="poker-hand-row">${html}</div>${testControls}${cancelBtn}`;
 
   document.getElementById('toggleCardViewBtn')?.addEventListener('click', () => {
     cardViewPerspective = cardViewPerspective === 'w' ? 'b' : 'w';
@@ -2259,6 +2340,8 @@ function renderCardTray() {
     activeCardEffects.rallySq = null;
     activeCardCastId = null;
     swapFirstSq = null;
+    cardRecoilMap.clear();
+    updateRecoilDOMTicks();
     refreshCardVisuals();
     renderCardTray();
   });
@@ -2267,7 +2350,16 @@ function renderCardTray() {
     btn.addEventListener('click', async () => {
       const cid = btn.getAttribute('data-cast-card');
       const def = getCardDef(cid);
-      if (!def || (!isTestCardsMode && usedMatchCards.has(cid))) return;
+      if (!def) return;
+      const rec = getCardRecoilState(cid);
+      if (rec.active) {
+        statusEl.textContent = `⏱ ${def.name} recoiling (${rec.remainingSec}s left)!`;
+        return;
+      }
+      if (!isTestCardsMode && exhaustedMatchCards.has(cid)) {
+        statusEl.textContent = `No more ${def.name} copies left!`;
+        return;
+      }
       if (gameState.turn !== playerSide) {
         statusEl.textContent = 'Cards can only be played on your team turn!';
         return;
@@ -2307,11 +2399,14 @@ function renderCardTray() {
 
 async function fireCardPlay(cardId, target, target2) {
   if (gameMode !== 'squad' && !isTestCardsMode) return;
+  const def = getCardDef(cardId);
   if (!isTestCardsMode) {
-    usedMatchCards.add(cardId);
     consumeCard(cardId);
+    const invLeft = (loadCardState().inventory || {})[cardId] || 0;
+    if (invLeft <= 0) exhaustedMatchCards.add(cardId);
     teamCardUsedTurnIdx = moveHistory.length;
   }
+  startCardRecoil(cardId, def?.recoilSec || 20);
   activeCardCastId = null;
   swapFirstSq = null;
   const ev = { cardId, byTeam: playerSide, byEmail: localUserEmail, target: target || null, target2: target2 || null };

@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=13" />
-  <link rel="stylesheet" href="lobby-polish.css?v=27" />
+  <link rel="stylesheet" href="lobby-polish.css?v=28" />
   <script type="importmap">
     {
       "imports": {
@@ -210,7 +210,7 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
             <button class="lobby-btn" id="findSquadMatchBtn" style="flex:1;background:rgba(250,204,21,0.18);border-color:#facc15;color:#fef08a;">🎲 Find Random 2v2 Match</button>
-            <button class="lobby-btn" id="openCardsFromSquadBtn" style="background:rgba(56,189,248,0.18);border-color:#38bdf8;color:#bae6fd;">🃏 Pick 2 Cards</button>
+            <button class="lobby-btn" id="openCardsFromSquadBtn" style="background:rgba(56,189,248,0.18);border-color:#38bdf8;color:#bae6fd;">🃏 Pick 3 Cards</button>
             <button class="lobby-btn hidden" id="leaveSquadBtn" style="background:rgba(239,68,68,0.18);border-color:#ef4444;color:#fca5a5;">Leave Squad</button>
           </div>
           <div class="invite-row" style="margin-top:6px;">
@@ -656,10 +656,11 @@
         <button class="close-btn" id="closeCardsBtn">✕</button>
       </div>
       <div class="cards-meta-row">
-        <span id="cardsLoadoutStatus">🃏 Total Owned: 0 • Loadout: 0 / 2 Equipped</span>
+        <span id="cardsLoadoutStatus">🃏 Total Owned: 0 • Loadout: 0 / 3 Equipped</span>
         <span id="cardsMilestoneStatus">♻️ Repeatable Criteria — No Daily Limit!</span>
         <a href="index.html?mode=ai&testCards=1" class="lobby-btn" style="text-decoration:none;padding:4px 9px;font-size:11px;background:rgba(56,189,248,0.18);border-color:#38bdf8;color:#bae6fd;">🧪 Practice Cards (No Rewards)</a>
       </div>
+      <div class="cards-loadout-deck" id="cardsLoadoutDeck" aria-label="Equipped 3-Card Poker Hand"></div>
       <div class="cards-grid" id="cardsGrid"></div>
     </div>
   </div>
@@ -914,6 +915,6 @@
   <!-- Global Top-Layer Confirmation Toast (visible above ALL modals) -->
   <div id="globalActionToast" class="global-action-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="lobby.js?v=116"></script>
+  <script type="module" src="lobby.js?v=114"></script>
 </body>
 </html>
