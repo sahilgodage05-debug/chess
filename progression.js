@@ -6,6 +6,11 @@ import { rollRandomCard, getCardDef, MAX_CARD_LOADOUT } from './cards.js?v=2';
 export const MAX_LEVELS = 2000;
 // TEMPORARY TEST SWITCH: Set to false to immediately restore all normal locks & progression!
 export const TEMP_UNLOCK_ALL_FOR_TESTING = false;
+// Temporarily unlocked single item IDs (does NOT mutate saved unlockedItems or Store prices!)
+export const TEMP_UNLOCK_ITEMS = new Set(['board-tactical']);
+export function isTempUnlockedItem(itemId) {
+  return TEMP_UNLOCK_ALL_FOR_TESTING || TEMP_UNLOCK_ITEMS.has(itemId);
+}
 const STORAGE_KEY = 'soldierChessCampaign_v1';
 
 const RANK_TIERS = [
@@ -511,7 +516,7 @@ export function buyStoreItem(itemId, cost, autoEquip = true) {
 
 export function toggleEquipItem(itemId) {
   const prog = loadProgress();
-  if (!TEMP_UNLOCK_ALL_FOR_TESTING && !prog.unlockedItems.includes(itemId)) return prog;
+  if (!isTempUnlockedItem(itemId) && !prog.unlockedItems.includes(itemId)) return prog;
   if (prog.equippedItems.includes(itemId)) {
     prog.equippedItems = prog.equippedItems.filter((id) => id !== itemId);
   } else {
