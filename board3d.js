@@ -2184,6 +2184,25 @@ function applyCardEventLocal(ev) {
   markSceneActive();
 }
 
+const CARD_SHORT_META = {
+  fog_half:      { tag: 'FOG',    cost: '2T' },
+  ghost_piece:   { tag: 'GHOST',  cost: '2T' },
+  shield_piece:  { tag: 'SHIELD', cost: '1T' },
+  freeze_piece:  { tag: 'FREEZE', cost: '1T' },
+  radar_scan:    { tag: 'SCAN',   cost: 'INST' },
+  swap_allies:   { tag: 'SWAP',   cost: 'INST' },
+  turbo_pawn:    { tag: 'BOOST',  cost: 'INST' },
+  time_drain:    { tag: '-15S',   cost: 'INST' },
+  decoy_pawn:    { tag: 'DECOY',  cost: '2T' },
+  cleanse_rally: { tag: 'RALLY',  cost: 'INST' }
+};
+
+function getRarityStars(rarity) {
+  if (rarity === 'epic') return '★★★';
+  if (rarity === 'rare') return '★★';
+  return '★';
+}
+
 function renderCardTray() {
   const tray = document.getElementById('cardTray');
   if (!tray) return;
@@ -2195,21 +2214,31 @@ function renderCardTray() {
   tray.classList.remove('hidden');
   document.body.classList.add('has-card-tray');
   if (!myMatchCards.length) {
-    tray.innerHTML = '<span class="card-play-btn" style="opacity:0.65;">No Cards Loaded</span>';
+    tray.innerHTML = '<span class="card-util-btn" style="opacity:0.65;">No Cards Loaded</span>';
     return;
   }
   const testControls = isTestCardsMode
-    ? `<button type="button" class="card-play-btn ${cardViewPerspective !== playerSide ? 'active' : ''}" id="toggleCardViewBtn">${cardViewPerspective === playerSide ? '👁️ Enemy View' : '👁️ My View'}</button><button type="button" class="card-play-btn" id="clearCardFxBtn">♻️ Clear</button>`
+    ? `<div class="card-tray-util">
+         <button type="button" class="card-util-btn ${cardViewPerspective !== playerSide ? 'active' : ''}" id="toggleCardViewBtn">${cardViewPerspective === playerSide ? '👁️ Enemy' : '👁️ Ally'}</button>
+         <button type="button" class="card-util-btn" id="clearCardFxBtn">♻️ Clear</button>
+       </div>`
     : '';
   const html = myMatchCards.map((cid) => {
     const def = getCardDef(cid);
     if (!def) return '';
     const used = !isTestCardsMode && usedMatchCards.has(cid);
     const active = activeCardCastId === cid;
-    return `<button type="button" class="card-play-btn ${active ? 'active' : ''}" data-cast-card="${cid}" ${used ? 'disabled' : ''}>${def.icon} ${def.name}${used ? ' (Used)' : ''}</button>`;
+    const meta = CARD_SHORT_META[cid] || { tag: 'CARD', cost: def.durationTurns ? `${def.durationTurns}T` : 'INST' };
+    const stars = getRarityStars(def.rarity);
+    return `<button type="button" class="poke-card-mini rarity-${def.rarity} ${active ? 'active' : ''}" data-cast-card="${cid}" title="${def.name}: ${def.desc}" ${used ? 'disabled' : ''}>
+      <span class="pcm-top"><span class="pcm-name">${def.name}</span><span class="pcm-cost">${meta.cost}</span></span>
+      <span class="pcm-art" aria-hidden="true">${def.icon}</span>
+      <span class="pcm-foot"><span class="pcm-tag">${meta.tag}</span><span class="pcm-stars">${stars}</span></span>
+      ${used ? '<span class="pcm-used-stamp">USED</span>' : ''}
+    </button>`;
   }).join('');
   const cancelBtn = activeCardCastId
-    ? `<button type="button" class="card-play-btn" id="cancelCardCastBtn">✕</button>`
+    ? `<div class="card-tray-util"><button type="button" class="card-util-btn cancel" id="cancelCardCastBtn">✕ Cancel</button></div>`
     : '';
   tray.innerHTML = testControls + html + cancelBtn;
 
@@ -2293,7 +2322,67 @@ async function fireCardPlay(cardId, target, target2) {
   renderCardTray();
 }
 
-// ==================== LIVE IN-MATCH CHAT (1v1 ONLINE + 2v2 SQUAD) ====================
+// ==================== LIVE IN-MATCH CHAT (EMOJIS, TACTICAL STICKERS & CORNER POP-UP) ====================
+const MATCH_EMOJIS = ['🔥', '😎', '😂', '😱', '🫡', '👏', '💪', '👑', '⚔️', '🎯', '😢', '🤝'];
+const MATCH_STICKERS = [
+  { id: 'gg', label: 'GG!', bg1: '#f59e0b', bg2: '#78350f', ring: '#fef08a', glyph: '🏆' },
+  { id: 'boom', label: 'BOOM!', bg1: '#ef4444', bg2: '#450a0a', ring: '#fca5a5', glyph: '💥' },
+  { id: 'salute', label: 'RESPECT', bg1: '#65a30d', bg2: '#1f2937', ring: '#fde047', glyph: '🫡' },
+  { id: 'freeze', label: 'ICE COLD', bg1: '#06b6d4', bg2: '#0c4a6e', ring: '#bae6fd', glyph: '🧊' },
+  { id: 'crown', label: 'ROYAL', bg1: '#eab308', bg2: '#422006', ring: '#fef08a', glyph: '👑' },
+  { id: 'laugh', label: 'HAHA!', bg1: '#f97316', bg2: '#431407', ring: '#fdba74', glyph: '😂' },
+  { id: 'shock', label: 'WHOA!', bg1: '#a855f7', bg2: '#2e1065', ring: '#e9d5ff', glyph: '⚡' },
+  { id: 'shield', label: 'BLOCKED', bg1: '#3b82f6', bg2: '#172554', ring: '#93c5fd', glyph: '🛡️' }
+];
+const STICKER_BY_ID = Object.fromEntries(MATCH_STICKERS.map((s) => [s.id, s]));
+
+function makeStickerSvg(stk) {
+  return `<svg viewBox="0 0 96 96" aria-hidden="true">
+    <defs>
+      <radialGradient id="sg_${stk.id}" cx="35%" cy="28%" r="78%">
+        <stop offset="0%" stop-color="${stk.bg1}"/>
+        <stop offset="100%" stop-color="${stk.bg2}"/>
+      </radialGradient>
+    </defs>
+    <rect x="4" y="4" width="88" height="88" rx="22" fill="url(#sg_${stk.id})" stroke="${stk.ring}" stroke-width="4.5"/>
+    <circle cx="48" cy="41" r="24" fill="rgba(0,0,0,0.22)"/>
+    <text x="48" y="54" text-anchor="middle" font-size="38">${stk.glyph}</text>
+    <rect x="12" y="69" width="72" height="17" rx="8" fill="rgba(8,12,20,0.88)" stroke="${stk.ring}" stroke-width="1.4"/>
+    <text x="48" y="81" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10" font-weight="900" fill="${stk.ring}" letter-spacing="0.8">${stk.label}</text>
+  </svg>`;
+}
+
+function isPureEmojiMsg(txt) {
+  const s = String(txt || '').trim();
+  return s.length > 0 && s.length <= 6 && !/[A-Za-z0-9]/.test(s);
+}
+
+let _crpTimer = null;
+let _crpLeaveTimer = null;
+function showCornerReactionPop({ sender = 'COMMANDER', label = '', sticker = null, emoji = '' }) {
+  const pop = document.getElementById('chatReactionPop');
+  const media = document.getElementById('crpMedia');
+  const senderEl = document.getElementById('crpSender');
+  const labelEl = document.getElementById('crpLabel');
+  if (!pop || !media) return;
+  clearTimeout(_crpTimer);
+  clearTimeout(_crpLeaveTimer);
+  pop.classList.remove('hidden', 'is-leaving');
+  if (sticker) {
+    media.innerHTML = makeStickerSvg(sticker);
+    if (labelEl) labelEl.textContent = sticker.label;
+  } else {
+    media.textContent = emoji || '🔥';
+    if (labelEl) labelEl.textContent = label || 'REACTION';
+  }
+  if (senderEl) senderEl.textContent = String(sender || 'COMMANDER').toUpperCase();
+  void pop.offsetWidth;
+  _crpTimer = setTimeout(() => {
+    pop.classList.add('is-leaving');
+    _crpLeaveTimer = setTimeout(() => pop.classList.add('hidden'), 340);
+  }, 2800);
+}
+
 let activeChatChannel = gameMode === 'squad' ? 'team' : 'all';
 let chatUnreadCount = 0;
 
@@ -2305,14 +2394,35 @@ function initMatchChatUI() {
   const listEl = document.getElementById('chatMessages');
   const inputEl = document.getElementById('chatInput');
   const sendBtn = document.getElementById('chatSendBtn');
+  const emojiGrid = document.getElementById('chatEmojiGrid');
+  const stickerGrid = document.getElementById('chatStickerGrid');
+  const quickRow = document.getElementById('chatQuickRow');
   if (!toggleBtn || !drawer) return;
 
-  if (!isOnlineMatch || !onlineMatchId) {
+  const canUseOnlineChat = Boolean(isOnlineMatch && onlineMatchId);
+  if (!canUseOnlineChat && !isTestCardsMode) {
     toggleBtn.classList.add('hidden');
     return;
   }
   toggleBtn.classList.remove('hidden');
   if (gameMode === 'squad' && tabsEl) tabsEl.classList.remove('hidden');
+
+  if (emojiGrid) {
+    emojiGrid.innerHTML = MATCH_EMOJIS.map((em) => `<button type="button" class="chat-emoji-btn" data-emoji="${em}">${em}</button>`).join('');
+  }
+  if (stickerGrid) {
+    stickerGrid.innerHTML = MATCH_STICKERS.map((s) => `<button type="button" class="chat-sticker-btn" data-sticker="${s.id}">${makeStickerSvg(s)}<span>${s.label}</span></button>`).join('');
+  }
+
+  document.querySelectorAll('#chatPickerTabs [data-cpick]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const mode = tab.getAttribute('data-cpick');
+      document.querySelectorAll('#chatPickerTabs [data-cpick]').forEach((t) => t.classList.toggle('active', t === tab));
+      quickRow?.classList.toggle('hidden', mode !== 'quick');
+      emojiGrid?.classList.toggle('hidden', mode !== 'emoji');
+      stickerGrid?.classList.toggle('hidden', mode !== 'sticker');
+    });
+  });
 
   toggleBtn.addEventListener('click', () => {
     drawer.classList.toggle('hidden');
@@ -2330,16 +2440,55 @@ function initMatchChatUI() {
     });
   });
 
+  const renderIncomingChatMsg = (msg) => {
+    if (msg.channel === 'team' && msg.team !== playerSide) return; // keep Team chat secret!
+    const isMine = (msg.senderEmail || '').toLowerCase() === localUserEmail && localUserEmail !== '';
+    const tag = msg.channel === 'team' ? '[TEAM]' : `[${msg.team === 'w' ? 'W' : 'B'}]`;
+    const rawText = String(msg.text || '');
+    const stkMatch = rawText.match(/^\[STICKER:([a-z0-9_]+)\]$/i);
+    const stk = stkMatch ? STICKER_BY_ID[stkMatch[1].toLowerCase()] : null;
+
+    const row = document.createElement('div');
+    if (stk) {
+      row.className = `chat-msg is-sticker ${msg.channel === 'team' ? 'team' : ''} ${isMine ? 'mine' : ''}`;
+      const svgWrap = document.createElement('div');
+      svgWrap.className = 'chat-msg-stk-svg';
+      svgWrap.innerHTML = makeStickerSvg(stk);
+      const txt = document.createElement('span');
+      txt.textContent = `${tag} ${isMine ? 'You' : msg.senderName}: ${stk.label}`;
+      row.appendChild(svgWrap);
+      row.appendChild(txt);
+      showCornerReactionPop({ sender: `${isMine ? 'YOU' : msg.senderName} ${tag}`, sticker: stk });
+    } else {
+      row.className = `chat-msg ${msg.channel === 'team' ? 'team' : ''} ${isMine ? 'mine' : ''}`;
+      row.textContent = `${tag} ${isMine ? 'You' : msg.senderName}: ${rawText}`;
+      if (isPureEmojiMsg(rawText)) {
+        showCornerReactionPop({ sender: `${isMine ? 'YOU' : msg.senderName} ${tag}`, emoji: rawText, label: 'EMOTE' });
+      }
+    }
+    listEl?.appendChild(row);
+    if (listEl) listEl.scrollTop = listEl.scrollHeight;
+    if (drawer.classList.contains('hidden') && !isMine) {
+      chatUnreadCount++;
+      if (unreadEl) { unreadEl.textContent = String(chatUnreadCount); unreadEl.classList.remove('hidden'); }
+    }
+  };
+
   const sendChatText = (text) => {
     const clean = (text || '').trim();
     if (!clean) return;
-    pushMatchChat(onlineMatchId, {
+    const payload = {
       text: clean,
       senderName: localUserName,
       senderEmail: localUserEmail,
       team: playerSide,
       channel: gameMode === 'squad' ? activeChatChannel : 'all'
-    }).catch(() => {});
+    };
+    if (canUseOnlineChat) {
+      pushMatchChat(onlineMatchId, payload).catch(() => {});
+    } else {
+      renderIncomingChatMsg(payload);
+    }
   };
 
   sendBtn?.addEventListener('click', () => {
@@ -2353,24 +2502,19 @@ function initMatchChatUI() {
       inputEl.value = '';
     }
   });
-  document.getElementById('chatQuickRow')?.querySelectorAll('[data-qmsg]').forEach((btn) => {
+  quickRow?.querySelectorAll('[data-qmsg]').forEach((btn) => {
     btn.addEventListener('click', () => sendChatText(btn.getAttribute('data-qmsg')));
   });
-
-  listenMatchChat(onlineMatchId, (msg) => {
-    if (msg.channel === 'team' && msg.team !== playerSide) return; // keep Team chat secret!
-    const isMine = (msg.senderEmail || '').toLowerCase() === localUserEmail && localUserEmail !== '';
-    const row = document.createElement('div');
-    row.className = `chat-msg ${msg.channel === 'team' ? 'team' : ''} ${isMine ? 'mine' : ''}`;
-    const tag = msg.channel === 'team' ? '[TEAM]' : `[${msg.team === 'w' ? 'W' : 'B'}]`;
-    row.textContent = `${tag} ${msg.senderName}: ${msg.text}`;
-    listEl?.appendChild(row);
-    if (listEl) listEl.scrollTop = listEl.scrollHeight;
-    if (drawer.classList.contains('hidden') && !isMine) {
-      chatUnreadCount++;
-      if (unreadEl) { unreadEl.textContent = String(chatUnreadCount); unreadEl.classList.remove('hidden'); }
-    }
+  emojiGrid?.querySelectorAll('[data-emoji]').forEach((btn) => {
+    btn.addEventListener('click', () => sendChatText(btn.getAttribute('data-emoji')));
   });
+  stickerGrid?.querySelectorAll('[data-sticker]').forEach((btn) => {
+    btn.addEventListener('click', () => sendChatText(`[STICKER:${btn.getAttribute('data-sticker')}]`));
+  });
+
+  if (canUseOnlineChat) {
+    listenMatchChat(onlineMatchId, renderIncomingChatMsg);
+  }
 }
 let isPaused = false;
 let whiteSeconds = 0;

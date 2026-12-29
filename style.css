@@ -1387,3 +1387,525 @@ body.has-card-tray .hud-bottom { bottom: max(54px, calc(env(safe-area-inset-bott
   border-color: rgba(248, 113, 113, 0.55);
   color: #fecaca;
 }
+
+/* ==================== ENHANCED TACTICAL IN-MATCH HUD ==================== */
+.hud-left-col {
+  width: 244px;
+  max-width: min(244px, 44vw);
+  gap: 6px;
+}
+.brand {
+  border: 1px solid rgba(250, 204, 21, 0.28) !important;
+  border-left: 3px solid #facc15 !important;
+  background: linear-gradient(125deg, rgba(8, 14, 24, 0.94), rgba(20, 29, 44, 0.88)) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.04) inset !important;
+  border-radius: 12px !important;
+  padding: 7px 10px !important;
+}
+.brand-badge img {
+  border: 1.5px solid rgba(250, 204, 21, 0.65);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.22);
+}
+.timers-row {
+  margin-top: 0 !important;
+  padding: 5px 6px !important;
+  border-top: none !important;
+  background: linear-gradient(125deg, rgba(8, 14, 24, 0.9), rgba(16, 24, 38, 0.86));
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 11px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38);
+}
+.timer-pill {
+  padding: 4px 8px !important;
+  border-radius: 8px !important;
+  font-size: 0.71rem !important;
+  letter-spacing: 0.02em;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+.timer-pill.active {
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.24), rgba(234, 179, 8, 0.1)) !important;
+  border-color: rgba(250, 204, 21, 0.75) !important;
+  color: #fef9c3 !important;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.26);
+}
+.captured-hud {
+  max-width: 100% !important;
+  background: linear-gradient(125deg, rgba(8, 14, 24, 0.9), rgba(16, 24, 38, 0.84)) !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  border-radius: 11px !important;
+  padding: 6px 9px !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.36);
+}
+.cap-line {
+  padding: 2px 0;
+}
+.cap-diff {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.16);
+  border: 1px solid rgba(74, 222, 128, 0.42);
+  color: #86efac !important;
+  font-size: 0.64rem;
+}
+.cap-diff:empty { display: none; }
+
+/* Sleek Right-Side Tactical Command Rail */
+.hud-actions {
+  gap: 5px;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(7, 12, 22, 0.68);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+}
+.hud-actions .hud-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, rgba(19, 28, 43, 0.94), rgba(12, 18, 30, 0.92));
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+}
+.hud-actions .hud-btn:hover {
+  border-color: rgba(250, 204, 21, 0.72);
+  background: linear-gradient(135deg, rgba(38, 48, 66, 0.96), rgba(20, 28, 42, 0.95));
+  color: #fef08a;
+  transform: translateX(-2px);
+}
+.hud-actions .hud-btn svg.tac-ico {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  opacity: 0.92;
+}
+#chatToggleBtn {
+  border-color: rgba(56, 189, 248, 0.55) !important;
+  color: #e0f2fe !important;
+}
+
+/* Status Pill Upgrade */
+.coord-pill {
+  border: 1px solid rgba(250, 204, 21, 0.36) !important;
+  background: linear-gradient(135deg, rgba(8, 14, 24, 0.94), rgba(20, 29, 44, 0.9)) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52), 0 0 18px rgba(250, 204, 21, 0.1) !important;
+  color: #f8fafc !important;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+}
+
+/* ==================== LIVE HOLOGRAPHIC POKÉMON-STYLE IN-MATCH CARD HAND ==================== */
+.card-tray {
+  left: 50% !important;
+  transform: translateX(-50%);
+  bottom: max(6px, env(safe-area-inset-bottom)) !important;
+  max-width: min(calc(100vw - 16px), 980px) !important;
+  padding: 16px 14px 6px !important;
+  gap: 8px !important;
+  align-items: flex-end !important;
+  overflow-x: auto;
+  overflow-y: visible;
+  scrollbar-width: none;
+}
+.card-tray::-webkit-scrollbar { display: none; }
+body.has-card-tray .hud-bottom {
+  bottom: max(124px, calc(env(safe-area-inset-bottom) + 124px)) !important;
+}
+
+.card-tray-util {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+  align-self: flex-end;
+  padding-bottom: 4px;
+}
+.card-util-btn {
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: rgba(12, 18, 30, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  color: #e2e8f0;
+  font-size: 0.65rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.card-util-btn.active {
+  background: rgba(56, 189, 248, 0.25);
+  border-color: #38bdf8;
+  color: #bae6fd;
+}
+.card-util-btn.cancel {
+  background: rgba(185, 28, 28, 0.32);
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fecaca;
+}
+
+/* Miniature Collectible Trading Card */
+.poke-card-mini {
+  position: relative;
+  flex: 0 0 84px;
+  width: 84px;
+  height: 112px;
+  padding: 4px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: center;
+  color: #f8fafc;
+  cursor: pointer;
+  overflow: hidden;
+  border: 2px solid #94a3b8;
+  background: linear-gradient(155deg, #273449 0%, #0f172a 55%, #1e293b 100%);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+  transform-origin: bottom center;
+  transition: transform 0.18s cubic-bezier(0.2, 1.3, 0.35, 1), box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.poke-card-mini.rarity-common {
+  border-color: #6ee7b7;
+  background: linear-gradient(155deg, #1b3a36 0%, #0b1918 58%, #1d3632 100%);
+}
+.poke-card-mini.rarity-rare {
+  border-color: #38bdf8;
+  background: linear-gradient(155deg, #153459 0%, #09182b 58%, #113256 100%);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6), 0 0 14px rgba(56, 189, 248, 0.28);
+}
+.poke-card-mini.rarity-epic {
+  border-color: #c084fc;
+  background: linear-gradient(145deg, #3b1d60 0%, #160c28 52%, #4a2a0b 100%);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.64), 0 0 16px rgba(192, 132, 252, 0.38);
+}
+/* Live Holographic Shimmer Sweep */
+.poke-card-mini::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(115deg, transparent 36%, rgba(255, 255, 255, 0.26) 47%, rgba(253, 224, 71, 0.18) 52%, rgba(56, 189, 248, 0.18) 56%, transparent 66%);
+  transform: translateX(-65%) rotate(8deg);
+  pointer-events: none;
+  animation: holoSweep 4.8s ease-in-out infinite;
+  opacity: 0.72;
+}
+.poke-card-mini.rarity-epic::before { opacity: 0.95; animation-duration: 3.4s; }
+.poke-card-mini.rarity-common::before { opacity: 0.35; animation-duration: 6.2s; }
+html[data-gfx="low"] .poke-card-mini::before { display: none; }
+@keyframes holoSweep {
+  0%, 100% { transform: translateX(-68%) rotate(8deg); }
+  50%      { transform: translateX(68%) rotate(8deg); }
+}
+
+.poke-card-mini:hover:not(:disabled) {
+  transform: translateY(-12px) scale(1.09);
+  z-index: 38;
+  border-color: #fde047;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.75), 0 0 22px rgba(250, 204, 21, 0.5);
+}
+.poke-card-mini.active {
+  transform: translateY(-14px) scale(1.1);
+  z-index: 40;
+  border-color: #facc15 !important;
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.78), 0 0 26px rgba(250, 204, 21, 0.75) !important;
+}
+.poke-card-mini:disabled {
+  opacity: 0.45;
+  filter: grayscale(0.75);
+  cursor: default;
+}
+.pcm-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.54rem;
+  font-weight: 900;
+  line-height: 1.05;
+  padding: 1px 2px 0;
+}
+.pcm-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #f8fafc;
+}
+.pcm-cost {
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.25);
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  color: #fef08a;
+  font-size: 0.5rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+.pcm-art {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  margin: 3px 0;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.7rem;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.22) 0%, rgba(15, 23, 42, 0.7) 75%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.45);
+}
+.rarity-epic .pcm-art {
+  background: radial-gradient(circle at 50% 42%, rgba(216, 180, 254, 0.35) 0%, rgba(59, 7, 100, 0.78) 78%);
+}
+.rarity-rare .pcm-art {
+  background: radial-gradient(circle at 50% 42%, rgba(125, 211, 252, 0.32) 0%, rgba(12, 74, 110, 0.78) 78%);
+}
+.pcm-foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 3px 1px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.48);
+  font-size: 0.48rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.pcm-tag { color: #fef08a; }
+.pcm-stars { color: #fde047; letter-spacing: -0.5px; }
+.pcm-used-stamp {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 6, 23, 0.52);
+  color: #f87171;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  transform: rotate(-16deg);
+}
+
+/* ==================== ENHANCED IN-MATCH CHAT + EMOJIS + STICKERS ==================== */
+.chat-drawer {
+  width: min(338px, 90vw) !important;
+  max-height: min(370px, 78dvh) !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  border-radius: 15px !important;
+  overflow: hidden;
+  background: linear-gradient(165deg, rgba(11, 18, 30, 0.98), rgba(7, 11, 20, 0.99)) !important;
+  border: 1px solid rgba(250, 204, 21, 0.42) !important;
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.74) !important;
+}
+.chat-head {
+  padding: 9px 11px;
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.12), rgba(56, 189, 248, 0.08));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.chat-head-title { display: flex; align-items: center; gap: 7px; font-weight: 800; color: #f8fafc; font-size: 0.82rem; }
+.chat-live-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px rgba(34, 197, 94, 0.85); }
+.chat-close-btn { padding: 2px 8px !important; font-size: 0.78rem !important; border-radius: 7px !important; }
+.chat-tabs { padding: 6px 9px 0; }
+.chat-tab { border-radius: 8px; font-weight: 700; }
+.chat-messages {
+  min-height: 92px !important;
+  max-height: 150px !important;
+  padding: 8px 9px !important;
+  gap: 5px !important;
+  background: rgba(6, 10, 18, 0.56);
+}
+.chat-msg {
+  padding: 5px 8px !important;
+  border-radius: 9px;
+  border-left: 3px solid #94a3b8 !important;
+  font-size: 0.74rem !important;
+}
+.chat-msg.mine {
+  border-left-color: #facc15 !important;
+  background: rgba(234, 179, 8, 0.16) !important;
+}
+.chat-msg.is-sticker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(30, 41, 59, 0.75) !important;
+}
+.chat-msg-stk-svg { width: 42px; height: 42px; flex-shrink: 0; }
+.chat-picker-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 6px 9px 4px;
+  background: rgba(11, 17, 28, 0.92);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.chat-picker-tab {
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(30, 41, 59, 0.72);
+  color: #cbd5e1;
+  font-size: 0.66rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.chat-picker-tab.active {
+  background: rgba(250, 204, 21, 0.2);
+  border-color: rgba(250, 204, 21, 0.68);
+  color: #fef08a;
+}
+.chat-quick-row {
+  padding: 4px 9px 6px !important;
+  background: rgba(11, 17, 28, 0.92);
+}
+.chat-quick-row.hidden,
+.chat-emoji-grid.hidden,
+.chat-sticker-grid.hidden { display: none !important; }
+.chat-quick-row button { border-radius: 999px; font-weight: 700; padding: 4px 8px !important; }
+.chat-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  padding: 5px 9px 7px;
+  background: rgba(11, 17, 28, 0.92);
+}
+.chat-emoji-btn {
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(30, 41, 59, 0.85);
+  font-size: 1.05rem;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.chat-emoji-btn:hover { transform: scale(1.16); border-color: #facc15; }
+.chat-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  padding: 5px 9px 7px;
+  background: rgba(11, 17, 28, 0.92);
+}
+.chat-sticker-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 2px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(20, 30, 48, 0.92);
+  color: #e2e8f0;
+  font-size: 0.56rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+.chat-sticker-btn svg { width: 34px; height: 34px; }
+.chat-sticker-btn:hover { transform: scale(1.08); border-color: #facc15; color: #fef08a; }
+.chat-input-row {
+  padding: 7px 9px 9px !important;
+  background: rgba(9, 14, 24, 0.98);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.chat-input-row input { border-radius: 9px !important; }
+.chat-input-row button { border-radius: 9px !important; }
+
+/* Animated Corner Pop-Up for Emojis & Stickers */
+.chat-reaction-pop {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  top: max(190px, 28vh);
+  z-index: 65;
+  pointer-events: none;
+  animation: crpPopIn 0.36s cubic-bezier(0.18, 1.48, 0.3, 1) forwards;
+}
+.chat-reaction-pop.hidden { display: none !important; }
+.chat-reaction-pop.is-leaving {
+  animation: crpFadeOut 0.32s ease-in forwards;
+}
+.crp-burst {
+  position: absolute;
+  inset: -14px;
+  border-radius: 22px;
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.35) 0%, transparent 70%);
+  pointer-events: none;
+  animation: crpPulse 0.85s ease-out infinite alternate;
+}
+.crp-body {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px 9px 10px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(12, 19, 32, 0.96), rgba(30, 41, 59, 0.94));
+  border: 2px solid rgba(250, 204, 21, 0.78);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68), 0 0 24px rgba(250, 204, 21, 0.32);
+}
+.crp-media {
+  width: 58px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.85rem;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
+  animation: crpBounce 0.65s ease-in-out infinite alternate;
+}
+.crp-media svg { width: 58px; height: 58px; }
+.crp-meta { display: flex; flex-direction: column; gap: 1px; }
+.crp-sender {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7dd3fc;
+}
+.crp-label {
+  font-size: 0.95rem;
+  font-weight: 900;
+  color: #fef08a;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+@keyframes crpPopIn {
+  0%   { opacity: 0; transform: translateX(-36px) scale(0.45) rotate(-8deg); }
+  70%  { opacity: 1; transform: translateX(4px) scale(1.06) rotate(2deg); }
+  100% { opacity: 1; transform: translateX(0) scale(1) rotate(0deg); }
+}
+@keyframes crpFadeOut {
+  from { opacity: 1; transform: translateX(0) scale(1); }
+  to   { opacity: 0; transform: translateX(-28px) scale(0.75); }
+}
+@keyframes crpBounce {
+  from { transform: translateY(0) scale(1); }
+  to   { transform: translateY(-5px) scale(1.08); }
+}
+@keyframes crpPulse {
+  from { opacity: 0.45; transform: scale(0.95); }
+  to   { opacity: 0.92; transform: scale(1.1); }
+}
+
+@media (max-height: 520px) {
+  .hud-left-col { width: 202px; max-width: 202px; }
+  .poke-card-mini { flex: 0 0 68px; width: 68px; height: 88px; padding: 3px; border-radius: 8px; }
+  .pcm-art { font-size: 1.3rem; margin: 2px 0; }
+  .pcm-top { font-size: 0.46rem; }
+  .pcm-foot { font-size: 0.42rem; }
+  .card-tray { padding: 12px 10px 4px !important; gap: 6px !important; }
+  body.has-card-tray .hud-bottom { bottom: max(98px, calc(env(safe-area-inset-bottom) + 98px)) !important; }
+  .chat-reaction-pop { top: max(96px, 26vh); }
+  .crp-media { width: 44px; height: 44px; font-size: 2.15rem; }
+  .crp-media svg { width: 44px; height: 44px; }
+  .hud-actions { padding: 4px; gap: 3px; }
+  .hud-actions .hud-btn { padding: 5px 8px; font-size: 0.68rem; gap: 5px; }
+}

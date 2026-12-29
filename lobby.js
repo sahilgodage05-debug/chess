@@ -3646,19 +3646,26 @@ function renderCardsModal() {
     const claimBtn = q && q.readyCount > 0
       ? `<button type="button" class="lobby-btn tcard-claim-btn" data-card-claim="${c.id}">🎁 Claim +${q.readyCount}</button>`
       : '';
-    const equipTxt = count <= 0 ? '🔒 Need Card (×0)' : (isEq ? '✅ Equipped for Adventure' : '⚔️ Equip for Adventure');
+    const equipTxt = count <= 0 ? '🔒 Need Card' : (isEq ? '✅ Equipped' : '⚔️ Equip');
+    const stars = c.rarity === 'epic' ? '★★★' : (c.rarity === 'rare' ? '★★' : '★');
+    const durBadge = c.durationTurns ? `${c.durationTurns}T` : 'INST';
     return `
-      <div class="tcard-item rarity-${c.rarity} ${isEq ? 'equipped' : ''}" data-card-id="${c.id}">
-        <div class="tcard-head">
-          <span>${c.icon} ${c.name}</span>
-          <span class="tcard-count">×${count}</span>
+      <div class="tcard-item poke-tcg-card rarity-${c.rarity} ${isEq ? 'equipped' : ''}" data-card-id="${c.id}">
+        ${isEq ? '<span class="tcg-eq-ribbon">EQUIPPED</span>' : ''}
+        <div class="tcg-top-bar">
+          <span class="tcg-title">${c.name}</span>
+          <span class="tcg-count">×${count}</span>
         </div>
-        <div style="font-size:10px;text-transform:uppercase;color:#94a3b8;">${c.rarity}</div>
-        <div class="tcard-desc">${c.desc}</div>
+        <div class="tcg-art-box">
+          <span class="tcg-dur-pill">${durBadge}</span>
+          <span class="tcg-art-glyph" aria-hidden="true">${c.icon}</span>
+          <span class="tcg-rarity-pill">${c.rarity.toUpperCase()} ${stars}</span>
+        </div>
+        <div class="tcg-desc">${c.desc}</div>
         ${reqHtml}
         <div class="tcard-actions">
           ${claimBtn}
-          <button type="button" class="lobby-btn" data-card-toggle="${c.id}" ${count <= 0 ? 'disabled style="opacity:0.5;padding:5px;font-size:11px;"' : 'style="padding:5px;font-size:11px;"'}>${equipTxt}</button>
+          <button type="button" class="lobby-btn tcg-equip-btn" data-card-toggle="${c.id}" ${count <= 0 ? 'disabled' : ''}>${equipTxt}</button>
         </div>
       </div>
     `;
