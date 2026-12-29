@@ -7,7 +7,17 @@ export const MAX_LEVELS = 2000;
 // TEMPORARY TEST SWITCH: Set to false to immediately restore all normal locks & progression!
 export const TEMP_UNLOCK_ALL_FOR_TESTING = false;
 // Temporarily unlocked single item IDs (does NOT mutate saved unlockedItems or Store prices!)
-export const TEMP_UNLOCK_ITEMS = new Set(['board-tactical']);
+export const TEMP_UNLOCK_ITEMS = new Set([
+  'board-tactical',
+  'board-space',
+  'board-pirate',
+  'board-cube',
+  'board-blocky',
+  'board-zombie',
+  'board-adv',
+  'board-rpg',
+  'board-wiz'
+]);
 export function isTempUnlockedItem(itemId) {
   return TEMP_UNLOCK_ALL_FOR_TESTING || TEMP_UNLOCK_ITEMS.has(itemId);
 }
@@ -302,7 +312,7 @@ export function isBundleUnlocked(bundleId, prog = loadProgress(), allItems = [])
   if (pLevel >= bundle.unlockLevel) return true;
   // Backward compatibility: never hide a theme if the player already owns any item from it
   const owned = Array.isArray(prog.unlockedItems) ? prog.unlockedItems : [];
-  if (owned.includes(bundle.boardId) || owned.includes(bundle.freeKingId)) return true;
+  if (isTempUnlockedItem(bundle.boardId) || owned.includes(bundle.boardId) || owned.includes(bundle.freeKingId)) return true;
   if (allItems.some((it) => (it.category || 'tactical') === bundle.id && owned.includes(it.id))) return true;
   return false;
 }
