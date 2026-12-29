@@ -48,6 +48,7 @@ import {
   listenCardPlays
 } from './firebaseClient.js?v=9';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=1';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -1155,6 +1156,35 @@ function addTacticalBattlefieldProps() {
     { file: './models/tactical/house2.glb',   x:   7.6, y: -0.82, z:  10.8, ry: -0.20, s: 0.90 }
   ];
   placeCachedGLBProps(tLoader, props, { groundAlign: true });
+}
+
+const activeBoardThemeId = isPirateBoardMode ? 'board-pirate'
+  : isZombieBoardMode ? 'board-zombie'
+  : isSpaceBoardMode ? 'board-space'
+  : isRpgBoardMode ? 'board-rpg'
+  : isCubeBoardMode ? 'board-cube'
+  : isAdvBoardMode ? 'board-adv'
+  : isBlockyBoardMode ? 'board-blocky'
+  : isWizBoardMode ? 'board-wiz'
+  : isTacticalBoardMode ? 'board-tactical'
+  : 'default';
+
+if (activeBoardThemeId !== 'default' && THEME_GROUND_META[activeBoardThemeId]) {
+  const gMeta = THEME_GROUND_META[activeBoardThemeId];
+  const gTex = getThemeGroundTexture(activeBoardThemeId);
+  if (gTex) {
+    groundMesh.material.map = gTex;
+    groundMesh.material.normalMap = null;
+    groundMesh.material.color.set('#ffffff');
+    groundMesh.material.roughness = gMeta.roughness;
+    groundMesh.material.metalness = gMeta.metalness;
+    groundMesh.material.needsUpdate = true;
+  }
+  const dressing = buildThemeGroundDressing(activeBoardThemeId, {
+    groundY: -0.82,
+    isLowGfx: gfxCfg.quality === 'low'
+  });
+  scene.add(dressing);
 }
 
 if (isPirateBoardMode) addPirateBattlefieldProps();

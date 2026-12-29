@@ -83,6 +83,7 @@ import {
 } from './lobbyThemes.js?v=5';
 import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=2';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=1';
 import { analyzeGameMoves } from './chessEngine.js?v=10';
 import {
   syncPlayerToCloud,
@@ -5135,7 +5136,7 @@ function applyLobbyStage({ boardThemeId, skyId, decorId, ringId, particles, isLe
   const theme = getLobbyBoardTheme(boardThemeId);
   const hasRealWorldProps = Boolean(LOBBY_THEME_WORLD_PROPS[theme.id]);
 
-  // Swap board tiles cleanly (default restores original camo + sand textures)
+  // Swap board tiles & themed ground textures cleanly (default restores original camo + sand + soil PBR)
   if (theme.id === 'default') {
     lightTileMat.map = defaultLightTileMap;
     lightTileMat.color.set('#ffffff');
@@ -5144,18 +5145,53 @@ function applyLobbyStage({ boardThemeId, skyId, decorId, ringId, particles, isLe
     ground.material.map = soilDiff;
     ground.material.normalMap = soilNor;
     ground.material.color.set(theme.ground);
+    ground.material.roughness = 0.94;
+    ground.material.metalness = 0.0;
   } else {
     lightTileMat.map = null;
     lightTileMat.color.set(theme.light);
     darkTileMat.map = null;
     darkTileMat.color.set(theme.dark);
-    ground.material.map = null;
-    ground.material.normalMap = null;
-    ground.material.color.set(theme.ground);
+    const gMeta = THEME_GROUND_META[theme.id];
+    const gTex = gMeta ? getThemeGroundTexture(theme.id) : null;
+    if (gTex && gMeta) {
+      ground.material.map = gTex;
+      ground.material.normalMap = null;
+      ground.material.color.set('#ffffff');
+      ground.material.roughness = gMeta.roughness;
+      ground.material.metalness = gMeta.metalness;
+    } else {
+      ground.material.map = null;
+      ground.material.normalMap = null;
+      ground.material.color.set(theme.ground);
+    }
   }
   lightTileMat.needsUpdate = true;
   darkTileMat.needsUpdate = true;
   ground.material.needsUpdate = true;
+
+  // Swap themed perimeter 3D ground dressing (craters, ocean shore, ooze, runes, hedges, etc.)
+  if (!lobbyThemePropsRoot.userData._groundDressingCache) {
+    lobbyThemePropsRoot.userData._groundDressingCache = new Map();
+  }
+  const gdCache = lobbyThemePropsRoot.userData._groundDressingCache;
+  if (lobbyThemePropsRoot.userData._activeGroundDressing) {
+    lobbyThemePropsRoot.userData._activeGroundDressing.visible = false;
+    lobbyThemePropsRoot.userData._activeGroundDressing = null;
+  }
+  if (theme.id !== 'default' && THEME_GROUND_META[theme.id]) {
+    let gdGrp = gdCache.get(theme.id);
+    if (!gdGrp) {
+      gdGrp = buildThemeGroundDressing(theme.id, {
+        groundY: -0.65,
+        isLowGfx: gfxCfg.quality === 'low'
+      });
+      gdCache.set(theme.id, gdGrp);
+      scene.add(gdGrp);
+    }
+    gdGrp.visible = true;
+    lobbyThemePropsRoot.userData._activeGroundDressing = gdGrp;
+  }
 
   // Swap real 3D battlefield world props around the Lobby chessboard!
   ensureLobbyThemeWorldProps(theme.id);
