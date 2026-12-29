@@ -452,19 +452,33 @@ function updateCheckIndicator(playCheckSound = false) {
   }
 }
 
-const LEGAL_MOVE_GEO = new THREE.RingGeometry(0.14, 0.24, 24);
-const LEGAL_CAP_GEO = new THREE.RingGeometry(0.34, 0.44, 24);
+const LEGAL_MOVE_GEO = new THREE.RingGeometry(0.16, 0.28, 28);
+const LEGAL_DOT_GEO = new THREE.CircleGeometry(0.11, 20);
+const LEGAL_CAP_GEO = new THREE.RingGeometry(0.36, 0.49, 28);
+const SELECTED_RING_GEO = new THREE.RingGeometry(0.38, 0.49, 28);
 const LEGAL_MOVE_MAT = new THREE.MeshBasicMaterial({
   color: '#22c55e',
   side: THREE.DoubleSide,
   transparent: true,
-  opacity: 0.9
+  opacity: 0.92
+});
+const LEGAL_DOT_MAT = new THREE.MeshBasicMaterial({
+  color: '#86efac',
+  side: THREE.DoubleSide,
+  transparent: true,
+  opacity: 0.92
 });
 const LEGAL_CAP_MAT = new THREE.MeshBasicMaterial({
   color: '#ef4444',
   side: THREE.DoubleSide,
   transparent: true,
-  opacity: 0.9
+  opacity: 0.95
+});
+const SELECTED_RING_MAT = new THREE.MeshBasicMaterial({
+  color: '#facc15',
+  side: THREE.DoubleSide,
+  transparent: true,
+  opacity: 0.95
 });
 
 function clearLegalMarkers() {
@@ -475,12 +489,27 @@ function clearLegalMarkers() {
 
 function showLegalMarkers(moves, board) {
   clearLegalMarkers();
+  // Highlight the selected piece with a bright golden ring
+  if (selectedSq) {
+    const selRing = new THREE.Mesh(SELECTED_RING_GEO, SELECTED_RING_MAT);
+    selRing.rotation.x = -Math.PI / 2;
+    selRing.position.set((selectedSq.c - 3.5) * TILE_SIZE, 0.098, (selectedSq.r - 3.5) * TILE_SIZE);
+    legalMarkersGroup.add(selRing);
+  }
   for (const m of moves) {
     const isCap = Boolean(board[m.toR][m.toC]) || m.enPassant;
+    const tx = (m.toC - 3.5) * TILE_SIZE;
+    const tz = (m.toR - 3.5) * TILE_SIZE;
     const ring = new THREE.Mesh(isCap ? LEGAL_CAP_GEO : LEGAL_MOVE_GEO, isCap ? LEGAL_CAP_MAT : LEGAL_MOVE_MAT);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set((m.toC - 3.5) * TILE_SIZE, 0.095, (m.toR - 3.5) * TILE_SIZE);
+    ring.position.set(tx, 0.095, tz);
     legalMarkersGroup.add(ring);
+    if (!isCap) {
+      const dot = new THREE.Mesh(LEGAL_DOT_GEO, LEGAL_DOT_MAT);
+      dot.rotation.x = -Math.PI / 2;
+      dot.position.set(tx, 0.096, tz);
+      legalMarkersGroup.add(dot);
+    }
   }
   markSceneActive();
 }
@@ -3232,8 +3261,59 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 });
 renderer.domElement.addEventListener('wheel', markSceneActive, { passive: true });
 
+function findGridCoordsForPieceRoot(rootObj) {
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      if (pieceGrid[r][c] === rootObj) return { row: r, col: c };
+    }
+  }
+  return null;
+}
+
+function pickBoardSquareFromRay() {
+  // 1) First raycast against full 3D piece bodies (head, torso, weapon, shield, legs — not just the bottom tile!)
+  const pieceHits = raycaster.intersectObjects(allPiecesGroup.children, true);
+  let fallbackPieceCoord = null;
+  const seenRoots = new Set();
+  for (let i = 0; i < pieceHits.length; i++) {
+    let cur = pieceHits[i].object;
+    while (cur && cur.parent && cur.parent !== allPiecesGroup) {
+      cur = cur.parent;
+    }
+    if (!cur || cur.parent !== allPiecesGroup || seenRoots.has(cur)) continue;
+    seenRoots.add(cur);
+    if (!cur.visible) continue;
+    const coords = findGridCoordsForPieceRoot(cur);
+    if (!coords) continue;
+    const { row, col } = coords;
+    const code = gameState.board[row]?.[col];
+    if (!code) continue;
+    // Skip hidden enemy Ghost pieces so ray passes through them fairly
+    const isHiddenGhost = activeCardEffects.ghosts.some(
+      (g) => g.r === row && g.c === col && g.byTeam !== cardViewPerspective
+    );
+    if (isHiddenGhost) continue;
+    // Priority: if a friendly piece is already selected & this piece is a legal capture target, grab it immediately!
+    if (selectedSq && legalMovesForSelected.some((m) => m.toR === row && m.toC === col)) {
+      return coords;
+    }
+    // Priority: clicking any part of your own piece selects it immediately
+    if (code[0] === gameState.turn) {
+      return coords;
+    }
+    if (!fallbackPieceCoord) fallbackPieceCoord = coords;
+  }
+  if (fallbackPieceCoord) return fallbackPieceCoord;
+
+  // 2) Fallback: raycast against flat chessboard tiles for empty destination squares
+  const tileHits = raycaster.intersectObjects(tileMeshes, false);
+  if (tileHits.length === 0) return null;
+  return tileHits[0].object.userData;
+}
+
 renderer.domElement.addEventListener('pointerup', async (e) => {
-  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) return;
+  const tapTol = e.pointerType === 'touch' ? 14 : 9;
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > tapTol) return;
   if (isPaused || gameState.gameOver || isAnimating || aiThinking) return;
   if ((gameMode === 'ai' || isOnlineMatch) && gameState.turn !== playerSide) return;
 
@@ -3242,9 +3322,9 @@ renderer.domElement.addEventListener('pointerup', async (e) => {
   pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
 
-  const tileHits = raycaster.intersectObjects(tileMeshes, false);
-  if (tileHits.length === 0) return;
-  const { row, col } = tileHits[0].object.userData;
+  const picked = pickBoardSquareFromRay();
+  if (!picked) return;
+  const { row, col } = picked;
 
   // Handle Power Card targeting in Adventure 2v2 mode
   if (activeCardCastId && (gameMode === 'squad' || isTestCardsMode)) {
