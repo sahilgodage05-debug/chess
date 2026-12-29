@@ -47,8 +47,10 @@ import {
   buyBundlePack,
   getPlayerLevelInfo,
   KING_LEVEL_UNLOCKS,
-  TEMP_UNLOCK_ALL_FOR_TESTING
-} from './progression.js?v=47';
+  TEMP_UNLOCK_ALL_FOR_TESTING,
+  TEMP_UNLOCK_ITEMS,
+  isTempUnlockedItem
+} from './progression.js?v=48';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -78,7 +80,7 @@ import {
   loadLobbyStagePrefs,
   saveLobbyStagePrefs,
   isLobbyExtraUnlocked
-} from './lobbyThemes.js?v=4';
+} from './lobbyThemes.js?v=5';
 import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=2';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=1';
 import { analyzeGameMoves } from './chessEngine.js?v=10';
@@ -304,6 +306,181 @@ const sandbagMat = new THREE.MeshStandardMaterial({ color: '#9c8964', roughness:
 const barrelMat = new THREE.MeshStandardMaterial({ color: '#465434', roughness: 0.55, metalness: 0.3 });
 const metalMat = new THREE.MeshStandardMaterial({ color: '#3b3f44', roughness: 0.5, metalness: 0.7 });
 
+// Warzone-only backdrop groups (hidden when a themed board's real 3D world props are equipped)
+const warzoneBoardPropsGroup = new THREE.Group();
+boardGroup.add(warzoneBoardPropsGroup);
+const warzoneEnvGroup = new THREE.Group();
+scene.add(warzoneEnvGroup);
+const lobbyThemePropsRoot = new THREE.Group();
+scene.add(lobbyThemePropsRoot);
+const lobbyThemePropsCache = new Map();
+const lobbyPropGltfCache = new Map();
+let activeLobbyThemePropsId = 'default';
+
+// Exact 3D battlefield world props matched to board3d.js (shifted +0.17 Y to sit flush on Lobby ground y=-0.65)
+const LOBBY_THEME_WORLD_PROPS = {
+  'board-tactical': {
+    groundAlign: true,
+    props: [
+      { file: './models/tactical/b1_large.glb', x:   0.0, y: -0.65, z: -11.4, ry:  0.00, s: 0.72 },
+      { file: './models/tactical/b2_large.glb', x: -11.2, y: -0.65, z:  -3.6, ry:  1.57, s: 0.72 },
+      { file: './models/tactical/b3_big.glb',   x:  11.2, y: -0.65, z:   3.6, ry: -1.57, s: 0.75 },
+      { file: './models/tactical/b4.glb',       x: -10.8, y: -0.65, z:   6.8, ry:  0.70, s: 0.75 },
+      { file: './models/tactical/b1_small.glb', x:  10.8, y: -0.65, z:  -6.8, ry: -0.70, s: 0.75 },
+      { file: './models/tactical/b2_small.glb', x:  -6.8, y: -0.65, z: -11.2, ry:  0.00, s: 0.75 },
+      { file: './models/tactical/b3_small.glb', x:   6.8, y: -0.65, z: -11.2, ry:  0.00, s: 0.75 },
+      { file: './models/tactical/house1.glb',   x:  -7.6, y: -0.65, z:  10.8, ry:  0.20, s: 0.90 },
+      { file: './models/tactical/house2.glb',   x:   7.6, y: -0.65, z:  10.8, ry: -0.20, s: 0.90 }
+    ]
+  },
+  'board-pirate': {
+    island: true,
+    props: [
+      { file: './models/pirate/ship_large.glb', x: -9.5, y: -0.61, z: -1.8, ry:  0.42, s: 0.42 },
+      { file: './models/pirate/ship_small.glb', x:  9.2, y: -0.61, z:  2.2, ry: -2.55, s: 0.55 },
+      { file: './models/pirate/dock.glb',       x:  0.0, y: -0.35, z:  6.4, ry:  0.0,  s: 0.85 },
+      { file: './models/pirate/palm1.glb',      x: -6.2, y: -0.35, z: -6.0, ry:  0.5,  s: 0.95 },
+      { file: './models/pirate/palm2.glb',      x:  6.2, y: -0.35, z: -6.0, ry:  1.7,  s: 0.95 },
+      { file: './models/pirate/palm2.glb',      x: -6.2, y: -0.35, z:  6.0, ry:  2.8,  s: 0.95 },
+      { file: './models/pirate/palm1.glb',      x:  6.2, y: -0.35, z:  6.0, ry:  4.1,  s: 0.95 },
+      { file: './models/pirate/cannon.glb',     x: -5.4, y: -0.35, z:  3.5, ry:  1.57, s: 0.85 },
+      { file: './models/pirate/chest.glb',      x: -5.4, y: -0.35, z: -3.4, ry:  0.6,  s: 0.85 }
+    ]
+  },
+  'board-space': {
+    props: [
+      { file: './models/space/ship_frog.glb', x: -8.2, y:  0.57, z: -2.5, ry:  0.55, s: 0.72 },
+      { file: './models/space/ship_bee.glb',  x:  8.4, y:  0.67, z:  2.5, ry: -2.55, s: 0.72 },
+      { file: './models/space/rover.glb',     x: -7.2, y: -0.65, z:  3.2, ry:  0.75, s: 0.78 },
+      { file: './models/space/dome.glb',      x:  8.0, y: -0.65, z: -5.8, ry: -0.4,  s: 0.52 },
+      { file: './models/space/solar.glb',     x: -6.2, y: -0.65, z: -5.8, ry:  0.4,  s: 0.85 },
+      { file: './models/space/planet1.glb',   x: -18,  y:  9.17, z: -22,  ry:  0.3,  s: 1.8  },
+      { file: './models/space/planet2.glb',   x:  20,  y: 11.17, z: -24,  ry:  1.1,  s: 1.6  }
+    ]
+  },
+  'board-zombie': {
+    props: [
+      { file: './models/zombie/pickup.glb',      x: -7.8, y: -0.61, z:  2.2, ry:  0.48, s: 0.78 },
+      { file: './models/zombie/truck.glb',       x:  8.0, y: -0.61, z: -2.2, ry: -2.65, s: 0.72 },
+      { file: './models/zombie/container.glb',   x: -11.2, y: -0.65, z: -5.4, ry:  0.35, s: 0.75 },
+      { file: './models/zombie/watertower.glb',  x:  11.5, y: -0.65, z:  5.4, ry: -0.4,  s: 0.72 },
+      { file: './models/zombie/streetlight.glb', x: -10.5, y: -0.65, z:  6.0, ry:  0.75, s: 0.82 },
+      { file: './models/zombie/streetlight.glb', x:  10.5, y: -0.65, z: -6.0, ry: -2.35, s: 0.82 }
+    ]
+  },
+  'board-cube': {
+    props: [
+      { file: './models/cube/tree1.glb',    x:  -9.6, y: -0.65, z: -3.0, ry:  0.40, s: 1.50 },
+      { file: './models/cube/tree2.glb',    x:   9.6, y: -0.65, z:  3.0, ry: -1.80, s: 1.50 },
+      { file: './models/cube/tree1.glb',    x:  -8.8, y: -0.65, z:  7.8, ry:  1.10, s: 1.60 },
+      { file: './models/cube/crystal.glb',  x:   7.4, y: -0.65, z:  7.2, ry:  0.50, s: 1.35 },
+      { file: './models/cube/crystal.glb',  x:  -6.8, y: -0.65, z:  2.4, ry: -0.80, s: 1.25 },
+      { file: './models/cube/rock1.glb',    x:   6.8, y: -0.65, z: -2.4, ry:  0.90, s: 1.40 },
+      { file: './models/cube/chest.glb',    x:  -6.4, y: -0.65, z: -2.2, ry:  0.50, s: 1.15 }
+    ]
+  },
+  'board-blocky': {
+    groundAlign: true,
+    props: [
+      { file: './models/blocky/pointy_tower.glb', x:  -9.8, y: -0.65, z:  -8.6, ry:  0.40, s: 1.45 },
+      { file: './models/blocky/pointy_tower.glb', x:   9.8, y: -0.65, z:   8.6, ry: -2.60, s: 1.45 },
+      { file: './models/blocky/large_tower.glb',  x:  -9.8, y: -0.65, z:   8.6, ry:  0.80, s: 1.45 },
+      { file: './models/blocky/square_tower.glb', x:   9.8, y: -0.65, z:  -8.6, ry: -1.20, s: 1.45 },
+      { file: './models/blocky/wall_gate.glb',    x:   0.0, y: -0.65, z: -11.6, ry:  0.00, s: 2.20 },
+      { file: './models/blocky/bridge.glb',       x:   0.0, y: -0.65, z:  10.8, ry:  0.00, s: 2.00 },
+      { file: './models/blocky/banner.glb',       x:  -7.2, y: -0.65, z:   2.6, ry:  1.57, s: 2.20 }
+    ]
+  },
+  'board-adv': {
+    groundAlign: true,
+    props: [
+      { file: './models/adv/arch.glb',         x:   0.0, y: -0.65, z: -11.4, ry:  0.00, s: 1.45 },
+      { file: './models/adv/arch_door.glb',    x: -11.2, y: -0.65, z:   0.0, ry:  1.57, s: 1.35 },
+      { file: './models/adv/statue_horse.glb', x:  -9.6, y: -0.65, z:  -8.4, ry:  0.65, s: 1.05 },
+      { file: './models/adv/statue_horse.glb', x:   9.6, y: -0.65, z:   8.4, ry: -2.45, s: 1.05 },
+      { file: './models/adv/column.glb',       x:  -8.2, y: -0.65, z:   8.4, ry:  0.00, s: 1.20 },
+      { file: './models/adv/banner.glb',       x:  10.8, y: -0.65, z:  -3.2, ry: -1.57, s: 1.20 },
+      { file: './models/adv/woodfire.glb',     x:  -7.0, y: -0.65, z:   2.6, ry:  0.00, s: 1.30 }
+    ]
+  },
+  'board-rpg': {
+    props: [
+      { file: './models/rpg/barracks.glb', x: -12.6, y: -0.65, z: -2.8, ry:  0.45, s: 4.40 },
+      { file: './models/rpg/archery.glb',  x:  12.6, y: -0.65, z:  2.8, ry: -2.60, s: 4.40 },
+      { file: './models/rpg/temple.glb',   x: -12.2, y: -0.65, z:  7.0, ry:  0.90, s: 4.20 },
+      { file: './models/rpg/tower.glb',    x:  -8.6, y: -0.65, z: -8.6, ry:  0.60, s: 4.80 },
+      { file: './models/rpg/tower.glb',    x:   8.6, y: -0.65, z:  8.6, ry: -2.50, s: 4.80 },
+      { file: './models/rpg/pines.glb',    x:  -9.6, y: -0.65, z:  9.8, ry:  0.20, s: 5.20 },
+      { file: './models/rpg/trees.glb',    x:   9.6, y: -0.65, z: -9.8, ry:  1.40, s: 5.20 }
+    ]
+  },
+  'board-wiz': {
+    groundAlign: true,
+    props: [
+      { file: './models/wizard/clock_tower.glb', x:  -9.8, y: -0.65, z:  -9.2, ry:  0.40, s: 0.48 },
+      { file: './models/wizard/clock_tower.glb', x:   9.8, y: -0.65, z:   9.2, ry: -2.60, s: 0.48 },
+      { file: './models/wizard/house1.glb',      x: -11.4, y: -0.65, z:  -2.2, ry:  1.57, s: 0.50 },
+      { file: './models/wizard/house2.glb',      x:  11.4, y: -0.65, z:   2.2, ry: -1.57, s: 0.50 },
+      { file: './models/wizard/gate.glb',        x:   0.0, y: -0.65, z: -10.8, ry:  0.00, s: 1.25 },
+      { file: './models/wizard/tree.glb',        x:  -9.2, y: -0.65, z:   8.4, ry:  0.60, s: 0.65 },
+      { file: './models/wizard/cross_light.glb', x:  -6.8, y: -0.65, z:   2.6, ry:  1.57, s: 0.42 }
+    ]
+  }
+};
+
+function ensureLobbyThemeWorldProps(themeId) {
+  const isDefault = !themeId || themeId === 'default' || !LOBBY_THEME_WORLD_PROPS[themeId];
+  warzoneBoardPropsGroup.visible = isDefault;
+  warzoneEnvGroup.visible = isDefault;
+
+  lobbyThemePropsCache.forEach((grp, id) => {
+    grp.visible = !isDefault && id === themeId;
+  });
+  activeLobbyThemePropsId = isDefault ? 'default' : themeId;
+  if (isDefault || lobbyThemePropsCache.has(themeId)) return;
+
+  const spec = LOBBY_THEME_WORLD_PROPS[themeId];
+  const group = new THREE.Group();
+  lobbyThemePropsRoot.add(group);
+  lobbyThemePropsCache.set(themeId, group);
+
+  if (spec.island) {
+    const islandMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(8.8, 9.6, 0.34, 36),
+      new THREE.MeshStandardMaterial({ color: '#dcc08e', roughness: 0.92 })
+    );
+    islandMesh.position.y = -0.51;
+    islandMesh.receiveShadow = true;
+    group.add(islandMesh);
+  }
+
+  const maxProps = isMobileDevice ? Math.min(6, spec.props.length) : spec.props.length;
+  spec.props.slice(0, maxProps).forEach((cfg) => {
+    if (!lobbyPropGltfCache.has(cfg.file)) {
+      lobbyPropGltfCache.set(cfg.file, new Promise((resolve, reject) => {
+        gltfLoader.load(cfg.file, (gltf) => resolve(gltf), undefined, reject);
+      }));
+    }
+    lobbyPropGltfCache.get(cfg.file).then((gltf) => {
+      const obj = gltf.scene.clone(true);
+      obj.scale.setScalar(cfg.s);
+      obj.position.set(cfg.x, cfg.y ?? -0.65, cfg.z);
+      obj.rotation.y = cfg.ry;
+      obj.traverse((c) => {
+        if (!c.isMesh) return;
+        c.castShadow = !isMobileDevice;
+        c.receiveShadow = !isMobileDevice;
+      });
+      if (spec.groundAlign) {
+        obj.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(obj);
+        if (isFinite(box.min.y)) obj.position.y += ((cfg.y ?? -0.65) - box.min.y);
+      }
+      group.add(obj);
+    }).catch(() => {});
+  });
+}
+
 function addSandbagStack(x, z, rotY, rows = 3) {
   const g = new THREE.Group();
   const bagGeo = new THREE.CapsuleGeometry(0.14, 0.34, 4, 8);
@@ -319,7 +496,7 @@ function addSandbagStack(x, z, rotY, rows = 3) {
   }
   g.position.set(x, 0.02, z);
   g.rotation.y = rotY;
-  boardGroup.add(g);
+  warzoneBoardPropsGroup.add(g);
 }
 
 const edge = BOARD_SPAN / 2 + 0.35;
@@ -331,7 +508,7 @@ addSandbagStack(edge - 0.6, edge, 0, 2);
 [[-edge + 0.15, edge - 1.1], [-edge + 0.15, edge - 1.5]].forEach(([bx, bz]) => {
   const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.44, 12), barrelMat);
   barrel.position.set(bx, 0.22, bz);
-  boardGroup.add(barrel);
+  warzoneBoardPropsGroup.add(barrel);
 });
 
 const tower = new THREE.Group();
@@ -343,7 +520,7 @@ dish.position.set(0, 1.45, 0.05);
 dish.rotation.x = -0.5;
 tower.add(dish);
 tower.position.set(edge - 0.15, 0, -edge + 0.15);
-boardGroup.add(tower);
+warzoneBoardPropsGroup.add(tower);
 
 // 2 Opposing Chowkis (Outposts)
 function buildChowki(x, z, rotY, flagColor) {
@@ -389,7 +566,7 @@ function buildChowki(x, z, rotY, flagColor) {
 
   chowki.position.set(x, 0, z);
   chowki.rotation.y = rotY;
-  scene.add(chowki);
+  warzoneEnvGroup.add(chowki);
 }
 buildChowki(0, 7.2, Math.PI, '#eab308');
 buildChowki(0, -7.2, 0, '#111827');
@@ -458,7 +635,7 @@ function addLobbyMountains(count, minR, maxR, minH, maxH, minW, maxW) {
       mMesh.add(snowCap);
     }
 
-    scene.add(mMesh);
+    warzoneEnvGroup.add(mMesh);
   }
 }
 addLobbyMountains(22, 13.5, 18.5, 3.2, 6.2, 2.8, 4.8);
@@ -721,7 +898,7 @@ function addLobbyTanks() {
           c.receiveShadow = !isMobileDevice;
         }
       });
-      scene.add(tank);
+      warzoneEnvGroup.add(tank);
     });
   });
 }
@@ -2606,7 +2783,7 @@ function openShop() {
     const curProg = loadProgress();
     const curCoins = curProg.coins ?? 0;
     const curUnlocked = curProg.unlockedItems || [];
-    const remainingPaidItems = filteredItems.filter((item) => !item.unlockLevel && !curUnlocked.includes(item.id));
+    const remainingPaidItems = filteredItems.filter((item) => !item.unlockLevel && !isTempUnlockedItem(item.id) && !curUnlocked.includes(item.id));
     const rawRemainingCost = remainingPaidItems.reduce((sum, it) => sum + getBundleItemCost(it), 0);
     const discountedBundleCost = Math.max(0, Math.round(rawRemainingCost * (1 - BUNDLE_DISCOUNT_RATE)));
 
@@ -2679,7 +2856,7 @@ function openShop() {
     const curUnlocked = curProg.unlockedItems || [];
     const curEquipped = curProg.equippedItems || [];
     const itemCost = getBundleItemCost(item);
-    const isOwned = TEMP_UNLOCK_ALL_FOR_TESTING || curUnlocked.includes(item.id);
+    const isOwned = isTempUnlockedItem(item.id) || curUnlocked.includes(item.id);
     const isEquipped = curEquipped.includes(item.id);
     const role = item.role || (item.id.startsWith('board-') ? 'BOARD' : 'UNIT');
     const roleIcon = ROLE_ICONS[role] || '🎖️';
@@ -2725,7 +2902,7 @@ function openShop() {
       document.getElementById('stagePrimaryBtn')?.addEventListener('click', () => {
         // Re-read fresh progress every click so state is NEVER stale
         const liveProg = loadProgress();
-        const liveOwned = TEMP_UNLOCK_ALL_FOR_TESTING || (liveProg.unlockedItems || []).includes(item.id);
+        const liveOwned = isTempUnlockedItem(item.id) || (liveProg.unlockedItems || []).includes(item.id);
         const liveCost = getBundleItemCost(item);
         let toastMsg = '';
 
@@ -2733,6 +2910,9 @@ function openShop() {
           toggleEquipItem(item.id);
           const nowEq = (loadProgress().equippedItems || []).includes(item.id);
           if (nowEq) ensureExclusiveSlot(item.id);
+          if (item.id.startsWith('board-')) {
+            saveLobbyStagePrefs({ syncWithBoard: true, boardThemeId: nowEq ? item.id : 'default' });
+          }
           toastMsg = nowEq ? `✅ Equipped ${item.name || item.title}!` : `Switched ${role} to Default`;
         } else if (!item.unlockLevel) {
           const res = buyStoreItem(item.id, liveCost, false);
@@ -2761,10 +2941,14 @@ function openShop() {
                 toggleEquipItem(item.id);
               }
               ensureExclusiveSlot(item.id);
+              if (item.id.startsWith('board-')) {
+                saveLobbyStagePrefs({ syncWithBoard: true, boardThemeId: item.id });
+              }
               refreshShopCardStates();
               renderSelectedStage(item, false);
               showGlobalToast(`✅ Equipped ${item.name || item.title}!`);
               safeRenderHUD();
+              refreshLobbyStage();
             }
           });
           return;
@@ -2776,6 +2960,7 @@ function openShop() {
         renderSelectedStage(item, false);
         if (toastMsg) showShopConfirmToast(toastMsg);
         safeRenderHUD();
+        if (item.id.startsWith('board-')) refreshLobbyStage();
       });
     }
 
@@ -2794,7 +2979,7 @@ function openShop() {
       const it = filteredItems.find((x) => x.id === id);
       if (!it) return;
       const cost = getBundleItemCost(it);
-      const owned = TEMP_UNLOCK_ALL_FOR_TESTING || curUnlocked.includes(id);
+      const owned = isTempUnlockedItem(id) || curUnlocked.includes(id);
       const eq = curEquipped.includes(id);
       cardEl.classList.toggle('is-equipped', eq);
       const dot = cardEl.querySelector('.shop-ff-state-dot');
@@ -2813,7 +2998,7 @@ function openShop() {
 
   grid.innerHTML = filteredItems.map((item) => {
     const itemCost = getBundleItemCost(item);
-    const isOwned = TEMP_UNLOCK_ALL_FOR_TESTING || unlocked.includes(item.id);
+    const isOwned = isTempUnlockedItem(item.id) || unlocked.includes(item.id);
     const isEquipped = equipped.includes(item.id);
     const isSel = selectedItem && item.id === selectedItem.id;
     const role = item.role || (item.id.startsWith('board-') ? 'BOARD' : 'UNIT');
@@ -4903,6 +5088,7 @@ resetGfxAutoBtn?.addEventListener('click', () => {
 // ==================== LOBBY STAGE CUSTOMIZER & SQUAD LEADER SHOWCASE ====================
 function applyLobbyStage({ boardThemeId, skyId, decorId, ringId, particles, isLeaderOverride = false, leaderName = '' }) {
   const theme = getLobbyBoardTheme(boardThemeId);
+  const hasRealWorldProps = Boolean(LOBBY_THEME_WORLD_PROPS[theme.id]);
 
   // Swap board tiles cleanly (default restores original camo + sand textures)
   if (theme.id === 'default') {
@@ -4910,18 +5096,27 @@ function applyLobbyStage({ boardThemeId, skyId, decorId, ringId, particles, isLe
     lightTileMat.color.set('#ffffff');
     darkTileMat.map = defaultDarkTileMap;
     darkTileMat.color.set('#ffffff');
+    ground.material.map = soilDiff;
+    ground.material.normalMap = soilNor;
+    ground.material.color.set(theme.ground);
   } else {
     lightTileMat.map = null;
     lightTileMat.color.set(theme.light);
     darkTileMat.map = null;
     darkTileMat.color.set(theme.dark);
+    ground.material.map = null;
+    ground.material.normalMap = null;
+    ground.material.color.set(theme.ground);
   }
   lightTileMat.needsUpdate = true;
   darkTileMat.needsUpdate = true;
+  ground.material.needsUpdate = true;
 
-  // Slab, ground, fog & lighting
+  // Swap real 3D battlefield world props around the Lobby chessboard!
+  ensureLobbyThemeWorldProps(theme.id);
+
+  // Slab, fog & lighting
   slabMat.color.set(theme.slab);
-  ground.material.color.set(theme.ground);
   scene.fog.color.set(theme.fog);
   scene.fog.density = theme.fogDensity;
   lobbyHemiLight.color.set(theme.hemiSky);
@@ -4935,9 +5130,15 @@ function applyLobbyStage({ boardThemeId, skyId, decorId, ringId, particles, isLe
   const skyOpt = getLobbySkyOption(resolvedSkyId);
   if (skyOpt && skyOpt.url) setLobbySkyTexture(skyOpt.url);
 
-  // 4-Corner Decor Props (auto matches board theme)
-  const resolvedDecorId = (!decorId || decorId === 'auto') ? (theme.defaultDecor || 'trees') : decorId;
-  buildLobbyDecor(resolvedDecorId, theme.rimLight || '#f59e0b');
+  // 4-Corner Decor Props (hide generic auto props when real 3D theme world buildings/ships are shown)
+  const isManualDecor = decorId && decorId !== 'auto';
+  if (hasRealWorldProps && !isManualDecor) {
+    lobbyDecorGroup.visible = false;
+  } else {
+    lobbyDecorGroup.visible = true;
+    const resolvedDecorId = isManualDecor ? decorId : (theme.defaultDecor || 'trees');
+    buildLobbyDecor(resolvedDecorId, theme.rimLight || '#f59e0b');
+  }
 
   // Podium Ring FX
   const resolvedRingId = (!ringId || ringId === 'auto') ? (theme.defaultRing || 'classic') : ringId;
@@ -5045,7 +5246,7 @@ function renderLobbyStageModal() {
   const prog = loadProgress();
   const ownedBoards = TEMP_UNLOCK_ALL_FOR_TESTING
     ? new Set(Object.keys(LOBBY_BOARD_THEMES))
-    : new Set(['default', ...(prog.unlockedItems || []).filter((id) => id.startsWith('board-'))]);
+    : new Set(['default', ...TEMP_UNLOCK_ITEMS, ...(prog.unlockedItems || []).filter((id) => id.startsWith('board-'))]);
   const pLvl = getPlayerLevelInfo(prog).level;
   const coins = prog.coins ?? 0;
   const prefs = loadLobbyStagePrefs();

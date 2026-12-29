@@ -69,7 +69,7 @@ import {
   getAiLevelCoinReward,
   awardPlayerXP,
   getPlayerLevelInfo
-} from './progression.js?v=47';
+} from './progression.js?v=48';
 import { incrementAchievementStat } from './achievements.js?v=10';
 import { warzoneAudio } from './audioEngine.js?v=26';
 
