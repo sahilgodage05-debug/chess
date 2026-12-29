@@ -18,6 +18,7 @@ import {
 import {
   MAX_LEVELS,
   loadProgress,
+  saveProgress,
   syncLevelKingUnlocks,
   addCoins,
   spendCoins,
@@ -1358,6 +1359,25 @@ function renderInvitationsModal() {
       const target = data.incoming.find((x) => x.id === id);
       data.incoming = data.incoming.filter((x) => x.id !== id);
       saveInvites(data);
+      if (target && target.email) {
+        const friends = loadFriends();
+        const emailLower = String(target.email).trim().toLowerCase();
+        const existing = friends.find((f) => String(f.email || '').trim().toLowerCase() === emailLower);
+        if (existing) {
+          existing.mutual = true;
+        } else {
+          friends.unshift({
+            name: target.name || target.username || emailLower.split('@')[0],
+            username: target.username || '',
+            email: emailLower,
+            rank: target.rank || '🔰 Recruit',
+            online: Boolean(target.online),
+            mutual: true
+          });
+        }
+        localStorage.setItem('soldierChessFriends_v1', JSON.stringify(friends));
+        if (typeof renderFriends === 'function') renderFriends();
+      }
       updateInviteBadge();
       renderInvitationsModal();
       recruitTicker.textContent = `✅ Accepted request from ${target ? target.name : 'Player'}!`;
@@ -3339,7 +3359,7 @@ function openInspectProfile(friend) {
   if (inspChatBtn) {
     inspChatBtn.onclick = () => {
       modal.classList.add('hidden');
-      openLobbyChat('dm', friend.username ? `@${friend.username}` : (friend.email || ''));
+      openLobbyChat('dm', friend.email || (friend.username ? `@${friend.username}` : ''), friend);
     };
   }
 
@@ -4233,11 +4253,31 @@ document.getElementById('sendGiftConfirmBtn')?.addEventListener('click', async (
   }
 });
 
-// ==================== LIVE LOBBY CHAT (GLOBAL / SQUAD / FRIEND DM) ====================
+// ==================== LIVE LOBBY CHAT (GLOBAL / SQUAD / MUTUAL FRIEND DM) ====================
 let lobbyChatTab = 'global';
 let lobbyChatDmTarget = '';
+let lobbyChatDmPeer = null; // { name, email, username, rank, online, avatar }
 let lobbyChatUnsub = null;
 let lobbyChatUnread = 0;
+let lobbyChatLastSender = '';
+let lobbyChatLastBucket = 0;
+const chatPeerCache = new Map(); // emailLower -> { ts, data }
+
+function escChatText(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function getChatInitials(name) {
+  const parts = String(name || 'C').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return String(parts[0] || 'C').slice(0, 2).toUpperCase();
+}
+
+function formatChatTime(ts) {
+  const d = ts ? new Date(ts) : new Date();
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
 
 function getActiveLobbyRoomId() {
   if (lobbyChatTab === 'squad') {
@@ -4245,9 +4285,207 @@ function getActiveLobbyRoomId() {
   }
   if (lobbyChatTab === 'dm') {
     const myEmail = (getUser().email || '').toLowerCase();
-    return (myEmail && lobbyChatDmTarget.includes('@')) ? `dm_${getDmRoomId(myEmail, lobbyChatDmTarget)}` : null;
+    const target = String(lobbyChatDmTarget || '').trim().toLowerCase();
+    return (myEmail && target.includes('@') && !target.startsWith('@')) ? `dm_${getDmRoomId(myEmail, target)}` : null;
   }
   return 'global';
+}
+
+function getMutualDmFriends() {
+  const myEmail = (getUser().email || '').trim().toLowerCase();
+  const byEmail = new Map();
+  const inv = loadInvites();
+  const sentEmails = new Set((inv.sent || []).map((s) => String(s.email || '').trim().toLowerCase()).filter(Boolean));
+  const addEntry = (raw, sourceTag = 'mutual') => {
+    if (!raw || !raw.email) return;
+    const email = String(raw.email).trim().toLowerCase();
+    if (!email || email === myEmail || !email.includes('@')) return;
+    const cached = chatPeerCache.get(email)?.data || null;
+    const prev = byEmail.get(email);
+    const isMutual = Boolean(raw.mutual || sentEmails.has(email) || sourceTag === 'mutual' || prev?.isMutual);
+    byEmail.set(email, {
+      email,
+      name: cached?.name || raw.name || prev?.name || email.split('@')[0],
+      username: cached?.username || raw.username || prev?.username || '',
+      rank: cached?.rank || raw.rank || prev?.rank || '🔰 Recruit',
+      avatar: cached?.avatar || raw.avatar || prev?.avatar || '',
+      online: Boolean(cached?.online ?? raw.online ?? prev?.online),
+      isMutual,
+      inSquad: Boolean(sourceTag === 'squad' || prev?.inSquad)
+    });
+  };
+  loadFriends().forEach((f) => addEntry(f, 'mutual'));
+  if (currentSquad?.id) {
+    getLocalSquadMembers(currentSquad).forEach((m) => addEntry(m, 'squad'));
+  }
+  return Array.from(byEmail.values()).sort((a, b) => {
+    if (a.online !== b.online) return a.online ? -1 : 1;
+    if (a.inSquad !== b.inSquad) return a.inSquad ? -1 : 1;
+    return String(a.name).localeCompare(String(b.name));
+  });
+}
+
+function enrichChatFriendsFromCloud(list) {
+  const now = Date.now();
+  list.slice(0, 12).forEach((f) => {
+    const cached = chatPeerCache.get(f.email);
+    if (cached && now - cached.ts < 60000) return;
+    chatPeerCache.set(f.email, { ts: now, data: cached?.data || null });
+    fetchPlayerByEmail(f.email).then((prof) => {
+      if (!prof) return;
+      chatPeerCache.set(f.email, { ts: Date.now(), data: prof });
+      if (lobbyChatTab === 'dm' && !lobbyChatDmTarget) {
+        const filterVal = document.getElementById('lobbyChatDmEmail')?.value || '';
+        renderDmFriendsPicker(filterVal);
+      } else if (lobbyChatTab === 'dm' && lobbyChatDmTarget === f.email) {
+        lobbyChatDmPeer = { ...f, ...prof, email: f.email };
+        updateLobbyChatChrome();
+      }
+    }).catch(() => {});
+  });
+}
+
+function selectDmFriend(friend) {
+  if (!friend || !friend.email) return;
+  lobbyChatTab = 'dm';
+  lobbyChatDmTarget = String(friend.email).trim().toLowerCase();
+  lobbyChatDmPeer = {
+    email: lobbyChatDmTarget,
+    name: friend.name || friend.username || lobbyChatDmTarget.split('@')[0],
+    username: friend.username || '',
+    rank: friend.rank || '🔰 Recruit',
+    online: Boolean(friend.online),
+    avatar: friend.avatar || ''
+  };
+  subscribeLobbyChatRoom();
+  document.getElementById('lobbyChatInput')?.focus();
+}
+
+function renderDmFriendsPicker(filterText = '') {
+  const listEl = document.getElementById('lobbyChatDmFriendsList');
+  const countEl = document.getElementById('lobbyChatDmCount');
+  if (!listEl) return;
+  const all = getMutualDmFriends();
+  const q = String(filterText || '').trim().toLowerCase().replace(/^@+/, '');
+  const filtered = q
+    ? all.filter((f) =>
+        String(f.name || '').toLowerCase().includes(q) ||
+        String(f.username || '').toLowerCase().includes(q) ||
+        String(f.email || '').toLowerCase().includes(q))
+    : all;
+  if (countEl) countEl.textContent = String(all.length);
+
+  if (!filtered.length) {
+    listEl.innerHTML = all.length === 0
+      ? `<div class="lchat-dm-empty">
+           <div>No mutual friends yet.<br/>Add a friend or type an 8-char <strong>@Username</strong> above to start chatting!</div>
+           <button type="button" class="lchat-dm-empty-btn" id="lchatAddFriendQuickBtn">+ Add Friend</button>
+         </div>`
+      : `<div class="lchat-dm-empty"><div>No friend matches "${escChatText(filterText)}".<br/>Tap <strong>Open</strong> above to message by @Username.</div></div>`;
+    document.getElementById('lchatAddFriendQuickBtn')?.addEventListener('click', () => {
+      addFriendModal?.classList.remove('hidden');
+    });
+    return;
+  }
+
+  listEl.innerHTML = filtered.map((f) => {
+    const isAct = f.email === lobbyChatDmTarget;
+    const tag = f.inSquad
+      ? '<span class="lchat-mutual-tag is-squad">Squad</span>'
+      : '<span class="lchat-mutual-tag">Mutual</span>';
+    const avInner = f.avatar && f.avatar !== 'assets/app-icon.png'
+      ? `<img src="${escChatText(f.avatar)}" alt="${escChatText(f.name)}" />`
+      : escChatText(getChatInitials(f.name));
+    const sub = f.username ? `@${f.username} • ${f.rank}` : f.rank;
+    return `
+      <button type="button" class="lchat-friend-row ${isAct ? 'is-active' : ''}" data-dm-email="${escChatText(f.email)}">
+        <div class="lchat-fr-av-wrap">
+          <div class="lchat-fr-av">${avInner}</div>
+          <span class="lchat-fr-dot ${f.online ? 'on' : ''}"></span>
+        </div>
+        <div class="lchat-fr-meta">
+          <div class="lchat-fr-name-line">
+            <strong>${escChatText(f.name)}</strong>
+            ${tag}
+          </div>
+          <div class="lchat-fr-sub">${escChatText(sub)}</div>
+        </div>
+        <span class="lchat-fr-go">Chat</span>
+      </button>
+    `;
+  }).join('');
+
+  listEl.querySelectorAll('[data-dm-email]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const em = btn.getAttribute('data-dm-email');
+      const hit = all.find((x) => x.email === em);
+      if (hit) selectDmFriend(hit);
+    });
+  });
+
+  if (!q) enrichChatFriendsFromCloud(all);
+}
+
+function updateLobbyChatChrome() {
+  const titleEl = document.getElementById('lobbyChatHeadTitle');
+  const subEl = document.getElementById('lobbyChatHeadSub');
+  const dmPicker = document.getElementById('lobbyChatDmPicker');
+  const dmHeader = document.getElementById('lobbyChatDmHeader');
+  const msgEl = document.getElementById('lobbyChatMessages');
+  const quickEl = document.getElementById('lobbyChatQuickRow');
+  const compEl = document.getElementById('lobbyChatComposer');
+  const sendBtn = document.getElementById('lobbyChatSendBtn');
+  const inpEl = document.getElementById('lobbyChatInput');
+
+  const isDm = lobbyChatTab === 'dm';
+  const hasDmPeer = isDm && Boolean(lobbyChatDmTarget && lobbyChatDmTarget.includes('@') && !lobbyChatDmTarget.startsWith('@'));
+  const showPicker = isDm && !hasDmPeer;
+
+  if (dmPicker) dmPicker.classList.toggle('hidden', !showPicker);
+  if (dmHeader) dmHeader.classList.toggle('hidden', !hasDmPeer);
+  if (msgEl) msgEl.classList.toggle('hidden', showPicker);
+  if (quickEl) quickEl.classList.toggle('hidden', showPicker);
+  if (compEl) compEl.classList.toggle('hidden', showPicker);
+
+  if (titleEl && subEl) {
+    if (lobbyChatTab === 'global') {
+      titleEl.textContent = 'Comms Channel';
+      subEl.textContent = 'Global Lobby';
+    } else if (lobbyChatTab === 'squad') {
+      titleEl.textContent = 'Squad Comms';
+      subEl.textContent = currentSquad?.id ? `${getLocalSquadMembers(currentSquad).length} Ready` : 'No Squad';
+    } else {
+      titleEl.textContent = 'Direct Messages';
+      subEl.textContent = hasDmPeer ? 'Private 1-on-1' : 'Mutual Friends';
+    }
+  }
+
+  if (hasDmPeer) {
+    const peer = lobbyChatDmPeer || getMutualDmFriends().find((f) => f.email === lobbyChatDmTarget) || {
+      name: lobbyChatDmTarget.split('@')[0],
+      email: lobbyChatDmTarget,
+      rank: 'Commander',
+      online: false
+    };
+    const pAv = document.getElementById('lobbyChatPeerAvatar');
+    const pDot = document.getElementById('lobbyChatPeerDot');
+    const pName = document.getElementById('lobbyChatPeerName');
+    const pSub = document.getElementById('lobbyChatPeerSub');
+    if (pAv) {
+      pAv.innerHTML = peer.avatar && peer.avatar !== 'assets/app-icon.png'
+        ? `<img src="${escChatText(peer.avatar)}" alt="${escChatText(peer.name)}" />`
+        : escChatText(getChatInitials(peer.name));
+    }
+    if (pDot) pDot.classList.toggle('on', Boolean(peer.online));
+    if (pName) pName.textContent = peer.name || 'Commander';
+    if (pSub) pSub.textContent = peer.username ? `@${peer.username} • ${peer.rank || 'Commander'}` : (peer.rank || 'Private Chat');
+    if (inpEl) inpEl.placeholder = `Message ${peer.name || 'friend'}...`;
+  } else if (inpEl) {
+    inpEl.placeholder = lobbyChatTab === 'squad' ? 'Message squad...' : 'Message global lobby...';
+  }
+
+  const roomId = getActiveLobbyRoomId();
+  if (sendBtn) sendBtn.disabled = !roomId || !(inpEl?.value || '').trim();
 }
 
 function subscribeLobbyChatRoom() {
@@ -4255,20 +4493,31 @@ function subscribeLobbyChatRoom() {
     lobbyChatUnsub();
     lobbyChatUnsub = null;
   }
-  const msgEl = document.getElementById('lobbyChatMessages');
-  const dmBar = document.getElementById('lobbyChatDmBar');
-  if (dmBar) dmBar.classList.toggle('hidden', lobbyChatTab !== 'dm');
+  lobbyChatLastSender = '';
+  lobbyChatLastBucket = 0;
+
   document.querySelectorAll('#lobbyChatTabs .lchat-tab').forEach((b) => {
     b.classList.toggle('active', b.getAttribute('data-lch') === lobbyChatTab);
   });
+
+  updateLobbyChatChrome();
+
+  const msgEl = document.getElementById('lobbyChatMessages');
   if (msgEl) msgEl.innerHTML = '';
+
+  if (lobbyChatTab === 'dm' && !getActiveLobbyRoomId()) {
+    renderDmFriendsPicker(document.getElementById('lobbyChatDmEmail')?.value || '');
+    return;
+  }
+
   const roomId = getActiveLobbyRoomId();
   if (!roomId) {
     if (msgEl) {
-      msgEl.innerHTML = `<div class="lchat-msg">${lobbyChatTab === 'squad' ? 'Join or invite a Squad teammate first to use Squad Chat!' : 'Enter a friend email above and tap Open for private DM!'}</div>`;
+      msgEl.innerHTML = `<div class="lchat-system-msg">Join or invite a Squad teammate first to unlock Squad Comms!</div>`;
     }
     return;
   }
+
   const myEmail = (getUser().email || '').toLowerCase();
   const drawer = document.getElementById('lobbyChatDrawer');
   const unreadEl = document.getElementById('lobbyChatUnread');
@@ -4276,12 +4525,53 @@ function subscribeLobbyChatRoom() {
   lobbyChatUnsub = listenLobbyChat(roomId, (m) => {
     if (!msgEl) return;
     count++;
+    const senderKey = (m.senderEmail || m.senderName || '').toLowerCase();
     const isMine = (m.senderEmail || '').toLowerCase() === myEmail && myEmail !== '';
+    const bucket = Math.floor((Number(m.ts) || Date.now()) / 120000);
+    const isGrouped = senderKey === lobbyChatLastSender && bucket === lobbyChatLastBucket;
+    lobbyChatLastSender = senderKey;
+    lobbyChatLastBucket = bucket;
+
     const row = document.createElement('div');
-    row.className = `lchat-msg ${isMine ? 'mine' : ''}`;
-    row.textContent = `${m.senderName}: ${m.text}`;
+    row.className = `lchat-bubble-row ${isMine ? 'mine' : ''} ${isGrouped ? 'is-grouped' : ''}`;
+
+    const av = document.createElement('div');
+    av.className = 'lchat-b-av';
+    av.textContent = getChatInitials(m.senderName || 'C');
+
+    const col = document.createElement('div');
+    col.className = 'lchat-bubble-col';
+
+    const timeStr = formatChatTime(m.ts);
+    if (!isGrouped) {
+      const meta = document.createElement('div');
+      meta.className = 'lchat-b-meta';
+      const strong = document.createElement('strong');
+      strong.textContent = isMine ? 'You' : (m.senderName || 'Commander');
+      meta.appendChild(strong);
+      if (timeStr) {
+        const tm = document.createElement('span');
+        tm.textContent = timeStr;
+        meta.appendChild(tm);
+      }
+      col.appendChild(meta);
+    }
+
+    const bubble = document.createElement('div');
+    bubble.className = 'lchat-bubble';
+    bubble.textContent = m.text || '';
+    if (isGrouped && timeStr) {
+      const tIn = document.createElement('span');
+      tIn.className = 'lchat-b-time-inline';
+      tIn.textContent = timeStr;
+      bubble.appendChild(tIn);
+    }
+    col.appendChild(bubble);
+
+    row.appendChild(av);
+    row.appendChild(col);
     msgEl.appendChild(row);
-    while (msgEl.children.length > 40) msgEl.removeChild(msgEl.firstChild);
+    while (msgEl.children.length > 50) msgEl.removeChild(msgEl.firstChild);
     msgEl.scrollTop = msgEl.scrollHeight;
     if (count > 0 && drawer?.classList.contains('hidden') && !isMine) {
       lobbyChatUnread++;
@@ -4290,14 +4580,25 @@ function subscribeLobbyChatRoom() {
   });
 }
 
-function openLobbyChat(tab = null, dmEmail = '') {
+async function openLobbyChat(tab = null, dmEmail = '', peerMeta = null) {
   const drawer = document.getElementById('lobbyChatDrawer');
   const unreadEl = document.getElementById('lobbyChatUnread');
   if (tab) lobbyChatTab = tab;
   if (dmEmail) {
-    lobbyChatDmTarget = dmEmail.trim().toLowerCase();
-    const inp = document.getElementById('lobbyChatDmEmail');
-    if (inp) inp.value = lobbyChatDmTarget;
+    const raw = String(dmEmail).trim();
+    if (raw.startsWith('@') || !raw.includes('@')) {
+      const resolved = await resolvePlayerByIdentifier(raw);
+      if (resolved && resolved.email) {
+        lobbyChatDmTarget = resolved.email.toLowerCase();
+        lobbyChatDmPeer = { ...peerMeta, ...resolved, email: lobbyChatDmTarget };
+      } else {
+        lobbyChatDmTarget = '';
+        lobbyChatDmPeer = null;
+      }
+    } else {
+      lobbyChatDmTarget = raw.toLowerCase();
+      lobbyChatDmPeer = peerMeta ? { ...peerMeta, email: lobbyChatDmTarget } : (getMutualDmFriends().find((f) => f.email === lobbyChatDmTarget) || null);
+    }
   }
   if (drawer) drawer.classList.remove('hidden');
   lobbyChatUnread = 0;
@@ -4319,17 +4620,35 @@ document.querySelectorAll('#lobbyChatTabs .lchat-tab').forEach((btn) => {
     subscribeLobbyChatRoom();
   });
 });
+document.getElementById('lobbyChatDmBackBtn')?.addEventListener('click', () => {
+  lobbyChatDmTarget = '';
+  lobbyChatDmPeer = null;
+  subscribeLobbyChatRoom();
+});
+document.getElementById('lobbyChatDmEmail')?.addEventListener('input', (e) => {
+  if (lobbyChatTab === 'dm' && !lobbyChatDmTarget) {
+    renderDmFriendsPicker(e.target.value || '');
+  }
+});
 document.getElementById('lobbyChatDmGoBtn')?.addEventListener('click', async () => {
   const raw = (document.getElementById('lobbyChatDmEmail')?.value || '').trim();
   if (!raw) return;
-  const target = await resolvePlayerByIdentifier(raw);
-  if (!target || !target.email) {
-    const msgEl = document.getElementById('lobbyChatMessages');
-    if (msgEl) msgEl.innerHTML = `<div class="lchat-msg">⚠️ Player "${raw}" not found! Check 8-char @Username.</div>`;
+  const hitLocal = getMutualDmFriends().find((f) =>
+    f.email === raw.toLowerCase() ||
+    (f.username && f.username.toLowerCase() === raw.replace(/^@+/, '').toLowerCase()) ||
+    String(f.name || '').toLowerCase() === raw.toLowerCase()
+  );
+  if (hitLocal) {
+    selectDmFriend(hitLocal);
     return;
   }
-  lobbyChatDmTarget = target.email.toLowerCase();
-  subscribeLobbyChatRoom();
+  const target = await resolvePlayerByIdentifier(raw);
+  if (!target || !target.email) {
+    const listEl = document.getElementById('lobbyChatDmFriendsList');
+    if (listEl) listEl.innerHTML = `<div class="lchat-dm-empty">⚠️ Player "${escChatText(raw)}" not found. Check their 8-char @Username.</div>`;
+    return;
+  }
+  selectDmFriend(target);
 });
 
 const sendLobbyChatMsg = (text) => {
@@ -4343,16 +4662,26 @@ const sendLobbyChatMsg = (text) => {
     senderEmail: me.email || ''
   }).catch(() => {});
 };
+const chatInpEl = document.getElementById('lobbyChatInput');
+const chatCounterEl = document.getElementById('lobbyChatCharCount');
+const syncChatComposer = () => {
+  const len = (chatInpEl?.value || '').length;
+  if (chatCounterEl) chatCounterEl.textContent = `${len}/120`;
+  const sendBtn = document.getElementById('lobbyChatSendBtn');
+  if (sendBtn) sendBtn.disabled = !getActiveLobbyRoomId() || !len;
+};
+chatInpEl?.addEventListener('input', syncChatComposer);
 document.getElementById('lobbyChatSendBtn')?.addEventListener('click', () => {
-  const inp = document.getElementById('lobbyChatInput');
-  sendLobbyChatMsg(inp?.value || '');
-  if (inp) inp.value = '';
+  sendLobbyChatMsg(chatInpEl?.value || '');
+  if (chatInpEl) chatInpEl.value = '';
+  syncChatComposer();
 });
-document.getElementById('lobbyChatInput')?.addEventListener('keydown', (e) => {
+chatInpEl?.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     e.preventDefault();
     sendLobbyChatMsg(e.target.value);
     e.target.value = '';
+    syncChatComposer();
   }
 });
 document.getElementById('lobbyChatQuickRow')?.querySelectorAll('[data-lq]').forEach((btn) => {

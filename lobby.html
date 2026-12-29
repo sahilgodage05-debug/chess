@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=13" />
-  <link rel="stylesheet" href="lobby-polish.css?v=25" />
+  <link rel="stylesheet" href="lobby-polish.css?v=26" />
   <script type="importmap">
     {
       "imports": {
@@ -708,33 +708,79 @@
     </div>
   </div>
 
-  <!-- Live Lobby Chat Drawer (Global / Squad / Friend DM) -->
-  <div id="lobbyChatDrawer" class="lobby-chat-drawer hidden">
+  <!-- Live Lobby Chat Drawer (Global / Squad / Mutual Friend DM) -->
+  <div id="lobbyChatDrawer" class="lobby-chat-drawer hidden" role="dialog" aria-label="Lobby Chat">
     <div class="lchat-head">
-      <span>💬 Lobby Chat</span>
-      <button type="button" id="closeLobbyChatBtn" class="close-btn" style="padding:2px 7px;min-height:26px;">✕</button>
+      <div class="lchat-head-title">
+        <span class="lchat-live-dot" aria-hidden="true"></span>
+        <span id="lobbyChatHeadTitle">Comms Channel</span>
+        <span class="lchat-head-sub" id="lobbyChatHeadSub">Global Lobby</span>
+      </div>
+      <button type="button" id="closeLobbyChatBtn" class="close-btn lchat-close-btn" aria-label="Close Chat">✕</button>
     </div>
+
     <div class="lchat-tabs" id="lobbyChatTabs">
-      <button type="button" class="lchat-tab active" data-lch="global">🌐 Global</button>
-      <button type="button" class="lchat-tab" data-lch="squad">🤝 Squad</button>
-      <button type="button" class="lchat-tab" data-lch="dm">📩 DM</button>
+      <button type="button" class="lchat-tab active" data-lch="global">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg>
+        <span>Global</span>
+      </button>
+      <button type="button" class="lchat-tab" data-lch="squad">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 6v6c0 5 3.4 9.7 8 10 4.6-.3 8-5 8-10V6l-8-4z"/><path d="m9 12 2 2 4-4"/></svg>
+        <span>Squad</span>
+      </button>
+      <button type="button" class="lchat-tab" data-lch="dm">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Direct</span>
+      </button>
     </div>
-    <div class="lchat-dm-bar hidden" id="lobbyChatDmBar">
-      <input type="text" id="lobbyChatDmEmail" placeholder="Friend @Username" autocapitalize="none" autocorrect="off" spellcheck="false" />
-      <button type="button" id="lobbyChatDmGoBtn" class="lobby-btn" style="padding:4px 8px;font-size:11px;">Open</button>
+
+    <!-- Active DM Peer Bar (shown when chatting 1-on-1) -->
+    <div class="lchat-dm-peer hidden" id="lobbyChatDmHeader">
+      <button type="button" class="lchat-back-btn" id="lobbyChatDmBackBtn" title="Back to Friends">‹ Friends</button>
+      <div class="lchat-peer-info">
+        <div class="lchat-peer-avatar" id="lobbyChatPeerAvatar">?</div>
+        <div class="lchat-peer-text">
+          <div class="lchat-peer-name-row">
+            <span class="lchat-peer-dot" id="lobbyChatPeerDot"></span>
+            <strong id="lobbyChatPeerName">Commander</strong>
+          </div>
+          <small id="lobbyChatPeerSub">Direct Message</small>
+        </div>
+      </div>
     </div>
+
+    <!-- Mutual Friends DM Picker (shown in DM tab before selecting a friend) -->
+    <div class="lchat-dm-picker hidden" id="lobbyChatDmPicker">
+      <div class="lchat-dm-bar" id="lobbyChatDmBar">
+        <input type="text" id="lobbyChatDmEmail" placeholder="Search friends or @Username..." autocapitalize="none" autocorrect="off" spellcheck="false" />
+        <button type="button" id="lobbyChatDmGoBtn" class="lchat-open-btn">Open</button>
+      </div>
+      <div class="lchat-dm-section-head">
+        <span>🤝 Mutual Friends</span>
+        <span class="lchat-dm-count" id="lobbyChatDmCount">0</span>
+      </div>
+      <div class="lchat-dm-friends" id="lobbyChatDmFriendsList"></div>
+    </div>
+
     <div class="lchat-messages" id="lobbyChatMessages"></div>
+
     <div class="lchat-quick" id="lobbyChatQuickRow">
-      <button type="button" data-lq="Play 1v1?">1v1?</button>
-      <button type="button" data-lq="Join 2v2!">2v2!</button>
-      <button type="button" data-lq="Join 3v3!">3v3!</button>
-      <button type="button" data-lq="Gift sent!">Gift!</button>
-      <button type="button" data-lq="Ready!">Ready!</button>
-      <button type="button" data-lq="GG!">GG!</button>
+      <button type="button" data-lq="Play 1v1?">⚔️ 1v1?</button>
+      <button type="button" data-lq="Join 2v2!">🤝 2v2!</button>
+      <button type="button" data-lq="Join 3v3!">🛡️ 3v3!</button>
+      <button type="button" data-lq="Gift sent!">🎁 Gift!</button>
+      <button type="button" data-lq="Ready!">✅ Ready!</button>
+      <button type="button" data-lq="GG!">🔥 GG!</button>
     </div>
-    <div class="lchat-input-row">
-      <input type="text" id="lobbyChatInput" maxlength="120" placeholder="Message..." enterkeyhint="send" />
-      <button type="button" id="lobbyChatSendBtn" class="lobby-btn" style="padding:5px 10px;font-size:12px;">Send</button>
+
+    <div class="lchat-input-row" id="lobbyChatComposer">
+      <div class="lchat-input-wrap">
+        <input type="text" id="lobbyChatInput" maxlength="120" placeholder="Type a message..." enterkeyhint="send" autocomplete="off" />
+        <span class="lchat-char-count" id="lobbyChatCharCount">0/120</span>
+      </div>
+      <button type="button" id="lobbyChatSendBtn" class="lchat-send-btn" title="Send message" aria-label="Send message">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>
+      </button>
     </div>
   </div>
 
@@ -868,6 +914,6 @@
   <!-- Global Top-Layer Confirmation Toast (visible above ALL modals) -->
   <div id="globalActionToast" class="global-action-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="lobby.js?v=111"></script>
+  <script type="module" src="lobby.js?v=112"></script>
 </body>
 </html>
