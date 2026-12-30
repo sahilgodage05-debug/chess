@@ -260,6 +260,7 @@ function applyLobbyGraphicsQuality(quality) {
   keyLight.intensity = gfxCfg.extraLights ? 1.85 : 2.1;
   lobbyExtraLightsGroup.visible = gfxCfg.extraLights;
   if (typeof updateLobbyParticlesVisibility === 'function') updateLobbyParticlesVisibility();
+  if (typeof updateHeroPedestalFxVisibility === 'function') updateHeroPedestalFxVisibility();
   if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
 }
 
@@ -907,20 +908,240 @@ function addLobbyTanks() {
 }
 addLobbyTanks();
 
-const podiumRing = new THREE.Mesh(
-  new THREE.RingGeometry(0.68, 0.78, 48),
-  new THREE.MeshBasicMaterial({ color: '#eab308', side: THREE.DoubleSide })
-);
-podiumRing.rotation.x = -Math.PI / 2;
-podiumRing.position.y = 0.07;
-scene.add(podiumRing);
+const BOARD_TILE_TOP_Y = 0.06;
+const KING_PEDESTAL_HEIGHT = 0.075;
+const KING_PEDESTAL_TOP_Y = BOARD_TILE_TOP_Y + KING_PEDESTAL_HEIGHT;
 
-// Load rigged King model (or equipped Royal King skin) with Idle animation
+const DEFAULT_LOBBY_KING = {
+  id: 'default',
+  name: 'Field Commander',
+  url: './models/king.glb',
+  accent: '#facc15',
+  floats: false,
+  height: 1.92
+};
+
+const LOBBY_KING_SKINS = {
+  'skin-king-royal': { id: 'skin-king-royal', name: 'Aegis Sovereign',    url: './models/skins/king_royal.glb',  accent: '#38bdf8', floats: false, height: 1.92 },
+  'pirate-king':     { id: 'pirate-king',     name: 'Captain Barbarossa', url: './models/skins/pirate_king.glb', accent: '#f59e0b', floats: false, height: 1.90 },
+  'zombie-king':     { id: 'zombie-king',     name: 'Warden Matt',        url: './models/skins/zombie_king.glb', accent: '#4ade80', floats: false, height: 1.90 },
+  'space-king':      { id: 'space-king',      name: 'Hyperion Mech',      url: './models/skins/space_king.glb',  accent: '#22d3ee', floats: false, height: 1.92 },
+  'rpg-king':        { id: 'rpg-king',        name: 'Archon Sage',        url: './models/skins/rpg_king.glb',    accent: '#c084fc', floats: false, height: 1.92 },
+  'adv-king':        { id: 'adv-king',        name: 'Ironfang Warlord',   url: './models/skins/adv_king.glb',    accent: '#fb923c', floats: false, height: 1.90 },
+  'cube-king':       { id: 'cube-king',       name: 'Obsidian Troll',     url: './models/skins/cube_king.glb',   accent: '#84cc16', floats: false, height: 1.88 },
+  'blocky-king':     { id: 'blocky-king',     name: 'Valor Knight',       url: './models/skins/blocky_rook.glb', accent: '#f97316', floats: false, height: 1.88 },
+  'wiz-king':        { id: 'wiz-king',        name: 'Bloodmoon Archmage', url: './models/skins/wiz_queen.glb',   accent: '#a855f7', floats: true,  height: 1.86 }
+};
+
+function getEquippedKingInfo(equipped = []) {
+  const eq = Array.isArray(equipped) ? equipped : [];
+  // Scan newest-equipped first so the most recently equipped themed King always shows!
+  for (let i = eq.length - 1; i >= 0; i--) {
+    const info = LOBBY_KING_SKINS[eq[i]];
+    if (info) return info;
+  }
+  return DEFAULT_LOBBY_KING;
+}
+
+function getKingModelUrl(equipped = []) {
+  return getEquippedKingInfo(equipped).url;
+}
+
+// Cached radial glow + vertical spotlight cone textures (zero extra WebGL lights!)
+function createPedestalHaloTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = 128;
+  cv.height = 128;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 24, 64, 64, 62);
+  g.addColorStop(0.0, 'rgba(255,255,255,0.45)');
+  g.addColorStop(0.58, 'rgba(255,255,255,0.32)');
+  g.addColorStop(0.82, 'rgba(255,255,255,0.08)');
+  g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.needsUpdate = true;
+  return tex;
+}
+function createPedestalBeamTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = 32;
+  cv.height = 128;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createLinearGradient(0, 128, 0, 0);
+  g.addColorStop(0.0, 'rgba(255,255,255,0.22)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.09)');
+  g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 128);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const pedestalHaloTex = createPedestalHaloTexture();
+const pedestalBeamTex = createPedestalBeamTexture();
+const pedestalBaseMat = new THREE.MeshStandardMaterial({ color: '#111827', metalness: 0.72, roughness: 0.34 });
+const pedestalTopMat = new THREE.MeshStandardMaterial({ color: '#1b2435', metalness: 0.58, roughness: 0.28 });
+const pedestalTrimGeo = new THREE.CylinderGeometry(0.82, 0.90, 0.045, 48);
+const pedestalPlateGeo = new THREE.CylinderGeometry(0.69, 0.76, 0.030, 48);
+const pedestalRingGeo = new THREE.RingGeometry(0.71, 0.80, 48);
+const pedestalInnerRingGeo = new THREE.RingGeometry(0.58, 0.62, 48);
+const pedestalHaloGeo = new THREE.CircleGeometry(1.18, 48);
+const pedestalBeamGeo = new THREE.CylinderGeometry(0.56, 0.79, 2.35, 28, 1, true);
+
+function createHeroPedestal(accentColor = '#eab308', scale = 1) {
+  const group = new THREE.Group();
+  group.position.set(0, BOARD_TILE_TOP_Y, 0);
+  group.scale.setScalar(scale);
+
+  const base = new THREE.Mesh(pedestalTrimGeo, pedestalBaseMat);
+  base.position.y = 0.0225;
+  base.receiveShadow = true;
+  group.add(base);
+
+  const plate = new THREE.Mesh(pedestalPlateGeo, pedestalTopMat);
+  plate.position.y = 0.045 + 0.015;
+  plate.receiveShadow = true;
+  group.add(plate);
+
+  const ring = new THREE.Mesh(
+    pedestalRingGeo,
+    new THREE.MeshBasicMaterial({ color: accentColor, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.048;
+  group.add(ring);
+
+  const accentRing = new THREE.Mesh(
+    pedestalInnerRingGeo,
+    new THREE.MeshBasicMaterial({ color: accentColor, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+  );
+  accentRing.rotation.x = -Math.PI / 2;
+  accentRing.position.y = KING_PEDESTAL_HEIGHT + 0.002;
+  group.add(accentRing);
+
+  const halo = new THREE.Mesh(
+    pedestalHaloGeo,
+    new THREE.MeshBasicMaterial({
+      map: pedestalHaloTex,
+      color: accentColor,
+      transparent: true,
+      opacity: 0.52,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  );
+  halo.rotation.x = -Math.PI / 2;
+  halo.position.y = 0.006;
+  group.add(halo);
+
+  const beam = new THREE.Mesh(
+    pedestalBeamGeo,
+    new THREE.MeshBasicMaterial({
+      map: pedestalBeamTex,
+      color: accentColor,
+      transparent: true,
+      opacity: 0.36,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    })
+  );
+  beam.position.y = KING_PEDESTAL_HEIGHT + 1.175;
+  beam.visible = gfxCfg.quality !== 'low';
+  group.add(beam);
+
+  scene.add(group);
+  return { group, ring, accentRing, halo, beam };
+}
+
+function setPedestalAccent(ped, colorHex) {
+  if (!ped || !colorHex) return;
+  ped.accentRing.material.color.set(colorHex);
+  ped.halo.material.color.set(colorHex);
+  ped.beam.material.color.set(colorHex);
+}
+
+const heroPedestal = createHeroPedestal('#eab308', 1.0);
+const podiumRing = heroPedestal.ring;
+
+// Load battlefield King model (or most recently equipped themed King) with Idle animation
 let kingMixer = null;
 let kingRoot = null;
 let kingBaseScaleY = 1;
+let kingBaseY = KING_PEDESTAL_TOP_Y;
+let kingFloats = false;
 let loadedKingUrl = null;
+let kingLoadToken = 0;
+let activeKingInfo = DEFAULT_LOBBY_KING;
 const gltfLoader = new GLTFLoader();
+
+function updateHeroPedestalFxVisibility() {
+  const showBeam = gfxCfg.quality !== 'low';
+  heroPedestal.beam.visible = showBeam;
+  heroPedestal.halo.visible = true;
+  if (typeof partnerSlots !== 'undefined' && Array.isArray(partnerSlots)) {
+    partnerSlots.forEach((s) => {
+      if (s.pedestal) s.pedestal.beam.visible = showBeam && s.pedestal.group.visible;
+    });
+  }
+}
+
+function fitAndGroundLobbyKing(gltf, kingInfo, posX) {
+  const model = gltf.scene;
+  const rawBox = new THREE.Box3().setFromObject(model);
+  const rawSize = new THREE.Vector3();
+  rawBox.getSize(rawSize);
+  const targetH = kingInfo?.height || 1.92;
+  const scale = rawSize.y > 0.01 ? targetH / rawSize.y : 1;
+  model.scale.setScalar(scale);
+
+  // Evaluate Idle animation frame 0 BEFORE measuring bounds so boots plant in actual standing pose!
+  let mixer = null;
+  const clips = gltf.animations || [];
+  if (clips.length > 0) {
+    mixer = new THREE.AnimationMixer(model);
+    const idle = clips.find((c) => (c.name || '').toLowerCase() === 'idle') ||
+                 clips.find((c) => /idle|stand|breath/i.test(c.name)) ||
+                 clips[0];
+    mixer.clipAction(idle).play();
+    mixer.update(0.016);
+  }
+
+  model.updateMatrixWorld(true);
+  const scaledBox = new THREE.Box3().setFromObject(model);
+  // Measure body-only bounds (ignoring protruding swords/axes/staves/weapons) so feet sit dead-flush on pedestal
+  const bodyBox = new THREE.Box3();
+  model.traverse((c) => {
+    if (c.isMesh && !/axe|guitar|knife|pistol|rifle|shotgun|smg|spear|bat|weapon|cutlass|sword|lute|staff|wand/i.test(c.name || '')) {
+      bodyBox.expandByObject(c);
+    }
+  });
+  const fitBox = bodyBox.isEmpty() ? scaledBox : bodyBox;
+  const center = new THREE.Vector3();
+  fitBox.getCenter(center);
+
+  const floats = Boolean(kingInfo?.floats);
+  const baseY = (floats ? (KING_PEDESTAL_TOP_Y + 0.16) : (KING_PEDESTAL_TOP_Y - 0.006)) - fitBox.min.y;
+  model.position.set(-center.x + posX, baseY, -center.z);
+
+  model.traverse((c) => {
+    if (c.isMesh) {
+      c.castShadow = !isMobileDevice;
+      c.receiveShadow = !isMobileDevice;
+      if (c.material) {
+        c.material.envMapIntensity = isMobileDevice ? 0.28 : 0.82;
+        if (c.material.map) {
+          c.material.map.anisotropy = isMobileDevice ? 2 : 8;
+        }
+      }
+    }
+  });
+
+  return { model, mixer, scale, baseY, floats };
+}
 
 const lobbyLoadStart = Date.now();
 function hideLobbyLoadingOverlay() {
@@ -952,160 +1173,142 @@ let squadUnsub = null;
 let squadQueueCancel = null;
 
 function createPartnerSlot(color = '#38bdf8') {
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.68, 0.78, 48),
-    new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.set(0.88, 0.07, 0);
-  ring.visible = false;
-  scene.add(ring);
-  return { root: null, mixer: null, baseScaleY: 1, url: null, posX: 0.88, ring };
+  const pedestal = createHeroPedestal(color, 0.92);
+  pedestal.group.position.set(0.88, BOARD_TILE_TOP_Y, 0);
+  pedestal.group.visible = false;
+  return { root: null, mixer: null, baseScaleY: 1, baseY: KING_PEDESTAL_TOP_Y, floats: false, url: null, loadToken: 0, posX: 0.88, ring: pedestal.ring, pedestal };
 }
 const partnerSlots = [createPartnerSlot('#38bdf8'), createPartnerSlot('#c084fc')];
 
-function getKingModelUrl(equipped = []) {
-  const eq = Array.isArray(equipped) ? equipped : [];
-  return eq.includes('wiz-king')
-    ? './models/skins/wiz_queen.glb'
-    : eq.includes('blocky-king')
-      ? './models/skins/blocky_rook.glb'
-    : eq.includes('cube-king')
-      ? './models/skins/cube_king.glb'
-    : eq.includes('adv-king')
-      ? './models/skins/adv_king.glb'
-    : eq.includes('rpg-king')
-      ? './models/skins/rpg_king.glb'
-    : eq.includes('space-king')
-      ? './models/skins/space_king.glb'
-      : eq.includes('zombie-king')
-        ? './models/skins/zombie_king.glb'
-        : eq.includes('pirate-king')
-          ? './models/skins/pirate_king.glb'
-          : eq.includes('skin-king-royal')
-            ? './models/skins/king_royal.glb'
-            : './models/lobby_king.glb';
-}
+function loadLobbyKingModel(forceFallback = false) {
+  const prog = dedupeEquippedBySlot(syncLevelKingUnlocks(loadProgress()));
+  const kingInfo = forceFallback ? DEFAULT_LOBBY_KING : getEquippedKingInfo(prog.equippedItems || []);
+  const targetUrl = kingInfo.url;
+  activeKingInfo = kingInfo;
 
-function loadLobbyKingModel() {
-  const targetUrl = getKingModelUrl(loadProgress().equippedItems || []);
+  // Always sync pedestal accent glow with the equipped King's theme immediately
+  setPedestalAccent(heroPedestal, kingInfo.accent);
+
   if (loadedKingUrl === targetUrl && kingRoot) {
-    kingRoot.position.x = kingBasePosX;
+    kingRoot.position.x = kingRoot.position.x - (kingRoot.userData?.lastPosX || 0) + kingBasePosX;
+    kingRoot.userData.lastPosX = kingBasePosX;
     hideLobbyLoadingOverlay();
     return;
   }
   loadedKingUrl = targetUrl;
+  const myToken = ++kingLoadToken;
 
   gltfLoader.load(
     targetUrl,
     (gltf) => {
+      if (myToken !== kingLoadToken) return; // Stale async load — ignore!
       if (kingRoot) {
+        if (kingMixer) {
+          kingMixer.stopAllAction();
+          kingMixer.uncacheRoot(kingRoot);
+          kingMixer = null;
+        }
         scene.remove(kingRoot);
         kingRoot = null;
-        kingMixer = null;
       }
-      const model = gltf.scene;
-      const box = new THREE.Box3().setFromObject(model);
-      const size = new THREE.Vector3();
-      box.getSize(size);
-      const scale = size.y > 0.01 ? 1.85 / size.y : 1;
-      model.scale.setScalar(scale);
-      kingBaseScaleY = scale;
-
-      const sBox = new THREE.Box3().setFromObject(model);
-      const center = new THREE.Vector3();
-      sBox.getCenter(center);
-      model.position.set(-center.x + kingBasePosX, 0.06 - sBox.min.y, -center.z);
-
-      model.traverse((c) => {
-        if (c.isMesh) {
-          c.castShadow = !isMobileDevice;
-          if (c.material) {
-            c.material.envMapIntensity = isMobileDevice ? 0 : 0.5;
-            if (c.material.map) c.material.map.anisotropy = isMobileDevice ? 1 : 8;
-          }
-        }
-      });
-
-      scene.add(model);
-      kingRoot = model;
-
-      const clips = gltf.animations || [];
-      if (clips.length > 0) {
-        kingMixer = new THREE.AnimationMixer(model);
-        const idle = clips.find((c) => (c.name || '').toLowerCase() === 'idle') ||
-                     clips.find((c) => /idle|stand|breath/i.test(c.name)) ||
-                     clips[0];
-        kingMixer.clipAction(idle).play();
-      }
+      const fitted = fitAndGroundLobbyKing(gltf, kingInfo, kingBasePosX);
+      fitted.model.userData.lastPosX = kingBasePosX;
+      scene.add(fitted.model);
+      kingRoot = fitted.model;
+      kingMixer = fitted.mixer;
+      kingBaseScaleY = fitted.scale;
+      kingBaseY = fitted.baseY;
+      kingFloats = fitted.floats;
       hideLobbyLoadingOverlay();
     },
     undefined,
-    () => hideLobbyLoadingOverlay()
+    () => {
+      if (myToken !== kingLoadToken) return;
+      if (!forceFallback && targetUrl !== DEFAULT_LOBBY_KING.url) {
+        loadedKingUrl = null;
+        loadLobbyKingModel(true);
+        return;
+      }
+      hideLobbyLoadingOverlay();
+    }
   );
 }
 loadLobbyKingModel();
 
 function loadSlotKingModel(slot, partnerMeta, posX, plateEl) {
   if (!partnerMeta) {
+    slot.loadToken++;
     if (slot.root) {
+      if (slot.mixer) {
+        slot.mixer.stopAllAction();
+        slot.mixer.uncacheRoot(slot.root);
+        slot.mixer = null;
+      }
       scene.remove(slot.root);
       slot.root = null;
-      slot.mixer = null;
       slot.url = null;
     }
-    slot.ring.visible = false;
+    slot.pedestal.group.visible = false;
+    slot.pedestal.beam.visible = false;
     if (plateEl) plateEl.classList.add('hidden');
     return;
   }
+  const prevX = slot.posX;
   slot.posX = posX;
-  slot.ring.visible = true;
-  slot.ring.position.x = posX;
-  if (slot.root) slot.root.position.x = posX;
+  slot.pedestal.group.visible = true;
+  slot.pedestal.group.position.x = posX;
+  slot.pedestal.beam.visible = gfxCfg.quality !== 'low';
+  if (slot.root && prevX !== posX) {
+    slot.root.position.x += (posX - prevX);
+  }
   if (plateEl) {
     plateEl.textContent = `🤝 ${partnerMeta.name || 'Partner'} • ${(partnerMeta.rank || 'Recruit').replace(/^\S+\s*/, '')}`;
     plateEl.classList.remove('hidden');
   }
-  const targetUrl = getKingModelUrl(partnerMeta.equippedItems || []);
+  const kingInfo = getEquippedKingInfo(partnerMeta.equippedItems || []);
+  const targetUrl = kingInfo.url;
+  setPedestalAccent(slot.pedestal, kingInfo.accent);
   if (slot.url === targetUrl && slot.root) return;
   slot.url = targetUrl;
+  const myToken = ++slot.loadToken;
 
-  gltfLoader.load(targetUrl, (gltf) => {
-    if (slot.root) {
-      scene.remove(slot.root);
-      slot.root = null;
-      slot.mixer = null;
-    }
-    const model = gltf.scene;
-    const box = new THREE.Box3().setFromObject(model);
-    const size = new THREE.Vector3();
-    box.getSize(size);
-    const scale = size.y > 0.01 ? 1.85 / size.y : 1;
-    model.scale.setScalar(scale);
-    slot.baseScaleY = scale;
-
-    const sBox = new THREE.Box3().setFromObject(model);
-    const center = new THREE.Vector3();
-    sBox.getCenter(center);
-    model.position.set(-center.x + slot.posX, 0.06 - sBox.min.y, -center.z);
-    model.traverse((c) => {
-      if (c.isMesh) {
-        c.castShadow = !isMobileDevice;
-        if (c.material) {
-          c.material.envMapIntensity = isMobileDevice ? 0 : 0.5;
-          if (c.material.map) c.material.map.anisotropy = isMobileDevice ? 1 : 8;
+  gltfLoader.load(
+    targetUrl,
+    (gltf) => {
+      if (myToken !== slot.loadToken) return;
+      if (slot.root) {
+        if (slot.mixer) {
+          slot.mixer.stopAllAction();
+          slot.mixer.uncacheRoot(slot.root);
+          slot.mixer = null;
         }
+        scene.remove(slot.root);
+        slot.root = null;
       }
-    });
-    scene.add(model);
-    slot.root = model;
-    const clips = gltf.animations || [];
-    if (clips.length > 0) {
-      slot.mixer = new THREE.AnimationMixer(model);
-      const idle = clips.find((c) => /idle|stand|breath/i.test(c.name)) || clips[0];
-      slot.mixer.clipAction(idle).play();
+      const fitted = fitAndGroundLobbyKing(gltf, kingInfo, slot.posX);
+      scene.add(fitted.model);
+      slot.root = fitted.model;
+      slot.mixer = fitted.mixer;
+      slot.baseScaleY = fitted.scale;
+      slot.baseY = fitted.baseY;
+      slot.floats = fitted.floats;
+    },
+    undefined,
+    () => {
+      if (myToken !== slot.loadToken || targetUrl === DEFAULT_LOBBY_KING.url) return;
+      slot.url = DEFAULT_LOBBY_KING.url;
+      gltfLoader.load(DEFAULT_LOBBY_KING.url, (gltf) => {
+        if (myToken !== slot.loadToken) return;
+        const fitted = fitAndGroundLobbyKing(gltf, DEFAULT_LOBBY_KING, slot.posX);
+        scene.add(fitted.model);
+        slot.root = fitted.model;
+        slot.mixer = fitted.mixer;
+        slot.baseScaleY = fitted.scale;
+        slot.baseY = fitted.baseY;
+        slot.floats = fitted.floats;
+      });
     }
-  });
+  );
 }
 
 function updateLobbySquadKings(partnerMetas = []) {
@@ -1113,6 +1316,7 @@ function updateLobbySquadKings(partnerMetas = []) {
   const plate1 = document.getElementById('partnerNamePlate');
   const plate2 = document.getElementById('partner2NamePlate');
 
+  const prevX = kingBasePosX;
   if (list.length === 0) {
     kingBasePosX = 0;
     loadSlotKingModel(partnerSlots[0], null, 0.88, plate1);
@@ -1127,8 +1331,11 @@ function updateLobbySquadKings(partnerMetas = []) {
     loadSlotKingModel(partnerSlots[0], list[0], -1.42, plate1);
     loadSlotKingModel(partnerSlots[1], list[1], 1.42, plate2);
   }
-  podiumRing.position.x = kingBasePosX;
-  if (kingRoot) kingRoot.position.x = kingBasePosX;
+  heroPedestal.group.position.x = kingBasePosX;
+  if (kingRoot && prevX !== kingBasePosX) {
+    kingRoot.position.x += (kingBasePosX - prevX);
+    kingRoot.userData.lastPosX = kingBasePosX;
+  }
   // Slightly widen camera when 3 Kings stand together so none clip on mobile landscape
   if (list.length >= 2 && camera.position.z < 5.2) {
     camera.position.z = 5.4;
@@ -1184,17 +1391,26 @@ function animate3D() {
   } else if (kingRoot && gfxCfg.quality !== 'low') {
     kingRoot.scale.y = kingBaseScaleY * (1 + Math.sin(t * 2.2) * 0.012);
   }
+  if (kingRoot && kingFloats) {
+    kingRoot.position.y = kingBaseY + Math.sin(t * 2.1) * 0.07;
+  }
   partnerSlots.forEach((slot, i) => {
     if (slot.mixer) {
       if (!gfxCfg.freezeIdleMixers) slot.mixer.update(rawDt);
     } else if (slot.root && gfxCfg.quality !== 'low') {
       slot.root.scale.y = slot.baseScaleY * (1 + Math.sin(t * 2.2 + (i + 1) * 1.1) * 0.012);
     }
-    if (slot.ring.visible) {
+    if (slot.root && slot.floats) {
+      slot.root.position.y = slot.baseY + Math.sin(t * 2.1 + (i + 1) * 1.3) * 0.07;
+    }
+    if (slot.pedestal.group.visible) {
       slot.ring.scale.setScalar(1 + Math.sin(t * 3.0 + (i + 1) * 0.9) * 0.02);
     }
   });
   podiumRing.scale.setScalar(1 + Math.sin(t * 3.0) * 0.02);
+  if (gfxCfg.quality !== 'low') {
+    heroPedestal.halo.material.opacity = 0.44 + Math.sin(t * 2.2) * 0.1;
+  }
   if (lobbyDecorAnimated.length > 0 && gfxCfg.quality !== 'low') {
     for (let i = 0; i < lobbyDecorAnimated.length; i++) {
       const a = lobbyDecorAnimated[i];
@@ -1742,7 +1958,6 @@ function renderHUD() {
   }
   lobbyRankSub.textContent = `${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • AI Stage ${prog.unlockedLevel || 1}`;
   lobbyCoinCount.textContent = String(prog.coins ?? 0);
-  kingNamePlate.textContent = `👑 ${user.username ? '@' + user.username : user.name} • Lv.${pLvl.level}`;
 
   const xpFill = document.getElementById('lobbyXpFill');
   const xpText = document.getElementById('lobbyXpText');
@@ -1750,13 +1965,16 @@ function renderHUD() {
   if (xpText) xpText.textContent = `${pLvl.xpIntoLevel}/${pLvl.xpForNext} XP`;
 
   const equipped = prog.equippedItems || [];
+  const activeKing = getEquippedKingInfo(equipped);
+  kingNamePlate.textContent = activeKing.id !== 'default'
+    ? `👑 ${user.username ? '@' + user.username : user.name} • Lv.${pLvl.level} • ${activeKing.name}`
+    : `👑 ${user.username ? '@' + user.username : user.name} • Lv.${pLvl.level}`;
   const profileBtn = document.getElementById('openProfileBtn');
   if (profileBtn) {
     profileBtn.style.boxShadow = equipped.includes('badge-elite')
       ? '0 0 18px rgba(234, 179, 8, 0.75)'
       : 'none';
   }
-  podiumRing.material.color.set(equipped.includes('gold-king') ? '#fde047' : '#eab308');
 
   // Only refresh 3D King & Stage when equipped items actually change (saves huge lag on coin claims!)
   const stageSig = equipped.join('|');
@@ -5251,14 +5469,22 @@ function applyLobbyStage({ boardThemeId, skyId, decorId, ringId, particles, isLe
     buildLobbyDecor(resolvedDecorId, theme.rimLight || '#f59e0b');
   }
 
-  // Podium Ring FX
+  // Podium Ring FX (sync outer ring with chosen Lobby Ring or equipped King theme!)
   const resolvedRingId = (!ringId || ringId === 'auto') ? (theme.defaultRing || 'classic') : ringId;
   const ringOpt = getLobbyRingOption(resolvedRingId);
   const eq = loadProgress().equippedItems || [];
+  const kingInfo = getEquippedKingInfo(eq);
   if (ringOpt && ringOpt.color) {
     podiumRing.material.color.set(ringOpt.color);
+    if (ringId && ringId !== 'auto') {
+      setPedestalAccent(heroPedestal, ringOpt.color);
+    } else {
+      setPedestalAccent(heroPedestal, kingInfo.accent || ringOpt.color);
+    }
   } else {
-    podiumRing.material.color.set(eq.includes('gold-king') ? '#fde047' : '#eab308');
+    const fallbackColor = eq.includes('gold-king') ? '#fde047' : (kingInfo.accent || '#eab308');
+    podiumRing.material.color.set(fallbackColor);
+    setPedestalAccent(heroPedestal, fallbackColor);
   }
 
   // Ambient Particles (automatically gated by Low graphics mode)
