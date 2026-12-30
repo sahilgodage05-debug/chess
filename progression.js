@@ -559,15 +559,31 @@ export function recordMatchHistory(entry) {
   return list;
 }
 
-// ==================== DAILY LOGIN BONUS (NO STREAK) & DAILY MISSIONS ====================
+// ==================== DAILY LOGIN BONUS (NO STREAK) & RANDOMIZED DAILY MISSIONS ====================
 export const DAILY_LOGIN_BONUS = 500;
 const DAILY_LOGIN_KEY = 'soldierChessDaily_v1';
 const DAILY_MISSIONS_KEY = 'soldierChessMissions_v1';
 
-export const DAILY_MISSION_DEFS = [
-  { id: 'win_ai', title: 'Win 1 AI Match', target: 1, reward: 1500, icon: '🏆' },
-  { id: 'capture_5', title: 'Capture 5 Pieces', target: 5, reward: 1000, icon: '💥' },
-  { id: 'use_hint', title: 'Use Hint 1 Time', target: 1, reward: 500, icon: '💡' }
+// Rich 15-mission pool across 3 balanced categories (1 random mission per category EVERY day!)
+export const DAILY_MISSION_POOL = [
+  // Victory / Mode group
+  { id: 'win_ai_1',  group: 'win',    event: 'win_ai',        title: 'Win 1 AI Match',            target: 1,  reward: 1500, icon: '🏆' },
+  { id: 'win_ai_2',  group: 'win',    event: 'win_ai',        title: 'Win 2 AI Matches',          target: 2,  reward: 2500, icon: '🥇' },
+  { id: 'win_ai_3',  group: 'win',    event: 'win_ai',        title: 'Win 3 AI Matches',          target: 3,  reward: 3500, icon: '👑' },
+  { id: 'play_2',    group: 'win',    event: 'play_match',    title: 'Play 2 Matches (Any Mode)', target: 2,  reward: 1200, icon: '⚔️' },
+  { id: 'play_3',    group: 'win',    event: 'play_match',    title: 'Play 3 Matches (Any Mode)', target: 3,  reward: 1800, icon: '🎮' },
+  { id: 'win_pvp_1', group: 'win',    event: 'play_pvp',      title: 'Finish 1 Local 2P Match',   target: 1,  reward: 1400, icon: '👥' },
+  // Combat / Aggression group
+  { id: 'cap_5',     group: 'combat', event: 'capture',       title: 'Capture 5 Pieces',          target: 5,  reward: 1000, icon: '💥' },
+  { id: 'cap_10',    group: 'combat', event: 'capture',       title: 'Capture 10 Pieces',         target: 10, reward: 1800, icon: '🔥' },
+  { id: 'cap_15',    group: 'combat', event: 'capture',       title: 'Capture 15 Pieces',         target: 15, reward: 2600, icon: '💣' },
+  { id: 'cap_q_1',   group: 'combat', event: 'capture_queen', title: 'Capture an Enemy Queen',    target: 1,  reward: 2200, icon: '♛' },
+  { id: 'check_3',   group: 'combat', event: 'check',         title: 'Deliver 3 Checks',          target: 3,  reward: 1600, icon: '⚡' },
+  // Tactical / Skill group
+  { id: 'use_hint_1', group: 'skill', event: 'use_hint',      title: 'Use Hint 1 Time',           target: 1,  reward: 500,  icon: '💡' },
+  { id: 'use_hint_2', group: 'skill', event: 'use_hint',      title: 'Use Hint 2 Times',          target: 2,  reward: 900,  icon: '🔎' },
+  { id: 'castle_1',   group: 'skill', event: 'castle',        title: 'Castle Your King',          target: 1,  reward: 1500, icon: '🏰' },
+  { id: 'promo_1',    group: 'skill', event: 'promote',       title: 'Promote a Pawn',            target: 1,  reward: 2000, icon: '🎖️' }
 ];
 
 function getLocalDateKey(date = new Date()) {
@@ -576,6 +592,38 @@ function getLocalDateKey(date = new Date()) {
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
+
+function hashDateSeed(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function seededNext(stateObj) {
+  stateObj.s = (stateObj.s + 0x6D2B79F5) >>> 0;
+  let t = Math.imul(stateObj.s ^ (stateObj.s >>> 15), 1 | stateObj.s);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+export function getDailyMissionDefsForDate(dateKey = getLocalDateKey()) {
+  const rng = { s: hashDateSeed(`sc_daily_${dateKey}`) };
+  const groups = ['win', 'combat', 'skill'];
+  const picked = [];
+  for (const g of groups) {
+    const candidates = DAILY_MISSION_POOL.filter((m) => m.group === g);
+    if (!candidates.length) continue;
+    const idx = Math.floor(seededNext(rng) * candidates.length);
+    picked.push(candidates[idx]);
+  }
+  return picked;
+}
+
+// Keep export compatible for any code referencing today's active mission definitions
+export const DAILY_MISSION_DEFS = getDailyMissionDefsForDate();
 
 export function getDailyLoginStatus() {
   const today = getLocalDateKey();
@@ -606,24 +654,37 @@ export function claimDailyLoginReward() {
 
 function loadMissionsRaw() {
   const today = getLocalDateKey();
+  const activeDefs = getDailyMissionDefsForDate(today);
+  const activeIds = activeDefs.map((m) => m.id);
   try {
     const raw = JSON.parse(localStorage.getItem(DAILY_MISSIONS_KEY) || 'null');
-    if (raw && raw.date === today && raw.progress && Array.isArray(raw.claimed)) {
-      return raw;
+    if (
+      raw &&
+      raw.date === today &&
+      raw.progress &&
+      Array.isArray(raw.claimed) &&
+      Array.isArray(raw.missionIds) &&
+      raw.missionIds.length === activeIds.length &&
+      raw.missionIds.every((id, i) => id === activeIds[i])
+    ) {
+      return { raw, activeDefs };
     }
   } catch (_) {}
+  const freshProgress = {};
+  for (const id of activeIds) freshProgress[id] = 0;
   const fresh = {
     date: today,
-    progress: { win_ai: 0, capture_5: 0, use_hint: 0 },
+    missionIds: activeIds,
+    progress: freshProgress,
     claimed: []
   };
   localStorage.setItem(DAILY_MISSIONS_KEY, JSON.stringify(fresh));
-  return fresh;
+  return { raw: fresh, activeDefs };
 }
 
 export function loadDailyMissions() {
-  const raw = loadMissionsRaw();
-  return DAILY_MISSION_DEFS.map((def) => {
+  const { raw, activeDefs } = loadMissionsRaw();
+  return activeDefs.map((def) => {
     const current = Math.min(def.target, raw.progress[def.id] || 0);
     const completed = current >= def.target;
     const claimed = raw.claimed.includes(def.id);
@@ -631,18 +692,29 @@ export function loadDailyMissions() {
   });
 }
 
-export function incrementMissionProgress(missionId, amount = 1) {
-  const def = DAILY_MISSION_DEFS.find((m) => m.id === missionId);
-  if (!def) return;
-  const raw = loadMissionsRaw();
-  raw.progress[missionId] = Math.min(def.target, (raw.progress[missionId] || 0) + amount);
-  localStorage.setItem(DAILY_MISSIONS_KEY, JSON.stringify(raw));
+export function incrementMissionProgress(eventOrId, amount = 1) {
+  const key = eventOrId === 'capture_5' ? 'capture' : eventOrId;
+  const { raw, activeDefs } = loadMissionsRaw();
+  let changed = false;
+  for (const def of activeDefs) {
+    if (def.id === eventOrId || def.id === key || def.event === key) {
+      const prev = raw.progress[def.id] || 0;
+      const next = Math.min(def.target, prev + amount);
+      if (next !== prev) {
+        raw.progress[def.id] = next;
+        changed = true;
+      }
+    }
+  }
+  if (changed) {
+    localStorage.setItem(DAILY_MISSIONS_KEY, JSON.stringify(raw));
+  }
 }
 
 export function claimDailyMission(missionId) {
-  const def = DAILY_MISSION_DEFS.find((m) => m.id === missionId);
+  const { raw, activeDefs } = loadMissionsRaw();
+  const def = activeDefs.find((m) => m.id === missionId);
   if (!def) return { ok: false };
-  const raw = loadMissionsRaw();
   const current = raw.progress[missionId] || 0;
   if (current < def.target || raw.claimed.includes(missionId)) {
     return { ok: false };

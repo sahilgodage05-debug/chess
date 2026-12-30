@@ -70,7 +70,7 @@ import {
   getAiLevelCoinReward,
   awardPlayerXP,
   getPlayerLevelInfo
-} from './progression.js?v=51';
+} from './progression.js?v=52';
 import { incrementAchievementStat } from './achievements.js?v=12';
 import { warzoneAudio } from './audioEngine.js?v=26';
 
@@ -449,6 +449,9 @@ function updateCheckIndicator(playCheckSound = false) {
   if (found && playCheckSound) {
     playSound('check');
     showEventSticker('assets/sticker-check.png', 1800);
+    if (gameMode === 'pvp' || gameState.turn !== playerSide) {
+      incrementMissionProgress('check', 1);
+    }
   }
 }
 
@@ -2952,6 +2955,7 @@ function checkGameEnd() {
         const milestone = xpRes.milestone;
         progress = recordMatchStats('ai', true, 20);
         incrementMissionProgress('win_ai', 1);
+        incrementMissionProgress('play_match', 1);
         recordMatchHistory({
           mode: 'ai',
           result: 'win',
@@ -3023,11 +3027,14 @@ function checkGameEnd() {
             coinsEarned: isVictory ? winCoins : 0,
             moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
           });
+          incrementMissionProgress('play_match', 1);
         } else if (gameMode === 'pvp') {
           progress = addCoins(200);
           const xpRes = awardPlayerXP(40, true);
           progress = xpRes.prog;
           progress = recordMatchStats('pvp', true, 5);
+          incrementMissionProgress('play_pvp', 1);
+          incrementMissionProgress('play_match', 1);
           recordMatchHistory({
             mode: 'pvp',
             result: 'win',
@@ -3055,6 +3062,7 @@ function checkGameEnd() {
             resultDescEl.textContent = `Checkmate! ${winner} wins. (Card Test Sandbox — no rewards/losses recorded.)`;
           }
           if (!isTestCardsMode) {
+            incrementMissionProgress('play_match', 1);
             recordMatchHistory({
               mode: 'ai',
               result: 'loss',
@@ -3189,6 +3197,9 @@ function executeMove(move, isRemote = false) {
   let finalMesh = attackerMesh;
   if (move.promo) {
     incrementAchievementStat('promotions', 1);
+    if (gameMode === 'pvp' || pieceCode[0] === playerSide) {
+      incrementMissionProgress('promote', 1);
+    }
     const prevPos = attackerMesh.position.clone();
     const prevRotY = attackerMesh.rotation.y;
     disposePieceInstance(attackerMesh);
@@ -3203,6 +3214,9 @@ function executeMove(move, isRemote = false) {
 
   if (rookMove) {
     incrementAchievementStat('castles', 1);
+    if (gameMode === 'pvp' || pieceCode[0] === playerSide) {
+      incrementMissionProgress('castle', 1);
+    }
     const rookMesh = pieceGrid[rookMove.fromR][rookMove.fromC];
     pieceGrid[rookMove.fromR][rookMove.fromC] = null;
     pieceGrid[rookMove.toR][rookMove.toC] = rookMesh;
@@ -3234,7 +3248,8 @@ function executeMove(move, isRemote = false) {
 
   if (captured && victimMesh) {
     if (gameMode === 'pvp' || pieceCode[0] === playerSide) {
-      incrementMissionProgress('capture_5', 1);
+      incrementMissionProgress('capture', 1);
+      if (captured[1] === 'Q') incrementMissionProgress('capture_queen', 1);
       recordCaptureStat(1);
       awardPlayerXP(4, false);
     }

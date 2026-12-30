@@ -50,7 +50,7 @@ import {
   TEMP_UNLOCK_ALL_FOR_TESTING,
   TEMP_UNLOCK_ITEMS,
   isTempUnlockedItem
-} from './progression.js?v=51';
+} from './progression.js?v=52';
 import {
   TIER_META,
   MOOD_AVATARS,
