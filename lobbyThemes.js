@@ -1,4 +1,4 @@
-import { TEMP_UNLOCK_ALL_FOR_TESTING } from './progression.js?v=52';
+import { TEMP_UNLOCK_ALL_FOR_TESTING } from './progression.js?v=53';
 
 // ==================== LOBBY STAGE CUSTOMIZATION (BOARDS, 360 SKIES, DECOR & FX) ====================
 // Reuses existing Store board-* IDs from progression.js so purchased themes customize
@@ -228,25 +228,25 @@ export const LOBBY_SKY_OPTIONS = [
   { id: 'auto', name: 'Match Board Theme', icon: '✨', url: null, cost: 0, freeLevel: 1, preview: '' },
   { id: 'default', name: 'Daylight Blue', icon: '☀️', url: './assets/pbr/sunset_sky.jpg', cost: 0, freeLevel: 1, preview: './assets/pbr/sunset_sky.jpg' },
   { id: 'sunset', name: 'Golden Sunset Warzone', icon: '🌅', url: './assets/pbr/sky_sunset_warzone.jpg', cost: 0, freeLevel: 1, preview: './assets/pbr/sky_sunset_warzone.jpg' },
-  { id: 'midnight', name: 'Midnight Tactical Ops', icon: '🌙', url: './assets/pbr/sky_midnight_ops.jpg', cost: 12000, freeLevel: 5, preview: './assets/pbr/sky_midnight_ops.jpg' },
-  { id: 'ember', name: 'Ember Twilight Realms', icon: '🔥', url: './assets/pbr/sky_ember_twilight.jpg', cost: 18000, freeLevel: 10, preview: './assets/pbr/sky_ember_twilight.jpg' }
+  { id: 'midnight', name: 'Midnight Tactical Ops', icon: '🌙', url: './assets/pbr/sky_midnight_ops.jpg', cost: 15000, freeLevel: 5, preview: './assets/pbr/sky_midnight_ops.jpg' },
+  { id: 'ember', name: 'Ember Twilight Realms', icon: '🔥', url: './assets/pbr/sky_ember_twilight.jpg', cost: 25000, freeLevel: 10, preview: './assets/pbr/sky_ember_twilight.jpg' }
 ];
 
 export const LOBBY_DECOR_OPTIONS = [
   { id: 'auto', name: 'Match Board Theme', icon: '✨', cost: 0, freeLevel: 1 },
   { id: 'trees', name: 'Warzone Pines', icon: '🌲', cost: 0, freeLevel: 1 },
   { id: 'flags', name: 'Command Banners', icon: '🚩', cost: 0, freeLevel: 1 },
-  { id: 'braziers', name: 'War Braziers', icon: '🔥', cost: 8000, freeLevel: 3 },
-  { id: 'beacons', name: 'Holo Beacons', icon: '📡', cost: 10000, freeLevel: 5 },
-  { id: 'crystals', name: 'Arcane Pylons', icon: '💎', cost: 12000, freeLevel: 10 }
+  { id: 'braziers', name: 'War Braziers', icon: '🔥', cost: 10000, freeLevel: 3 },
+  { id: 'beacons', name: 'Holo Beacons', icon: '📡', cost: 15000, freeLevel: 5 },
+  { id: 'crystals', name: 'Arcane Pylons', icon: '💎', cost: 22000, freeLevel: 10 }
 ];
 
 export const LOBBY_RING_OPTIONS = [
   { id: 'auto', name: 'Match Board Theme', icon: '✨', color: null, cost: 0, freeLevel: 1 },
   { id: 'classic', name: 'Gold Command Ring', icon: '🟡', color: '#eab308', cost: 0, freeLevel: 1 },
   { id: 'cyan', name: 'Tactical Holo Ring', icon: '🔵', color: '#22d3ee', cost: 0, freeLevel: 1 },
-  { id: 'ember', name: 'Infernal Ember Ring', icon: '🟠', color: '#f97316', cost: 6000, freeLevel: 5 },
-  { id: 'arcane', name: 'Royal Arcane Ring', icon: '🟣', color: '#c084fc', cost: 8000, freeLevel: 10 }
+  { id: 'ember', name: 'Infernal Ember Ring', icon: '🟠', color: '#f97316', cost: 8000, freeLevel: 5 },
+  { id: 'arcane', name: 'Royal Arcane Ring', icon: '🟣', color: '#c084fc', cost: 12000, freeLevel: 10 }
 ];
 
 export function getEquippedBoardId(equippedItems = []) {

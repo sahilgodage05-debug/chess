@@ -69,9 +69,12 @@ import {
   recordCaptureStat,
   getAiLevelCoinReward,
   awardPlayerXP,
-  getPlayerLevelInfo
-} from './progression.js?v=52';
-import { incrementAchievementStat } from './achievements.js?v=12';
+  getPlayerLevelInfo,
+  HINT_COST_OFFLINE,
+  HINT_COST_ONLINE,
+  UNDO_COST_OFFLINE
+} from './progression.js?v=53';
+import { incrementAchievementStat } from './achievements.js?v=13';
 import { warzoneAudio } from './audioEngine.js?v=26';
 
 const TILE_SIZE = 1.05;
@@ -1997,6 +2000,24 @@ if (isOnlineMatch) {
   if (pauseBtn) pauseBtn.classList.add('hidden');
   if (modeToggleBtn) modeToggleBtn.disabled = true;
 }
+let matchHintsUsed = 0;
+let matchUndosUsed = 0;
+function updateHintUndoLabels() {
+  if (hintBtn) {
+    const hCost = isOnlineMatch ? HINT_COST_ONLINE : (matchHintsUsed === 0 ? 0 : HINT_COST_OFFLINE);
+    setHudBtn(hintBtn, 'hint', hCost > 0 ? `Hint (${hCost}🪙)` : 'Hint (Free)');
+    hintBtn.title = hCost > 0
+      ? `Best Move Hint (${hCost} Coins)`
+      : 'Best Move Hint (1st Hint Free, then 150 Coins)';
+  }
+  if (undoBtn && !isOnlineMatch) {
+    const uCost = matchUndosUsed === 0 ? 0 : UNDO_COST_OFFLINE;
+    setHudBtn(undoBtn, 'undo', uCost > 0 ? `Undo (${uCost}🪙)` : 'Undo (Free)');
+    undoBtn.title = uCost > 0
+      ? `Undo Move (${uCost} Coins)`
+      : 'Undo Move (1st Undo Free, then 100 Coins)';
+  }
+}
 if (hintBtn) {
   const analyzeResultBtn = document.getElementById('analyzeResultBtn');
   if (analyzeResultBtn) {
@@ -2004,9 +2025,8 @@ if (hintBtn) {
       window.location.href = 'lobby.html?analyzeLatest=1';
     });
   }
-  setHudBtn(hintBtn, 'hint', isOnlineMatch ? 'Hint (5000🪙)' : 'Hint (Free)');
-  hintBtn.title = isOnlineMatch ? 'Best Move Hint (5000 Coins)' : 'Best Move Hint (Free)';
 }
+updateHintUndoLabels();
 const onlineMatchId = _earlyMatchId;
 let playerSide = (isOnlineMatch && urlParams.get('side') === 'b') ? 'b' : 'w';
 let lastOnlineMoveIdx = 0;
@@ -2854,6 +2874,7 @@ const advTeamSize = Number(onlineMatchMeta?.teamSize || urlParams.get('size') ||
   statusEl.textContent = `${who}${chk}`;
   applyBattlefieldTheme();
   updateTimersUI();
+  updateHintUndoLabels();
 }
 
 function triggerAIIfNeeded() {
@@ -2889,6 +2910,8 @@ function startLevel(levelNum) {
   killStreakCount = 0;
   whiteSeconds = 0;
   blackSeconds = 0;
+  matchHintsUsed = 0;
+  matchUndosUsed = 0;
   applyBattlefieldTheme();
   updateTimersUI();
   warzoneAudio.setPaused(false);
@@ -2996,7 +3019,9 @@ function checkGameEnd() {
         if (isOnlineMatch) {
           const rRes = updateOnlineRank(isVictory);
           progress = rRes.prog;
-          const winCoins = gameMode === 'squad' ? 3500 : 2500;
+          const winCoins = gameMode === 'squad' ? 1600 : 1200;
+          const lossCoins = gameMode === 'squad' ? 250 : 200;
+          const earnedCoins = isVictory ? winCoins : lossCoins;
           const xpRes = awardPlayerXP(isVictory ? (gameMode === 'squad' ? 120 : 100) : (gameMode === 'squad' ? 40 : 35), true);
           progress = xpRes.prog;
           if (isVictory) {
@@ -3014,8 +3039,13 @@ function checkGameEnd() {
               coinRewardText.textContent = `+${winCoins} Coins${mExtra} & +${xpRes.xpGained} XP • Check Cards to claim!`;
             }
           } else {
+            progress = addCoins(lossCoins);
             resultDescEl.textContent = `Checkmate! ${winner} wins. (${rRes.delta} RP • +${xpRes.xpGained} XP)`;
-            if (coinRewardBox) coinRewardBox.classList.add('hidden');
+            if (coinRewardBox && coinRewardText) {
+              coinRewardBox.classList.remove('hidden');
+              const mExtra = xpRes.milestone.claimed && xpRes.milestone.coins > 0 ? ` + 🏆 ${xpRes.milestone.coins}` : '';
+              coinRewardText.textContent = `+${lossCoins} Effort Bonus Coins${mExtra} & +${xpRes.xpGained} XP!`;
+            }
           }
           if (xpRes.milestone.claimed && milestoneModal) {
             showMilestonePopup(xpRes.milestone);
@@ -3024,12 +3054,12 @@ function checkGameEnd() {
             mode: gameMode,
             result: isVictory ? 'win' : 'loss',
             detail: `${gameMode === 'squad' ? '2v2 Squad' : 'Online'} ${isVictory ? 'Win (+25 RP)' : 'Loss (-15 RP)'}`,
-            coinsEarned: isVictory ? winCoins : 0,
+            coinsEarned: earnedCoins,
             moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
           });
           incrementMissionProgress('play_match', 1);
         } else if (gameMode === 'pvp') {
-          progress = addCoins(200);
+          progress = addCoins(150);
           const xpRes = awardPlayerXP(40, true);
           progress = xpRes.prog;
           progress = recordMatchStats('pvp', true, 5);
@@ -3039,19 +3069,24 @@ function checkGameEnd() {
             mode: 'pvp',
             result: 'win',
             detail: `${winner} won 2-Player match (+${xpRes.xpGained} XP)`,
-            coinsEarned: 200,
+            coinsEarned: 150,
             moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
           });
           if (coinRewardBox && coinRewardText) {
             coinRewardBox.classList.remove('hidden');
-            coinRewardText.textContent = `+200 Coins & +${xpRes.xpGained} XP (Lv.${xpRes.newLevel})!`;
+            coinRewardText.textContent = `+150 Coins & +${xpRes.xpGained} XP (Lv.${xpRes.newLevel})!`;
           }
           if (xpRes.milestone.claimed && milestoneModal) {
             showMilestonePopup(xpRes.milestone);
           }
         } else {
+          let aiLossCoins = 0;
           if (gameMode === 'ai' && !isTestCardsMode) {
             recordAiLoss();
+            if (moveHistory.length >= 10) {
+              aiLossCoins = 100;
+              progress = addCoins(aiLossCoins);
+            }
             const xpRes = awardPlayerXP(20, true);
             progress = xpRes.prog;
             resultDescEl.textContent = `Checkmate! ${winner} wins. (+${xpRes.xpGained} XP • Lv.${xpRes.newLevel})`;
@@ -3067,11 +3102,18 @@ function checkGameEnd() {
               mode: 'ai',
               result: 'loss',
               detail: `Defeat on Level ${currentLevelCfg.level}`,
-              coinsEarned: 0,
+              coinsEarned: aiLossCoins,
               moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
             });
           }
-          if (coinRewardBox) coinRewardBox.classList.add('hidden');
+          if (coinRewardBox && coinRewardText) {
+            if (aiLossCoins > 0) {
+              coinRewardBox.classList.remove('hidden');
+              coinRewardText.textContent = `+${aiLossCoins} Effort Bonus Coins (Played ${moveHistory.length} moves)!`;
+            } else {
+              coinRewardBox.classList.add('hidden');
+            }
+          }
         }
         nextLevelBtn.style.display = 'none';
         openResultModal(isVictory ? 'victory' : 'defeat');
@@ -3528,6 +3570,16 @@ undoBtn.addEventListener('click', () => {
   }
   const idx = moveHistory.length - steps;
   if (idx < 0) return;
+  const undoCost = matchUndosUsed === 0 ? 0 : UNDO_COST_OFFLINE;
+  if (undoCost > 0) {
+    const res = spendCoins(undoCost);
+    if (!res.ok) {
+      statusEl.textContent = `⚠️ Need ${undoCost} Coins for extra Undo!`;
+      return;
+    }
+    progress = res.prog;
+  }
+  matchUndosUsed += 1;
   const entry = moveHistory[idx];
   gameState = cloneState(entry.snapshot);
   capturedByWhite = entry.capWBefore.slice();
@@ -3560,21 +3612,25 @@ undoBtn.addEventListener('click', () => {
     aimCameraAtSide(gameState.turn);
   }
   updateHUD();
+  if (undoCost > 0) {
+    statusEl.textContent = `↩️ Move undone (-${undoCost} Coins)`;
+  }
 });
 
 if (hintBtn) {
   hintBtn.addEventListener('click', () => {
     if (isPaused || isAnimating || aiThinking || gameState.gameOver) return;
     if ((gameMode === 'ai' || isOnlineMatch) && gameState.turn !== playerSide) return;
-    const hintCost = isOnlineMatch ? 5000 : 0;
+    const hintCost = isOnlineMatch ? HINT_COST_ONLINE : (matchHintsUsed === 0 ? 0 : HINT_COST_OFFLINE);
     if (hintCost > 0) {
       const res = spendCoins(hintCost);
       if (!res.ok) {
-        statusEl.textContent = `⚠️ Need ${hintCost} Coins for Hint in Online Match!`;
+        statusEl.textContent = `⚠️ Need ${hintCost} Coins for Hint${isOnlineMatch ? ' in Online Match' : ''}!`;
         return;
       }
       progress = res.prog;
     }
+    matchHintsUsed += 1;
     incrementMissionProgress('use_hint', 1);
     incrementAchievementStat('hintsUsed', 1);
     updateHUD();
@@ -3586,7 +3642,7 @@ if (hintBtn) {
       hintRingTo.visible = true;
       statusEl.textContent = hintCost > 0
         ? `💡 Hint active (Blue Rings) — -${hintCost} Coins`
-        : '💡 Hint active (Blue Rings) — Free!';
+        : '💡 Hint active (Blue Rings) — 1st Free!';
     }
   });
 }

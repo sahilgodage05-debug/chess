@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=14" />
-  <link rel="stylesheet" href="lobby-polish.css?v=28" />
+  <link rel="stylesheet" href="lobby-polish.css?v=29" />
   <script type="importmap">
     {
       "imports": {
@@ -128,7 +128,7 @@
     <!-- Bottom-Left Recruit / Online Invite Bar -->
     <div class="ff-bottom-left">
       <div class="recruit-ticker" id="recruitTicker">
-        🎖️ Tip: Drag to rotate 3D King • Invite friends by @Username for +2000 Coins!
+        🎖️ Tip: Drag to rotate 3D King • Invite friends by @Username for +1200 Coins!
       </div>
       <div class="quick-invite-bar">
         <input type="text" id="quickEmailInput" placeholder="Search @Username (8 chars)..." autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" />
@@ -144,7 +144,7 @@
         <div class="mode-pill-badge" id="modePillIcon"><svg class="tac-ico tac-ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 6v6c0 5 3.4 9.7 8 10 4.6-.3 8-5 8-10V6l-8-4z"/><path d="M9 12l2 2 4-4"/></svg></div>
         <div class="mode-pill-text">
           <strong id="modePillTitle">VS AI CAMPAIGN</strong>
-          <span id="modePillSub">Level 1 • +1200 Coins/Win</span>
+          <span id="modePillSub">Level 1 • +500 Coins/Win</span>
         </div>
         <span class="mode-pill-arrow">▲</span>
       </button>
@@ -165,7 +165,7 @@
           <div>
             <h3>VS AI CAMPAIGN</h3>
             <p>2000 Levels • Switch to 2P anytime mid-game</p>
-            <small>Scaled +1200 to +7000 Coins/Win + Milestone Bonus every 10 levels!</small>
+            <small>Scaled +500 to +2200 Coins/Win + Milestone Bonus every 10 levels!</small>
           </div>
         </button>
         <button class="mode-opt" data-mode="pvp">
@@ -173,7 +173,7 @@
           <div>
             <h3>2 PLAYERS (LOCAL)</h3>
             <p>Pass &amp; Play on one device with auto-turn camera</p>
-            <small>+200 Military Score Coins / Match</small>
+            <small>+150 Military Score Coins / Match</small>
           </div>
         </button>
         <button class="mode-opt" data-mode="online">
@@ -181,7 +181,7 @@
           <div>
             <h3>ONLINE MULTIPLAYER</h3>
             <p>Random Matchmaking or Challenge Friend by @Username</p>
-            <small>+2500 Military Score Coins / Win</small>
+            <small>+1200 Military Score Coins / Win (+200 Effort Bonus)</small>
           </div>
         </button>
         <button class="mode-opt" data-mode="squad">
@@ -189,7 +189,7 @@
           <div>
             <h3>ADVENTURE MODE (1v1 / 2v2 / 3v3)</h3>
             <p>Solo or Squad (up to 3 Kings in Lobby) • Power Cards + Chat</p>
-            <small>+3500 Coins &amp; Card Crate Progress</small>
+            <small>+1600 Coins/Win (+250 Effort) &amp; Card Progress</small>
           </div>
         </button>
       </div>
@@ -491,7 +491,7 @@
     <div class="modal-card small-modal" style="text-align:center;background:rgba(15,23,42,0.82);backdrop-filter:blur(8px);border:1px solid rgba(250,204,21,0.35);">
       <div class="radar-spinner">🌐</div>
       <h2>Searching for Opponent...</h2>
-      <p class="shop-balance" style="margin:8px 0 14px;">Elapsed: <strong id="matchSearchTimer">00:00</strong> • Ranked Online (+2000 Coins)</p>
+      <p class="shop-balance" style="margin:8px 0 14px;">Elapsed: <strong id="matchSearchTimer">00:00</strong> • Ranked Online (+1200 Win / +200 Effort)</p>
       <button class="lobby-btn" id="cancelMatchSearchBtn" style="width:100%;">✕ Cancel Search</button>
     </div>
   </div>
@@ -520,7 +520,7 @@
       <div id="rewardsTabDaily" style="text-align:center;">
         <div class="daily-bonus-hero">
           <img src="assets/coin-icon.png" alt="Coin" />
-          <strong>+500 Coins Daily • Bonus Card every 5th Day</strong>
+          <strong>+400 Coins Daily • Randomized Missions Reset Daily</strong>
           <p class="shop-balance" id="dailyStreakSub">Claim your free daily login reward today!</p>
         </div>
         <div id="rewardsStatsRow" class="rewards-stats-row"></div>
@@ -557,7 +557,7 @@
         <div class="inspect-loadout" id="inspectLoadout"></div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-        <button class="ff-start-btn" id="inspectChallengeBtn" style="flex:1;min-width:140px;padding:10px;">⚔️ Challenge (+2000)</button>
+        <button class="ff-start-btn" id="inspectChallengeBtn" style="flex:1;min-width:140px;padding:10px;">⚔️ Challenge (+1200)</button>
         <button class="lobby-btn" id="inspectGiftBtn" style="padding:10px;background:rgba(250,204,21,0.18);border-color:#facc15;color:#fef08a;">🎁 Gift</button>
         <button class="lobby-btn" id="inspectChatBtn" style="padding:10px;background:rgba(56,189,248,0.18);border-color:#38bdf8;color:#bae6fd;">💬 Chat</button>
       </div>
@@ -658,7 +658,10 @@
       <div class="cards-meta-row">
         <span id="cardsLoadoutStatus">🃏 Total Owned: 0 • Loadout: 0 / 3 Equipped</span>
         <span id="cardsMilestoneStatus">♻️ Repeatable Criteria — No Daily Limit!</span>
-        <a href="index.html?mode=ai&testCards=1" class="lobby-btn" style="text-decoration:none;padding:4px 9px;font-size:11px;background:rgba(56,189,248,0.18);border-color:#38bdf8;color:#bae6fd;">🧪 Practice Cards (No Rewards)</a>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button type="button" id="buyCardCrateBtn" class="lobby-btn tcard-crate-btn" title="Spend Coins to roll 1 random Power Card">🎁 Supply Crate (3,500 🪙)</button>
+          <a href="index.html?mode=ai&testCards=1" class="lobby-btn" style="text-decoration:none;padding:4px 9px;font-size:11px;background:rgba(56,189,248,0.18);border-color:#38bdf8;color:#bae6fd;">🧪 Practice Cards (No Rewards)</a>
+        </div>
       </div>
       <div class="cards-loadout-deck" id="cardsLoadoutDeck" aria-label="Equipped 3-Card Poker Hand"></div>
       <div class="cards-grid" id="cardsGrid"></div>
@@ -915,6 +918,6 @@
   <!-- Global Top-Layer Confirmation Toast (visible above ALL modals) -->
   <div id="globalActionToast" class="global-action-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="lobby.js?v=126"></script>
+  <script type="module" src="lobby.js?v=127"></script>
 </body>
 </html>

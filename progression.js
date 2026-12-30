@@ -273,17 +273,22 @@ export const KING_LEVEL_UNLOCKS = [
   { id: 'wiz-king',        level: 125, name: 'Bloodmoon Archmage (King)', icon: '🔮' }
 ];
 
-// ==================== PROFESSIONAL COIN ECONOMY & PLAYER-LEVEL-GATED BUNDLES ====================
+// ==================== PROFESSIONAL GRIND-BALANCED COIN ECONOMY & PLAYER-LEVEL-GATED BUNDLES ====================
+export const HINT_COST_OFFLINE = 150;
+export const HINT_COST_ONLINE = 2500;
+export const UNDO_COST_OFFLINE = 100;
+export const CARD_CRATE_COST = 3500;
+
 export const THEME_BUNDLES = [
-  { id: 'tactical', icon: '⚔️',  name: 'Iron Strike Spec-Ops',  unlockLevel: 1,   boardId: 'board-tactical', boardCost: 24000, pieceCost: 3000,  freeKingId: 'skin-king-royal', freeKingLevel: 10 },
-  { id: 'space',    icon: '🚀',  name: 'Starforge Orbital',     unlockLevel: 5,   boardId: 'board-space',    boardCost: 28000, pieceCost: 3500,  freeKingId: 'space-king',      freeKingLevel: 15 },
-  { id: 'pirate',   icon: '🏴‍☠️', name: 'Blacktide Raiders',     unlockLevel: 10,  boardId: 'board-pirate',   boardCost: 32000, pieceCost: 4000,  freeKingId: 'pirate-king',     freeKingLevel: 25 },
-  { id: 'cube',     icon: '🧊',  name: 'Prism Voxel Realm',     unlockLevel: 20,  boardId: 'board-cube',     boardCost: 38000, pieceCost: 5000,  freeKingId: 'cube-king',       freeKingLevel: 35 },
-  { id: 'blocky',   icon: '🧱',  name: 'Brickforge Kingdom',    unlockLevel: 30,  boardId: 'board-blocky',   boardCost: 44000, pieceCost: 5500,  freeKingId: 'blocky-king',     freeKingLevel: 45 },
-  { id: 'zombie',   icon: '🧟',  name: 'Deadzone Outbreak',     unlockLevel: 45,  boardId: 'board-zombie',   boardCost: 52000, pieceCost: 6500,  freeKingId: 'zombie-king',     freeKingLevel: 60 },
-  { id: 'adv',      icon: '🏹',  name: 'Ironkeep Legends',      unlockLevel: 60,  boardId: 'board-adv',      boardCost: 60000, pieceCost: 7500,  freeKingId: 'adv-king',        freeKingLevel: 80 },
-  { id: 'rpg',      icon: '🧙',  name: 'Aetherguard Heroes',    unlockLevel: 80,  boardId: 'board-rpg',      boardCost: 72000, pieceCost: 9000,  freeKingId: 'rpg-king',        freeKingLevel: 100 },
-  { id: 'wiz',      icon: '🔮',  name: 'Bloodmoon Arcane',      unlockLevel: 100, boardId: 'board-wiz',      boardCost: 90000, pieceCost: 11000, freeKingId: 'wiz-king',        freeKingLevel: 125 }
+  { id: 'tactical', icon: '⚔️',  name: 'Iron Strike Spec-Ops',  unlockLevel: 1,   boardId: 'board-tactical', boardCost: 30000,  pieceCost: 4500,  freeKingId: 'skin-king-royal', freeKingLevel: 10 },
+  { id: 'space',    icon: '🚀',  name: 'Starforge Orbital',     unlockLevel: 5,   boardId: 'board-space',    boardCost: 42000,  pieceCost: 6000,  freeKingId: 'space-king',      freeKingLevel: 15 },
+  { id: 'pirate',   icon: '🏴‍☠️', name: 'Blacktide Raiders',     unlockLevel: 10,  boardId: 'board-pirate',   boardCost: 55000,  pieceCost: 8000,  freeKingId: 'pirate-king',     freeKingLevel: 25 },
+  { id: 'cube',     icon: '🧊',  name: 'Prism Voxel Realm',     unlockLevel: 20,  boardId: 'board-cube',     boardCost: 72000,  pieceCost: 10500, freeKingId: 'cube-king',       freeKingLevel: 35 },
+  { id: 'blocky',   icon: '🧱',  name: 'Brickforge Kingdom',    unlockLevel: 30,  boardId: 'board-blocky',   boardCost: 92000,  pieceCost: 13500, freeKingId: 'blocky-king',     freeKingLevel: 45 },
+  { id: 'zombie',   icon: '🧟',  name: 'Deadzone Outbreak',     unlockLevel: 45,  boardId: 'board-zombie',   boardCost: 115000, pieceCost: 17000, freeKingId: 'zombie-king',     freeKingLevel: 60 },
+  { id: 'adv',      icon: '🏹',  name: 'Ironkeep Legends',      unlockLevel: 60,  boardId: 'board-adv',      boardCost: 145000, pieceCost: 21000, freeKingId: 'adv-king',        freeKingLevel: 80 },
+  { id: 'rpg',      icon: '🧙',  name: 'Aetherguard Heroes',    unlockLevel: 80,  boardId: 'board-rpg',      boardCost: 180000, pieceCost: 26000, freeKingId: 'rpg-king',        freeKingLevel: 100 },
+  { id: 'wiz',      icon: '🔮',  name: 'Bloodmoon Arcane',      unlockLevel: 100, boardId: 'board-wiz',      boardCost: 220000, pieceCost: 32000, freeKingId: 'wiz-king',        freeKingLevel: 125 }
 ];
 
 export const BUNDLE_DISCOUNT_RATE = 0.10; // 10% off when buying remaining bundle items together
@@ -332,20 +337,20 @@ export function getNextLockedBundle(prog = loadProgress(), allItems = []) {
 
 export function getAiLevelCoinReward(level) {
   const lvl = Math.max(1, Number(level) || 1);
-  if (lvl <= 10)   return 1200;
-  if (lvl <= 30)   return 1600;
-  if (lvl <= 60)   return 2200;
-  if (lvl <= 120)  return 2800;
-  if (lvl <= 250)  return 3600;
-  if (lvl <= 500)  return 4500;
-  if (lvl <= 1000) return 5500;
-  return 7000;
+  if (lvl <= 10)   return 500;
+  if (lvl <= 30)   return 650;
+  if (lvl <= 60)   return 850;
+  if (lvl <= 120)  return 1050;
+  if (lvl <= 250)  return 1300;
+  if (lvl <= 500)  return 1600;
+  if (lvl <= 1000) return 1900;
+  return 2200;
 }
 
 export function getLevelMilestoneReward(milestoneLevel) {
   const lvl = Math.max(10, Math.floor(Number(milestoneLevel) || 10));
-  const baseCoins = Math.min(50000, 4000 + Math.floor(lvl / 10) * 1500);
-  const centuryBonus = lvl % 100 === 0 ? 10000 : (lvl % 50 === 0 ? 5000 : 0);
+  const baseCoins = Math.min(25000, 2500 + Math.floor(lvl / 10) * 750);
+  const centuryBonus = lvl % 100 === 0 ? 15000 : (lvl % 50 === 0 ? 7500 : 0);
   const totalCoins = baseCoins + centuryBonus;
   const grantsCard = lvl % 50 === 0;
   return { level: lvl, baseCoins, centuryBonus, totalCoins, grantsCard };
@@ -560,30 +565,30 @@ export function recordMatchHistory(entry) {
 }
 
 // ==================== DAILY LOGIN BONUS (NO STREAK) & RANDOMIZED DAILY MISSIONS ====================
-export const DAILY_LOGIN_BONUS = 500;
+export const DAILY_LOGIN_BONUS = 400;
 const DAILY_LOGIN_KEY = 'soldierChessDaily_v1';
 const DAILY_MISSIONS_KEY = 'soldierChessMissions_v1';
 
 // Rich 15-mission pool across 3 balanced categories (1 random mission per category EVERY day!)
 export const DAILY_MISSION_POOL = [
   // Victory / Mode group
-  { id: 'win_ai_1',  group: 'win',    event: 'win_ai',        title: 'Win 1 AI Match',            target: 1,  reward: 1500, icon: '🏆' },
-  { id: 'win_ai_2',  group: 'win',    event: 'win_ai',        title: 'Win 2 AI Matches',          target: 2,  reward: 2500, icon: '🥇' },
-  { id: 'win_ai_3',  group: 'win',    event: 'win_ai',        title: 'Win 3 AI Matches',          target: 3,  reward: 3500, icon: '👑' },
-  { id: 'play_2',    group: 'win',    event: 'play_match',    title: 'Play 2 Matches (Any Mode)', target: 2,  reward: 1200, icon: '⚔️' },
-  { id: 'play_3',    group: 'win',    event: 'play_match',    title: 'Play 3 Matches (Any Mode)', target: 3,  reward: 1800, icon: '🎮' },
-  { id: 'win_pvp_1', group: 'win',    event: 'play_pvp',      title: 'Finish 1 Local 2P Match',   target: 1,  reward: 1400, icon: '👥' },
+  { id: 'win_ai_1',  group: 'win',    event: 'win_ai',        title: 'Win 1 AI Match',            target: 1,  reward: 600,  icon: '🏆' },
+  { id: 'win_ai_2',  group: 'win',    event: 'win_ai',        title: 'Win 2 AI Matches',          target: 2,  reward: 1000, icon: '🥇' },
+  { id: 'win_ai_3',  group: 'win',    event: 'win_ai',        title: 'Win 3 AI Matches',          target: 3,  reward: 1400, icon: '👑' },
+  { id: 'play_2',    group: 'win',    event: 'play_match',    title: 'Play 2 Matches (Any Mode)', target: 2,  reward: 650,  icon: '⚔️' },
+  { id: 'play_3',    group: 'win',    event: 'play_match',    title: 'Play 3 Matches (Any Mode)', target: 3,  reward: 950,  icon: '🎮' },
+  { id: 'win_pvp_1', group: 'win',    event: 'play_pvp',      title: 'Finish 1 Local 2P Match',   target: 1,  reward: 600,  icon: '👥' },
   // Combat / Aggression group
-  { id: 'cap_5',     group: 'combat', event: 'capture',       title: 'Capture 5 Pieces',          target: 5,  reward: 1000, icon: '💥' },
-  { id: 'cap_10',    group: 'combat', event: 'capture',       title: 'Capture 10 Pieces',         target: 10, reward: 1800, icon: '🔥' },
-  { id: 'cap_15',    group: 'combat', event: 'capture',       title: 'Capture 15 Pieces',         target: 15, reward: 2600, icon: '💣' },
-  { id: 'cap_q_1',   group: 'combat', event: 'capture_queen', title: 'Capture an Enemy Queen',    target: 1,  reward: 2200, icon: '♛' },
-  { id: 'check_3',   group: 'combat', event: 'check',         title: 'Deliver 3 Checks',          target: 3,  reward: 1600, icon: '⚡' },
+  { id: 'cap_5',     group: 'combat', event: 'capture',       title: 'Capture 5 Pieces',          target: 5,  reward: 500,  icon: '💥' },
+  { id: 'cap_10',    group: 'combat', event: 'capture',       title: 'Capture 10 Pieces',         target: 10, reward: 800,  icon: '🔥' },
+  { id: 'cap_15',    group: 'combat', event: 'capture',       title: 'Capture 15 Pieces',         target: 15, reward: 1100, icon: '💣' },
+  { id: 'cap_q_1',   group: 'combat', event: 'capture_queen', title: 'Capture an Enemy Queen',    target: 1,  reward: 950,  icon: '♛' },
+  { id: 'check_3',   group: 'combat', event: 'check',         title: 'Deliver 3 Checks',          target: 3,  reward: 750,  icon: '⚡' },
   // Tactical / Skill group
-  { id: 'use_hint_1', group: 'skill', event: 'use_hint',      title: 'Use Hint 1 Time',           target: 1,  reward: 500,  icon: '💡' },
-  { id: 'use_hint_2', group: 'skill', event: 'use_hint',      title: 'Use Hint 2 Times',          target: 2,  reward: 900,  icon: '🔎' },
-  { id: 'castle_1',   group: 'skill', event: 'castle',        title: 'Castle Your King',          target: 1,  reward: 1500, icon: '🏰' },
-  { id: 'promo_1',    group: 'skill', event: 'promote',       title: 'Promote a Pawn',            target: 1,  reward: 2000, icon: '🎖️' }
+  { id: 'use_hint_1', group: 'skill', event: 'use_hint',      title: 'Use Hint 1 Time',           target: 1,  reward: 300,  icon: '💡' },
+  { id: 'use_hint_2', group: 'skill', event: 'use_hint',      title: 'Use Hint 2 Times',          target: 2,  reward: 500,  icon: '🔎' },
+  { id: 'castle_1',   group: 'skill', event: 'castle',        title: 'Castle Your King',          target: 1,  reward: 700,  icon: '🏰' },
+  { id: 'promo_1',    group: 'skill', event: 'promote',       title: 'Promote a Pawn',            target: 1,  reward: 900,  icon: '🎖️' }
 ];
 
 function getLocalDateKey(date = new Date()) {

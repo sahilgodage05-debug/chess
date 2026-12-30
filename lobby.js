@@ -35,6 +35,8 @@ import {
   toggleCardLoadout,
   consumeCard,
   addCardToInventory,
+  grantRandomCard,
+  CARD_CRATE_COST,
   getCardQuestsStatus,
   claimCardQuest,
   THEME_BUNDLES,
@@ -50,7 +52,7 @@ import {
   TEMP_UNLOCK_ALL_FOR_TESTING,
   TEMP_UNLOCK_ITEMS,
   isTempUnlockedItem
-} from './progression.js?v=52';
+} from './progression.js?v=53';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -66,7 +68,7 @@ import {
   evaluateAchievements,
   claimAchievement,
   claimAllReadyAchievements
-} from './achievements.js?v=12';
+} from './achievements.js?v=13';
 import {
   LOBBY_BOARD_THEMES,
   BOARD_THEME_ORDER,
@@ -80,8 +82,8 @@ import {
   loadLobbyStagePrefs,
   saveLobbyStagePrefs,
   isLobbyExtraUnlocked
-} from './lobbyThemes.js?v=6';
-import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=5';
+} from './lobbyThemes.js?v=7';
+import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=6';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
 import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=3';
 import { analyzeGameMoves } from './chessEngine.js?v=21';
@@ -1254,84 +1256,84 @@ const DEFAULT_FRIENDS = [];
 
 const SHOP_ITEMS = [
   // Iron Strike Spec-Ops (Tactical)
-  { id: 'board-tactical',       role: 'BOARD',  name: 'Iron Strike Arena',    img: 'assets/shop/tactical_board.png',  title: 'Iron Strike Arena (Board)',      desc: 'City skyline, fortified streets & urban warzone battlefield.', cost: 24000 },
-  { id: 'skin-pawn-adventurer', role: 'PAWN',   name: 'Trailblazer Recon',    img: 'assets/shop/pawn_adventurer.png', title: 'Trailblazer Recon (Pawn)',       desc: 'Tactical Pawn • Pistol • Idle, Walk, Shoot & Death anims.', cost: 3000 },
+  { id: 'board-tactical',       role: 'BOARD',  name: 'Iron Strike Arena',    img: 'assets/shop/tactical_board.png',  title: 'Iron Strike Arena (Board)',      desc: 'City skyline, fortified streets & urban warzone battlefield.', cost: 30000 },
+  { id: 'skin-pawn-adventurer', role: 'PAWN',   name: 'Trailblazer Recon',    img: 'assets/shop/pawn_adventurer.png', title: 'Trailblazer Recon (Pawn)',       desc: 'Tactical Pawn • Pistol • Idle, Walk, Shoot & Death anims.', cost: 4500 },
   { id: 'skin-king-royal',      role: 'KING',   name: 'Aegis Sovereign',      img: 'assets/shop/king_royal.png',      title: 'Aegis Sovereign (King)',         desc: 'Armored King • Pistol • Free at Player Lv.10!', cost: 0, unlockLevel: 10 },
-  { id: 'skin-queen-suit',      role: 'QUEEN',  name: 'Viper Suit',           img: 'assets/shop/queen_suit.png',      title: 'Viper Suit (Queen)',             desc: 'Spec-Ops Queen • Rifle • Full tactical combat animations.', cost: 3000 },
-  { id: 'skin-rook-swat',       role: 'ROOK',   name: 'Bulwark SWAT',         img: 'assets/shop/rook_swat.png',       title: 'Bulwark SWAT (Rook)',            desc: 'Heavy Rook • Rocket Launcher • Armored breach unit.', cost: 3000 },
-  { id: 'skin-bishop-space',    role: 'BISHOP', name: 'Optic Nova',           img: 'assets/shop/bishop_space.png',    title: 'Optic Nova (Bishop)',            desc: 'Long-range Bishop • Sniper Rifle • Precision eliminations.', cost: 3000 },
-  { id: 'skin-knight-horse',    role: 'KNIGHT', name: 'Stallion Ghost',       img: 'assets/shop/knight_horse.png',    title: 'Stallion Ghost (Knight)',        desc: 'Strike Knight • SMG • Rapid flank & burst fire.', cost: 3000 },
+  { id: 'skin-queen-suit',      role: 'QUEEN',  name: 'Viper Suit',           img: 'assets/shop/queen_suit.png',      title: 'Viper Suit (Queen)',             desc: 'Spec-Ops Queen • Rifle • Full tactical combat animations.', cost: 4500 },
+  { id: 'skin-rook-swat',       role: 'ROOK',   name: 'Bulwark SWAT',         img: 'assets/shop/rook_swat.png',       title: 'Bulwark SWAT (Rook)',            desc: 'Heavy Rook • Rocket Launcher • Armored breach unit.', cost: 4500 },
+  { id: 'skin-bishop-space',    role: 'BISHOP', name: 'Optic Nova',           img: 'assets/shop/bishop_space.png',    title: 'Optic Nova (Bishop)',            desc: 'Long-range Bishop • Sniper Rifle • Precision eliminations.', cost: 4500 },
+  { id: 'skin-knight-horse',    role: 'KNIGHT', name: 'Stallion Ghost',       img: 'assets/shop/knight_horse.png',    title: 'Stallion Ghost (Knight)',        desc: 'Strike Knight • SMG • Rapid flank & burst fire.', cost: 4500 },
 
   // Blacktide Raiders (Pirate)
-  { id: 'board-pirate',      category: 'pirate', role: 'BOARD',  name: 'Blacktide Cove',     img: 'assets/shop/pirate_board.png',  title: 'Blacktide Cove (Board)',        desc: 'Galleon ships, palm shores, cannons & sunken gold chests.', cost: 32000 },
+  { id: 'board-pirate',      category: 'pirate', role: 'BOARD',  name: 'Blacktide Cove',     img: 'assets/shop/pirate_board.png',  title: 'Blacktide Cove (Board)',        desc: 'Galleon ships, palm shores, cannons & sunken gold chests.', cost: 55000 },
   { id: 'pirate-king',       category: 'pirate', role: 'KING',   name: 'Captain Barbarossa', img: 'assets/shop/pirate_king.png',   title: 'Captain Barbarossa (King)',     desc: 'Corsair King • Hook Strike • Free at Player Lv.25!', cost: 0, unlockLevel: 25 },
-  { id: 'pirate-queen',      category: 'pirate', role: 'QUEEN',  name: 'Corsair Anne',       img: 'assets/shop/pirate_queen.png',  title: 'Corsair Anne (Queen)',          desc: 'Raider Queen • Cutlass sword slash combo.', cost: 4000 },
-  { id: 'pirate-rook',       category: 'pirate', role: 'ROOK',   name: 'Jaws Leviathan',     img: 'assets/shop/pirate_rook.png',   title: 'Jaws Leviathan (Rook)',         desc: 'Heavy Rook • Brutal shark bite & devour.', cost: 4000 },
-  { id: 'pirate-bishop',     category: 'pirate', role: 'BISHOP', name: 'Grim Bones',         img: 'assets/shop/pirate_bishop.png', title: 'Grim Bones (Bishop)',           desc: 'Cursed Bishop • Undead pirate blade lunge.', cost: 4000 },
-  { id: 'pirate-knight',     category: 'pirate', role: 'KNIGHT', name: 'Chord Henry',        img: 'assets/shop/pirate_knight.png', title: 'Chord Henry (Knight)',          desc: 'Brawler Knight • Hurls spinning war lute.', cost: 4000 },
-  { id: 'pirate-pawn',       category: 'pirate', role: 'PAWN',   name: 'Hollow Deckhand',    img: 'assets/shop/pirate_pawn.png',   title: 'Hollow Deckhand (Pawn)',        desc: 'Skeleton Pawn • Relentless cutlass rush.', cost: 4000 },
+  { id: 'pirate-queen',      category: 'pirate', role: 'QUEEN',  name: 'Corsair Anne',       img: 'assets/shop/pirate_queen.png',  title: 'Corsair Anne (Queen)',          desc: 'Raider Queen • Cutlass sword slash combo.', cost: 8000 },
+  { id: 'pirate-rook',       category: 'pirate', role: 'ROOK',   name: 'Jaws Leviathan',     img: 'assets/shop/pirate_rook.png',   title: 'Jaws Leviathan (Rook)',         desc: 'Heavy Rook • Brutal shark bite & devour.', cost: 8000 },
+  { id: 'pirate-bishop',     category: 'pirate', role: 'BISHOP', name: 'Grim Bones',         img: 'assets/shop/pirate_bishop.png', title: 'Grim Bones (Bishop)',           desc: 'Cursed Bishop • Undead pirate blade lunge.', cost: 8000 },
+  { id: 'pirate-knight',     category: 'pirate', role: 'KNIGHT', name: 'Chord Henry',        img: 'assets/shop/pirate_knight.png', title: 'Chord Henry (Knight)',          desc: 'Brawler Knight • Hurls spinning war lute.', cost: 8000 },
+  { id: 'pirate-pawn',       category: 'pirate', role: 'PAWN',   name: 'Hollow Deckhand',    img: 'assets/shop/pirate_pawn.png',   title: 'Hollow Deckhand (Pawn)',        desc: 'Skeleton Pawn • Relentless cutlass rush.', cost: 8000 },
 
   // Deadzone Outbreak (Zombie)
-  { id: 'board-zombie',      category: 'zombie', role: 'BOARD',  name: 'Deadzone Highway',   img: 'assets/shop/zombie_board.png',  title: 'Deadzone Highway (Board)',      desc: 'Wrecked trucks, cargo containers, water tower & barricades.', cost: 52000 },
-  { id: 'zombie-pawn',       category: 'zombie', role: 'PAWN',   name: 'Scrap Pug',          img: 'assets/shop/zombie_pawn.png',   title: 'Scrap Pug (Pawn)',              desc: 'Survivor Pawn • Fast jaw/collar lunge.', cost: 6500 },
-  { id: 'zombie-knight',     category: 'zombie', role: 'KNIGHT', name: 'Fang Shepherd',      img: 'assets/shop/zombie_knight.png', title: 'Fang Shepherd (Knight)',        desc: 'Hound Knight • Vaulting L-jump + spear slam.', cost: 6500 },
-  { id: 'zombie-bishop',     category: 'zombie', role: 'BISHOP', name: 'Reaper Sam',         img: 'assets/shop/zombie_bishop.png', title: 'Reaper Sam (Bishop)',           desc: 'Scout Bishop • Diagonal dash + blade slash.', cost: 6500 },
-  { id: 'zombie-rook',       category: 'zombie', role: 'ROOK',   name: 'Ripper Shaun',       img: 'assets/shop/zombie_rook.png',   title: 'Ripper Shaun (Rook)',           desc: 'Brute Rook • Saw-bat overhead cleave.', cost: 6500 },
-  { id: 'zombie-queen',      category: 'zombie', role: 'QUEEN',  name: 'Riff Lis',           img: 'assets/shop/zombie_queen.png',  title: 'Riff Lis (Queen)',              desc: 'Rocker Queen • Spin-up guitar shockwave slam.', cost: 6500 },
+  { id: 'board-zombie',      category: 'zombie', role: 'BOARD',  name: 'Deadzone Highway',   img: 'assets/shop/zombie_board.png',  title: 'Deadzone Highway (Board)',      desc: 'Wrecked trucks, cargo containers, water tower & barricades.', cost: 115000 },
+  { id: 'zombie-pawn',       category: 'zombie', role: 'PAWN',   name: 'Scrap Pug',          img: 'assets/shop/zombie_pawn.png',   title: 'Scrap Pug (Pawn)',              desc: 'Survivor Pawn • Fast jaw/collar lunge.', cost: 17000 },
+  { id: 'zombie-knight',     category: 'zombie', role: 'KNIGHT', name: 'Fang Shepherd',      img: 'assets/shop/zombie_knight.png', title: 'Fang Shepherd (Knight)',        desc: 'Hound Knight • Vaulting L-jump + spear slam.', cost: 17000 },
+  { id: 'zombie-bishop',     category: 'zombie', role: 'BISHOP', name: 'Reaper Sam',         img: 'assets/shop/zombie_bishop.png', title: 'Reaper Sam (Bishop)',           desc: 'Scout Bishop • Diagonal dash + blade slash.', cost: 17000 },
+  { id: 'zombie-rook',       category: 'zombie', role: 'ROOK',   name: 'Ripper Shaun',       img: 'assets/shop/zombie_rook.png',   title: 'Ripper Shaun (Rook)',           desc: 'Brute Rook • Saw-bat overhead cleave.', cost: 17000 },
+  { id: 'zombie-queen',      category: 'zombie', role: 'QUEEN',  name: 'Riff Lis',           img: 'assets/shop/zombie_queen.png',  title: 'Riff Lis (Queen)',              desc: 'Rocker Queen • Spin-up guitar shockwave slam.', cost: 17000 },
   { id: 'zombie-king',       category: 'zombie', role: 'KING',   name: 'Warden Matt',        img: 'assets/shop/zombie_king.png',   title: 'Warden Matt (King)',            desc: 'Outbreak King • Heavy sidearm • Free at Player Lv.60!', cost: 0, unlockLevel: 60 },
 
   // Starforge Orbital (Space)
-  { id: 'board-space',       category: 'space',  role: 'BOARD',  name: 'Starforge Outpost',  img: 'assets/shop/space_board.png',   title: 'Starforge Outpost (Board)',     desc: 'Starships, lunar rover, bio-dome & ringed planet skyline.', cost: 28000 },
-  { id: 'space-pawn',        category: 'space',  role: 'PAWN',   name: 'Spark Drone',        img: 'assets/shop/space_pawn.png',    title: 'Spark Drone (Pawn)',            desc: 'Orbital Pawn • Arc-nip low rush & shock-tap.', cost: 3500 },
-  { id: 'space-knight',      category: 'space',  role: 'KNIGHT', name: 'Orbit Finn',         img: 'assets/shop/space_knight.png',  title: 'Orbit Finn (Knight)',           desc: 'Astro Knight • Thruster leap + pulse shockwave.', cost: 3500 },
-  { id: 'space-bishop',      category: 'space',  role: 'BISHOP', name: 'Valkyrie Rae',       img: 'assets/shop/space_bishop.png',  title: 'Valkyrie Rae (Bishop)',         desc: 'Recon Bishop • Rail-lance precision beam.', cost: 3500 },
-  { id: 'space-rook',        category: 'space',  role: 'ROOK',   name: 'Astra Barbara',      img: 'assets/shop/space_queen.png',   title: 'Astra Barbara (Rook)',          desc: 'Command Rook • Nova burst energy volley.', cost: 3500 },
-  { id: 'space-queen',       category: 'space',  role: 'QUEEN',  name: 'Titan Flamingo',     img: 'assets/shop/space_rook.png',    title: 'Titan Flamingo (Queen)',        desc: 'Mech Queen • Armored charge & ground pound.', cost: 3500 },
+  { id: 'board-space',       category: 'space',  role: 'BOARD',  name: 'Starforge Outpost',  img: 'assets/shop/space_board.png',   title: 'Starforge Outpost (Board)',     desc: 'Starships, lunar rover, bio-dome & ringed planet skyline.', cost: 42000 },
+  { id: 'space-pawn',        category: 'space',  role: 'PAWN',   name: 'Spark Drone',        img: 'assets/shop/space_pawn.png',    title: 'Spark Drone (Pawn)',            desc: 'Orbital Pawn • Arc-nip low rush & shock-tap.', cost: 6000 },
+  { id: 'space-knight',      category: 'space',  role: 'KNIGHT', name: 'Orbit Finn',         img: 'assets/shop/space_knight.png',  title: 'Orbit Finn (Knight)',           desc: 'Astro Knight • Thruster leap + pulse shockwave.', cost: 6000 },
+  { id: 'space-bishop',      category: 'space',  role: 'BISHOP', name: 'Valkyrie Rae',       img: 'assets/shop/space_bishop.png',  title: 'Valkyrie Rae (Bishop)',         desc: 'Recon Bishop • Rail-lance precision beam.', cost: 6000 },
+  { id: 'space-rook',        category: 'space',  role: 'ROOK',   name: 'Astra Barbara',      img: 'assets/shop/space_queen.png',   title: 'Astra Barbara (Rook)',          desc: 'Command Rook • Nova burst energy volley.', cost: 6000 },
+  { id: 'space-queen',       category: 'space',  role: 'QUEEN',  name: 'Titan Flamingo',     img: 'assets/shop/space_rook.png',    title: 'Titan Flamingo (Queen)',        desc: 'Mech Queen • Armored charge & ground pound.', cost: 6000 },
   { id: 'space-king',        category: 'space',  role: 'KING',   name: 'Hyperion Mech',      img: 'assets/shop/space_king.png',    title: 'Hyperion Mech (King)',          desc: 'Orbital King • Titan chassis • Free at Player Lv.15!', cost: 0, unlockLevel: 15 },
 
   // Aetherguard Heroes (RPG)
-  { id: 'board-rpg',         category: 'rpg',    role: 'BOARD',  name: 'Aetherguard Keep',   img: 'assets/shop/rpg_board.png',     title: 'Aetherguard Keep (Board)',      desc: 'Castle barracks, archery range, temple & golden mine.', cost: 72000 },
-  { id: 'rpg-pawn',          category: 'rpg',    role: 'PAWN',   name: 'Shadow Rogue',       img: 'assets/shop/rpg_pawn.png',      title: 'Shadow Rogue (Pawn)',           desc: 'Stealth Pawn • Swift lunge & twin dagger stab.', cost: 9000 },
-  { id: 'rpg-knight',        category: 'rpg',    role: 'KNIGHT', name: 'Hawk Ranger',        img: 'assets/shop/rpg_knight.png',    title: 'Hawk Ranger (Knight)',          desc: 'Marksman Knight • Vaulting leap + bow snipe.', cost: 9000 },
-  { id: 'rpg-bishop',        category: 'rpg',    role: 'BISHOP', name: 'Sunburst Cleric',    img: 'assets/shop/rpg_bishop.png',    title: 'Sunburst Cleric (Bishop)',      desc: 'Mystic Bishop • Radiant staff shockwave.', cost: 9000 },
-  { id: 'rpg-rook',          category: 'rpg',    role: 'ROOK',   name: 'Greatsword Titan',   img: 'assets/shop/rpg_rook.png',      title: 'Greatsword Titan (Rook)',       desc: 'Vanguard Rook • Heavy overhead cleave.', cost: 9000 },
-  { id: 'rpg-queen',         category: 'rpg',    role: 'QUEEN',  name: 'Tempest Monk',       img: 'assets/shop/rpg_queen.png',     title: 'Tempest Monk (Queen)',          desc: 'Striker Queen • Spinning martial flurry.', cost: 9000 },
+  { id: 'board-rpg',         category: 'rpg',    role: 'BOARD',  name: 'Aetherguard Keep',   img: 'assets/shop/rpg_board.png',     title: 'Aetherguard Keep (Board)',      desc: 'Castle barracks, archery range, temple & golden mine.', cost: 180000 },
+  { id: 'rpg-pawn',          category: 'rpg',    role: 'PAWN',   name: 'Shadow Rogue',       img: 'assets/shop/rpg_pawn.png',      title: 'Shadow Rogue (Pawn)',           desc: 'Stealth Pawn • Swift lunge & twin dagger stab.', cost: 26000 },
+  { id: 'rpg-knight',        category: 'rpg',    role: 'KNIGHT', name: 'Hawk Ranger',        img: 'assets/shop/rpg_knight.png',    title: 'Hawk Ranger (Knight)',          desc: 'Marksman Knight • Vaulting leap + bow snipe.', cost: 26000 },
+  { id: 'rpg-bishop',        category: 'rpg',    role: 'BISHOP', name: 'Sunburst Cleric',    img: 'assets/shop/rpg_bishop.png',    title: 'Sunburst Cleric (Bishop)',      desc: 'Mystic Bishop • Radiant staff shockwave.', cost: 26000 },
+  { id: 'rpg-rook',          category: 'rpg',    role: 'ROOK',   name: 'Greatsword Titan',   img: 'assets/shop/rpg_rook.png',      title: 'Greatsword Titan (Rook)',       desc: 'Vanguard Rook • Heavy overhead cleave.', cost: 26000 },
+  { id: 'rpg-queen',         category: 'rpg',    role: 'QUEEN',  name: 'Tempest Monk',       img: 'assets/shop/rpg_queen.png',     title: 'Tempest Monk (Queen)',          desc: 'Striker Queen • Spinning martial flurry.', cost: 26000 },
   { id: 'rpg-king',          category: 'rpg',    role: 'KING',   name: 'Archon Sage',        img: 'assets/shop/rpg_king.png',      title: 'Archon Sage (King)',            desc: 'Arcane King • Free at Player Lv.100!', cost: 0, unlockLevel: 100 },
 
   // Ironkeep Legends (Adventurers)
-  { id: 'board-adv',         category: 'adv',    role: 'BOARD',  name: 'Ironkeep Citadel',   img: 'assets/shop/adv_board.png',     title: 'Ironkeep Citadel (Board)',      desc: 'Stone arches, horse statues, campfires & loot chests.', cost: 60000 },
-  { id: 'adv-pawn',          category: 'adv',    role: 'PAWN',   name: 'Longbow Scout',      img: 'assets/shop/adv_pawn.png',      title: 'Longbow Scout (Pawn)',          desc: 'Archer Pawn • Quick-draw wooden bow shot.', cost: 7500 },
-  { id: 'adv-knight',        category: 'adv',    role: 'KNIGHT', name: 'Bolt Stalker',       img: 'assets/shop/adv_knight.png',    title: 'Bolt Stalker (Knight)',         desc: 'Crossbow Knight • Agile L-jump + bolt snap.', cost: 7500 },
-  { id: 'adv-bishop',        category: 'adv',    role: 'BISHOP', name: 'Sylvan Warden',      img: 'assets/shop/adv_bishop.png',    title: 'Sylvan Warden (Bishop)',        desc: 'Druid Bishop • Nature staff shockwave.', cost: 7500 },
-  { id: 'adv-rook',          category: 'adv',    role: 'ROOK',   name: 'Bastion Paladin',    img: 'assets/shop/adv_rook.png',      title: 'Bastion Paladin (Rook)',        desc: 'Shield Rook • Steel sword & tower bash.', cost: 7500 },
-  { id: 'adv-queen',         category: 'adv',    role: 'QUEEN',  name: 'Hex Enchantress',    img: 'assets/shop/adv_queen.png',     title: 'Hex Enchantress (Queen)',       desc: 'Spell Queen • Wand & grimoire arcane barrage.', cost: 7500 },
+  { id: 'board-adv',         category: 'adv',    role: 'BOARD',  name: 'Ironkeep Citadel',   img: 'assets/shop/adv_board.png',     title: 'Ironkeep Citadel (Board)',      desc: 'Stone arches, horse statues, campfires & loot chests.', cost: 145000 },
+  { id: 'adv-pawn',          category: 'adv',    role: 'PAWN',   name: 'Longbow Scout',      img: 'assets/shop/adv_pawn.png',      title: 'Longbow Scout (Pawn)',          desc: 'Archer Pawn • Quick-draw wooden bow shot.', cost: 21000 },
+  { id: 'adv-knight',        category: 'adv',    role: 'KNIGHT', name: 'Bolt Stalker',       img: 'assets/shop/adv_knight.png',    title: 'Bolt Stalker (Knight)',         desc: 'Crossbow Knight • Agile L-jump + bolt snap.', cost: 21000 },
+  { id: 'adv-bishop',        category: 'adv',    role: 'BISHOP', name: 'Sylvan Warden',      img: 'assets/shop/adv_bishop.png',    title: 'Sylvan Warden (Bishop)',        desc: 'Druid Bishop • Nature staff shockwave.', cost: 21000 },
+  { id: 'adv-rook',          category: 'adv',    role: 'ROOK',   name: 'Bastion Paladin',    img: 'assets/shop/adv_rook.png',      title: 'Bastion Paladin (Rook)',        desc: 'Shield Rook • Steel sword & tower bash.', cost: 21000 },
+  { id: 'adv-queen',         category: 'adv',    role: 'QUEEN',  name: 'Hex Enchantress',    img: 'assets/shop/adv_queen.png',     title: 'Hex Enchantress (Queen)',       desc: 'Spell Queen • Wand & grimoire arcane barrage.', cost: 21000 },
   { id: 'adv-king',          category: 'adv',    role: 'KING',   name: 'Ironfang Warlord',   img: 'assets/shop/adv_king.png',      title: 'Ironfang Warlord (King)',       desc: 'Citadel King • Battle axe • Free at Player Lv.80!', cost: 0, unlockLevel: 80 },
 
   // Prism Voxel Realm (Cube)
-  { id: 'board-cube',        category: 'cube',   role: 'BOARD',  name: 'Prism Voxel Valley', img: 'assets/shop/cube_board.png',    title: 'Prism Voxel Valley (Board)',    desc: 'Voxel groves, giant crystals, minecart & golden chest.', cost: 38000 },
-  { id: 'cube-pawn',         category: 'cube',   role: 'PAWN',   name: 'Crypt Miner',        img: 'assets/shop/cube_pawn.png',     title: 'Crypt Miner (Pawn)',            desc: 'Voxel Pawn • Diamond shovel quick rush.', cost: 5000 },
-  { id: 'cube-knight',       category: 'cube',   role: 'KNIGHT', name: 'Ember Imp',          img: 'assets/shop/cube_knight.png',   title: 'Ember Imp (Knight)',            desc: 'Demon Knight • Gold pickaxe leap slam.', cost: 5000 },
-  { id: 'cube-bishop',       category: 'cube',   role: 'BISHOP', name: 'Prism Weaver',       img: 'assets/shop/cube_bishop.png',   title: 'Prism Weaver (Bishop)',         desc: 'Crystal Bishop • Arcane prism diagonal blast.', cost: 5000 },
-  { id: 'cube-rook',         category: 'cube',   role: 'ROOK',   name: 'Frost Yeti',         img: 'assets/shop/cube_rook.png',     title: 'Frost Yeti (Rook)',             desc: 'Glacier Rook • Diamond axe frost cleave.', cost: 5000 },
-  { id: 'cube-queen',        category: 'cube',   role: 'QUEEN',  name: 'Voxel Blade',        img: 'assets/shop/cube_queen.png',    title: 'Voxel Blade (Queen)',           desc: 'Hero Queen • Diamond sword & key flurry.', cost: 5000 },
+  { id: 'board-cube',        category: 'cube',   role: 'BOARD',  name: 'Prism Voxel Valley', img: 'assets/shop/cube_board.png',    title: 'Prism Voxel Valley (Board)',    desc: 'Voxel groves, giant crystals, minecart & golden chest.', cost: 72000 },
+  { id: 'cube-pawn',         category: 'cube',   role: 'PAWN',   name: 'Crypt Miner',        img: 'assets/shop/cube_pawn.png',     title: 'Crypt Miner (Pawn)',            desc: 'Voxel Pawn • Diamond shovel quick rush.', cost: 10500 },
+  { id: 'cube-knight',       category: 'cube',   role: 'KNIGHT', name: 'Ember Imp',          img: 'assets/shop/cube_knight.png',   title: 'Ember Imp (Knight)',            desc: 'Demon Knight • Gold pickaxe leap slam.', cost: 10500 },
+  { id: 'cube-bishop',       category: 'cube',   role: 'BISHOP', name: 'Prism Weaver',       img: 'assets/shop/cube_bishop.png',   title: 'Prism Weaver (Bishop)',         desc: 'Crystal Bishop • Arcane prism diagonal blast.', cost: 10500 },
+  { id: 'cube-rook',         category: 'cube',   role: 'ROOK',   name: 'Frost Yeti',         img: 'assets/shop/cube_rook.png',     title: 'Frost Yeti (Rook)',             desc: 'Glacier Rook • Diamond axe frost cleave.', cost: 10500 },
+  { id: 'cube-queen',        category: 'cube',   role: 'QUEEN',  name: 'Voxel Blade',        img: 'assets/shop/cube_queen.png',    title: 'Voxel Blade (Queen)',           desc: 'Hero Queen • Diamond sword & key flurry.', cost: 10500 },
   { id: 'cube-king',         category: 'cube',   role: 'KING',   name: 'Obsidian Troll',     img: 'assets/shop/cube_king.png',     title: 'Obsidian Troll (King)',         desc: 'Voxel King • Giant smash • Free at Player Lv.35!', cost: 0, unlockLevel: 35 },
 
   // Brickforge Kingdom (Blocky)
-  { id: 'board-blocky',      category: 'blocky', role: 'BOARD',  name: 'Brickforge Fort',    img: 'assets/shop/blocky_board.png',  title: 'Brickforge Fort (Board)',       desc: 'Brick towers, gatehouse, bridge, well & practice targets.', cost: 44000 },
-  { id: 'blocky-pawn',       category: 'blocky', role: 'PAWN',   name: 'Block Vanguard',     img: 'assets/shop/blocky_pawn.png',   title: 'Block Vanguard (Pawn)',         desc: 'Brick Pawn • Quick dash + knockback punch.', cost: 5500 },
-  { id: 'blocky-knight',     category: 'blocky', role: 'KNIGHT', name: 'Pegleg Blade',       img: 'assets/shop/blocky_knight.png', title: 'Pegleg Blade (Knight)',         desc: 'Pirate Knight • L-jump + cutlass slash.', cost: 5500 },
-  { id: 'blocky-bishop',     category: 'blocky', role: 'BISHOP', name: 'Glyph Sage',         img: 'assets/shop/blocky_bishop.png', title: 'Glyph Sage (Bishop)',           desc: 'Mage Bishop • Diagonal dash + wand bolt.', cost: 5500 },
-  { id: 'blocky-rook',       category: 'blocky', role: 'ROOK',   name: 'Star Hopper',        img: 'assets/shop/blocky_king.png',   title: 'Star Hopper (Rook)',            desc: 'Astro Rook • Jetpack slam + shockwave.', cost: 5500 },
-  { id: 'blocky-queen',      category: 'blocky', role: 'QUEEN',  name: 'Crown Aurora',       img: 'assets/shop/blocky_queen.png',  title: 'Crown Aurora (Queen)',          desc: 'Royal Queen • Spin cast + sparkle volley.', cost: 5500 },
+  { id: 'board-blocky',      category: 'blocky', role: 'BOARD',  name: 'Brickforge Fort',    img: 'assets/shop/blocky_board.png',  title: 'Brickforge Fort (Board)',       desc: 'Brick towers, gatehouse, bridge, well & practice targets.', cost: 92000 },
+  { id: 'blocky-pawn',       category: 'blocky', role: 'PAWN',   name: 'Block Vanguard',     img: 'assets/shop/blocky_pawn.png',   title: 'Block Vanguard (Pawn)',         desc: 'Brick Pawn • Quick dash + knockback punch.', cost: 13500 },
+  { id: 'blocky-knight',     category: 'blocky', role: 'KNIGHT', name: 'Pegleg Blade',       img: 'assets/shop/blocky_knight.png', title: 'Pegleg Blade (Knight)',         desc: 'Pirate Knight • L-jump + cutlass slash.', cost: 13500 },
+  { id: 'blocky-bishop',     category: 'blocky', role: 'BISHOP', name: 'Glyph Sage',         img: 'assets/shop/blocky_bishop.png', title: 'Glyph Sage (Bishop)',           desc: 'Mage Bishop • Diagonal dash + wand bolt.', cost: 13500 },
+  { id: 'blocky-rook',       category: 'blocky', role: 'ROOK',   name: 'Star Hopper',        img: 'assets/shop/blocky_king.png',   title: 'Star Hopper (Rook)',            desc: 'Astro Rook • Jetpack slam + shockwave.', cost: 13500 },
+  { id: 'blocky-queen',      category: 'blocky', role: 'QUEEN',  name: 'Crown Aurora',       img: 'assets/shop/blocky_queen.png',  title: 'Crown Aurora (Queen)',          desc: 'Royal Queen • Spin cast + sparkle volley.', cost: 13500 },
   { id: 'blocky-king',       category: 'blocky', role: 'KING',   name: 'Valor Knight',       img: 'assets/shop/blocky_rook.png',   title: 'Valor Knight (King)',           desc: 'Citadel King • Armored sword • Free at Player Lv.45!', cost: 0, unlockLevel: 45 },
 
   // Bloodmoon Arcane (Wizards)
-  { id: 'board-wiz',         category: 'wiz',    role: 'BOARD',  name: 'Bloodmoon Citadel',  img: 'assets/shop/wiz_board.png',     title: 'Bloodmoon Citadel (Board)',     desc: 'Gothic manors, clock towers, cemetery & glowing lanterns.', cost: 90000 },
-  { id: 'wiz-pawn',          category: 'wiz',    role: 'PAWN',   name: 'Thornbound Druid',   img: 'assets/shop/wiz_pawn.png',      title: 'Thornbound Druid (Pawn)',       desc: 'Nature Pawn • Swift vine root-snap strike.', cost: 11000 },
-  { id: 'wiz-knight',        category: 'wiz',    role: 'KNIGHT', name: 'Void Umbra',         img: 'assets/shop/wiz_king.png',      title: 'Void Umbra (Knight)',           desc: 'Shadow Knight • L-jump + void shockwave.', cost: 11000 },
-  { id: 'wiz-bishop',        category: 'wiz',    role: 'BISHOP', name: 'Tempest Zephyr',     img: 'assets/shop/wiz_bishop.png',    title: 'Tempest Zephyr (Bishop)',       desc: 'Air Bishop • Diagonal wind-gale beam.', cost: 11000 },
-  { id: 'wiz-rook',          category: 'wiz',    role: 'ROOK',   name: 'Solaris Sentinel',   img: 'assets/shop/wiz_rook.png',      title: 'Solaris Sentinel (Rook)',       desc: 'Light Rook • Solar pillar charge & slam.', cost: 11000 },
-  { id: 'wiz-queen',         category: 'wiz',    role: 'QUEEN',  name: 'Pyromancer Ignis',   img: 'assets/shop/wiz_knight.png',    title: 'Pyromancer Ignis (Queen)',      desc: 'Fire Queen • Spin cast + fireball volley.', cost: 11000 },
+  { id: 'board-wiz',         category: 'wiz',    role: 'BOARD',  name: 'Bloodmoon Citadel',  img: 'assets/shop/wiz_board.png',     title: 'Bloodmoon Citadel (Board)',     desc: 'Gothic manors, clock towers, cemetery & glowing lanterns.', cost: 220000 },
+  { id: 'wiz-pawn',          category: 'wiz',    role: 'PAWN',   name: 'Thornbound Druid',   img: 'assets/shop/wiz_pawn.png',      title: 'Thornbound Druid (Pawn)',       desc: 'Nature Pawn • Swift vine root-snap strike.', cost: 32000 },
+  { id: 'wiz-knight',        category: 'wiz',    role: 'KNIGHT', name: 'Void Umbra',         img: 'assets/shop/wiz_king.png',      title: 'Void Umbra (Knight)',           desc: 'Shadow Knight • L-jump + void shockwave.', cost: 32000 },
+  { id: 'wiz-bishop',        category: 'wiz',    role: 'BISHOP', name: 'Tempest Zephyr',     img: 'assets/shop/wiz_bishop.png',    title: 'Tempest Zephyr (Bishop)',       desc: 'Air Bishop • Diagonal wind-gale beam.', cost: 32000 },
+  { id: 'wiz-rook',          category: 'wiz',    role: 'ROOK',   name: 'Solaris Sentinel',   img: 'assets/shop/wiz_rook.png',      title: 'Solaris Sentinel (Rook)',       desc: 'Light Rook • Solar pillar charge & slam.', cost: 32000 },
+  { id: 'wiz-queen',         category: 'wiz',    role: 'QUEEN',  name: 'Pyromancer Ignis',   img: 'assets/shop/wiz_knight.png',    title: 'Pyromancer Ignis (Queen)',      desc: 'Fire Queen • Spin cast + fireball volley.', cost: 32000 },
   { id: 'wiz-king',          category: 'wiz',    role: 'KING',   name: 'Bloodmoon Archmage', img: 'assets/shop/wiz_queen.png',     title: 'Bloodmoon Archmage (King)',     desc: 'Supreme King • Arcane storm • Free at Player Lv.125!', cost: 0, unlockLevel: 125 }
 ];
 
@@ -1798,18 +1800,18 @@ function updateModePill() {
   } else if (selectedMode === 'pvp') {
     modePillIcon.innerHTML = MODE_PILL_SVGS.pvp;
     modePillTitle.textContent = '2 PLAYERS (LOCAL)';
-    modePillSub.textContent = 'Pass & Play • +200 Coins/Match';
+    modePillSub.textContent = 'Pass & Play • +150 Coins/Match';
   } else if (selectedMode === 'squad') {
     modePillIcon.innerHTML = MODE_PILL_SVGS.squad;
     modePillTitle.textContent = `ADVENTURE ${selectedSquadSize}v${selectedSquadSize}`;
     const mems = getLocalSquadMembers(currentSquad);
     modePillSub.textContent = selectedSquadSize === 1
-      ? 'Solo Adventure • Cards + Chat'
-      : (mems.length > 1 ? `Team: ${mems.length}/${selectedSquadSize} Kings Ready` : `Invite ${selectedSquadSize - 1} Teammate(s) • Cards`);
+      ? 'Solo Adventure • +1600 Coins/Win'
+      : (mems.length > 1 ? `Team: ${mems.length}/${selectedSquadSize} Kings Ready` : `Invite ${selectedSquadSize - 1} Teammate(s) • +1600`);
   } else {
     modePillIcon.innerHTML = MODE_PILL_SVGS.online;
     modePillTitle.textContent = 'ONLINE MATCH';
-    modePillSub.textContent = 'Random / Friend • +2500 Coins/Win';
+    modePillSub.textContent = 'Random / Friend • +1200 Coins/Win';
   }
 }
 
@@ -2583,12 +2585,12 @@ document.getElementById('closeAnalysisBtn')?.addEventListener('click', () => {
 });
 
 const COIN_PACKS = [
-  { sku: 'coins_25',    coins: 2500,    inr: 2,   badge: 'Starter' },
-  { sku: 'coins_100',   coins: 10000,   inr: 5,   badge: 'Value' },
-  { sku: 'coins_400',   coins: 40000,   inr: 10,  badge: '🔥 Popular' },
-  { sku: 'coins_1500',  coins: 150000,  inr: 20,  badge: '⚡ Super Deal' },
-  { sku: 'coins_5000',  coins: 500000,  inr: 40,  badge: '💎 Best Value' },
-  { sku: 'coins_10000', coins: 1000000, inr: 100, badge: '👑 Mega Pack' }
+  { sku: 'coins_25',    coins: 5000,   inr: 2,   badge: 'Starter' },
+  { sku: 'coins_100',   coins: 15000,  inr: 5,   badge: 'Value' },
+  { sku: 'coins_400',   coins: 40000,  inr: 10,  badge: '🔥 Popular' },
+  { sku: 'coins_1500',  coins: 100000, inr: 20,  badge: '⚡ Super Deal' },
+  { sku: 'coins_5000',  coins: 240000, inr: 40,  badge: '💎 Best Value' },
+  { sku: 'coins_10000', coins: 700000, inr: 100, badge: '👑 Mega Pack' }
 ];
 
 function getSkinSlotMatcher(id) {
@@ -3943,8 +3945,36 @@ function renderCardsModal() {
   updateDailyBadges();
 }
 
+document.getElementById('buyCardCrateBtn')?.addEventListener('click', () => {
+  const res = spendCoins(CARD_CRATE_COST);
+  if (!res.ok) {
+    showGlobalToast(`⚠️ Need ${CARD_CRATE_COST.toLocaleString()} Coins to open a Power Card Crate!`, true, 3000);
+    return;
+  }
+  const card = grantRandomCard('store-crate');
+  renderCardsModal();
+  renderHUD();
+  updateDailyBadges();
+  recruitTicker.textContent = `🎁 Opened Supply Crate (-${CARD_CRATE_COST.toLocaleString()} Coins) → ${card.icon} ${card.name}!`;
+  showRewardUnlockPopup({
+    typeLabel: 'SUPPLY CRATE',
+    title: `${card.name}`,
+    sub: `-${CARD_CRATE_COST.toLocaleString()} Coins • ${card.desc || 'Adventure Power Card'} • Ready to equip!`,
+    icon: card.icon || '🃏',
+    equipLabel: '⚡ Equip',
+    onEquip: () => {
+      const st = loadCardState();
+      if (!(st.loadout || []).includes(card.id)) toggleCardLoadout(card.id);
+      renderCardsModal();
+      showGlobalToast(`✅ Equipped ${card.name}!`);
+    }
+  });
+});
+
 function openCardsModal() {
   renderCardsModal();
+  const crateBtn = document.getElementById('buyCardCrateBtn');
+  if (crateBtn) crateBtn.textContent = `🎁 Supply Crate (${CARD_CRATE_COST.toLocaleString()} 🪙)`;
   cardsModal?.classList.remove('hidden');
   invalidateModalPauseCache();
 }
