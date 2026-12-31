@@ -9,7 +9,8 @@ import {
   applyGraphicsDomFlag,
   loadAudioSettings,
   saveAudioSettings
-} from './graphicsSettings.js?v=4';
+} from './graphicsSettings.js?v=5';
+import { warzoneAudio } from './audioEngine.js?v=28';
 import {
   createCamoTexture,
   createSandTexture,
@@ -58,7 +59,7 @@ import {
   TEMP_UNLOCK_ALL_FOR_TESTING,
   TEMP_UNLOCK_ITEMS,
   isTempUnlockedItem
-} from './progression.js?v=58';
+} from './progression.js?v=59';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -2201,6 +2202,8 @@ function showGlobalToast(msg, isWarn = false, ms = 2500) {
   txtEl.textContent = msg;
   el.classList.toggle('is-warn', Boolean(isWarn));
   el.classList.remove('hidden');
+  if (/coin|\+\d+/i.test(msg) && !isWarn) warzoneAudio.play('coin');
+  else warzoneAudio.play('popup');
   clearTimeout(_globalToastTimer);
   _globalToastTimer = setTimeout(hideGlobalToast, ms);
 }
@@ -2238,6 +2241,7 @@ function showRewardUnlockPopup({ typeLabel = 'UNLOCKED', title = 'New Reward!', 
     card.style.animation = '';
   }
   modal.classList.remove('hidden');
+  warzoneAudio.play('reward');
 }
 document.getElementById('rewardUnlockOkBtn')?.addEventListener('click', closeRewardUnlockModal);
 document.getElementById('closeRewardUnlockBtn')?.addEventListener('click', closeRewardUnlockModal);
@@ -3125,6 +3129,7 @@ function openMatchAnalysis(entry) {
 
   renderStep(0, false);
   modal.classList.remove('hidden');
+  warzoneAudio.play('popup');
 }
 
 document.getElementById('closeAnalysisBtn')?.addEventListener('click', () => {
@@ -4127,6 +4132,7 @@ function openInspectProfile(friend) {
   }
 
   modal.classList.remove('hidden');
+  warzoneAudio.play('popup');
 }
 
 document.getElementById('closeInspectBtn').addEventListener('click', () => {
@@ -5743,6 +5749,22 @@ const lobbySfxVolSlider = document.getElementById('lobbySfxVolSlider');
 const lobbySfxVolVal = document.getElementById('lobbySfxVolVal');
 
 let audioSettings = loadAudioSettings();
+function syncLobbyAudioEngine() {
+  warzoneAudio.setMusicEnabled(audioSettings.musicEnabled);
+  warzoneAudio.setSfxEnabled(audioSettings.sfxEnabled);
+  warzoneAudio.setMusicVolume(audioSettings.musicVolume);
+  warzoneAudio.setSfxVolume(audioSettings.sfxVolume);
+}
+syncLobbyAudioEngine();
+function unlockLobbyAudio() {
+  warzoneAudio.init();
+  if (audioSettings.musicEnabled) warzoneAudio.startAmbienceAndMusic();
+}
+window.addEventListener('pointerdown', unlockLobbyAudio, { passive: true });
+window.addEventListener('keydown', unlockLobbyAudio, { passive: true });
+document.addEventListener('visibilitychange', () => {
+  warzoneAudio.setBackgrounded(document.hidden);
+});
 
 function renderAudioSettingsUI() {
   const mPct = audioSettings.musicEnabled ? Math.round(audioSettings.musicVolume * 100) : 0;
@@ -5826,14 +5848,18 @@ gfxQualityGrid?.querySelectorAll('[data-gfx-opt]').forEach((btn) => {
 lobbyMusicVolSlider?.addEventListener('input', () => {
   const pct = parseInt(lobbyMusicVolSlider.value, 10) || 0;
   audioSettings = saveAudioSettings({ musicVolume: pct / 100, musicEnabled: pct > 0 });
+  syncLobbyAudioEngine();
+  if (audioSettings.musicEnabled) warzoneAudio.startAmbienceAndMusic();
   renderAudioSettingsUI();
   if (gfxStatusNote) gfxStatusNote.textContent = `🎵 Music set to ${pct}% (synced with matches).`;
 });
 
 lobbyMusicToggleBtn?.addEventListener('click', () => {
   const nextEnabled = !audioSettings.musicEnabled;
-  const vol = nextEnabled && audioSettings.musicVolume <= 0 ? 0.15 : audioSettings.musicVolume;
+  const vol = nextEnabled && audioSettings.musicVolume <= 0 ? 0.35 : audioSettings.musicVolume;
   audioSettings = saveAudioSettings({ musicEnabled: nextEnabled, musicVolume: vol });
+  syncLobbyAudioEngine();
+  if (nextEnabled) warzoneAudio.startAmbienceAndMusic();
   renderAudioSettingsUI();
   if (gfxStatusNote) gfxStatusNote.textContent = nextEnabled ? `🎵 Music ON (${Math.round(vol * 100)}%)` : '🔇 Music Muted';
 });
@@ -5841,6 +5867,8 @@ lobbyMusicToggleBtn?.addEventListener('click', () => {
 lobbySfxVolSlider?.addEventListener('input', () => {
   const pct = parseInt(lobbySfxVolSlider.value, 10) || 0;
   audioSettings = saveAudioSettings({ sfxVolume: pct / 100, sfxEnabled: pct > 0 });
+  syncLobbyAudioEngine();
+  warzoneAudio.play('click');
   renderAudioSettingsUI();
   if (gfxStatusNote) gfxStatusNote.textContent = `🔊 Weapon & SFX set to ${pct}% (synced with matches).`;
 });
@@ -5849,6 +5877,8 @@ lobbySfxToggleBtn?.addEventListener('click', () => {
   const nextEnabled = !audioSettings.sfxEnabled;
   const vol = nextEnabled && audioSettings.sfxVolume <= 0 ? 1.0 : audioSettings.sfxVolume;
   audioSettings = saveAudioSettings({ sfxEnabled: nextEnabled, sfxVolume: vol });
+  syncLobbyAudioEngine();
+  if (nextEnabled) warzoneAudio.play('click');
   renderAudioSettingsUI();
   if (gfxStatusNote) gfxStatusNote.textContent = nextEnabled ? `🔊 Weapon & SFX ON (${Math.round(vol * 100)}%)` : '🔇 Weapon & SFX Muted';
 });
@@ -6432,6 +6462,7 @@ function renderLobbyStageModal() {
   });
 
   modal.classList.remove('hidden');
+  warzoneAudio.play('popup');
 }
 
 document.getElementById('railStageBtn')?.addEventListener('click', () => {

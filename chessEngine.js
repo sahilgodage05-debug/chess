@@ -310,72 +310,307 @@ export function isInsufficientMaterial(board) {
   return pieces.length === 0 || (pieces.length === 1 && (pieces[0][1] === 'N' || pieces[0][1] === 'B'));
 }
 
-function evaluateBoard(s) {
-  let score = 0;
-  let wBishops = 0;
-  let bBishops = 0;
+const DEFAULT_AI_WEIGHTS = {
+  aggression: 1.15,
+  queenSafety: 1.30,
+  kingSafety: 1.30
+};
+
+function boardHashKey(s) {
+  let k = s.turn + (s.castling.wK ? 'K' : '') + (s.castling.wQ ? 'Q' : '') + (s.castling.bK ? 'k' : '') + (s.castling.bQ ? 'q' : '');
+  if (s.enPassant) k += `${s.enPassant.r}${s.enPassant.c}`;
+  k += '|';
+  for (let r = 0; r < 8; r++) {
+    const row = s.board[r];
+    for (let c = 0; c < 8; c++) {
+      k += row[c] || '..';
+    }
+  }
+  return k;
+}
+
+function getLowestAttackerValue(board, r, c, byColor) {
+  const pawnDir = byColor === 'w' ? 1 : -1;
+  for (const dc of [-1, 1]) {
+    const pr = r + pawnDir, pc = c + dc;
+    if (inBounds(pr, pc) && board[pr][pc] === byColor + 'P') return 100;
+  }
+  for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+    const nr = r + dr, nc = c + dc;
+    if (inBounds(nr, nc) && board[nr][nc] === byColor + 'N') return 320;
+  }
+  for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) {
+    let nr = r + dr, nc = c + dc;
+    while (inBounds(nr, nc)) {
+      const p = board[nr][nc];
+      if (p) { if (p[0] === byColor && p[1] === 'B') return 330; break; }
+      nr += dr; nc += dc;
+    }
+  }
+  for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+    let nr = r + dr, nc = c + dc;
+    while (inBounds(nr, nc)) {
+      const p = board[nr][nc];
+      if (p) { if (p[0] === byColor && p[1] === 'R') return 500; break; }
+      nr += dr; nc += dc;
+    }
+  }
+  for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]]) {
+    let nr = r + dr, nc = c + dc;
+    while (inBounds(nr, nc)) {
+      const p = board[nr][nc];
+      if (p) { if (p[0] === byColor && p[1] === 'Q') return 900; break; }
+      nr += dr; nc += dc;
+    }
+  }
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      const kr = r + dr, kc = c + dc;
+      if (inBounds(kr, kc) && board[kr][kc] === byColor + 'K') return 20000;
+    }
+  }
+  return 0;
+}
+
+function countKingZoneAttackers(board, kingPos, byColor) {
+  if (!kingPos) return 0;
+  let count = 0;
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      const nr = kingPos.r + dr, nc = kingPos.c + dc;
+      if (!inBounds(nr, nc)) continue;
+      if (isSquareAttacked(board, nr, nc, byColor)) count++;
+    }
+  }
+  return count;
+}
+
+function isPassedPawn(board, r, c, color) {
+  const enemyP = oppColor(color) + 'P';
+  const dir = color === 'w' ? -1 : 1;
+  for (let nr = r + dir; nr >= 0 && nr < 8; nr += dir) {
+    for (let dc = -1; dc <= 1; dc++) {
+      const nc = c + dc;
+      if (nc >= 0 && nc < 8 && board[nr][nc] === enemyP) return false;
+    }
+  }
+  return true;
+}
+
+function evaluateBoard(s, aiColor = 'b', weights = DEFAULT_AI_WEIGHTS) {
+  const b = s.board;
+  let score = 0; // positive = White advantage, negative = Black advantage
+  let wBishops = 0, bBishops = 0;
+  let wQueenPos = null, bQueenPos = null;
+  let wKingPos = null, bKingPos = null;
+  const wPawnCols = new Int8Array(8);
+  const bPawnCols = new Int8Array(8);
+  const wRooks = [];
+  const bRooks = [];
+
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
-      const p = s.board[r][c];
+      const p = b[r][c];
       if (!p) continue;
       const color = p[0], type = p[1];
       if (type === 'B') { if (color === 'w') wBishops++; else bBishops++; }
+      else if (type === 'Q') { if (color === 'w') wQueenPos = { r, c }; else bQueenPos = { r, c }; }
+      else if (type === 'K') { if (color === 'w') wKingPos = { r, c }; else bKingPos = { r, c }; }
+      else if (type === 'P') { if (color === 'w') wPawnCols[c]++; else bPawnCols[c]++; }
+      else if (type === 'R') { if (color === 'w') wRooks.push({ r, c }); else bRooks.push({ r, c }); }
+
       const pstRow = color === 'w' ? r : 7 - r;
-      const val = PIECE_VALUES[type] + PST[type][pstRow][c];
+      let val = PIECE_VALUES[type] + PST[type][pstRow][c];
+
+      // Passed pawn advancement bonus
+      if (type === 'P' && isPassedPawn(b, r, c, color)) {
+        const adv = color === 'w' ? (6 - r) : (r - 1);
+        if (adv > 0) val += adv * adv * 8 + 14;
+      }
+
       score += color === 'w' ? val : -val;
     }
   }
-  if (wBishops >= 2) score += 35;
-  if (bBishops >= 2) score -= 35;
+
+  // Bishop pair bonus
+  if (wBishops >= 2) score += 38;
+  if (bBishops >= 2) score -= 38;
+
+  // Rooks on open/semi-open files
+  for (const rk of wRooks) {
+    if (wPawnCols[rk.c] === 0) score += bPawnCols[rk.c] === 0 ? 26 : 12;
+  }
+  for (const rk of bRooks) {
+    if (bPawnCols[rk.c] === 0) score -= wPawnCols[rk.c] === 0 ? 26 : 12;
+  }
+
+  // Helper weights relative to which side the AI plays
+  const aiIsWhite = aiColor === 'w';
+  const defScaleW = aiIsWhite ? weights.kingSafety : weights.aggression;
+  const defScaleB = aiIsWhite ? weights.aggression : weights.kingSafety;
+  const qScaleW = aiIsWhite ? weights.queenSafety : weights.aggression;
+  const qScaleB = aiIsWhite ? weights.aggression : weights.queenSafety;
+
+  // KING SAFETY & KING HUNTING (pawn shield + exposed center + quadratic attacker danger)
+  const bothQueensOn = Boolean(wQueenPos && bQueenPos);
+  const evalKingSafety = (kp, color) => {
+    if (!kp) return 0;
+    let ks = 0;
+    const myP = color + 'P';
+    const enemy = oppColor(color);
+    const shieldDir = color === 'w' ? -1 : 1;
+    // Pawn shield when tucked behind back-rank castled zone
+    if (kp.c <= 2 || kp.c >= 5) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const sc = kp.c + dc;
+        if (sc < 0 || sc > 7) continue;
+        const sr1 = kp.r + shieldDir;
+        const sr2 = kp.r + shieldDir * 2;
+        if (inBounds(sr1, sc) && b[sr1][sc] === myP) ks += 24;
+        else if (inBounds(sr2, sc) && b[sr2][sc] === myP) ks += 12;
+        else if (bothQueensOn) ks -= 30;
+      }
+    } else if (bothQueensOn && s.fullMove >= 6) {
+      // Exposed uncastled King in the center while Queens are still attacking!
+      ks -= 58;
+    }
+    const atkCount = countKingZoneAttackers(b, kp, enemy);
+    if (atkCount > 0) {
+      ks -= atkCount * atkCount * 18;
+    }
+    if (isSquareAttacked(b, kp.r, kp.c, enemy)) {
+      ks -= 55;
+    }
+    return ks;
+  };
+  score += evalKingSafety(wKingPos, 'w') * defScaleW;
+  score -= evalKingSafety(bKingPos, 'b') * defScaleB;
+
+  // QUEEN PROTECTION & QUEEN HUNTING
+  const evalQueenThreat = (qp, color) => {
+    if (!qp) return 0;
+    const enemy = oppColor(color);
+    const lowAtk = getLowestAttackerValue(b, qp.r, qp.c, enemy);
+    if (lowAtk === 0) return 0;
+    const defended = isSquareAttacked(b, qp.r, qp.c, color);
+    if (!defended) return -320;
+    if (lowAtk < 900) return -Math.round((900 - lowAtk) * 0.48); // attacked by Pawn/Knight/Bishop/Rook!
+    return -55;
+  };
+  score += evalQueenThreat(wQueenPos, 'w') * qScaleW;
+  score -= evalQueenThreat(bQueenPos, 'b') * qScaleB;
+
+  // Protect undefended minor pieces & rooks for the side to move / AI
+  const sideToMove = s.turn;
+  const evalHangingMinor = (color) => {
+    const enemy = oppColor(color);
+    let pen = 0;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const p = b[r][c];
+        if (!p || p[0] !== color || p[1] === 'K' || p[1] === 'Q' || p[1] === 'P') continue;
+        const lowAtk = getLowestAttackerValue(b, r, c, enemy);
+        if (lowAtk > 0) {
+          const val = PIECE_VALUES[p[1]];
+          const defended = isSquareAttacked(b, r, c, color);
+          if (!defended) {
+            pen += color === sideToMove ? Math.round(val * 0.16) : Math.round(val * 0.36);
+          } else if (lowAtk < val) {
+            pen += Math.round((val - lowAtk) * 0.28);
+          }
+        }
+      }
+    }
+    return pen;
+  };
+  score -= evalHangingMinor('w');
+  score += evalHangingMinor('b');
+
   return score;
 }
 
 function orderMoves(s, moves) {
+  const enemy = oppColor(s.turn);
+  const enemyQ = enemy + 'Q';
+  const enemyKPos = findKing(s.board, enemy);
   return moves.sort((a, b) => {
-    const capA = s.board[a.toR][a.toC], capB = s.board[b.toR][b.toC];
-    const attA = s.board[a.fromR][a.fromC], attB = s.board[b.fromR][b.fromC];
-    const scoreA = (capA ? PIECE_VALUES[capA[1]] * 10 - (attA ? PIECE_VALUES[attA[1]] : 0) : 0) + (a.promo ? 8500 : 0) + (a.castle ? 220 : 0);
-    const scoreB = (capB ? PIECE_VALUES[capB[1]] * 10 - (attB ? PIECE_VALUES[attB[1]] : 0) : 0) + (b.promo ? 8500 : 0) + (b.castle ? 220 : 0);
-    return scoreB - scoreA;
+    const scoreMove = (m) => {
+      const cap = s.board[m.toR][m.toC];
+      const att = s.board[m.fromR][m.fromC];
+      let sc = 0;
+      if (cap) {
+        sc += PIECE_VALUES[cap[1]] * 12 - (att ? PIECE_VALUES[att[1]] : 0);
+        if (cap === enemyQ) sc += 3200; // Prioritize capturing enemy Queen!
+      }
+      if (m.promo) sc += 9200;
+      if (m.castle) sc += 360;
+      // Check-likeness / King proximity pressure boost for faster alpha-beta pruning
+      if (enemyKPos && att && att[1] !== 'K') {
+        const dist = Math.abs(m.toR - enemyKPos.r) + Math.abs(m.toC - enemyKPos.c);
+        if (dist <= 2) sc += 140;
+      }
+      // Small safety nudge: don't blindly push own King out unless castling
+      if (att && att[1] === 'K' && !m.castle) sc -= 90;
+      return sc;
+    };
+    return scoreMove(b) - scoreMove(a);
   });
 }
 
-// Lightweight quiescence search (max 2 plies of captures/promotions) to eliminate horizon blunders!
-function quiesce(s, alpha, beta, maxWhite, qDepth, deadline) {
-  const standPat = evaluateBoard(s);
-  if (qDepth === 0 || performance.now() > deadline) return standPat;
+function quiesce(s, alpha, beta, maxWhite, qDepth, deadline, aiColor, weights) {
+  const standPat = evaluateBoard(s, aiColor, weights);
+  if (qDepth <= 0 || performance.now() > deadline) return standPat;
   if (maxWhite) {
-    if (standPat >= beta) return beta;
+    if (standPat >= beta) return standPat;
     if (standPat > alpha) alpha = standPat;
   } else {
-    if (standPat <= alpha) return alpha;
+    if (standPat <= alpha) return standPat;
     if (standPat < beta) beta = standPat;
   }
   const tactical = getLegalMoves(s, s.turn).filter((m) => s.board[m.toR][m.toC] || m.promo);
   if (tactical.length === 0) return standPat;
   orderMoves(s, tactical);
+  let best = standPat;
   if (maxWhite) {
     for (const m of tactical) {
       const { next } = applyMove(s, m);
-      const sc = quiesce(next, alpha, beta, false, qDepth - 1, deadline);
+      const sc = quiesce(next, alpha, beta, false, qDepth - 1, deadline, aiColor, weights);
+      if (sc > best) best = sc;
       if (sc > alpha) alpha = sc;
       if (alpha >= beta) break;
     }
-    return alpha;
+    return best;
   } else {
     for (const m of tactical) {
       const { next } = applyMove(s, m);
-      const sc = quiesce(next, alpha, beta, true, qDepth - 1, deadline);
+      const sc = quiesce(next, alpha, beta, true, qDepth - 1, deadline, aiColor, weights);
+      if (sc < best) best = sc;
       if (sc < beta) beta = sc;
       if (beta <= alpha) break;
     }
-    return beta;
+    return best;
   }
 }
 
-function minimax(s, depth, alpha, beta, maxWhite, deadline) {
-  if (performance.now() > deadline) return evaluateBoard(s);
-  if (depth === 0) return quiesce(s, alpha, beta, maxWhite, 2, deadline);
+const TT_EXACT = 0;
+const TT_LOWER = 1;
+const TT_UPPER = 2;
+
+function minimax(s, depth, alpha, beta, maxWhite, deadline, aiColor, weights, qDepth, tt) {
+  if (performance.now() > deadline) return evaluateBoard(s, aiColor, weights);
+  const alphaOrig = alpha;
+  const betaOrig = beta;
+  const hash = tt ? `${depth}|${boardHashKey(s)}` : null;
+  if (hash && tt.has(hash)) {
+    const entry = tt.get(hash);
+    if (entry.flag === TT_EXACT) return entry.score;
+    if (entry.flag === TT_LOWER) alpha = Math.max(alpha, entry.score);
+    else if (entry.flag === TT_UPPER) beta = Math.min(beta, entry.score);
+    if (alpha >= beta) return entry.score;
+  }
+
+  if (depth === 0) return quiesce(s, alpha, beta, maxWhite, qDepth, deadline, aiColor, weights);
   const moves = getLegalMoves(s, s.turn);
   if (moves.length === 0) {
     if (isInCheck(s.board, s.turn)) return maxWhite ? -99999 - depth : 99999 + depth;
@@ -383,83 +618,106 @@ function minimax(s, depth, alpha, beta, maxWhite, deadline) {
   }
   orderMoves(s, moves);
 
+  let best;
   if (maxWhite) {
-    let best = -Infinity;
+    best = -Infinity;
     for (const m of moves) {
       const { next } = applyMove(s, m);
-      best = Math.max(best, minimax(next, depth - 1, alpha, beta, false, deadline));
+      best = Math.max(best, minimax(next, depth - 1, alpha, beta, false, deadline, aiColor, weights, qDepth, tt));
       alpha = Math.max(alpha, best);
       if (beta <= alpha) break;
     }
-    return best;
   } else {
-    let best = Infinity;
+    best = Infinity;
     for (const m of moves) {
       const { next } = applyMove(s, m);
-      best = Math.min(best, minimax(next, depth - 1, alpha, beta, true, deadline));
+      best = Math.min(best, minimax(next, depth - 1, alpha, beta, true, deadline, aiColor, weights, qDepth, tt));
       beta = Math.min(beta, best);
       if (beta <= alpha) break;
     }
-    return best;
   }
+  if (hash && tt.size < 60000) {
+    let flag = TT_EXACT;
+    if (best <= alphaOrig) flag = TT_UPPER;
+    else if (best >= betaOrig) flag = TT_LOWER;
+    tt.set(hash, { score: best, flag });
+  }
+  return best;
 }
 
-export function chooseAIMove(s, levelConfig) {
+export function chooseAIMove(s, levelConfig = {}) {
   const aiColor = s.turn;
-  const oppColor = aiColor === 'w' ? 'b' : 'w';
+  const enemy = oppColor(aiColor);
   const isMaxWhite = aiColor === 'w';
   const moves = orderMoves(s, getLegalMoves(s, aiColor));
   if (moves.length === 0) return null;
 
-  // Instant tactical scan: ALWAYS spot & play immediate Mate-in-1 (unless very low-level blunder roll triggers!)
-  const allowBlunder = levelConfig.blunderChance > 0 && Math.random() < levelConfig.blunderChance;
-  if (!allowBlunder) {
-    for (const m of moves) {
-      const { next } = applyMove(s, m);
-      if (isInCheck(next.board, oppColor) && getLegalMoves(next, oppColor).length === 0) {
-        return m;
-      }
+  const weights = {
+    aggression: Number(levelConfig.aggression) || DEFAULT_AI_WEIGHTS.aggression,
+    queenSafety: Number(levelConfig.queenSafety) || DEFAULT_AI_WEIGHTS.queenSafety,
+    kingSafety: Number(levelConfig.kingSafety) || DEFAULT_AI_WEIGHTS.kingSafety
+  };
+
+  // ALWAYS spot & play immediate Mate-in-1!
+  for (const m of moves) {
+    const { next } = applyMove(s, m);
+    if (isInCheck(next.board, enemy) && getLegalMoves(next, enemy).length === 0) {
+      return m;
     }
-  } else {
+  }
+
+  // Only allow random blunder if explicitly passed by caller (levelConfig defaults to 0!)
+  const allowBlunder = (levelConfig.blunderChance || 0) > 0 && Math.random() < levelConfig.blunderChance;
+  if (allowBlunder) {
     return moves[Math.floor(Math.random() * Math.min(moves.length, 3))];
   }
 
-  const targetDepth = Math.max(1, levelConfig.aiDepth || 2);
-  const budgetMs = targetDepth >= 4 ? 340 : (targetDepth >= 3 ? 240 : 140);
+  const targetDepth = Math.max(1, levelConfig.aiDepth || 3);
+  const qDepth = levelConfig.qDepth !== undefined ? Math.max(0, levelConfig.qDepth) : (targetDepth >= 4 ? 3 : 2);
+  const budgetMs = Number(levelConfig.thinkBudgetMs) || (targetDepth >= 5 ? 1100 : (targetDepth >= 4 ? 680 : 380));
   const deadline = performance.now() + budgetMs;
+  const tt = new Map();
 
-  // Iterative deepening (1 → targetDepth) guarantees every move is genuinely evaluated even on slow phones!
-  let globalBestMoves = [moves[0]];
+  // Iterative deepening (1 → targetDepth) with fail-soft TT & strict improvement (never ties fail-lows!)
+  let globalBestMove = moves[0];
   for (let d = 1; d <= targetDepth; d++) {
     let alpha = -Infinity;
     let beta = Infinity;
     let bestScore = isMaxWhite ? -Infinity : Infinity;
-    let iterBestMoves = [];
+    let iterBestMove = null;
     let completed = true;
     for (const m of moves) {
       if (d > 1 && performance.now() > deadline) { completed = false; break; }
       const { next } = applyMove(s, m);
-      const sc = minimax(next, d - 1, alpha, beta, !isMaxWhite, deadline);
+      const givesCheck = isInCheck(next.board, enemy);
+      let sc = minimax(next, d - 1, alpha, beta, !isMaxWhite, deadline, aiColor, weights, qDepth, tt);
+      if (givesCheck && Math.abs(sc) < 50000) sc += isMaxWhite ? 18 : -18;
       if (isMaxWhite) {
-        if (sc > bestScore) { bestScore = sc; iterBestMoves = [m]; }
-        else if (sc === bestScore) iterBestMoves.push(m);
+        if (sc > bestScore) { bestScore = sc; iterBestMove = m; }
         alpha = Math.max(alpha, bestScore);
       } else {
-        if (sc < bestScore) { bestScore = sc; iterBestMoves = [m]; }
-        else if (sc === bestScore) iterBestMoves.push(m);
+        if (sc < bestScore) { bestScore = sc; iterBestMove = m; }
         beta = Math.min(beta, bestScore);
       }
     }
-    if (completed && iterBestMoves.length > 0) {
-      globalBestMoves = iterBestMoves;
-    } else if (d === 1 && iterBestMoves.length > 0) {
-      globalBestMoves = iterBestMoves;
+    if (completed && iterBestMove) {
+      globalBestMove = iterBestMove;
+      // Move PV best move to front for dramatically faster alpha-beta pruning on next depth
+      const idx = moves.indexOf(iterBestMove);
+      if (idx > 0) {
+        moves.splice(idx, 1);
+        moves.unshift(iterBestMove);
+      }
+      // Forced mate already found — play it immediately!
+      if ((isMaxWhite && bestScore > 90000) || (!isMaxWhite && bestScore < -90000)) break;
+    } else if (d === 1 && iterBestMove) {
+      globalBestMove = iterBestMove;
       break;
     } else {
       break;
     }
   }
-  return globalBestMoves[Math.floor(Math.random() * globalBestMoves.length)];
+  return globalBestMove;
 }
 
 function moveToSimpleNotation(board, m) {
@@ -509,8 +767,8 @@ export function analyzeGameMoves(savedMoves) {
     let cpLoss = 0;
     if (!isSame) {
       const dl = performance.now() + 30;
-      const bestEval = minimax(nextBest, 1, -Infinity, Infinity, turn !== 'w', dl);
-      const playedEval = minimax(nextPlayed, 1, -Infinity, Infinity, turn !== 'w', dl);
+      const bestEval = minimax(nextBest, 1, -Infinity, Infinity, turn !== 'w', dl, turn, DEFAULT_AI_WEIGHTS, 1, null);
+      const playedEval = minimax(nextPlayed, 1, -Infinity, Infinity, turn !== 'w', dl, turn, DEFAULT_AI_WEIGHTS, 1, null);
       cpLoss = Math.max(0, turn === 'w' ? bestEval - playedEval : playedEval - bestEval);
     }
 

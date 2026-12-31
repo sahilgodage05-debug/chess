@@ -12,11 +12,12 @@ class WarzoneAudioEngine {
     this.noiseBuffer = null;
     this.musicEnabled = true;
     this.sfxEnabled = true;
-    this.musicVolume = 0.04;
+    this.musicVolume = 0.35;
     this.sfxVolume = 1.0;
     this.paused = false;
     this.appBackgrounded = false;
     this.started = false;
+    this.bgmAttempted = false;
     this.sfxQueueStarted = false;
     this.sfxStaggerTimers = [];
     this.drumTimer = null;
@@ -77,11 +78,11 @@ class WarzoneAudioEngine {
 
     this.ctx = new AC();
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = (this.musicEnabled && !this.paused && !this.appBackgrounded) ? this.musicVolume : 0;
+    this.musicGain.gain.value = (this.musicEnabled && !this.paused && !this.appBackgrounded) ? Math.min(1, this.musicVolume * 1.45) : 0;
     this.musicGain.connect(this.ctx.destination);
 
     this.sfxGain = this.ctx.createGain();
-    this.sfxGain.gain.value = (this.sfxEnabled && !this.paused && !this.appBackgrounded) ? this.sfxVolume * 1.65 : 0;
+    this.sfxGain.gain.value = (this.sfxEnabled && !this.paused && !this.appBackgrounded) ? Math.min(2.2, this.sfxVolume * 1.8) : 0;
     this.sfxGain.connect(this.ctx.destination);
 
     const sampleRate = this.ctx.sampleRate;
@@ -98,54 +99,99 @@ class WarzoneAudioEngine {
 
   startAmbienceAndMusic() {
     this.init();
-    if (!this.ctx || this.started) return;
+    if (!this.ctx) return;
+
+    // Retry unlocking/resuming if user interacted before audio finished unlocking
+    if (this.ctx.state === 'suspended' && !this.appBackgrounded) {
+      this.ctx.resume().then(() => {
+        this._syncMusicOutput();
+        this._syncSfxOutput();
+        if (!this.started) this.startAmbienceAndMusic();
+      }).catch(() => {});
+    }
+
+    if (this.started) {
+      if (this.musicEnabled && !this.paused && !this.appBackgrounded) {
+        if (this.bgmAudio && this.bgmAudio.paused) {
+          this.bgmAudio.play().catch(() => {});
+        } else if (!this.usingMp3 && !this.drumTimer) {
+          this._startWarDrumsLoop();
+        }
+      }
+      return;
+    }
 
     const start = () => {
+      if (this.started) return;
       this.started = true;
       this._startDesertWind();
-
-      // Try playing real ./audio/bgm.mp3 if user placed it; otherwise use warm cinematic ostinato
-      const audio = new Audio('./audio/bgm.mp3');
-      audio.loop = true;
-      audio.volume = this.musicVolume;
-      audio.play().then(() => {
-        this.bgmAudio = audio;
-        this.usingMp3 = true;
-        if (!this.musicEnabled || this.paused) audio.pause();
-      }).catch(() => {
-        this._startWarDrumsLoop();
-      });
+      this._tryStartBgmMp3();
     };
 
-    // AudioContext.resume() is async; wait for it before starting playback so
-    // audio is not silently dropped on freshly-resumed/suspended contexts.
     if (this.ctx.state === 'suspended') {
-      this.ctx.resume().then(start);
+      this.ctx.resume().then(start).catch(() => {});
     } else {
       start();
     }
   }
 
+  _tryStartBgmMp3() {
+    if (this.bgmAudio) {
+      this.bgmAudio.volume = Math.min(1, this.musicVolume * 1.15);
+      if (this.musicEnabled && !this.paused && !this.appBackgrounded) {
+        this.bgmAudio.play().catch(() => {
+          if (!this.drumTimer) this._startWarDrumsLoop();
+        });
+      }
+      return;
+    }
+    const audio = new Audio('./audio/bgm.mp3');
+    audio.loop = true;
+    audio.preload = 'auto';
+    audio.volume = Math.min(1, this.musicVolume * 1.15);
+    this.bgmAudio = audio;
+    audio.addEventListener('error', () => {
+      this.usingMp3 = false;
+      this.bgmAudio = null;
+      if (!this.drumTimer) this._startWarDrumsLoop();
+    }, { once: true });
+    audio.play().then(() => {
+      this.usingMp3 = true;
+      if (this.drumTimer) {
+        clearInterval(this.drumTimer);
+        this.drumTimer = null;
+      }
+      if (!this.musicEnabled || this.paused || this.appBackgrounded) audio.pause();
+    }).catch(() => {
+      this.usingMp3 = false;
+      if (!this.drumTimer) this._startWarDrumsLoop();
+    });
+  }
+
   _syncMusicOutput() {
     const active = this.musicEnabled && !this.paused && !this.appBackgrounded;
     if (this.bgmAudio) {
-      this.bgmAudio.volume = this.musicVolume;
-      if (active) this.bgmAudio.play().catch(() => {});
-      else this.bgmAudio.pause();
+      this.bgmAudio.volume = Math.min(1, this.musicVolume * 1.15);
+      if (active) {
+        this.bgmAudio.play().then(() => { this.usingMp3 = true; }).catch(() => {});
+      } else {
+        this.bgmAudio.pause();
+      }
     }
     if (this.musicGain && this.ctx) {
-      this.musicGain.gain.setTargetAtTime(active ? this.musicVolume : 0, this.ctx.currentTime, 0.05);
+      this.musicGain.gain.setTargetAtTime(active ? Math.min(1, this.musicVolume * 1.45) : 0, this.ctx.currentTime, 0.05);
     }
   }
 
   setMusicEnabled(val) {
-    this.musicEnabled = val;
+    this.musicEnabled = Boolean(val);
     this._syncMusicOutput();
+    if (this.musicEnabled && this.started) this.startAmbienceAndMusic();
   }
 
   _syncSfxOutput() {
     if (this.sfxGain && this.ctx) {
-      const target = (this.sfxEnabled && !this.paused && !this.appBackgrounded) ? this.sfxVolume * 1.65 : 0;
+      const target = (this.sfxEnabled && !this.paused && !this.appBackgrounded) ? Math.min(2.2, this.sfxVolume * 1.8) : 0;
       this.sfxGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.05);
     }
   }
@@ -330,10 +376,20 @@ class WarzoneAudioEngine {
   play(kind) {
     if (!this.sfxEnabled || this.paused || this.appBackgrounded) return;
     if (!this.ctx) this.init();
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') {
+      // Resume on tap & fire the sound right away instead of silently dropping it!
+      this.ctx.resume().then(() => this._playNow(kind)).catch(() => {});
+      return;
+    }
+    this._playNow(kind);
+  }
+
+  _playNow(kind) {
+    if (!this.sfxEnabled || this.paused || this.appBackgrounded || !this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
 
-    // Play real decoded MP3 buffer if loaded
+    // Play real decoded MP3 buffer if loaded (with generous clip durations so shots never cut short)
     const bufKey = kind === 'gun' ? 'pistol' : kind;
     if (this.sfxBuffers[bufKey]) {
       const src = this.ctx.createBufferSource();
@@ -341,11 +397,10 @@ class WarzoneAudioEngine {
       // Subtle pitch variety so consecutive captures/shots never sound robotic
       src.playbackRate.value = 0.94 + Math.random() * 0.12;
       const g = this.ctx.createGain();
-      g.gain.value = bufKey === 'boom' ? 1.15 : 1.0;
+      g.gain.value = bufKey === 'boom' ? 1.3 : (bufKey === 'sniper' ? 1.2 : 1.15);
       src.connect(g);
       g.connect(this.sfxGain);
-      // Trim long preview clips cleanly so rapid shots stay punchy
-      const maxDur = bufKey === 'ak47' ? 0.22 : bufKey === 'sniper' ? 0.9 : 1.4;
+      const maxDur = bufKey === 'ak47' ? 0.36 : (bufKey === 'sniper' ? 1.0 : (bufKey === 'pistol' ? 0.65 : 1.5));
       src.start(now, 0, Math.min(src.buffer.duration, maxDur));
       return;
     }
@@ -564,13 +619,98 @@ class WarzoneAudioEngine {
         const gain = this.ctx.createGain();
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(freq, now + i * 0.11);
-        gain.gain.setValueAtTime(0.22, now + i * 0.11);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.35);
+        gain.gain.setValueAtTime(0.24, now + i * 0.11);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.38);
         osc.connect(gain);
         gain.connect(this.sfxGain);
         osc.start(now + i * 0.11);
-        osc.stop(now + i * 0.11 + 0.36);
+        osc.stop(now + i * 0.11 + 0.4);
       });
+    } else if (kind === 'lose') {
+      [293.66, 261.63, 220.0, 174.61].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        const filt = this.ctx.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.value = 620;
+        osc.frequency.setValueAtTime(freq, now + i * 0.12);
+        gain.gain.setValueAtTime(0.14, now + i * 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.38);
+        osc.connect(filt);
+        filt.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now + i * 0.12);
+        osc.stop(now + i * 0.12 + 0.4);
+      });
+    } else if (kind === 'popup') {
+      // Crisp rising double-chime for modals, alerts & unlock popups
+      [[523.25, 0, 0.12], [783.99, 0.06, 0.18]].forEach(([freq, delay, dur]) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + delay);
+        gain.gain.setValueAtTime(0.18, now + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now + delay);
+        osc.stop(now + delay + dur + 0.02);
+      });
+    } else if (kind === 'reward') {
+      // Celebratory golden chime arpeggio for purchases, unlocks & milestones
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + i * 0.075);
+        gain.gain.setValueAtTime(0.22, now + i * 0.075);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.075 + 0.32);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now + i * 0.075);
+        osc.stop(now + i * 0.075 + 0.34);
+      });
+    } else if (kind === 'coin') {
+      // Crisp bright metallic coin ding
+      [[987.77, 0, 0.08], [1318.51, 0.055, 0.22]].forEach(([freq, delay, dur]) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + delay);
+        gain.gain.setValueAtTime(0.2, now + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now + delay);
+        osc.stop(now + delay + dur + 0.02);
+      });
+    } else if (kind === 'chat') {
+      // Soft pop notification for incoming chat/emoji reactions
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(620, now);
+      osc.frequency.exponentialRampToValueAtTime(920, now + 0.09);
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } else if (kind === 'click') {
+      // Subtle crisp tactical button tap
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(720, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.035);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.045);
     }
   }
 }

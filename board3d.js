@@ -16,7 +16,7 @@ import {
   applyGraphicsDomFlag,
   loadAudioSettings,
   saveAudioSettings
-} from './graphicsSettings.js?v=4';
+} from './graphicsSettings.js?v=5';
 import {
   preloadModels,
   createGeneralKing,
@@ -36,7 +36,7 @@ import {
   isInCheck,
   isInsufficientMaterial,
   chooseAIMove
-} from './chessEngine.js?v=23';
+} from './chessEngine.js?v=24';
 import {
   pushOnlineMove,
   listenOnlineMoves,
@@ -81,7 +81,7 @@ import {
   SQUAD_LOSS_COINS,
   PVP_MATCH_COINS,
   AI_EFFORT_LOSS_COINS
-} from './progression.js?v=58';
+} from './progression.js?v=59';
 import { incrementAchievementStat } from './achievements.js?v=14';
 import {
   getDailyPuzzleIndex,
@@ -90,7 +90,7 @@ import {
   loadPuzzleProgress,
   DAILY_PUZZLES
 } from './dailyPuzzles.js?v=3';
-import { warzoneAudio } from './audioEngine.js?v=27';
+import { warzoneAudio } from './audioEngine.js?v=28';
 
 const TILE_SIZE = 1.05;
 const BOARD_SPAN = TILE_SIZE * 8;
@@ -204,10 +204,13 @@ function playSound(kind) {
   warzoneAudio.play(kind);
 }
 
-// Start tactical war drums + desert wind ambience on first user interaction
-window.addEventListener('pointerdown', () => {
+// Unlock audio reliably on user gesture (safe to retry until AudioContext is running)
+function unlockMatchAudio() {
+  warzoneAudio.init();
   if (musicEnabled) warzoneAudio.startAmbienceAndMusic();
-}, { once: true });
+}
+window.addEventListener('pointerdown', unlockMatchAudio, { passive: true });
+window.addEventListener('keydown', unlockMatchAudio, { passive: true });
 
 // ==================== THREE.JS SCENE & BATTLEFIELD ====================
 const scene = new THREE.Scene();
@@ -2259,6 +2262,8 @@ function openResultModal(kind = 'victory') {
   void resultModal.offsetWidth;
   const cls = kind === 'defeat' ? 'res-defeat' : (kind === 'draw' ? 'res-draw' : 'res-victory');
   resultModal.classList.add(cls);
+  if (kind === 'defeat') playSound('lose');
+  else if (kind === 'draw') playSound('popup');
 }
 
 function showEventSticker(src = 'assets/sticker-first-blood.png', durationMs = 2800) {
@@ -3200,6 +3205,7 @@ function showCornerReactionPop({ sender = 'COMMANDER', label = '', text = '', is
   clearTimeout(_crpTimer);
   clearTimeout(_crpLeaveTimer);
   pop.classList.remove('hidden', 'is-leaving', 'is-text-msg', 'is-team-msg');
+  playSound('chat');
   if (sticker) {
     media.innerHTML = makeStickerSvg(sticker);
     if (labelEl) labelEl.textContent = sticker.label;
@@ -4827,6 +4833,7 @@ function showMilestonePopup(milestone) {
     milestoneStoreBtn.textContent = firstBundle ? `🛒 Open ${firstBundle.icon} Store` : '🛒 Visit Store';
   }
   milestoneModal.classList.remove('hidden');
+  playSound('reward');
 }
 
 milestoneContinueBtn?.addEventListener('click', () => {

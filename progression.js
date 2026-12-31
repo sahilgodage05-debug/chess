@@ -92,14 +92,19 @@ export function getLevelConfig(level) {
   const rank = getRankForLevel(lvl);
   const opName = OP_THEMES[(lvl - 1) % OP_THEMES.length];
 
-  // Sharper, tougher AI difficulty curve across 2000 levels (tactical challenge right from Lv.1!)
-  let aiDepth = 2;
-  let blunderChance = 0.06;
-  if (lvl >= 5)   { aiDepth = 2; blunderChance = 0.02; }
-  if (lvl >= 15)  { aiDepth = 3; blunderChance = 0.03; }
-  if (lvl >= 30)  { aiDepth = 3; blunderChance = 0.00; }
-  if (lvl >= 100) { aiDepth = 4; blunderChance = 0.02; }
-  if (lvl >= 500) { aiDepth = 4; blunderChance = 0.00; }
+  // Ruthless, zero-blunder AI curve RIGHT from Level 1 — scales tougher EVERY single level!
+  let aiDepth = 3;
+  let qDepth = 2;
+  if (lvl >= 10)  { aiDepth = 4; }
+  if (lvl >= 30)  { qDepth = 3; }
+  if (lvl >= 200) { aiDepth = 5; }
+
+  // Smooth per-level think time & tactical ferocity scaling (Lv.1 already fierce -> Lv.2000 brutal!)
+  const progressRatio = Math.min(1, (lvl - 1) / 400);
+  const thinkBudgetMs = Math.round(320 + Math.min(lvl - 1, 50) * 8 + progressRatio * 550);
+  const aggression = Number((1.12 + progressRatio * 0.38).toFixed(2));
+  const queenSafety = Number((1.28 + progressRatio * 0.25).toFixed(2));
+  const kingSafety = Number((1.28 + progressRatio * 0.32).toFixed(2));
 
   return {
     level: lvl,
@@ -107,7 +112,12 @@ export function getLevelConfig(level) {
     rankTitle: rank.title,
     rankBadge: rank.badge,
     aiDepth,
-    blunderChance
+    qDepth,
+    blunderChance: 0,
+    thinkBudgetMs,
+    aggression,
+    queenSafety,
+    kingSafety
   };
 }
 

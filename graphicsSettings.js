@@ -157,11 +157,12 @@ export function getGraphicsConfig(quality = loadGraphicsQuality()) {
 
 // ==================== SHARED AUDIO (MUSIC & SFX) SETTINGS ====================
 export const AUDIO_STORAGE_KEY = 'soldierChessAudioSettings_v1';
+const AUDIO_VOL_MIGRATED_KEY = 'soldierChessAudioVolV2';
 
 const DEFAULT_AUDIO_SETTINGS = {
   musicEnabled: true,
   sfxEnabled: true,
-  musicVolume: 0.04,
+  musicVolume: 0.35,
   sfxVolume: 1.0
 };
 
@@ -175,10 +176,16 @@ export function loadAudioSettings() {
   try {
     const raw = JSON.parse(localStorage.getItem(AUDIO_STORAGE_KEY) || 'null');
     if (raw && typeof raw === 'object') {
+      let musicVol = clampUnit(raw.musicVolume, DEFAULT_AUDIO_SETTINGS.musicVolume);
+      // One-time bump from the old near-silent 4% default so players actually hear music
+      if (!localStorage.getItem(AUDIO_VOL_MIGRATED_KEY)) {
+        if (musicVol > 0 && musicVol <= 0.06) musicVol = DEFAULT_AUDIO_SETTINGS.musicVolume;
+        try { localStorage.setItem(AUDIO_VOL_MIGRATED_KEY, '1'); } catch (_) {}
+      }
       return {
         musicEnabled: raw.musicEnabled !== false,
         sfxEnabled: raw.sfxEnabled !== false,
-        musicVolume: clampUnit(raw.musicVolume, DEFAULT_AUDIO_SETTINGS.musicVolume),
+        musicVolume: musicVol,
         sfxVolume: clampUnit(raw.sfxVolume, DEFAULT_AUDIO_SETTINGS.sfxVolume)
       };
     }
