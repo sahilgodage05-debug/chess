@@ -1242,3 +1242,92 @@ export function buildThemedArenaFrame(themeId, {
 
   return { group: grp, animatedNodes };
 }
+
+// ==================== THEME FX PALETTES & SINGLE-DRAW-CALL AMBIENT PARTICLES ====================
+export const THEME_FX_META = {
+  'default':        { particleColor: '#fde68a', burstColor: '#ffaa33', flashColor: '#ffd27d', lastMoveColor: '#fbbf24', mode: 'rise',  speed: 0.42 },
+  'board-tactical': { particleColor: '#cbd5e1', burstColor: '#38bdf8', flashColor: '#bae6fd', lastMoveColor: '#38bdf8', mode: 'drift', speed: 0.34 },
+  'board-space':    { particleColor: '#7dd3fc', burstColor: '#22d3ee', flashColor: '#67e8f9', lastMoveColor: '#22d3ee', mode: 'float', speed: 0.28 },
+  'board-pirate':   { particleColor: '#fef3c7', burstColor: '#fbbf24', flashColor: '#fde68a', lastMoveColor: '#fbbf24', mode: 'drift', speed: 0.36 },
+  'board-zombie':   { particleColor: '#d4d4a8', burstColor: '#f59e0b', flashColor: '#fcd34d', lastMoveColor: '#eab308', mode: 'fall',  speed: 0.30 },
+  'board-cube':     { particleColor: '#bef264', burstColor: '#84cc16', flashColor: '#d9f99d', lastMoveColor: '#84cc16', mode: 'float', speed: 0.32 },
+  'board-blocky':   { particleColor: '#fef08a', burstColor: '#f87171', flashColor: '#fecaca', lastMoveColor: '#facc15', mode: 'drift', speed: 0.30 },
+  'board-adv':      { particleColor: '#fb923c', burstColor: '#f97316', flashColor: '#fdba74', lastMoveColor: '#f59e0b', mode: 'rise',  speed: 0.56 },
+  'board-rpg':      { particleColor: '#86efac', burstColor: '#4ade80', flashColor: '#bbf7d0', lastMoveColor: '#4ade80', mode: 'float', speed: 0.34 },
+  'board-wiz':      { particleColor: '#d8b4fe', burstColor: '#c084fc', flashColor: '#f0abfc', lastMoveColor: '#c084fc', mode: 'rise',  speed: 0.46 }
+};
+
+function makeSoftDotTex() {
+  const s = 64;
+  const c = document.createElement('canvas');
+  c.width = c.height = s;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
+  g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+  g.addColorStop(0.45, 'rgba(255,255,255,0.55)');
+  g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+  return new THREE.CanvasTexture(c);
+}
+
+export function buildAmbientArenaParticles(themeId, { quality = 'medium', groundY = -0.6 } = {}) {
+  if (quality === 'low') return null;
+  const fx = THEME_FX_META[themeId] || THEME_FX_META['default'];
+  const count = quality === 'high' ? 84 : 44;
+  const positions = new Float32Array(count * 3);
+  const seeds = new Float32Array(count);
+  const rng = mulberry32(themeId.length * 193 + 77);
+  const spread = 12.5;
+  const minY = groundY + 0.3;
+  const maxY = 5.4;
+
+  for (let i = 0; i < count; i++) {
+    positions[i * 3] = (rng() - 0.5) * spread * 2;
+    positions[i * 3 + 1] = minY + rng() * (maxY - minY);
+    positions[i * 3 + 2] = (rng() - 0.5) * spread * 2;
+    seeds[i] = rng() * Math.PI * 2;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({
+    color: fx.particleColor,
+    map: makeSoftDotTex(),
+    size: quality === 'high' ? 0.22 : 0.19,
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  const points = new THREE.Points(geo, mat);
+  points.userData.isAmbientParticles = true;
+
+  const update = (dt, t) => {
+    const arr = geo.attributes.position.array;
+    const spd = fx.speed * dt;
+    for (let i = 0; i < count; i++) {
+      const ix = i * 3;
+      const sd = seeds[i];
+      if (fx.mode === 'rise') {
+        arr[ix + 1] += spd * (0.8 + (i % 3) * 0.25);
+        arr[ix] += Math.sin(t * 0.9 + sd) * 0.18 * dt;
+        if (arr[ix + 1] > maxY) arr[ix + 1] = minY;
+      } else if (fx.mode === 'fall') {
+        arr[ix + 1] -= spd * (0.65 + (i % 3) * 0.2);
+        arr[ix] += Math.cos(t * 0.7 + sd) * 0.25 * dt;
+        if (arr[ix + 1] < minY) arr[ix + 1] = maxY;
+      } else if (fx.mode === 'drift') {
+        arr[ix] += spd * 0.9;
+        arr[ix + 1] += Math.sin(t * 0.8 + sd) * 0.12 * dt;
+        if (arr[ix] > spread) arr[ix] = -spread;
+      } else {
+        arr[ix + 1] += Math.sin(t * 1.1 + sd) * 0.18 * dt;
+        arr[ix] += Math.cos(t * 0.6 + sd) * 0.12 * dt;
+      }
+    }
+    geo.attributes.position.needsUpdate = true;
+  };
+
+  return { points, update, fx };
+}

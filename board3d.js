@@ -48,7 +48,7 @@ import {
   listenCardPlays
 } from './firebaseClient.js?v=11';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing, buildThemedArenaFrame } from './themeGrounds.js?v=7';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing, buildThemedArenaFrame, THEME_FX_META, buildAmbientArenaParticles } from './themeGrounds.js?v=8';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -75,7 +75,7 @@ import {
   UNDO_COST_OFFLINE
 } from './progression.js?v=54';
 import { incrementAchievementStat } from './achievements.js?v=14';
-import { warzoneAudio } from './audioEngine.js?v=26';
+import { warzoneAudio } from './audioEngine.js?v=27';
 
 const TILE_SIZE = 1.05;
 const BOARD_SPAN = TILE_SIZE * 8;
@@ -1395,6 +1395,9 @@ else addBattlefieldTanks();
 // Apply unique procedural 512x512 ground texture & 3D perimeter dressing AFTER theme prop setup
 // so none of the add*BattlefieldProps() calls overwrite groundMesh.material.map back to null!
 let arenaAnimatedNodes = [];
+let ambientParticles = null;
+const activeThemeFx = THEME_FX_META[activeBoardThemeId] || THEME_FX_META['default'];
+warzoneAudio.setArenaTheme(activeBoardThemeId);
 if (activeBoardThemeId !== 'default' && THEME_GROUND_META[activeBoardThemeId]) {
   // Replace default military sandbags/barrels/radar dish with bespoke themed arena!
   defaultCornerPropsGroup.visible = false;
@@ -1424,6 +1427,87 @@ if (activeBoardThemeId !== 'default' && THEME_GROUND_META[activeBoardThemeId]) {
     isLowGfx: gfxCfg.quality === 'low'
   });
   scene.add(dressing);
+}
+
+// Single-draw-call ambient arena particles (0 overhead on Low graphics!)
+ambientParticles = buildAmbientArenaParticles(activeBoardThemeId, {
+  quality: currentGfxQuality,
+  groundY: -0.82
+});
+if (ambientParticles?.points) scene.add(ambientParticles.points);
+
+// Last-move glow pads (always shows where the previous move started & landed!)
+const lastMovePadGeo = new THREE.PlaneGeometry(TILE_SIZE - 0.08, TILE_SIZE - 0.08);
+const lastMoveFromMat = new THREE.MeshBasicMaterial({
+  color: activeThemeFx.lastMoveColor,
+  transparent: true,
+  opacity: 0.22,
+  depthWrite: false
+});
+const lastMoveToMat = new THREE.MeshBasicMaterial({
+  color: activeThemeFx.lastMoveColor,
+  transparent: true,
+  opacity: 0.34,
+  depthWrite: false
+});
+const lastMoveFromPad = new THREE.Mesh(lastMovePadGeo, lastMoveFromMat);
+lastMoveFromPad.rotation.x = -Math.PI / 2;
+lastMoveFromPad.position.y = 0.086;
+lastMoveFromPad.visible = false;
+slabGroup.add(lastMoveFromPad);
+
+const lastMoveToPad = new THREE.Mesh(lastMovePadGeo, lastMoveToMat);
+lastMoveToPad.rotation.x = -Math.PI / 2;
+lastMoveToPad.position.y = 0.087;
+lastMoveToPad.visible = false;
+slabGroup.add(lastMoveToPad);
+
+function setLastMovePads(fr, fc, tr, tc) {
+  lastMoveFromPad.position.set((fc - 3.5) * TILE_SIZE, 0.086, (fr - 3.5) * TILE_SIZE);
+  lastMoveToPad.position.set((tc - 3.5) * TILE_SIZE, 0.087, (tr - 3.5) * TILE_SIZE);
+  lastMoveFromPad.visible = true;
+  lastMoveToPad.visible = true;
+}
+function clearLastMovePads() {
+  lastMoveFromPad.visible = false;
+  lastMoveToPad.visible = false;
+}
+
+// Desktop hover highlight ring & subtle piece landing pulse ring (reused, zero allocs)
+const hoverTileMat = new THREE.MeshBasicMaterial({
+  color: '#f8fafc',
+  side: THREE.DoubleSide,
+  transparent: true,
+  opacity: 0.32,
+  depthWrite: false
+});
+const hoverTileRing = new THREE.Mesh(new THREE.RingGeometry(0.40, 0.48, 28), hoverTileMat);
+hoverTileRing.rotation.x = -Math.PI / 2;
+hoverTileRing.position.y = 0.091;
+hoverTileRing.visible = false;
+slabGroup.add(hoverTileRing);
+
+const landingPulseMat = new THREE.MeshBasicMaterial({
+  color: activeThemeFx.lastMoveColor,
+  side: THREE.DoubleSide,
+  transparent: true,
+  opacity: 0,
+  depthWrite: false
+});
+const landingPulseRing = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.38, 28), landingPulseMat);
+landingPulseRing.rotation.x = -Math.PI / 2;
+landingPulseRing.position.y = 0.094;
+landingPulseRing.visible = false;
+slabGroup.add(landingPulseRing);
+let landingPulseLife = 0;
+
+function spawnLandingPulse(r, c) {
+  if (gfxCfg.quality === 'low') return;
+  landingPulseRing.position.set((c - 3.5) * TILE_SIZE, 0.094, (r - 3.5) * TILE_SIZE);
+  landingPulseRing.scale.setScalar(0.75);
+  landingPulseRing.visible = true;
+  landingPulseLife = 0.38;
+  markSceneActive();
 }
 
 // 2 Opposite Chowkis (Player +Z & Opponent -Z)
@@ -1659,7 +1743,7 @@ function spawnMuzzleSpark(origin, targetPoint, isSniper = false) {
   const sprite = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: MUZZLE_FLASH_TEX,
-      color: isSniper ? '#bae6fd' : '#ffd27d',
+      color: isSniper ? '#bae6fd' : (activeThemeFx.flashColor || '#ffd27d'),
       blending: THREE.AdditiveBlending,
       transparent: true,
       depthWrite: false,
@@ -1674,7 +1758,7 @@ function spawnMuzzleSpark(origin, targetPoint, isSniper = false) {
 
   if (gfxCfg.extraLights) {
     gunFlashLight.position.copy(origin);
-    gunFlashLight.color.set(isSniper ? '#7dd3fc' : '#ffaa33');
+    gunFlashLight.color.set(isSniper ? '#7dd3fc' : (activeThemeFx.burstColor || '#ffaa33'));
     gunFlashPeak = isSniper ? 7.5 : 5.5;
     gunFlashDuration = 0.09;
     gunFlashTimer = gunFlashDuration;
@@ -1703,7 +1787,7 @@ function spawnMuzzleSpark(origin, targetPoint, isSniper = false) {
   const sparkGeo = new THREE.BufferGeometry();
   sparkGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   const sparkMat = new THREE.PointsMaterial({
-    color: isSniper ? '#bae6fd' : '#ffdf7e',
+    color: isSniper ? '#bae6fd' : (activeThemeFx.flashColor || '#ffdf7e'),
     size: 0.075,
     blending: THREE.AdditiveBlending,
     transparent: true,
@@ -3130,6 +3214,9 @@ function startLevel(levelNum) {
   capturedByBlack = [];
   clearLegalMarkers();
   clearHintRings();
+  clearLastMovePads();
+  if (typeof stopMoveReplay === 'function') stopMoveReplay(false);
+  desiredCamPos = null;
   clearActiveAnims();
   // Clean up any active card recoil timers / effects between matches
   cardRecoilMap.clear();
@@ -3327,6 +3414,22 @@ function checkGameEnd() {
         openResultModal(isVictory ? 'victory' : 'defeat');
       }
       statusEl.textContent = `Checkmate! ${gameState.turn === 'b' ? 'White' : 'Black'} wins!`;
+      // Cinematic camera pull-in toward the fallen King on checkmate!
+      const matedCode = gameState.turn + 'K';
+      for (let kr = 0; kr < 8; kr++) {
+        for (let kc = 0; kc < 8; kc++) {
+          if (gameState.board[kr][kc] === matedCode) {
+            const kp = squareToWorld(kr, kc);
+            const zSign = playerSide === 'w' ? 1 : -1;
+            desiredCamPos = new THREE.Vector3(
+              kp.x * 0.45,
+              isMobilePerf ? 5.6 : 6.4,
+              kp.z * 0.45 + zSign * (isMobilePerf ? 5.1 : 5.6)
+            );
+            break;
+          }
+        }
+      }
     } else if (isTestCardsMode) {
       gameState.gameOver = true;
       resultIconEl.innerHTML = renderResultStickerHtml('draw', 'assets/sticker-draw.png', 'Match Draw');
@@ -3481,10 +3584,12 @@ function executeMove(move, isRemote = false) {
   legalMovesForSelected = [];
   clearLegalMarkers();
   clearHintRings();
+  setLastMovePads(move.fromR, move.fromC, move.toR, move.toC);
   isAnimating = true;
 
   const finishTurn = () => {
     isAnimating = false;
+    spawnLandingPulse(move.toR, move.toC);
     updateCheckIndicator(true);
     updateHUD();
     if (!checkGameEnd()) {
@@ -3513,6 +3618,8 @@ function executeMove(move, isRemote = false) {
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let downPos = { x: 0, y: 0 };
+let dragStartSq = null;
+let dragMovesCache = [];
 
 window.addEventListener('pointerdown', () => {
   if (window.innerWidth <= 950 && screen.orientation && screen.orientation.lock) {
@@ -3522,8 +3629,51 @@ window.addEventListener('pointerdown', () => {
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
   downPos = { x: e.clientX, y: e.clientY };
+  dragStartSq = null;
+  dragMovesCache = [];
   markSceneActive();
+  if (isPaused || gameState.gameOver || isAnimating || aiThinking || activeCardCastId) return;
+  const isOwnTurn = !((gameMode === 'ai' || isOnlineMatch) && gameState.turn !== playerSide);
+  if (!isOwnTurn) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const picked = pickBoardSquareFromRay();
+  if (picked) {
+    const code = gameState.board[picked.row]?.[picked.col];
+    const isFrozen = activeCardEffects.freezes.some((f) => f.r === picked.row && f.c === picked.col && f.byTeam !== gameState.turn);
+    if (code && code[0] === gameState.turn && !isFrozen) {
+      dragStartSq = { r: picked.row, c: picked.col };
+      dragMovesCache = getLegalMoves(gameState, gameState.turn).filter((m) => m.fromR === picked.row && m.fromC === picked.col);
+    }
+  }
 });
+
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch' && !dragStartSq) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const tileHits = raycaster.intersectObjects(tileMeshes, false);
+  if (tileHits.length > 0) {
+    const ud = tileHits[0].object.userData;
+    hoverTileRing.position.set((ud.col - 3.5) * TILE_SIZE, 0.091, (ud.row - 3.5) * TILE_SIZE);
+    const isDragTarget = dragStartSq && dragMovesCache.some((m) => m.toR === ud.row && m.toC === ud.col);
+    hoverTileMat.color.set(isDragTarget ? '#22c55e' : '#f8fafc');
+    hoverTileMat.opacity = isDragTarget ? 0.85 : 0.28;
+    hoverTileRing.visible = true;
+    if (dragStartSq && Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) {
+      selectedSq = dragStartSq;
+      legalMovesForSelected = dragMovesCache;
+      showLegalMarkers(legalMovesForSelected, gameState.board);
+    }
+  } else {
+    hoverTileRing.visible = false;
+  }
+}, { passive: true });
+renderer.domElement.addEventListener('pointerleave', () => { hoverTileRing.visible = false; });
 renderer.domElement.addEventListener('wheel', markSceneActive, { passive: true });
 
 function findGridCoordsForPieceRoot(rootObj) {
@@ -3578,7 +3728,35 @@ function pickBoardSquareFromRay() {
 
 renderer.domElement.addEventListener('pointerup', async (e) => {
   const tapTol = e.pointerType === 'touch' ? 14 : 9;
-  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > tapTol) return;
+  const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+  // Drag-and-drop move execution when releasing on a legal square!
+  if (dist > tapTol) {
+    const startSq = dragStartSq;
+    const moves = dragMovesCache;
+    dragStartSq = null;
+    dragMovesCache = [];
+    if (!startSq || isPaused || gameState.gameOver || isAnimating || aiThinking) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const tileHits = raycaster.intersectObjects(tileMeshes, false);
+    if (tileHits.length > 0) {
+      const { row: tr, col: tc } = tileHits[0].object.userData;
+      const match = moves.find((m) => m.toR === tr && m.toC === tc);
+      if (match) {
+        if (match.promo) {
+          executeMove({ ...match, promo: 'Q' });
+        } else {
+          executeMove(match);
+        }
+        return;
+      }
+    }
+    return;
+  }
+  dragStartSq = null;
+  dragMovesCache = [];
   if (isPaused || gameState.gameOver || isAnimating || aiThinking) return;
   const isOwnTurn = !((gameMode === 'ai' || isOnlineMatch) && gameState.turn !== playerSide);
 
@@ -3841,6 +4019,9 @@ undoBtn.addEventListener('click', () => {
   legalMovesForSelected = [];
   clearLegalMarkers();
   clearHintRings();
+  clearLastMovePads();
+  if (typeof stopMoveReplay === 'function') stopMoveReplay(false);
+  desiredCamPos = null;
   clearActiveAnims();
   // Clean up any active card recoil timers / effects between matches
   cardRecoilMap.clear();
@@ -3899,7 +4080,87 @@ if (hintBtn) {
   });
 }
 
+let replayTimer = null;
+let replaySnapshotState = null;
+const replayMovesBtn = document.getElementById('replayMovesBtn');
+
+function stopMoveReplay(restore = true) {
+  if (replayTimer) {
+    clearInterval(replayTimer);
+    replayTimer = null;
+  }
+  if (replayMovesBtn) {
+    replayMovesBtn.classList.remove('playing');
+    replayMovesBtn.textContent = '▶ Replay';
+  }
+  if (restore && replaySnapshotState) {
+    gameState = replaySnapshotState;
+    replaySnapshotState = null;
+    syncBoardMeshesFromState();
+    const last = moveHistory[moveHistory.length - 1]?.move;
+    if (last) setLastMovePads(last.fromR, last.fromC, last.toR, last.toC);
+    else clearLastMovePads();
+    updateHUD();
+  } else {
+    replaySnapshotState = null;
+  }
+}
+
+replayMovesBtn?.addEventListener('click', () => {
+  if (replayTimer) {
+    stopMoveReplay(true);
+    return;
+  }
+  if (moveHistory.length === 0) {
+    statusEl.textContent = 'No moves to replay yet!';
+    return;
+  }
+  replaySnapshotState = cloneState(gameState);
+  moveDrawer.classList.add('hidden');
+  replayMovesBtn.classList.add('playing');
+  replayMovesBtn.textContent = '⏹ Stop';
+  let st = createInitialState();
+  let stepIdx = 0;
+  gameState = st;
+  clearLastMovePads();
+  syncBoardMeshesFromState();
+  statusEl.textContent = `▶ Replay 0 / ${moveHistory.length}`;
+  replayTimer = setInterval(() => {
+    if (stepIdx >= moveHistory.length) {
+      stopMoveReplay(true);
+      statusEl.textContent = '✅ Replay complete';
+      return;
+    }
+    const m = moveHistory[stepIdx].move;
+    const res = applyMove(st, m);
+    st = res.next;
+    gameState = st;
+    syncBoardMeshesFromState();
+    setLastMovePads(m.fromR, m.fromC, m.toR, m.toC);
+    playSound('step');
+    stepIdx++;
+    statusEl.textContent = `▶ Replay ${stepIdx} / ${moveHistory.length}`;
+  }, 680);
+});
+
+// First-time quick onboarding tip pill (shown once, saved in localStorage)
+const onboardingTipEl = document.getElementById('onboardingTip');
+const dismissTipBtn = document.getElementById('dismissTipBtn');
+const TIP_SEEN_KEY = 'soldierChessOnboardingTip_v1';
+if (onboardingTipEl && dismissTipBtn) {
+  let seen = false;
+  try { seen = localStorage.getItem(TIP_SEEN_KEY) === '1'; } catch (_) {}
+  if (!seen) {
+    onboardingTipEl.classList.remove('hidden');
+    dismissTipBtn.addEventListener('click', () => {
+      onboardingTipEl.classList.add('hidden');
+      try { localStorage.setItem(TIP_SEEN_KEY, '1'); } catch (_) {}
+    });
+  }
+}
+
 movesToggleBtn.addEventListener('click', () => {
+  if (replayTimer) stopMoveReplay(true);
   if (!isPaused) {
     isPaused = true;
     warzoneAudio.setPaused(true);
@@ -4878,6 +5139,17 @@ function animate() {
 
   if (activeWalkAnims.length > 0 || activeCombatAnims.length > 0 || activeDeathAnims.length > 0) {
     requestShadowUpdate();
+  }
+
+  if (ambientParticles && (hasDynamicActivity || renderFrame % 2 === 0)) {
+    ambientParticles.update(dt || rawDt, t);
+  }
+  if (landingPulseLife > 0) {
+    landingPulseLife = Math.max(0, landingPulseLife - (dt || rawDt));
+    const p = 1 - landingPulseLife / 0.38;
+    landingPulseRing.scale.setScalar(0.75 + p * 0.72);
+    landingPulseMat.opacity = (1 - p) * 0.85;
+    if (landingPulseLife <= 0) landingPulseRing.visible = false;
   }
 
   if (desiredCamPos || cameraShake > 0.002 || cameraShakingPrev) {

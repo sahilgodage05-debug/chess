@@ -85,7 +85,7 @@ import {
 } from './lobbyThemes.js?v=8';
 import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=9';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=7';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=8';
 import { analyzeGameMoves } from './chessEngine.js?v=22';
 import {
   syncPlayerToCloud,

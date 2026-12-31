@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=54" />
+  <link rel="stylesheet" href="style.css?v=55" />
   <script type="importmap">
     {
       "imports": {
@@ -102,6 +102,12 @@
     <img id="eventStickerImg" src="assets/sticker-first-blood.png" alt="Battle Event" />
   </div>
 
+  <!-- First-Time Quick Tip Pill (shown once, dismissible) -->
+  <div id="onboardingTip" class="onboarding-tip hidden" role="status">
+    <span>💡 Tap or drag pieces • Tap enemy pieces to preview threats • Use <strong>»</strong> to hide sidebar</span>
+    <button type="button" id="dismissTipBtn" class="tip-close" aria-label="Dismiss tip">Got it</button>
+  </div>
+
   <!-- Bottom Tactical Status Pill -->
   <div class="hud-bottom">
     <div class="coord-pill" id="hoverCoord">Your Turn (White) — Tap a piece to move</div>
@@ -165,7 +171,10 @@
           <h2>📜 Battle Move Log</h2>
           <p class="modal-sub">Game paused • Total moves: <span id="moveCountBadge">0</span></p>
         </div>
-        <button id="closeMovesBtn" class="hud-btn accent-btn">✕ Close &amp; Resume</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="replayMovesBtn" class="hud-btn" type="button" title="Replay match on 3D board">▶ Replay</button>
+          <button id="closeMovesBtn" class="hud-btn accent-btn">✕ Close &amp; Resume</button>
+        </div>
       </div>
       <div class="move-drawer-list" id="moveDrawerList">
         <div class="empty-moves">No moves yet.</div>
@@ -329,6 +338,6 @@
     </div>
   </div>
 
-  <script type="module" src="board3d.js?v=183"></script>
+  <script type="module" src="board3d.js?v=184"></script>
 </body>
 </html>

@@ -2121,3 +2121,43 @@ html[data-gfx="low"] .poke-card-mini::before { display: none; }
   .hud-actions { padding: 4px; gap: 3px; }
   .hud-actions .hud-btn { padding: 5px 8px; font-size: 0.68rem; gap: 5px; }
 }
+
+/* First-time onboarding tip pill (zero backdrop-blur for smooth thermals) */
+.onboarding-tip {
+  position: fixed;
+  left: 50%;
+  bottom: max(56px, calc(env(safe-area-inset-bottom) + 52px));
+  transform: translateX(-50%);
+  z-index: 42;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 620px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+}
+.onboarding-tip.hidden { display: none !important; }
+.onboarding-tip .tip-close {
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: #facc15;
+  color: #0f172a;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.onboarding-tip .tip-close:hover { background: #fde047; }
+#replayMovesBtn.playing {
+  background: #dc2626 !important;
+  border-color: #f87171 !important;
+  color: #fff !important;
+}

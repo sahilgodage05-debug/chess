@@ -24,6 +24,16 @@ class WarzoneAudioEngine {
     this.sfxBuffers = {};
     this.bgmAudio = null;
     this.usingMp3 = false;
+    this.arenaThemeId = 'default';
+  }
+
+  setArenaTheme(themeId = 'default') {
+    this.arenaThemeId = themeId || 'default';
+    if (this.drumTimer) {
+      clearInterval(this.drumTimer);
+      this.drumTimer = null;
+      if (this.started && !this.usingMp3) this._startWarDrumsLoop();
+    }
   }
 
   async _loadSfxBuffer(name, url) {
@@ -270,23 +280,51 @@ class WarzoneAudioEngine {
   }
 
   _startWarDrumsLoop() {
-    // Warm rising Man-of-Steel style pulsing ostinato + deep taiko hits (fallback if no bgm.mp3)
-    const drumPat = [2, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 1, 0];
-    const ostinato = [
-      146.83, 220.00, 146.83, 220.00, 174.61, 220.00, 174.61, 220.00,
-      196.00, 293.66, 196.00, 293.66, 220.00, 293.66, 261.63, 293.66
-    ];
+    // Per-arena cinematic ostinato & taiko cadence (fallback if no bgm.mp3)
+    const THEMES = {
+      'board-wiz': {
+        ms: 255,
+        drum: [2, 0, 0, 1, 0, 0, 2, 0, 0, 0, 1, 0, 1, 0, 0, 0],
+        notes: [146.83, 220.00, 233.08, 220.00, 174.61, 220.00, 196.00, 164.81, 146.83, 220.00, 261.63, 233.08, 220.00, 174.61, 155.56, 146.83]
+      },
+      'board-space': {
+        ms: 205,
+        drum: [2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 1, 0, 1],
+        notes: [130.81, 196.00, 261.63, 196.00, 146.83, 220.00, 293.66, 220.00, 164.81, 246.94, 329.63, 246.94, 196.00, 293.66, 261.63, 196.00]
+      },
+      'board-zombie': {
+        ms: 300,
+        drum: [2, 0, 0, 0, 0, 0, 1, 0, 2, 0, 0, 0, 1, 0, 0, 0],
+        notes: [110.00, 0, 116.54, 0, 110.00, 0, 103.83, 0, 98.00, 0, 110.00, 0, 116.54, 0, 98.00, 0]
+      },
+      'board-pirate': {
+        ms: 215,
+        drum: [2, 0, 0, 1, 0, 1, 2, 0, 1, 0, 2, 0, 1, 1, 0, 0],
+        notes: [146.83, 174.61, 220.00, 174.61, 196.00, 220.00, 261.63, 220.00, 146.83, 196.00, 220.00, 174.61, 164.81, 196.00, 220.00, 146.83]
+      },
+      'board-rpg': {
+        ms: 225,
+        drum: [2, 0, 0, 0, 1, 0, 2, 0, 0, 0, 1, 0, 2, 0, 1, 0],
+        notes: [146.83, 220.00, 293.66, 220.00, 185.00, 220.00, 277.18, 220.00, 196.00, 246.94, 293.66, 246.94, 220.00, 277.18, 329.63, 293.66]
+      },
+      'default': {
+        ms: 220,
+        drum: [2, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 1, 0],
+        notes: [146.83, 220.00, 146.83, 220.00, 174.61, 220.00, 174.61, 220.00, 196.00, 293.66, 196.00, 293.66, 220.00, 293.66, 261.63, 293.66]
+      }
+    };
+    const cfg = THEMES[this.arenaThemeId] || THEMES['default'];
 
     this.drumTimer = setInterval(() => {
       if (!this.musicEnabled || this.paused || this.appBackgrounded || this.usingMp3 || !this.ctx || this.ctx.state !== 'running') return;
       const step = this.stepIndex % 16;
 
-      if (drumPat[step] === 1) this._playWarDrum(false);
-      else if (drumPat[step] === 2) this._playWarDrum(true);
+      if (cfg.drum[step] === 1) this._playWarDrum(false);
+      else if (cfg.drum[step] === 2) this._playWarDrum(true);
 
-      this._playBrassNote(ostinato[step], 0.48, 0.075);
+      this._playBrassNote(cfg.notes[step], 0.48, 0.075);
       this.stepIndex++;
-    }, 220);
+    }, cfg.ms);
   }
 
   play(kind) {
@@ -300,6 +338,8 @@ class WarzoneAudioEngine {
     if (this.sfxBuffers[bufKey]) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.sfxBuffers[bufKey];
+      // Subtle pitch variety so consecutive captures/shots never sound robotic
+      src.playbackRate.value = 0.94 + Math.random() * 0.12;
       const g = this.ctx.createGain();
       g.gain.value = bufKey === 'boom' ? 1.15 : 1.0;
       src.connect(g);
