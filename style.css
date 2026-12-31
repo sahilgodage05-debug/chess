@@ -802,9 +802,9 @@ body {
 }
 
 @keyframes bannerSlam {
-  0%   { opacity: 0; transform: translate(-50%, 14px) scale(0.92); filter: blur(3px); }
-  55%  { opacity: 0.9; transform: translate(-50%, -2px) scale(1.015); filter: blur(0); }
-  100% { opacity: 1; transform: translate(-50%, 0) scale(1); filter: blur(0); }
+  0%   { opacity: 0; transform: translate(-50%, 14px) scale(0.92); }
+  55%  { opacity: 0.92; transform: translate(-50%, -2px) scale(1.015); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 @keyframes bannerExit {
   from { opacity: 1; transform: translate(-50%, 0) scale(1); }

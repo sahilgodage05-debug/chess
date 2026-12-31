@@ -162,7 +162,7 @@ function getLobbyCameraPreset() {
 }
 
 const initCamPreset = getLobbyCameraPreset();
-const camera = new THREE.PerspectiveCamera(initCamPreset.fov, window.innerWidth / window.innerHeight, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(initCamPreset.fov, window.innerWidth / window.innerHeight, 0.1, 75);
 camera.position.copy(initCamPreset.pos);
 
 const isMobileDevice = isCoarsePointer || isMobileLandscape();
@@ -513,10 +513,11 @@ function ensureLobbyThemeWorldProps(themeId) {
       obj.scale.setScalar(cfg.s);
       obj.position.set(cfg.x, cfg.y ?? -0.65, cfg.z);
       obj.rotation.y = cfg.ry;
+      const isNearShadow = Math.hypot(cfg.x, cfg.z) <= 14;
       obj.traverse((c) => {
         if (!c.isMesh) return;
-        c.castShadow = !isMobileDevice;
-        c.receiveShadow = !isMobileDevice;
+        c.castShadow = !isMobileDevice && isNearShadow;
+        c.receiveShadow = !isMobileDevice && isNearShadow;
       });
       if (spec.groundAlign) {
         obj.updateMatrixWorld(true);
@@ -1491,7 +1492,6 @@ function animate3D() {
     }
     particleGeo.attributes.position.needsUpdate = true;
   }
-  controls.update();
   renderer.render(scene, camera);
 }
 animate3D();

@@ -212,7 +212,7 @@ applyGraphicsDomFlag(currentGfxQuality);
 const isMobilePerf = gfxCfg.isMobile;
 const getTargetPixelRatio = () => getGraphicsConfig().pixelRatio;
 
-const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 160);
+const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 95);
 const DEFAULT_CAM_POS = isMobilePerf ? new THREE.Vector3(0, 8.0, 7.2) : new THREE.Vector3(0, 9.2, 8.2);
 function getAspectFittedCamPos(side = 'w') {
   const aspect = Math.max(0.55, (container.clientWidth || window.innerWidth) / Math.max(1, container.clientHeight || window.innerHeight));
@@ -361,7 +361,7 @@ for (let r = 0; r < 8; r++) {
     );
     tile.position.set((c - 3.5) * TILE_SIZE, 0.02, (r - 3.5) * TILE_SIZE);
     tile.receiveShadow = gfxCfg.shadows;
-    tile.castShadow = gfxCfg.shadows && !isMobilePerf;
+    tile.castShadow = false;
     tile.userData = { row: r, col: c, coord: FILES[c] + (8 - r) };
     slabGroup.add(tile);
     tileMeshes.push(tile);
@@ -867,10 +867,11 @@ function placeCachedGLBProps(loader, props, opts = {}) {
       obj.scale.setScalar(cfg.s);
       obj.position.set(cfg.x, cfg.y ?? -0.82, cfg.z);
       obj.rotation.y = cfg.ry;
+      const isNearShadow = Math.hypot(cfg.x, cfg.z) <= 13.5;
       obj.traverse((c) => {
         if (!c.isMesh) return;
-        c.castShadow = gfxCfg.shadows;
-        c.receiveShadow = gfxCfg.shadows;
+        c.castShadow = gfxCfg.shadows && isNearShadow;
+        c.receiveShadow = gfxCfg.shadows && isNearShadow;
         if (forceOpaque) {
           const mats = Array.isArray(c.material) ? c.material : [c.material];
           mats.forEach((m) => {
@@ -1045,6 +1046,8 @@ function addZombieBattlefieldProps() {
 }
 
 function addSpaceBattlefieldProps() {
+  camera.far = 150;
+  camera.updateProjectionMatrix();
   scene.background = new THREE.Color('#030612');
   scene.fog = new THREE.FogExp2('#050a18', 0.011);
   groundMesh.material.map = null;
@@ -1332,7 +1335,7 @@ function addTacticalBattlefieldProps() {
 
   // Ring 3 — outer city skyline strictly cleared outside both roads (desktop/balanced+ only)
   if (gfxCfg.quality !== 'low') {
-    const ring3Count = 28;
+    const ring3Count = 16;
     for (let i = 0; i < ring3Count; i++) {
       const ang = (i / ring3Count) * Math.PI * 2 + 0.07;
       const r = 31.0 + ((i % 3) * 3.0);
