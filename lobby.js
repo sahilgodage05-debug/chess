@@ -85,7 +85,7 @@ import {
 } from './lobbyThemes.js?v=8';
 import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=9';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=8';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing, buildThemedArenaFrame, buildAmbientArenaParticles } from './themeGrounds.js?v=8';
 import { analyzeGameMoves } from './chessEngine.js?v=22';
 import {
   syncPlayerToCloud,
@@ -146,16 +146,16 @@ function getLobbyCameraPreset() {
   if (isMobileLandscape()) {
     return {
       fov: 38,
-      pos: new THREE.Vector3(0, 1.62, 3.85),
-      target: new THREE.Vector3(0, 0.98, 0),
+      pos: new THREE.Vector3(0, 1.46, 3.85),
+      target: new THREE.Vector3(0, 0.88, 0),
       minDistance: 2.2,
       maxDistance: 6.4
     };
   }
   return {
     fov: 42,
-    pos: new THREE.Vector3(0, 1.85, 4.6),
-    target: new THREE.Vector3(0, 1.05, 0),
+    pos: new THREE.Vector3(0, 1.62, 4.45),
+    target: new THREE.Vector3(0, 0.94, 0),
     minDistance: 2.6,
     maxDistance: 7.2
   };
@@ -357,23 +357,25 @@ const LOBBY_THEME_WORLD_PROPS = {
     groundAlign: true,
     props: [
       // Ring 1 — strictly inside the 4 sidewalk quadrants (ZERO buildings on x=0 or z=0 roads!)
-      { file: './models/tactical/b1_large.glb', x:  -7.8, y: -0.65, z: -12.6, ry:  0.00, s: 0.80 },
-      { file: './models/tactical/house1.glb',   x: -13.4, y: -0.65, z: -12.6, ry:  0.00, s: 0.90 },
-      { file: './models/tactical/b2_large.glb', x: -12.8, y: -0.65, z:  -7.6, ry:  1.57, s: 0.80 },
-      { file: './models/tactical/b3_big.glb',   x:   7.8, y: -0.65, z: -12.6, ry:  0.00, s: 0.80 },
-      { file: './models/tactical/house2.glb',   x:  13.4, y: -0.65, z: -12.6, ry:  0.00, s: 0.90 },
-      { file: './models/tactical/b1_small.glb', x:  12.8, y: -0.65, z:  -7.6, ry: -1.57, s: 0.80 },
-      { file: './models/tactical/b4.glb',       x: -12.8, y: -0.65, z:   7.6, ry:  1.57, s: 0.78 },
-      { file: './models/tactical/b2_small.glb', x:  12.8, y: -0.65, z:   7.6, ry: -1.57, s: 0.78 },
-      // Ring 2 — dramatic mid-city skyline behind the King
-      { file: './models/tactical/b1_large.glb', x: -14.8, y: -0.65, z: -20.8, ry:  0.22, s: 0.95 },
-      { file: './models/tactical/b2_large.glb', x:  -8.8, y: -0.65, z: -21.8, ry:  0.00, s: 0.95 },
-      { file: './models/tactical/b3_big.glb',   x:   8.8, y: -0.65, z: -21.8, ry:  0.00, s: 0.95 },
-      { file: './models/tactical/b1_small.glb', x:  14.8, y: -0.65, z: -20.8, ry: -0.22, s: 0.95 },
-      { file: './models/tactical/b2_small.glb', x: -21.6, y: -0.65, z: -11.4, ry:  1.57, s: 0.92 },
-      { file: './models/tactical/b4.glb',       x:  21.6, y: -0.65, z: -11.4, ry: -1.57, s: 0.92 },
-      { file: './models/tactical/house1.glb',   x: -21.2, y: -0.65, z:  10.8, ry:  1.57, s: 0.92 },
-      { file: './models/tactical/house2.glb',   x:  21.2, y: -0.65, z:  10.8, ry: -1.57, s: 0.92 }
+      { file: './models/tactical/b1_large.glb', x:  -7.8, y: -0.65, z: -12.6, ry:  0.00, s: 0.82 },
+      { file: './models/tactical/house1.glb',   x: -13.4, y: -0.65, z: -12.6, ry:  0.00, s: 0.92 },
+      { file: './models/tactical/b2_large.glb', x: -12.8, y: -0.65, z:  -7.6, ry:  1.57, s: 0.82 },
+      { file: './models/tactical/b3_big.glb',   x:   7.8, y: -0.65, z: -12.6, ry:  0.00, s: 0.82 },
+      { file: './models/tactical/house2.glb',   x:  13.4, y: -0.65, z: -12.6, ry:  0.00, s: 0.92 },
+      { file: './models/tactical/b1_small.glb', x:  12.8, y: -0.65, z:  -7.6, ry: -1.57, s: 0.82 },
+      { file: './models/tactical/b4.glb',       x: -12.8, y: -0.65, z:   7.6, ry:  1.57, s: 0.80 },
+      { file: './models/tactical/b2_small.glb', x:  12.8, y: -0.65, z:   7.6, ry: -1.57, s: 0.80 },
+      // Ring 2 — dramatic mid-city skyline framing behind the King
+      { file: './models/tactical/b1_large.glb', x: -14.8, y: -0.65, z: -20.8, ry:  0.22, s: 0.98 },
+      { file: './models/tactical/b2_large.glb', x:  -8.8, y: -0.65, z: -21.8, ry:  0.00, s: 0.98 },
+      { file: './models/tactical/b3_big.glb',   x:   8.8, y: -0.65, z: -21.8, ry:  0.00, s: 0.98 },
+      { file: './models/tactical/b1_small.glb', x:  14.8, y: -0.65, z: -20.8, ry: -0.22, s: 0.98 },
+      { file: './models/tactical/b3_small.glb', x:  -3.6, y: -0.65, z: -25.6, ry:  0.00, s: 1.02 },
+      { file: './models/tactical/b4.glb',       x:   3.6, y: -0.65, z: -25.6, ry:  0.00, s: 1.02 },
+      { file: './models/tactical/b2_small.glb', x: -21.6, y: -0.65, z: -11.4, ry:  1.57, s: 0.95 },
+      { file: './models/tactical/b4.glb',       x:  21.6, y: -0.65, z: -11.4, ry: -1.57, s: 0.95 },
+      { file: './models/tactical/house1.glb',   x: -21.2, y: -0.65, z:  10.8, ry:  1.57, s: 0.95 },
+      { file: './models/tactical/house2.glb',   x:  21.2, y: -0.65, z:  10.8, ry: -1.57, s: 0.95 }
     ]
   },
   'board-pirate': {
@@ -1024,20 +1026,46 @@ const DEFAULT_LOBBY_KING = {
   url: './models/king.glb',
   accent: '#facc15',
   floats: false,
-  height: 1.92
+  height: 1.64,
+  maxSpan: 1.05
 };
 
 const LOBBY_KING_SKINS = {
-  'skin-king-royal': { id: 'skin-king-royal', name: 'Aegis Sovereign',    url: './models/skins/king_royal.glb',  accent: '#38bdf8', floats: false, height: 1.92 },
-  'pirate-king':     { id: 'pirate-king',     name: 'Captain Barbarossa', url: './models/skins/pirate_king.glb', accent: '#f59e0b', floats: false, height: 1.90 },
-  'zombie-king':     { id: 'zombie-king',     name: 'Warden Matt',        url: './models/skins/zombie_king.glb', accent: '#4ade80', floats: false, height: 1.90 },
-  'space-king':      { id: 'space-king',      name: 'Hyperion Mech',      url: './models/skins/space_king.glb',  accent: '#22d3ee', floats: false, height: 1.92 },
-  'rpg-king':        { id: 'rpg-king',        name: 'Archon Sage',        url: './models/skins/rpg_king.glb',    accent: '#c084fc', floats: false, height: 1.92 },
-  'adv-king':        { id: 'adv-king',        name: 'Ironfang Warlord',   url: './models/skins/adv_king.glb',    accent: '#fb923c', floats: false, height: 1.90 },
-  'cube-king':       { id: 'cube-king',       name: 'Obsidian Troll',     url: './models/skins/cube_king.glb',   accent: '#84cc16', floats: false, height: 1.88 },
-  'blocky-king':     { id: 'blocky-king',     name: 'Valor Knight',       url: './models/skins/blocky_rook.glb', accent: '#f97316', floats: false, height: 1.88 },
-  'wiz-king':        { id: 'wiz-king',        name: 'Bloodmoon Archmage', url: './models/skins/wiz_queen.glb',   accent: '#a855f7', floats: true,  height: 1.86 }
+  'skin-king-royal': { id: 'skin-king-royal', name: 'Aegis Sovereign',    url: './models/skins/king_royal.glb',  accent: '#38bdf8', floats: false, height: 1.66, maxSpan: 1.08 },
+  'pirate-king':     { id: 'pirate-king',     name: 'Captain Barbarossa', url: './models/skins/pirate_king.glb', accent: '#f59e0b', floats: false, height: 1.64, maxSpan: 1.08 },
+  'zombie-king':     { id: 'zombie-king',     name: 'Warden Matt',        url: './models/skins/zombie_king.glb', accent: '#4ade80', floats: false, height: 1.65, maxSpan: 1.08 },
+  'space-king':      { id: 'space-king',      name: 'Hyperion Mech',      url: './models/skins/space_king.glb',  accent: '#22d3ee', floats: false, height: 1.68, maxSpan: 1.24 },
+  'rpg-king':        { id: 'rpg-king',        name: 'Archon Sage',        url: './models/skins/rpg_king.glb',    accent: '#c084fc', floats: false, height: 1.64, maxSpan: 1.10 },
+  'adv-king':        { id: 'adv-king',        name: 'Ironfang Warlord',   url: './models/skins/adv_king.glb',    accent: '#fb923c', floats: false, height: 1.66, maxSpan: 1.12 },
+  'cube-king':       { id: 'cube-king',       name: 'Obsidian Troll',     url: './models/skins/cube_king.glb',   accent: '#84cc16', floats: false, height: 1.66, maxSpan: 1.22 },
+  'blocky-king':     { id: 'blocky-king',     name: 'Valor Knight',       url: './models/skins/blocky_rook.glb', accent: '#f97316', floats: false, height: 1.64, maxSpan: 1.12 },
+  'wiz-king':        { id: 'wiz-king',        name: 'Bloodmoon Archmage', url: './models/skins/wiz_queen.glb',   accent: '#a855f7', floats: true,  height: 1.62, maxSpan: 1.12 }
 };
+
+const THEME_DEFAULT_KING_ID = {
+  'default': 'default',
+  'board-tactical': 'skin-king-royal',
+  'board-space': 'space-king',
+  'board-pirate': 'pirate-king',
+  'board-cube': 'cube-king',
+  'board-blocky': 'blocky-king',
+  'board-zombie': 'zombie-king',
+  'board-adv': 'adv-king',
+  'board-rpg': 'rpg-king',
+  'board-wiz': 'wiz-king'
+};
+
+function resolvePreviewKingInfo() {
+  const qs = new URLSearchParams(window.location.search);
+  const pk = qs.get('previewKing');
+  if (pk) return pk === 'default' ? DEFAULT_LOBBY_KING : (LOBBY_KING_SKINS[pk] || null);
+  const pl = qs.get('previewLobby');
+  if (pl && THEME_DEFAULT_KING_ID[pl]) {
+    const dk = THEME_DEFAULT_KING_ID[pl];
+    return dk === 'default' ? DEFAULT_LOBBY_KING : (LOBBY_KING_SKINS[dk] || null);
+  }
+  return null;
+}
 
 function getEquippedKingInfo(equipped = []) {
   const eq = Array.isArray(equipped) ? equipped : [];
@@ -1197,12 +1225,7 @@ function updateHeroPedestalFxVisibility() {
 
 function fitAndGroundLobbyKing(gltf, kingInfo, posX) {
   const model = gltf.scene;
-  const rawBox = new THREE.Box3().setFromObject(model);
-  const rawSize = new THREE.Vector3();
-  rawBox.getSize(rawSize);
-  const targetH = kingInfo?.height || 1.92;
-  const scale = rawSize.y > 0.01 ? targetH / rawSize.y : 1;
-  model.scale.setScalar(scale);
+  const weaponRe = /axe|guitar|knife|pistol|rifle|shotgun|smg|spear|bat|weapon|cutlass|sword|lute|staff|wand/i;
 
   // Evaluate Idle animation frame 0 BEFORE measuring bounds so boots plant in actual standing pose!
   let mixer = null;
@@ -1216,12 +1239,34 @@ function fitAndGroundLobbyKing(gltf, kingInfo, posX) {
     mixer.update(0.016);
   }
 
+  model.scale.setScalar(1);
+  model.updateMatrixWorld(true);
+  // Measure body-only bounds FIRST (so tall swords/staves/axes never shrink the King down!)
+  const rawBodyBox = new THREE.Box3();
+  model.traverse((c) => {
+    if (c.isMesh && !weaponRe.test(c.name || '')) rawBodyBox.expandByObject(c);
+  });
+  const rawFullBox = new THREE.Box3().setFromObject(model);
+  const measureBox = rawBodyBox.isEmpty() ? rawFullBox : rawBodyBox;
+  const rawSize = new THREE.Vector3();
+  measureBox.getSize(rawSize);
+
+  const targetH = kingInfo?.height || 1.64;
+  const maxSpan = kingInfo?.maxSpan || 1.12;
+  let scale = rawSize.y > 0.01 ? targetH / rawSize.y : 1;
+  // Clamp horizontal footprint so bulky Kings (Mech, Troll) fit majestically on the pedestal!
+  const scaledHoriz = Math.max(rawSize.x, rawSize.z) * scale;
+  if (scaledHoriz > maxSpan && scaledHoriz > 0.01) {
+    scale *= maxSpan / scaledHoriz;
+  }
+  model.scale.setScalar(scale);
+
   model.updateMatrixWorld(true);
   const scaledBox = new THREE.Box3().setFromObject(model);
   // Measure body-only bounds (ignoring protruding swords/axes/staves/weapons) so feet sit dead-flush on pedestal
   const bodyBox = new THREE.Box3();
   model.traverse((c) => {
-    if (c.isMesh && !/axe|guitar|knife|pistol|rifle|shotgun|smg|spear|bat|weapon|cutlass|sword|lute|staff|wand/i.test(c.name || '')) {
+    if (c.isMesh && !weaponRe.test(c.name || '')) {
       bodyBox.expandByObject(c);
     }
   });
@@ -1288,10 +1333,7 @@ const partnerSlots = [createPartnerSlot('#38bdf8'), createPartnerSlot('#c084fc')
 
 function loadLobbyKingModel(forceFallback = false) {
   const prog = dedupeEquippedBySlot(syncLevelKingUnlocks(loadProgress()));
-  const previewKingParam = new URLSearchParams(window.location.search).get('previewKing');
-  const previewKingInfo = previewKingParam
-    ? (previewKingParam === 'default' ? DEFAULT_LOBBY_KING : LOBBY_KING_SKINS[previewKingParam])
-    : null;
+  const previewKingInfo = resolvePreviewKingInfo();
   const kingInfo = forceFallback
     ? DEFAULT_LOBBY_KING
     : (previewKingInfo || getEquippedKingInfo(prog.equippedItems || []));
@@ -1532,6 +1574,9 @@ function animate3D() {
   podiumRing.scale.setScalar(1 + Math.sin(t * 3.0) * 0.02);
   if (gfxCfg.quality !== 'low') {
     heroPedestal.halo.material.opacity = 0.44 + Math.sin(t * 2.2) * 0.1;
+  }
+  if (lobbyThemePropsRoot.userData._ambientPts && gfxCfg.quality !== 'low') {
+    lobbyThemePropsRoot.userData._ambientPts.update(dt, t);
   }
   if (lobbyDecorAnimated.length > 0 && gfxCfg.quality !== 'low') {
     for (let i = 0; i < lobbyDecorAnimated.length; i++) {
@@ -2086,9 +2131,7 @@ function renderHUD() {
   if (xpText) xpText.textContent = `${pLvl.xpIntoLevel}/${pLvl.xpForNext} XP`;
 
   const equipped = prog.equippedItems || [];
-  const previewKingParam = new URLSearchParams(window.location.search).get('previewKing');
-  const activeKing = (previewKingParam && (previewKingParam === 'default' ? DEFAULT_LOBBY_KING : LOBBY_KING_SKINS[previewKingParam]))
-    || getEquippedKingInfo(equipped);
+  const activeKing = resolvePreviewKingInfo() || getEquippedKingInfo(equipped);
   kingNamePlate.textContent = activeKing.id !== 'default'
     ? `👑 ${user.username ? '@' + user.username : user.name} • Lv.${pLvl.level} • ${activeKing.name}`
     : `👑 ${user.username ? '@' + user.username : user.name} • Lv.${pLvl.level}`;
@@ -5574,6 +5617,69 @@ function applyLobbyStage({ boardThemeId, skyId, decorId, ringId, particles, isLe
     }
     gdGrp.visible = true;
     lobbyThemePropsRoot.userData._activeGroundDressing = gdGrp;
+  }
+
+  // Upgrade lobby chessboard tiles, rim, glowing border & corner ornaments to match Battle arena!
+  if (!lobbyThemePropsRoot.userData._arenaFrameCache) {
+    lobbyThemePropsRoot.userData._arenaFrameCache = new Map();
+  }
+  const afCache = lobbyThemePropsRoot.userData._arenaFrameCache;
+  if (lobbyThemePropsRoot.userData._activeArenaFrame) {
+    lobbyThemePropsRoot.userData._activeArenaFrame.visible = false;
+    lobbyThemePropsRoot.userData._activeArenaFrame = null;
+  }
+  if (theme.id !== 'default') {
+    let afEntry = afCache.get(theme.id);
+    if (!afEntry) {
+      const af = buildThemedArenaFrame(theme.id, {
+        boardSpan: BOARD_SPAN,
+        slabMat,
+        rimMat: null,
+        lightTileMat,
+        darkTileMats: [darkTileMat],
+        isLowGfx: gfxCfg.quality === 'low'
+      });
+      afEntry = {
+        group: af.group,
+        lightMap: lightTileMat.map,
+        darkMap: darkTileMat.map,
+        lightRough: lightTileMat.roughness,
+        darkRough: darkTileMat.roughness,
+        lightMetal: lightTileMat.metalness,
+        darkMetal: darkTileMat.metalness
+      };
+      afCache.set(theme.id, afEntry);
+      boardGroup.add(afEntry.group);
+    } else {
+      // Zero-alloc restore from cached textures!
+      lightTileMat.map = afEntry.lightMap;
+      lightTileMat.color.set('#ffffff');
+      lightTileMat.roughness = afEntry.lightRough;
+      lightTileMat.metalness = afEntry.lightMetal;
+      lightTileMat.needsUpdate = true;
+      darkTileMat.map = afEntry.darkMap;
+      darkTileMat.color.set('#ffffff');
+      darkTileMat.roughness = afEntry.darkRough;
+      darkTileMat.metalness = afEntry.darkMetal;
+      darkTileMat.needsUpdate = true;
+    }
+    afEntry.group.visible = true;
+    lobbyThemePropsRoot.userData._activeArenaFrame = afEntry.group;
+  }
+
+  // Single-draw-call ambient particles in Lobby (0 overhead on Low graphics!)
+  if (lobbyThemePropsRoot.userData._ambientPts) {
+    scene.remove(lobbyThemePropsRoot.userData._ambientPts.points);
+    lobbyThemePropsRoot.userData._ambientPts.points.geometry?.dispose();
+    lobbyThemePropsRoot.userData._ambientPts.points.material?.dispose();
+    lobbyThemePropsRoot.userData._ambientPts = null;
+  }
+  if (particles !== false && gfxCfg.quality !== 'low') {
+    const amb = buildAmbientArenaParticles(theme.id, { quality: gfxCfg.quality, groundY: -0.65 });
+    if (amb) {
+      scene.add(amb.points);
+      lobbyThemePropsRoot.userData._ambientPts = amb;
+    }
   }
 
   // Swap real 3D battlefield world props around the Lobby chessboard!
