@@ -1826,7 +1826,7 @@ function renderInvitationsModal() {
       invitationsModal.classList.add('hidden');
       if (entry.kind === 'online') {
         await acceptCloudInvite(curU.email, d, getMyMatchMeta());
-        window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(d.matchId)}&side=b`;
+        window.location.href = `game.html?mode=online&matchId=${encodeURIComponent(d.matchId)}&side=b`;
       } else if (entry.kind === 'squad') {
         const sz = Number(d.teamSize) || 2;
         const sqId = await acceptSquadInvite(getMyMatchMeta(), d);
@@ -1843,7 +1843,7 @@ function renderInvitationsModal() {
           ? currentSquad
           : { id: `sq_solo_${Date.now()}`, teamSize: sz, leader: getMyMatchMeta(), members: [getMyMatchMeta()] };
         await acceptTeamInvite(curU.email, mySq, d);
-        window.location.href = `index.html?mode=squad&matchId=${encodeURIComponent(d.matchId)}&side=b&size=${sz}`;
+        window.location.href = `game.html?mode=squad&matchId=${encodeURIComponent(d.matchId)}&side=b&size=${sz}`;
       }
     });
   });
@@ -3434,7 +3434,7 @@ document.querySelectorAll('.mode-opt').forEach((btn) => {
       modeModal.classList.add('hidden');
       if (launchFromStart) {
         launchFromStart = false;
-        window.location.href = `index.html?mode=${selectedMode}`;
+        window.location.href = `game.html?mode=${selectedMode}`;
       }
     }
   });
@@ -3588,7 +3588,7 @@ async function startMatchmakingUI() {
   cancelQueueFn = await joinMatchmakingQueue(getUser(), getMyMatchMeta(), ({ matchId, side }) => {
     clearInterval(searchTimerId);
     modal.classList.add('hidden');
-    window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(matchId)}&side=${side || 'w'}`;
+    window.location.href = `game.html?mode=online&matchId=${encodeURIComponent(matchId)}&side=${side || 'w'}`;
   });
 }
 
@@ -3652,7 +3652,7 @@ document.getElementById('modalSendInviteBtn').addEventListener('click', async ()
   const res = await sendCloudInvite(getUser(), email, getMyMatchMeta());
   if (res && res.matchId) {
     listenMatchReady(res.matchId, () => {
-      window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(res.matchId)}&side=w`;
+      window.location.href = `game.html?mode=online&matchId=${encodeURIComponent(res.matchId)}&side=w`;
     });
   }
 });
@@ -3692,7 +3692,7 @@ deployPlayBtn.addEventListener('click', () => {
 
 document.getElementById('logoutBtn').addEventListener('click', () => {
   localStorage.removeItem('soldierChessUser');
-  window.location.href = 'login.html';
+  window.location.href = 'index.html';
 });
 
 function tryLockLandscape() {
@@ -3773,7 +3773,7 @@ function openInspectProfile(friend) {
     const res = await sendCloudInvite(getUser(), friend.email, getMyMatchMeta());
     if (res && res.matchId) {
       listenMatchReady(res.matchId, () => {
-        window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(res.matchId)}&side=w`;
+        window.location.href = `game.html?mode=online&matchId=${encodeURIComponent(res.matchId)}&side=w`;
       });
     }
   };
@@ -4348,7 +4348,7 @@ function bindSquadListener(squadId) {
       const side = sq.activeSide;
       const sz = Number(sq.activeTeamSize || sq.teamSize || selectedSquadSize);
       localStorage.removeItem('soldierChessSquadId');
-      window.location.href = `index.html?mode=squad&matchId=${encodeURIComponent(mId)}&side=${side}&size=${sz}`;
+      window.location.href = `game.html?mode=squad&matchId=${encodeURIComponent(mId)}&side=${side}&size=${sz}`;
     }
   });
 }
@@ -4414,7 +4414,7 @@ document.getElementById('findSquadMatchBtn')?.addEventListener('click', async ()
   squadQueueCancel = await joinSquadMatchmakingQueue(mySq, selectedSquadSize, ({ matchId, side }) => {
     clearInterval(searchTimerId);
     modal.classList.add('hidden');
-    window.location.href = `index.html?mode=squad&matchId=${encodeURIComponent(matchId)}&side=${side || 'w'}&size=${selectedSquadSize}`;
+    window.location.href = `game.html?mode=squad&matchId=${encodeURIComponent(matchId)}&side=${side || 'w'}&size=${selectedSquadSize}`;
   });
 });
 
@@ -4442,7 +4442,7 @@ document.getElementById('sendTeamInviteBtn')?.addEventListener('click', async ()
       msgEl.classList.remove('hidden');
     }
     listenMatchReady(res.matchId, () => {
-      window.location.href = `index.html?mode=squad&matchId=${encodeURIComponent(res.matchId)}&side=w&size=${selectedSquadSize}`;
+      window.location.href = `game.html?mode=squad&matchId=${encodeURIComponent(res.matchId)}&side=w&size=${selectedSquadSize}`;
     });
   }
 });
@@ -4521,7 +4521,7 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
       toast.classList.add('hidden');
       removeLiveMatchInvite('online', inv.id);
       await acceptCloudInvite(curUser.email, inv, getMyMatchMeta());
-      window.location.href = `index.html?mode=online&matchId=${encodeURIComponent(inv.matchId)}&side=b`;
+      window.location.href = `game.html?mode=online&matchId=${encodeURIComponent(inv.matchId)}&side=b`;
     };
     document.getElementById('toastDeclineBtn').onclick = async () => {
       toast.classList.add('hidden');
@@ -4572,7 +4572,7 @@ if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
         ? currentSquad
         : { id: `sq_solo_${Date.now()}`, teamSize: sz, leader: getMyMatchMeta(), members: [getMyMatchMeta()] };
       await acceptTeamInvite(curUser.email, mySq, inv);
-      window.location.href = `index.html?mode=squad&matchId=${encodeURIComponent(inv.matchId)}&side=b&size=${sz}`;
+      window.location.href = `game.html?mode=squad&matchId=${encodeURIComponent(inv.matchId)}&side=b&size=${sz}`;
     };
     document.getElementById('toastDeclineBtn').onclick = async () => {
       toast.classList.add('hidden');

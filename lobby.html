@@ -7,6 +7,8 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>Soldier Chess 3D: Battle Realms — Command Lobby</title>
+  <meta name="theme-color" content="#0e1319" />
+  <link rel="preload" as="image" href="assets/basalshore-splash.jpg?v=1" />
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="lobby.css?v=14" />
@@ -21,6 +23,7 @@
   </script>
 </head>
 <body>
+  <script src="splash.js?v=2"></script>
   <!-- Fullscreen Lobby Loading Screen (Shown while 3D Lobby loads) -->
   <div id="lobbyLoadingOverlay" style="position:fixed;inset:0;z-index:99998;background:#0b0f14 url('assets/lobby-loading.jpg') center/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:24px 20px 36px;transition:opacity 0.45s ease;">
     <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(7,11,18,0.92) 0%,rgba(7,11,18,0.35) 45%,rgba(7,11,18,0.1) 100%);pointer-events:none;"></div>
@@ -660,7 +663,7 @@
         <span id="cardsMilestoneStatus">♻️ Repeatable Criteria — No Daily Limit!</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
           <button type="button" id="buyCardCrateBtn" class="lobby-btn tcard-crate-btn" title="Spend Coins to roll 1 random Power Card">🎁 Supply Crate (3,500 🪙)</button>
-          <a href="index.html?mode=ai&testCards=1" class="lobby-btn" style="text-decoration:none;padding:4px 9px;font-size:11px;background:rgba(56,189,248,0.18);border-color:#38bdf8;color:#bae6fd;">🧪 Practice Cards (No Rewards)</a>
+          <a href="game.html?mode=ai&testCards=1" class="lobby-btn" style="text-decoration:none;padding:4px 9px;font-size:11px;background:rgba(56,189,248,0.18);border-color:#38bdf8;color:#bae6fd;">🧪 Practice Cards (No Rewards)</a>
         </div>
       </div>
       <div class="cards-loadout-deck" id="cardsLoadoutDeck" aria-label="Equipped 3-Card Poker Hand"></div>
@@ -918,6 +921,6 @@
   <!-- Global Top-Layer Confirmation Toast (visible above ALL modals) -->
   <div id="globalActionToast" class="global-action-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="lobby.js?v=132"></script>
+  <script type="module" src="lobby.js?v=133"></script>
 </body>
 </html>

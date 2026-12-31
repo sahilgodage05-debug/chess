@@ -1,11 +1,11 @@
 {
   "name": "Soldier Chess 3D: Battle Realms",
   "short_name": "SoldierChess3D",
-  "start_url": "./login.html",
+  "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#070b12",
-  "theme_color": "#0b0f14",
+  "background_color": "#0e1319",
+  "theme_color": "#0e1319",
   "icons": [
     {
       "src": "assets/app-icon.png",

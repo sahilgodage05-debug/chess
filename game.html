@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>Soldier Chess 3D: Battle Realms — 2000-Level Campaign</title>
+  <link rel="icon" type="image/png" href="assets/app-icon.png" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=52" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Tactical Loading Overlay -->
+  <div class="loading-overlay" id="loadingOverlay" style="background:#0b0f14 url('assets/battle-loading.jpg') center/cover no-repeat;justify-content:flex-end;padding-bottom:36px;">
+    <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(7,11,18,0.92) 0%,rgba(7,11,18,0.35) 50%,rgba(7,11,18,0.12) 100%);pointer-events:none;"></div>
+    <div class="loading-card" style="position:relative;z-index:1;background:rgba(15,23,42,0.84);border:1px solid rgba(250,204,21,0.35);">
+      <h2>Deploying Battlefield...</h2>
+      <p id="loadingText">Loading 3D Soldiers (0 / 6)</p>
+      <div class="loading-bar-track">
+        <div class="loading-bar-fill" id="loadingBarFill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen 3D Canvas Container -->
+  <div id="sceneContainer" class="scene-container"></div>
+
+  <!-- Top Tactical HUD -->
+  <header class="hud-top">
+    <div class="hud-left-col">
+      <div class="brand">
+        <div class="brand-badge">
+          <img src="assets/app-icon.png" alt="Soldier Chess 3D: Battle Realms" />
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <span class="rank-chip" id="rankChip">🔰 Recruit</span>
+            <span class="coin-chip" id="coinChip" title="Military Score Coins">
+              <img src="assets/coin-icon.png" alt="Coin" />
+              <span id="coinCount">0</span>
+            </span>
+          </div>
+          <p class="subtitle" id="commanderGreeting">Level 1</p>
+        </div>
+      </div>
+
+      <!-- Always-visible White / Black Turn Timers (Mobile + Desktop) -->
+      <div class="timers-row" id="battleTimersBar">
+        <span class="timer-pill active" id="whiteTimerPill">⬜ W: <strong id="whiteTimeText">00:00</strong></span>
+        <span class="timer-pill" id="blackTimerPill">⬛ B: <strong id="blackTimeText">00:00</strong></span>
+      </div>
+
+      <!-- Captured Pieces Counter -->
+      <div class="captured-hud" id="capturedHud">
+        <div class="cap-line">
+          <span class="cap-tag w-tag">You:</span>
+          <span class="cap-icons" id="whiteCapIcons">—</span>
+          <span class="cap-diff" id="whiteMatDiff"></span>
+        </div>
+        <div class="cap-line">
+          <span class="cap-tag b-tag">Enemy:</span>
+          <span class="cap-icons" id="blackCapIcons">—</span>
+          <span class="cap-diff" id="blackMatDiff"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button id="modeToggleBtn" class="hud-btn" title="Switch AI / 2P"><svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="2"/><circle cx="9.5" cy="13.5" r="1.2"/><circle cx="14.5" cy="13.5" r="1.2"/><line x1="12" y1="4" x2="12" y2="8"/></svg><span>vs AI</span></button>
+      <button id="undoBtn" class="hud-btn" title="Undo Move"><svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Undo</span></button>
+      <button id="hintBtn" class="hud-btn" title="Best Move Hint (Free)"><svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.4 1 2.3h6c0-.9.3-1.7 1-2.3A7 7 0 0 0 12 2z"/></svg><span>Hint (Free)</span></button>
+      <button id="movesToggleBtn" class="hud-btn" title="Move Log"><svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Moves</span></button>
+      <button id="topViewBtn" class="hud-btn" title="Top View"><svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>Top</span></button>
+      <button id="chatToggleBtn" class="hud-btn hidden" title="Match Chat"><svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Chat</span> <span id="chatUnreadBadge" class="chat-unread hidden">0</span></button>
+      <button id="pauseBtn" class="hud-btn" title="Pause / Resume"><svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg><span>Pause</span></button>
+      <button id="resignOnlineBtn" class="hud-btn hidden" title="Resign Match">Resign</button>
+      <button id="settingsBtn" class="hud-btn" title="Game Settings"><svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg><span>Settings</span></button>
+      <button id="restartBtn" class="hud-btn" title="Restart Level" aria-label="Restart Level"><svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg><span>Reset</span></button>
+      <a href="lobby.html" class="hud-btn link-btn" id="authLink" title="Back to Home"><svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+    </div>
+  </header>
+
+  <!-- Tactical Kill Streak Callout Banner & Event Sticker -->
+  <div id="killBanner" class="kill-banner hidden">FIRST BLOOD!</div>
+  <div id="firstBloodSticker" class="first-blood-sticker hidden" aria-live="polite">
+    <span class="sticker-fx-burst" aria-hidden="true"></span>
+    <span class="sticker-fx-ring" aria-hidden="true"></span>
+    <img id="eventStickerImg" src="assets/sticker-first-blood.png" alt="Battle Event" />
+  </div>
+
+  <!-- Bottom Tactical Status Pill -->
+  <div class="hud-bottom">
+    <div class="coord-pill" id="hoverCoord">Your Turn (White) — Tap a piece to move</div>
+  </div>
+
+  <!-- Adventure 2v2 Power Cards Tray (Shown only in mode=squad) -->
+  <div id="cardTray" class="card-tray hidden"></div>
+
+  <!-- Online / 2v2 Live Messaging Drawer (with Emojis & Tactical Stickers) -->
+  <div id="chatDrawer" class="chat-drawer hidden" role="dialog" aria-label="Match Chat">
+    <div class="chat-head">
+      <div class="chat-head-title">
+        <span class="chat-live-dot" aria-hidden="true"></span>
+        <span>Battle Comms</span>
+      </div>
+      <button type="button" id="closeChatBtn" class="hud-btn chat-close-btn" aria-label="Close Chat">✕</button>
+    </div>
+    <div class="chat-tabs hidden" id="chatChannelTabs">
+      <button type="button" class="chat-tab active" data-chat-ch="team">🤝 My Team</button>
+      <button type="button" class="chat-tab" data-chat-ch="all">🌐 All / Enemy</button>
+    </div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-picker-tabs" id="chatPickerTabs">
+      <button type="button" class="chat-picker-tab active" data-cpick="quick">⚡ Quick</button>
+      <button type="button" class="chat-picker-tab" data-cpick="emoji">😄 Emojis</button>
+      <button type="button" class="chat-picker-tab" data-cpick="sticker">🎨 Stickers</button>
+    </div>
+    <div class="chat-quick-row" id="chatQuickRow">
+      <button type="button" data-qmsg="Watch Queen!">Watch Q!</button>
+      <button type="button" data-qmsg="Defend King!">Defend K!</button>
+      <button type="button" data-qmsg="Use Fog!">Use Fog!</button>
+      <button type="button" data-qmsg="Radar!">Radar!</button>
+      <button type="button" data-qmsg="Nice move!">Nice!</button>
+      <button type="button" data-qmsg="GG!">GG!</button>
+    </div>
+    <div class="chat-emoji-grid hidden" id="chatEmojiGrid"></div>
+    <div class="chat-sticker-grid hidden" id="chatStickerGrid"></div>
+    <div class="chat-input-row">
+      <input type="text" id="chatInput" maxlength="120" placeholder="Type message..." enterkeyhint="send" autocomplete="off" />
+      <button type="button" id="chatSendBtn" class="hud-btn accent-btn">Send</button>
+    </div>
+  </div>
+
+  <!-- Animated Corner Pop-Up for In-Match Emojis & Tactical Stickers -->
+  <div id="chatReactionPop" class="chat-reaction-pop hidden" aria-live="polite">
+    <span class="crp-burst" aria-hidden="true"></span>
+    <div class="crp-body">
+      <div class="crp-media" id="crpMedia">🔥</div>
+      <div class="crp-meta">
+        <span class="crp-sender" id="crpSender">COMMANDER</span>
+        <strong class="crp-label" id="crpLabel">GG!</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- Moves History Popup Modal (Pauses game while open) -->
+  <div class="modal-backdrop hidden" id="moveDrawer" role="dialog" aria-modal="true" aria-label="Move History">
+    <div class="modal-card wide-modal">
+      <div class="modal-head-row">
+        <div>
+          <h2>📜 Battle Move Log</h2>
+          <p class="modal-sub">Game paused • Total moves: <span id="moveCountBadge">0</span></p>
+        </div>
+        <button id="closeMovesBtn" class="hud-btn accent-btn">✕ Close &amp; Resume</button>
+      </div>
+      <div class="move-drawer-list" id="moveDrawerList">
+        <div class="empty-moves">No moves yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 500 Levels & Rank Modal -->
+  <div class="modal-backdrop hidden" id="levelsModal" role="dialog" aria-modal="true">
+    <div class="modal-card wide-modal">
+      <div class="modal-head-row">
+        <div>
+          <h2>2000-Level Campaign</h2>
+          <p class="modal-sub" id="campaignSummary">Unlocked: 1 / 2000 • Rank: Recruit</p>
+        </div>
+        <button id="closeLevelsBtn" class="hud-btn">✕</button>
+      </div>
+      <div class="tier-tabs" id="tierTabs"></div>
+      <div class="levels-grid" id="levelsGrid"></div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Modal -->
+  <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-icon" id="resultIcon">🏆</div>
+      <h2 id="resultTitle">Mission Complete!</h2>
+      <p class="modal-sub" id="resultDesc">Checkmate! Level 2 unlocked.</p>
+      <div class="rank-unlock-box hidden" id="rankUnlockBox">
+        <span id="newRankBadge">🪖</span>
+        <span id="newRankText">Promoted to Private!</span>
+      </div>
+      <div class="coin-reward-box hidden" id="coinRewardBox">
+        <img src="assets/coin-icon.png" alt="Coin" />
+        <span id="coinRewardText">+500 Coins Earned!</span>
+      </div>
+      <div class="modal-btn-row">
+        <button id="retryLevelBtn" class="hud-btn">Replay</button>
+        <button id="analyzeResultBtn" class="hud-btn">📊 Analyze</button>
+        <button id="nextLevelBtn" class="hud-btn accent-btn">Next Level →</button>
+        <button id="exitMatchBtn" class="hud-btn exit-lobby-btn">🏠 Exit to Lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head-row">
+        <h2>⚙️ Game Settings</h2>
+        <button id="closeSettingsBtn" class="hud-btn">✕</button>
+      </div>
+
+      <div class="setting-group">
+        <label>Play As (Side)</label>
+        <div class="side-toggle-row">
+          <button id="pickWhiteBtn" class="hud-btn accent-btn">White (First)</button>
+          <button id="pickBlackBtn" class="hud-btn">Black (Second)</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <label>Graphics Quality</label>
+        <div class="gfx-mini-row" id="matchGfxRow">
+          <button type="button" class="hud-btn" data-match-gfx="low">⚡ Low</button>
+          <button type="button" class="hud-btn" data-match-gfx="medium">⚖️ Med</button>
+          <button type="button" class="hud-btn" data-match-gfx="high">🔥 High</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="slider-head">
+          <label for="musicVolSlider">🎵 Music Volume</label>
+          <span id="musicVolVal">4%</span>
+        </div>
+        <input type="range" id="musicVolSlider" min="0" max="100" value="4" />
+      </div>
+
+      <div class="setting-group">
+        <div class="slider-head">
+          <label for="sfxVolSlider">🔊 Weapon &amp; SFX Volume</label>
+          <span id="sfxVolVal">100%</span>
+        </div>
+        <input type="range" id="sfxVolSlider" min="0" max="100" value="100" />
+      </div>
+
+      <div class="modal-btn-row">
+        <button id="modalPauseBtn" class="hud-btn">⏸️ Pause Game</button>
+        <button id="saveSettingsBtn" class="hud-btn accent-btn">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pawn Promotion Modal -->
+  <div class="modal-backdrop hidden" id="promoModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-icon">🎖️</div>
+      <h2>Promote Your Soldier!</h2>
+      <p class="modal-sub">Choose a rank for your promoted soldier:</p>
+      <div class="promo-grid" id="promoGrid">
+        <button class="hud-btn accent-btn" data-promo="Q">⭐ Queen</button>
+        <button class="hud-btn" data-promo="R">🚀 Rook</button>
+        <button class="hud-btn" data-promo="B">🎯 Bishop</button>
+        <button class="hud-btn" data-promo="N">💣 Knight</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('error', (e) => {
+      const el = document.getElementById('hoverCoord');
+      if (el) {
+        el.style.color = '#f87171';
+        el.textContent = 'Error: ' + (e.message || 'Check console');
+      }
+    });
+  </script>
+  <div id="rotateOverlay" class="rotate-overlay" aria-hidden="true">
+    <div class="rotate-card">
+      <div class="rotate-icon">📱↻</div>
+      <h2>Rotate Your Phone</h2>
+      <p>Hold your phone horizontally (Landscape Mode) for the 3D Battlefield.</p>
+    </div>
+  </div>
+
+  <!-- Every-10-Levels Milestone Reward & Theme Unlock Popup -->
+  <div class="modal-backdrop hidden" id="milestoneModal" role="dialog" aria-modal="true">
+    <div class="modal-card milestone-card">
+      <div class="milestone-badge">🏆</div>
+      <h2 id="milestoneTitle">LEVEL 10 MILESTONE!</h2>
+      <p class="modal-sub" id="milestoneSub">Outstanding command! Milestone bonus unlocked:</p>
+      <div class="coin-reward-box" id="milestoneCoinBox">
+        <img src="assets/coin-icon.png" alt="Coin" />
+        <span id="milestoneCoinText">+3250 Bonus Coins!</span>
+      </div>
+      <div class="milestone-unlock-card hidden" id="milestoneThemeBox">
+        <span class="ms-ico" id="milestoneThemeIcon">🚀</span>
+        <div class="ms-text">
+          <strong id="milestoneThemeTitle">Lunar Space Base Unlocked!</strong>
+          <small>Now available in the Lobby Store</small>
+        </div>
+      </div>
+      <div class="milestone-unlock-card milestone-king-card hidden" id="milestoneKingBox">
+        <span class="ms-ico" id="milestoneKingIcon">👑</span>
+        <div class="ms-text">
+          <strong id="milestoneKingTitle">Royal Armored King Unlocked!</strong>
+          <small>Claimed FREE in your Armory</small>
+        </div>
+      </div>
+      <div class="milestone-unlock-card milestone-power-card hidden" id="milestoneCardBox">
+        <span class="ms-ico" id="milestoneCardIcon">🃏</span>
+        <div class="ms-text">
+          <strong id="milestoneCardTitle">Bonus Power Card!</strong>
+          <small>Added to your 2v2 Deck</small>
+        </div>
+      </div>
+      <div class="modal-btn-row">
+        <button id="milestoneStoreBtn" class="hud-btn">🛒 View in Store</button>
+        <button id="milestoneContinueBtn" class="hud-btn accent-btn">Continue →</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="board3d.js?v=177"></script>
+</body>
+</html>
