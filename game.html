@@ -32,8 +32,28 @@
       <div class="loading-bar-track">
         <div class="loading-bar-fill" id="loadingBarFill"></div>
       </div>
+      <p id="matchLoadingTip" style="margin-top:10px;font-size:12px;color:#fde68a;font-weight:600;line-height:1.35;">♟️ Tip: Castle early to guard your King and activate your Rook!</p>
     </div>
   </div>
+  <script>
+    (function () {
+      var el = document.getElementById('matchLoadingTip');
+      if (!el) return;
+      var tips = [
+        '♟️ Tip: Fight for the center squares (e4, d4, e5, d5) from move 1!',
+        '🏰 Tip: Castle early — an uncastled King in the center is a magnet for attacks.',
+        '♞ Tip: Knights are strongest near the center; a Knight on the rim is dim.',
+        '♝ Tip: Keeping both Bishops (the Bishop pair) gives an edge in open games.',
+        '⚡ Tip: Before every move, ask: "What checks, captures, or threats exist?"',
+        '🛡️ Tip: Double-check enemy pieces! Tap any enemy piece to preview its attacks.',
+        '🎯 Tip: Never hang a piece — count attackers vs defenders before trading.',
+        '👑 Tip: In endgames, push passed pawns and march your King into the fight!',
+        '🧩 Tip: Hover or tap any themed piece to see its classic chess job hologram!',
+        '🔥 Tip: 3+ AI wins in a row earn extra Win-Streak bonus coins!'
+      ];
+      el.textContent = tips[Math.floor(Math.random() * tips.length)];
+    })();
+  </script>
 
   <!-- Fullscreen 3D Canvas Container -->
   <div id="sceneContainer" class="scene-container"></div>

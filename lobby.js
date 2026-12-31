@@ -5608,6 +5608,67 @@ if (window.location.search.indexOf('analyzeLatest=1') !== -1) {
   setTimeout(openDailyLoginModal, 1450);
 }
 
+// ==================== ROTATING ANNOUNCEMENT BAR (CHESS TIPS, STORE DEALS & PURCHASES) ====================
+(() => {
+  const ticker = document.getElementById('recruitTicker');
+  if (!ticker) return;
+  let lastActionText = '';
+  let pausedUntil = 0;
+  let idx = Math.floor(Math.random() * 8);
+
+  const buildAnnouncements = () => {
+    const prog = loadProgress();
+    const pLvl = getPlayerLevelInfo(prog).level;
+    const nextLocked = getNextLockedBundle(prog, SHOP_ITEMS);
+    const list = [
+      '♟️ Chess Tip: Control the center (e4, d4, e5, d5) early!',
+      '🏰 Chess Tip: Castle early to shelter your King & free your Rook.',
+      '♞ Chess Tip: Develop Knights & Bishops before pushing your Queen.',
+      '🎯 Chess Tip: Tap any enemy piece in match to preview its threats!',
+      '🧩 Daily Tactics Puzzle: Solve Mate-in-1 for +450 Coins (+200 streak)!',
+      '🎁 Store Deal: Theme Bundles save 12% on remaining pieces & boards!',
+      '🔥 7-Day Login Streak: Claim daily coins & get a FREE Power Card on Day 7!',
+      '👑 Drag the 3D King to spin 360° • Match UI shifts with your active theme!',
+      '⚡ Win 3+, 5+, or 10+ AI matches in a row for bonus Streak Coins!'
+    ];
+    if (nextLocked?.bundle) {
+      list.unshift(`🛒 Next Unlock: ${nextLocked.bundle.icon} ${nextLocked.bundle.name} at Lv.${nextLocked.bundle.unlockLevel} (You: Lv.${pLvl})!`);
+    }
+    const ownedCount = Array.isArray(prog.unlockedItems) ? prog.unlockedItems.length : 0;
+    if (ownedCount > 0) {
+      list.push(`✨ Armory: You own ${ownedCount} cosmetic item${ownedCount === 1 ? '' : 's'} — equip themes in Stage!`);
+    }
+    return list;
+  };
+
+  // Detect action updates written elsewhere (purchases, claims, invites) and pause rotation for 10s
+  const obs = new MutationObserver(() => {
+    const cur = ticker.textContent || '';
+    if (cur && cur !== lastActionText && !ticker.dataset.autoTick) {
+      lastActionText = cur;
+      pausedUntil = Date.now() + 10000;
+    }
+  });
+  obs.observe(ticker, { childList: true, characterData: true, subtree: true });
+
+  const cycle = () => {
+    if (document.hidden || Date.now() < pausedUntil) return;
+    const msgs = buildAnnouncements();
+    const msg = msgs[idx % msgs.length];
+    idx++;
+    ticker.style.opacity = '0';
+    setTimeout(() => {
+      ticker.dataset.autoTick = '1';
+      ticker.textContent = msg;
+      lastActionText = msg;
+      delete ticker.dataset.autoTick;
+      ticker.style.opacity = '1';
+    }, 240);
+  };
+  setTimeout(cycle, 2200);
+  setInterval(cycle, 7500);
+})();
+
 // ==================== LOBBY SETTINGS (GRAPHICS QUALITY + SOUND & MUSIC) ====================
 const openLobbySettingsBtn = document.getElementById('openLobbySettingsBtn');
 const lobbySettingsModal = document.getElementById('lobbySettingsModal');

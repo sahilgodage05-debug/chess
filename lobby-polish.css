@@ -3093,17 +3093,19 @@ html[data-ui-theme] .ff-mini-btn:hover {
 }
 
 /* ==================== UNOBSTRUCTED PUZZLES BUTTON & RELOCATED NOTIFICATION TICKER ==================== */
-/* Pin the tip/notification ticker neatly at top-center (empty sky) so it NEVER covers the 5th left-rail Puzzles button! */
+/* Pin the announcement/tips ticker cleanly BELOW the top header in open center sky:
+   ZERO overlap with the game name badge (.ff-brand-badge), top profile, Puzzles button, or bottom-left bar! */
 .recruit-ticker {
   position: fixed !important;
-  top: max(12px, env(safe-area-inset-top)) !important;
+  top: calc(max(12px, env(safe-area-inset-top)) + 74px) !important;
   left: 50% !important;
   transform: translateX(-50%) !important;
-  width: min(460px, 44vw) !important;
-  z-index: 28 !important;
+  width: min(440px, 38vw) !important;
+  z-index: 22 !important;
   margin: 0 !important;
-  padding: 5px 12px !important;
+  padding: 5px 14px !important;
   font-size: 0.7rem !important;
+  font-weight: 600 !important;
   line-height: 1.25 !important;
   text-align: center !important;
   white-space: nowrap !important;
@@ -3115,6 +3117,7 @@ html[data-ui-theme] .ff-mini-btn:hover {
   color: var(--ui-text) !important;
   pointer-events: none !important;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), 0 0 10px var(--ui-glow) !important;
+  transition: opacity 0.28s ease, background 0.35s ease, border-color 0.35s ease;
 }
 /* Give the left rail extra breathing room above the bottom Search/Gift/Chat bar on every screen size */
 .ff-left-rail {
@@ -3124,10 +3127,10 @@ html[data-ui-theme] .ff-mini-btn:hover {
 }
 @media (max-height: 540px) and (orientation: landscape) {
   .recruit-ticker {
-    top: max(6px, env(safe-area-inset-top)) !important;
-    width: min(360px, 38vw) !important;
-    padding: 4px 10px !important;
-    font-size: 0.62rem !important;
+    top: calc(max(6px, env(safe-area-inset-top)) + 44px) !important;
+    width: min(320px, 34vw) !important;
+    padding: 3px 10px !important;
+    font-size: 0.6rem !important;
   }
   .ff-left-rail {
     top: calc(max(6px, env(safe-area-inset-top)) + 48px) !important;
