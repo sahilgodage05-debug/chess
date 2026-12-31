@@ -5788,10 +5788,10 @@ function applyLobbyStage({ boardThemeId, skyId, decorId, ringId, particles, isLe
     lobbyThemePropsRoot.userData._activeGroundDressing = gdGrp;
   }
 
-  // ==================== HYPERION MECH (board-space) HERO DAIS vs THEMED CHESSBOARD FLOOR ====================
-  // Restore the exact circular cyan-trimmed hero stage dais for Space/Hyperion Mech; keep matching themed chessboard on other lobbies.
-  const useSpaceHeroStage = theme.id === 'board-space';
-  boardGroup.visible = !useSpaceHeroStage;
+  // ==================== THEMED CHESSBOARD FLOOR FOR ALL 10 LOBBIES ====================
+  // Show the matching themed chessboard floor directly beneath the King in EVERY lobby (including Space/Hyperion Mech).
+  const useSpaceHeroStage = false;
+  boardGroup.visible = true;
   if (useSpaceHeroStage) {
     if (!lobbyThemePropsRoot.userData._heroStage) {
       const stageGrp = new THREE.Group();
