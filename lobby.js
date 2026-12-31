@@ -1,525 +1,514 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import {
-  createCamoTexture,
-  createSandTexture,
-  createEarthSlabTexture,
-  createPBRDetailMap,
-  loadPolyHavenTexture
-} from './textures3d.js?v=20';
 import {
   loadGraphicsQuality,
   saveGraphicsQuality,
+  getDefaultGraphicsQuality,
   getGraphicsConfig,
   applyGraphicsDomFlag,
   loadAudioSettings,
   saveAudioSettings
 } from './graphicsSettings.js?v=3';
 import {
-  preloadModels,
-  createGeneralKing,
-  createGeneralQueen,
-  createSniperBishop,
-  createGrenadeKnight,
-  createRocketRook,
-  createSoldierPawn,
-  getCachedLuteMesh,
-  disposePieceInstance
-} from './pieces3d.js?v=75';
-import {
-  createInitialState,
-  cloneState,
-  getLegalMoves,
-  applyMove,
-  isInCheck,
-  isInsufficientMaterial,
-  chooseAIMove
-} from './chessEngine.js?v=21';
-import {
-  pushOnlineMove,
-  listenOnlineMoves,
-  fetchMatchData,
-  claimTurnLock,
-  pushMatchChat,
-  listenMatchChat,
-  pushCardPlay,
-  listenCardPlays
-} from './firebaseClient.js?v=11';
-import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=5';
+  createCamoTexture,
+  createSandTexture,
+  loadPolyHavenTexture
+} from './textures3d.js?v=20';
 import {
   MAX_LEVELS,
-  getLevelConfig,
-  getRankForPoints,
   loadProgress,
-  unlockNextLevel,
-  updateOnlineRank,
+  saveProgress,
+  syncLevelKingUnlocks,
   addCoins,
   spendCoins,
-  recordMatchStats,
-  recordMatchHistory,
-  incrementMissionProgress,
+  getRankForPoints,
+  getRankProgress,
+  loadMatchHistory,
+  buyStoreItem,
+  toggleEquipItem,
+  getDailyLoginStatus,
+  claimDailyLoginReward,
+  loadDailyMissions,
+  claimDailyMission,
   loadCardState,
+  toggleCardLoadout,
   consumeCard,
-  recordMilestoneWinForCrate,
-  recordAiLoss,
-  recordSquadWin,
-  recordCaptureStat,
+  addCardToInventory,
+  grantRandomCard,
+  CARD_CRATE_COST,
+  getCardQuestsStatus,
+  claimCardQuest,
+  THEME_BUNDLES,
+  BUNDLE_DISCOUNT_RATE,
+  getThemeBundle,
+  getBundleItemCost,
+  isBundleUnlocked,
+  getNextLockedBundle,
   getAiLevelCoinReward,
-  awardPlayerXP,
+  buyBundlePack,
   getPlayerLevelInfo,
-  HINT_COST_OFFLINE,
-  HINT_COST_ONLINE,
-  UNDO_COST_OFFLINE
+  KING_LEVEL_UNLOCKS,
+  TEMP_UNLOCK_ALL_FOR_TESTING,
+  TEMP_UNLOCK_ITEMS,
+  isTempUnlockedItem
 } from './progression.js?v=53';
-import { incrementAchievementStat } from './achievements.js?v=13';
-import { warzoneAudio } from './audioEngine.js?v=26';
+import {
+  TIER_META,
+  MOOD_AVATARS,
+  PROFILE_BANNERS,
+  ACHIEVEMENTS,
+  getBannerById,
+  loadProfileExtras,
+  saveProfileExtras,
+  getEffectiveAvatarUrl,
+  isAvatarUnlocked,
+  isBannerUnlocked,
+  getAchievementUnlockSource,
+  evaluateAchievements,
+  claimAchievement,
+  claimAllReadyAchievements
+} from './achievements.js?v=13';
+import {
+  LOBBY_BOARD_THEMES,
+  BOARD_THEME_ORDER,
+  LOBBY_SKY_OPTIONS,
+  LOBBY_DECOR_OPTIONS,
+  LOBBY_RING_OPTIONS,
+  getEquippedBoardId,
+  getLobbyBoardTheme,
+  getLobbySkyOption,
+  getLobbyRingOption,
+  loadLobbyStagePrefs,
+  saveLobbyStagePrefs,
+  isLobbyExtraUnlocked
+} from './lobbyThemes.js?v=7';
+import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=7';
+import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=5';
+import { analyzeGameMoves } from './chessEngine.js?v=21';
+import {
+  syncPlayerToCloud,
+  fetchPlayerByEmail,
+  sendCloudInvite,
+  listenForInvites,
+  acceptCloudInvite,
+  declineCloudInvite,
+  listenMatchReady,
+  joinMatchmakingQueue,
+  sendSquadInvite,
+  listenSquadInvites,
+  acceptSquadInvite,
+  declineSquadInvite,
+  listenSquad,
+  leaveSquad,
+  transferSquadLeader,
+  sendTeamInvite,
+  listenTeamInvites,
+  acceptTeamInvite,
+  declineTeamInvite,
+  joinSquadMatchmakingQueue,
+  sendCloudGift,
+  listenCloudGifts,
+  claimCloudGift,
+  getDmRoomId,
+  pushLobbyChat,
+  listenLobbyChat,
+  validateUsername,
+  isUsernameAvailable,
+  claimUniqueUsername,
+  resolvePlayerByIdentifier
+} from './firebaseClient.js?v=11';
 
-const TILE_SIZE = 1.05;
-const BOARD_SPAN = TILE_SIZE * 8;
-const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-
-// DOM Elements
-const container = document.getElementById('sceneContainer');
-const statusEl = document.getElementById('hoverCoord');
-const rankChipEl = document.getElementById('rankChip');
-const coinCountEl = document.getElementById('coinCount');
-const greetingEl = document.getElementById('commanderGreeting');
-const authLinkEl = document.getElementById('authLink');
-
-const topViewBtn = document.getElementById('topViewBtn');
-const pauseBtn = document.getElementById('pauseBtn');
-const whiteTimeText = document.getElementById('whiteTimeText');
-const blackTimeText = document.getElementById('blackTimeText');
-const whiteTimerPill = document.getElementById('whiteTimerPill');
-const blackTimerPill = document.getElementById('blackTimerPill');
-const settingsBtn = document.getElementById('settingsBtn');
-const restartBtn = document.getElementById('restartBtn');
-const settingsModal = document.getElementById('settingsModal');
-const closeSettingsBtn = document.getElementById('closeSettingsBtn');
-const saveSettingsBtn = document.getElementById('saveSettingsBtn');
-const pickWhiteBtn = document.getElementById('pickWhiteBtn');
-const pickBlackBtn = document.getElementById('pickBlackBtn');
-const musicVolSlider = document.getElementById('musicVolSlider');
-const musicVolVal = document.getElementById('musicVolVal');
-const sfxVolSlider = document.getElementById('sfxVolSlider');
-const sfxVolVal = document.getElementById('sfxVolVal');
-const modalPauseBtn = document.getElementById('modalPauseBtn');
-const modeToggleBtn = document.getElementById('modeToggleBtn');
-const levelsBtn = document.getElementById('levelsBtn');
-const undoBtn = document.getElementById('undoBtn');
-const hintBtn = document.getElementById('hintBtn');
-const killBannerEl = document.getElementById('killBanner');
-const firstBloodStickerEl = document.getElementById('firstBloodSticker');
-const eventStickerImgEl = document.getElementById('eventStickerImg');
-const movesToggleBtn = document.getElementById('movesToggleBtn');
-const moveDrawer = document.getElementById('moveDrawer');
-const closeMovesBtn = document.getElementById('closeMovesBtn');
-const moveDrawerList = document.getElementById('moveDrawerList');
-const moveCountBadge = document.getElementById('moveCountBadge');
-const whiteCapIcons = document.getElementById('whiteCapIcons');
-const blackCapIcons = document.getElementById('blackCapIcons');
-const whiteMatDiff = document.getElementById('whiteMatDiff');
-const blackMatDiff = document.getElementById('blackMatDiff');
-const loadingOverlay = document.getElementById('loadingOverlay');
-const loadingText = document.getElementById('loadingText');
-const loadingBarFill = document.getElementById('loadingBarFill');
-const promoModal = document.getElementById('promoModal');
-const promoGrid = document.getElementById('promoGrid');
-
-const levelsModal = document.getElementById('levelsModal');
-const closeLevelsBtn = document.getElementById('closeLevelsBtn');
-const campaignSummaryEl = document.getElementById('campaignSummary');
-const tierTabsEl = document.getElementById('tierTabs');
-const levelsGridEl = document.getElementById('levelsGrid');
-
-const resultModal = document.getElementById('resultModal');
-const resultIconEl = document.getElementById('resultIcon');
-const resultTitleEl = document.getElementById('resultTitle');
-const resultDescEl = document.getElementById('resultDesc');
-const rankUnlockBox = document.getElementById('rankUnlockBox');
-const newRankBadgeEl = document.getElementById('newRankBadge');
-const newRankTextEl = document.getElementById('newRankText');
-const coinRewardBox = document.getElementById('coinRewardBox');
-const coinRewardText = document.getElementById('coinRewardText');
-const retryLevelBtn = document.getElementById('retryLevelBtn');
-const nextLevelBtn = document.getElementById('nextLevelBtn');
-const exitMatchBtn = document.getElementById('exitMatchBtn');
-
-const milestoneModal = document.getElementById('milestoneModal');
-const milestoneTitleEl = document.getElementById('milestoneTitle');
-const milestoneSubEl = document.getElementById('milestoneSub');
-const milestoneCoinTextEl = document.getElementById('milestoneCoinText');
-const milestoneThemeBox = document.getElementById('milestoneThemeBox');
-const milestoneThemeIconEl = document.getElementById('milestoneThemeIcon');
-const milestoneThemeTitleEl = document.getElementById('milestoneThemeTitle');
-const milestoneKingBox = document.getElementById('milestoneKingBox');
-const milestoneKingIconEl = document.getElementById('milestoneKingIcon');
-const milestoneKingTitleEl = document.getElementById('milestoneKingTitle');
-const milestoneCardBox = document.getElementById('milestoneCardBox');
-const milestoneCardIconEl = document.getElementById('milestoneCardIcon');
-const milestoneCardTitleEl = document.getElementById('milestoneCardTitle');
-const milestoneStoreBtn = document.getElementById('milestoneStoreBtn');
-const milestoneContinueBtn = document.getElementById('milestoneContinueBtn');
-let lastUnlockedStoreCat = '';
-
-// ==================== WEB AUDIO SOUND EFFECTS ====================
-const initialAudio = loadAudioSettings();
-let musicEnabled = initialAudio.musicEnabled;
-let sfxEnabled = initialAudio.sfxEnabled;
-warzoneAudio.setMusicEnabled(musicEnabled);
-warzoneAudio.setSfxEnabled(sfxEnabled);
-warzoneAudio.setMusicVolume(initialAudio.musicVolume);
-warzoneAudio.setSfxVolume(initialAudio.sfxVolume);
-if (musicVolSlider && musicVolVal) {
-  const mp = musicEnabled ? Math.round(initialAudio.musicVolume * 100) : 0;
-  musicVolSlider.value = String(mp);
-  musicVolVal.textContent = `${mp}%`;
-}
-if (sfxVolSlider && sfxVolVal) {
-  const sp = sfxEnabled ? Math.round(initialAudio.sfxVolume * 100) : 0;
-  sfxVolSlider.value = String(sp);
-  sfxVolVal.textContent = `${sp}%`;
+function getMyMatchMeta() {
+  const u = getUser();
+  const p = loadProgress();
+  const r = getRankForPoints(p.rankPoints || 0);
+  return {
+    name: u.name || 'Commander',
+    email: (u.email || '').trim().toLowerCase(),
+    rank: `${r.badge} ${r.title}`,
+    rankPoints: p.rankPoints || 0,
+    level: p.unlockedLevel || 1,
+    equippedItems: Array.isArray(p.equippedItems) ? p.equippedItems : []
+  };
 }
 
-function playSound(kind) {
-  if (!sfxEnabled) return;
-  warzoneAudio.play(kind);
-}
-
-// Start tactical war drums + desert wind ambience on first user interaction
-window.addEventListener('pointerdown', () => {
-  if (musicEnabled) warzoneAudio.startAmbienceAndMusic();
-}, { once: true });
-
-// ==================== THREE.JS SCENE & BATTLEFIELD ====================
+// ==================== 1. FULLSCREEN 3D KING STAGE ====================
+const stageEl = document.getElementById('lobby3d');
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2('#6e553f', 0.011);
+scene.fog = new THREE.FogExp2('#151a24', 0.016);
 
-// Real Poly Haven Sunset Equirectangular Skybox + PMREM Environment Reflections
-const polySkyTex = loadPolyHavenTexture('./assets/pbr/sunset_sky.jpg', true);
-polySkyTex.mapping = THREE.EquirectangularReflectionMapping;
-scene.background = polySkyTex;
+const isMobileLandscape = () => window.innerHeight <= 520 && window.innerWidth > window.innerHeight;
+const isCoarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 
-const width = container.clientWidth || window.innerWidth;
-const height = container.clientHeight || window.innerHeight;
+function getLobbyCameraPreset() {
+  if (isMobileLandscape()) {
+    return {
+      fov: 38,
+      pos: new THREE.Vector3(0, 1.62, 3.85),
+      target: new THREE.Vector3(0, 0.98, 0),
+      minDistance: 2.2,
+      maxDistance: 6.4
+    };
+  }
+  return {
+    fov: 42,
+    pos: new THREE.Vector3(0, 1.85, 4.6),
+    target: new THREE.Vector3(0, 1.05, 0),
+    minDistance: 2.6,
+    maxDistance: 7.2
+  };
+}
 
-const currentGfxQuality = loadGraphicsQuality();
-const gfxCfg = getGraphicsConfig(currentGfxQuality);
+const initCamPreset = getLobbyCameraPreset();
+const camera = new THREE.PerspectiveCamera(initCamPreset.fov, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.copy(initCamPreset.pos);
+
+const isMobileDevice = isCoarsePointer || isMobileLandscape();
+let currentGfxQuality = loadGraphicsQuality();
+let gfxCfg = getGraphicsConfig(currentGfxQuality);
 applyGraphicsDomFlag(currentGfxQuality);
-const isMobilePerf = gfxCfg.isMobile;
-const getTargetPixelRatio = () => getGraphicsConfig().pixelRatio;
 
-const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 160);
-const DEFAULT_CAM_POS = isMobilePerf ? new THREE.Vector3(0, 8.0, 7.2) : new THREE.Vector3(0, 9.2, 8.2);
-camera.position.copy(DEFAULT_CAM_POS);
-
-const renderer = new THREE.WebGLRenderer({
-  antialias: gfxCfg.antialias,
-  stencil: false,
-  powerPreference: 'default'
-});
-renderer.setSize(width, height);
+const renderer = new THREE.WebGLRenderer({ antialias: gfxCfg.antialias, powerPreference: 'default' });
+renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(gfxCfg.pixelRatio);
 renderer.shadowMap.enabled = gfxCfg.shadows;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
-renderer.domElement.style.display = 'block';
-renderer.domElement.style.width = '100%';
-renderer.domElement.style.height = '100%';
-container.appendChild(renderer.domElement);
+renderer.toneMappingExposure = 1.18;
+stageEl.appendChild(renderer.domElement);
 
-function requestShadowUpdate() {
+function requestLobbyShadowUpdate() {
+  if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
+}
+let lastLobbyInteractAt = performance.now();
+const markLobbyActive = () => { lastLobbyInteractAt = performance.now(); };
+
+const skyTexLoader = new THREE.TextureLoader();
+const lobbySkyCache = new Map();
+const lobbyPmrem = gfxCfg.pmrem ? new THREE.PMREMGenerator(renderer) : null;
+if (lobbyPmrem) lobbyPmrem.compileEquirectangularShader();
+let currentSkyUrl = '';
+
+function setLobbySkyTexture(url) {
+  if (!url || url === currentSkyUrl) return;
+  currentSkyUrl = url;
+  const cached = lobbySkyCache.get(url);
+  if (cached) {
+    scene.background = cached.tex;
+    if (cached.env && lobbyPmrem) {
+      scene.environment = cached.env;
+      scene.environmentIntensity = 0.9;
+    }
+    return;
+  }
+  skyTexLoader.load(url, (tex) => {
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    let env = null;
+    if (lobbyPmrem) {
+      env = lobbyPmrem.fromEquirectangular(tex).texture;
+    }
+    lobbySkyCache.set(url, { tex, env });
+    if (currentSkyUrl === url) {
+      scene.background = tex;
+      if (env && lobbyPmrem) {
+        scene.environment = env;
+        scene.environmentIntensity = 0.9;
+      }
+    }
+  });
+}
+setLobbySkyTexture('./assets/pbr/sky_sunset_warzone.jpg');
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.minDistance = initCamPreset.minDistance;
+controls.maxDistance = initCamPreset.maxDistance;
+controls.minPolarAngle = 0.7;
+controls.maxPolarAngle = Math.PI / 2 - 0.05;
+controls.target.copy(initCamPreset.target);
+controls.addEventListener('start', markLobbyActive);
+controls.addEventListener('change', markLobbyActive);
+renderer.domElement.addEventListener('pointerdown', markLobbyActive, { passive: true });
+renderer.domElement.addEventListener('wheel', markLobbyActive, { passive: true });
+
+// Warzone Stage Lighting (adapts live to selected Graphics Quality preset)
+const lobbyHemiLight = new THREE.HemisphereLight('#fff3e0', '#1e293b', gfxCfg.extraLights ? 1.25 : 1.55);
+scene.add(lobbyHemiLight);
+const keyLight = new THREE.DirectionalLight('#fff5e4', gfxCfg.extraLights ? 1.85 : 2.1);
+keyLight.position.set(2.2, 4.2, 4.8);
+keyLight.castShadow = gfxCfg.shadows;
+keyLight.shadow.mapSize.set(gfxCfg.shadowMapSize, gfxCfg.shadowMapSize);
+scene.add(keyLight);
+
+const lobbyExtraLightsGroup = new THREE.Group();
+const faceFillLight = new THREE.PointLight('#fff2dc', 2.4, 7);
+faceFillLight.position.set(-0.6, 1.75, 2.4);
+lobbyExtraLightsGroup.add(faceFillLight);
+
+const rimLight = new THREE.PointLight('#38bdf8', 3.5, 10);
+rimLight.position.set(-2.5, 2.5, -2.5);
+lobbyExtraLightsGroup.add(rimLight);
+
+const goldLight = new THREE.PointLight('#f59e0b', 3.0, 10);
+goldLight.position.set(2.5, 2.2, -2.0);
+lobbyExtraLightsGroup.add(goldLight);
+
+lobbyExtraLightsGroup.visible = gfxCfg.extraLights;
+scene.add(lobbyExtraLightsGroup);
+
+function applyLobbyGraphicsQuality(quality) {
+  currentGfxQuality = saveGraphicsQuality(quality);
+  gfxCfg = getGraphicsConfig(currentGfxQuality);
+  renderer.setPixelRatio(gfxCfg.pixelRatio);
+  renderer.shadowMap.enabled = gfxCfg.shadows;
+  keyLight.castShadow = gfxCfg.shadows;
+  lobbyHemiLight.intensity = gfxCfg.extraLights ? 1.25 : 1.55;
+  keyLight.intensity = gfxCfg.extraLights ? 1.85 : 2.1;
+  lobbyExtraLightsGroup.visible = gfxCfg.extraLights;
+  if (typeof updateLobbyParticlesVisibility === 'function') updateLobbyParticlesVisibility();
+  if (typeof updateHeroPedestalFxVisibility === 'function') updateHeroPedestalFxVisibility();
   if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
 }
 
-let lastInteractionAt = performance.now();
-function markSceneActive() {
-  lastInteractionAt = performance.now();
-}
-
-// Pre-filtered PMREM Sky Environment for crisp metallic/visor PBR reflections (Ultra quality on desktop)
-if (gfxCfg.pmrem) {
-  const pmremGen = new THREE.PMREMGenerator(renderer);
-  pmremGen.compileEquirectangularShader();
-  new THREE.TextureLoader().load('./assets/pbr/sunset_sky.jpg', (skyTex) => {
-    skyTex.mapping = THREE.EquirectangularReflectionMapping;
-    skyTex.colorSpace = THREE.SRGBColorSpace;
-    scene.environment = pmremGen.fromEquirectangular(skyTex).texture;
-    scene.environmentIntensity = 0.85;
-    pmremGen.dispose();
-  });
-}
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = false;
-controls.enableRotate = false;
-controls.enableZoom = false;
-controls.enablePan = false;
-controls.target.set(0, 0.2, 0);
-controls.update();
-
-// Lighting
-const hemiLight = new THREE.HemisphereLight('#d6cbb8', '#33291e', gfxCfg.extraLights ? 0.9 : 1.18);
-scene.add(hemiLight);
-
-const sunLight = new THREE.DirectionalLight('#ffe4b5', 2.6);
-sunLight.position.set(10, 14, 6);
-sunLight.castShadow = gfxCfg.shadows;
-sunLight.shadow.mapSize.set(gfxCfg.shadowMapSize, gfxCfg.shadowMapSize);
-sunLight.shadow.radius = 1.3;
-sunLight.shadow.camera.near = 2;
-sunLight.shadow.camera.far = 35;
-const d = 7.5;
-sunLight.shadow.camera.left = -d;
-sunLight.shadow.camera.right = d;
-sunLight.shadow.camera.top = d;
-sunLight.shadow.camera.bottom = -d;
-sunLight.shadow.bias = -0.0005;
-scene.add(sunLight);
-
-const fireLightLeft = new THREE.PointLight('#ff6b1a', 3.5, 16);
-fireLightLeft.position.set(-7, 2.2, -5.5);
-const fireLightRight = new THREE.PointLight('#ff8822', 2.8, 15);
-fireLightRight.position.set(6.5, 1.8, -6.5);
-if (gfxCfg.extraLights) {
-  scene.add(fireLightLeft);
-  scene.add(fireLightRight);
-}
-
-// Slab & Tiles
-const slabGroup = new THREE.Group();
-scene.add(slabGroup);
-
-const soilDiff = loadPolyHavenTexture('./assets/pbr/soil_diff.jpg', true, 2, 2);
-const soilNor = gfxCfg.pbrMaps ? loadPolyHavenTexture('./assets/pbr/soil_nor.jpg', false, 2, 2) : null;
-const concreteDiff = loadPolyHavenTexture('./assets/pbr/concrete_diff.jpg', true, 1, 1);
-const concreteNor = gfxCfg.pbrMaps ? loadPolyHavenTexture('./assets/pbr/concrete_nor.jpg', false, 1, 1) : null;
-const pbrDetailMap = gfxCfg.pbrMaps ? createPBRDetailMap() : null;
-
-const slabMat = new THREE.MeshStandardMaterial({
-  map: soilDiff,
-  normalMap: soilNor,
-  normalScale: new THREE.Vector2(1.2, 1.2),
-  roughness: 0.9,
-  metalness: 0.05
-});
-const slabWidth = BOARD_SPAN + 1.5;
-const slabMesh = new THREE.Mesh(new THREE.BoxGeometry(slabWidth, 0.72, slabWidth), slabMat);
-slabMesh.position.y = -0.38;
-slabMesh.receiveShadow = gfxCfg.shadows;
-slabMesh.castShadow = gfxCfg.shadows;
-slabGroup.add(slabMesh);
-
-const rimMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(BOARD_SPAN + 0.22, 0.14, BOARD_SPAN + 0.22),
-  new THREE.MeshStandardMaterial({ color: '#3b3329', roughness: 0.9 })
+// Tactical Warzone Chessboard, Chowkis & 360° Mountains in Background
+const soilDiff = loadPolyHavenTexture('./assets/pbr/soil_diff.jpg', true, 14, 14);
+const soilNor = loadPolyHavenTexture('./assets/pbr/soil_nor.jpg', false, 14, 14);
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(65, 48),
+  new THREE.MeshStandardMaterial({ map: soilDiff, normalMap: soilNor, color: '#9c866e', roughness: 0.94 })
 );
-rimMesh.position.y = -0.04;
-rimMesh.receiveShadow = gfxCfg.shadows;
-slabGroup.add(rimMesh);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.65;
+ground.receiveShadow = true;
+scene.add(ground);
 
-const camoVariations = [createCamoTexture(1), createCamoTexture(2), createCamoTexture(3)];
-const lightTileMat = new THREE.MeshStandardMaterial({
-  map: concreteDiff,
-  color: '#eadfc4',
-  normalMap: concreteNor,
-  normalScale: new THREE.Vector2(0.85, 0.85),
-  roughnessMap: pbrDetailMap,
-  roughness: 0.82,
-  metalness: 0.05
-});
-const darkTileMats = camoVariations.map((tex) => new THREE.MeshStandardMaterial({
-  map: tex,
-  color: '#ffffff',
-  normalMap: soilNor,
-  normalScale: new THREE.Vector2(0.85, 0.85),
-  roughnessMap: pbrDetailMap,
-  roughness: 0.72,
-  metalness: 0.14
-}));
-const tileMeshes = [];
-const tileGrid = Array.from({ length: 8 }, () => Array(8).fill(null));
-const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.03, 0.12, TILE_SIZE - 0.03);
+const boardGroup = new THREE.Group();
+scene.add(boardGroup);
+
+const TILE_SIZE = 1.05;
+const BOARD_SPAN = TILE_SIZE * 8;
+const slabMat = new THREE.MeshStandardMaterial({ color: '#2b251e', roughness: 0.9 });
+const slabMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(BOARD_SPAN + 1.1, 0.56, BOARD_SPAN + 1.1),
+  slabMat
+);
+slabMesh.position.y = -0.28;
+slabMesh.receiveShadow = true;
+boardGroup.add(slabMesh);
+
+const defaultDarkTileMap = createCamoTexture(11);
+const defaultLightTileMap = createSandTexture(19);
+const darkTileMat = new THREE.MeshStandardMaterial({ map: defaultDarkTileMap, roughness: 0.85 });
+const lightTileMat = new THREE.MeshStandardMaterial({ map: defaultLightTileMap, roughness: 0.85 });
+const tileGeo = new THREE.BoxGeometry(TILE_SIZE * 0.98, 0.08, TILE_SIZE * 0.98);
 
 for (let r = 0; r < 8; r++) {
   for (let c = 0; c < 8; c++) {
-    const isLight = (r + c) % 2 === 0;
-    const tile = new THREE.Mesh(
-      tileGeo,
-      isLight ? lightTileMat : darkTileMats[(r * 3 + c) % darkTileMats.length]
-    );
+    const tile = new THREE.Mesh(tileGeo, (r + c) % 2 === 0 ? lightTileMat : darkTileMat);
     tile.position.set((c - 3.5) * TILE_SIZE, 0.02, (r - 3.5) * TILE_SIZE);
-    tile.receiveShadow = gfxCfg.shadows;
-    tile.castShadow = gfxCfg.shadows && !isMobilePerf;
-    tile.userData = { row: r, col: c, coord: FILES[c] + (8 - r) };
-    slabGroup.add(tile);
-    tileMeshes.push(tile);
-    tileGrid[r][c] = tile;
+    tile.receiveShadow = true;
+    boardGroup.add(tile);
   }
 }
 
-// Legal Move Ring Markers
-const legalMarkersGroup = new THREE.Group();
-slabGroup.add(legalMarkersGroup);
-
-// Red Check Warning Ring under the checked King
-const checkRingMat = new THREE.MeshBasicMaterial({
-  color: '#ff1e1e',
-  side: THREE.DoubleSide,
-  transparent: true,
-  opacity: 0.92,
-  depthWrite: false
-});
-const checkRing = new THREE.Mesh(
-  new THREE.RingGeometry(0.30, 0.46, 32),
-  checkRingMat
-);
-checkRing.rotation.x = -Math.PI / 2;
-checkRing.position.y = 0.097;
-checkRing.visible = false;
-slabGroup.add(checkRing);
-
-// Golden King Aura (Armory Reward)
-const goldKingRing = new THREE.Mesh(
-  new THREE.RingGeometry(0.34, 0.44, 32),
-  new THREE.MeshBasicMaterial({
-    color: '#fde047',
-    side: THREE.DoubleSide,
-    transparent: true,
-    opacity: 0.85,
-    depthWrite: false
-  })
-);
-goldKingRing.rotation.x = -Math.PI / 2;
-goldKingRing.position.y = 0.093;
-goldKingRing.visible = false;
-slabGroup.add(goldKingRing);
-
-// Hint Move Highlight Rings
-const hintRingMat = new THREE.MeshBasicMaterial({
-  color: '#38bdf8',
-  side: THREE.DoubleSide,
-  transparent: true,
-  opacity: 0.95,
-  depthWrite: false
-});
-const hintRingFrom = new THREE.Mesh(new THREE.RingGeometry(0.30, 0.43, 28), hintRingMat);
-hintRingFrom.rotation.x = -Math.PI / 2;
-hintRingFrom.position.y = 0.098;
-hintRingFrom.visible = false;
-slabGroup.add(hintRingFrom);
-
-const hintRingTo = new THREE.Mesh(new THREE.RingGeometry(0.30, 0.43, 28), hintRingMat);
-hintRingTo.rotation.x = -Math.PI / 2;
-hintRingTo.position.y = 0.098;
-hintRingTo.visible = false;
-slabGroup.add(hintRingTo);
-
-function clearHintRings() {
-  hintRingFrom.visible = false;
-  hintRingTo.visible = false;
-}
-
-function updateCheckIndicator(playCheckSound = false) {
-  const inCheck = isInCheck(gameState.board, gameState.turn);
-  if (!inCheck) {
-    checkRing.visible = false;
-    return;
-  }
-  const kingCode = gameState.turn + 'K';
-  let found = false;
-  for (let r = 0; r < 8 && !found; r++) {
-    for (let c = 0; c < 8; c++) {
-      if (gameState.board[r][c] === kingCode) {
-        checkRing.position.set((c - 3.5) * TILE_SIZE, 0.097, (r - 3.5) * TILE_SIZE);
-        checkRing.visible = true;
-        found = true;
-        break;
-      }
-    }
-  }
-  if (found && playCheckSound) {
-    playSound('check');
-    showEventSticker('assets/sticker-check.png', 1800);
-    if (gameMode === 'pvp' || gameState.turn !== playerSide) {
-      incrementMissionProgress('check', 1);
-    }
-  }
-}
-
-const LEGAL_MOVE_GEO = new THREE.RingGeometry(0.16, 0.28, 28);
-const LEGAL_DOT_GEO = new THREE.CircleGeometry(0.11, 20);
-const LEGAL_CAP_GEO = new THREE.RingGeometry(0.36, 0.49, 28);
-const SELECTED_RING_GEO = new THREE.RingGeometry(0.38, 0.49, 28);
-const LEGAL_MOVE_MAT = new THREE.MeshBasicMaterial({
-  color: '#22c55e',
-  side: THREE.DoubleSide,
-  transparent: true,
-  opacity: 0.92
-});
-const LEGAL_DOT_MAT = new THREE.MeshBasicMaterial({
-  color: '#86efac',
-  side: THREE.DoubleSide,
-  transparent: true,
-  opacity: 0.92
-});
-const LEGAL_CAP_MAT = new THREE.MeshBasicMaterial({
-  color: '#ef4444',
-  side: THREE.DoubleSide,
-  transparent: true,
-  opacity: 0.95
-});
-const SELECTED_RING_MAT = new THREE.MeshBasicMaterial({
-  color: '#facc15',
-  side: THREE.DoubleSide,
-  transparent: true,
-  opacity: 0.95
-});
-
-function clearLegalMarkers() {
-  while (legalMarkersGroup.children.length > 0) {
-    legalMarkersGroup.remove(legalMarkersGroup.children[0]);
-  }
-}
-
-function showLegalMarkers(moves, board) {
-  clearLegalMarkers();
-  // Highlight the selected piece with a bright golden ring
-  if (selectedSq) {
-    const selRing = new THREE.Mesh(SELECTED_RING_GEO, SELECTED_RING_MAT);
-    selRing.rotation.x = -Math.PI / 2;
-    selRing.position.set((selectedSq.c - 3.5) * TILE_SIZE, 0.098, (selectedSq.r - 3.5) * TILE_SIZE);
-    legalMarkersGroup.add(selRing);
-  }
-  for (const m of moves) {
-    const isCap = Boolean(board[m.toR][m.toC]) || m.enPassant;
-    const tx = (m.toC - 3.5) * TILE_SIZE;
-    const tz = (m.toR - 3.5) * TILE_SIZE;
-    const ring = new THREE.Mesh(isCap ? LEGAL_CAP_GEO : LEGAL_MOVE_GEO, isCap ? LEGAL_CAP_MAT : LEGAL_MOVE_MAT);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(tx, 0.095, tz);
-    legalMarkersGroup.add(ring);
-    if (!isCap) {
-      const dot = new THREE.Mesh(LEGAL_DOT_GEO, LEGAL_DOT_MAT);
-      dot.rotation.x = -Math.PI / 2;
-      dot.position.set(tx, 0.096, tz);
-      legalMarkersGroup.add(dot);
-    }
-  }
-  markSceneActive();
-}
-
-// Battlefield Props (Sandbags, Barrels, Rubble, Tower, Barbed Wire)
+// Sandbags, Barrels & Radio Tower on Board Corners
 const sandbagMat = new THREE.MeshStandardMaterial({ color: '#9c8964', roughness: 0.95 });
-const concreteMat = new THREE.MeshStandardMaterial({ color: '#7a7a74', roughness: 0.9 });
 const barrelMat = new THREE.MeshStandardMaterial({ color: '#465434', roughness: 0.55, metalness: 0.3 });
 const metalMat = new THREE.MeshStandardMaterial({ color: '#3b3f44', roughness: 0.5, metalness: 0.7 });
-const woodMat = new THREE.MeshStandardMaterial({ color: '#4a3525', roughness: 0.9 });
+
+// Warzone-only backdrop groups (hidden when a themed board's real 3D world props are equipped)
+const warzoneBoardPropsGroup = new THREE.Group();
+boardGroup.add(warzoneBoardPropsGroup);
+const warzoneEnvGroup = new THREE.Group();
+scene.add(warzoneEnvGroup);
+const lobbyThemePropsRoot = new THREE.Group();
+scene.add(lobbyThemePropsRoot);
+const lobbyThemePropsCache = new Map();
+const lobbyPropGltfCache = new Map();
+let activeLobbyThemePropsId = 'default';
+
+// Exact 3D battlefield world props matched to board3d.js (shifted +0.17 Y to sit flush on Lobby ground y=-0.65)
+const LOBBY_THEME_WORLD_PROPS = {
+  'board-tactical': {
+    groundAlign: true,
+    props: [
+      // Ring 1 — strictly inside the 4 sidewalk quadrants (ZERO buildings on x=0 or z=0 roads!)
+      { file: './models/tactical/b1_large.glb', x:  -7.8, y: -0.65, z: -12.6, ry:  0.00, s: 0.78 },
+      { file: './models/tactical/house1.glb',   x: -13.4, y: -0.65, z: -12.6, ry:  0.00, s: 0.88 },
+      { file: './models/tactical/b2_large.glb', x: -12.8, y: -0.65, z:  -7.6, ry:  1.57, s: 0.78 },
+      { file: './models/tactical/b3_big.glb',   x:   7.8, y: -0.65, z: -12.6, ry:  0.00, s: 0.78 },
+      { file: './models/tactical/house2.glb',   x:  13.4, y: -0.65, z: -12.6, ry:  0.00, s: 0.88 },
+      { file: './models/tactical/b1_small.glb', x:  12.8, y: -0.65, z:  -7.6, ry: -1.57, s: 0.78 },
+      { file: './models/tactical/b4.glb',       x: -12.8, y: -0.65, z:   7.6, ry:  1.57, s: 0.78 },
+      { file: './models/tactical/b2_small.glb', x:  12.8, y: -0.65, z:   7.6, ry: -1.57, s: 0.78 },
+      // Ring 2 — mid-city blocks cleared well behind both roads (|x|>=8.4 && |z|>=8.4)
+      { file: './models/tactical/b1_large.glb', x: -14.8, y: -0.65, z: -20.8, ry:  0.22, s: 0.92 },
+      { file: './models/tactical/b2_large.glb', x:  -8.8, y: -0.65, z: -21.8, ry:  0.00, s: 0.92 },
+      { file: './models/tactical/b3_big.glb',   x:   8.8, y: -0.65, z: -21.8, ry:  0.00, s: 0.92 },
+      { file: './models/tactical/b1_small.glb', x:  14.8, y: -0.65, z: -20.8, ry: -0.22, s: 0.92 },
+      { file: './models/tactical/b2_small.glb', x: -21.6, y: -0.65, z: -11.4, ry:  1.57, s: 0.90 },
+      { file: './models/tactical/b4.glb',       x:  21.6, y: -0.65, z: -11.4, ry: -1.57, s: 0.90 },
+      { file: './models/tactical/house1.glb',   x: -21.2, y: -0.65, z:  10.8, ry:  1.57, s: 0.90 },
+      { file: './models/tactical/house2.glb',   x:  21.2, y: -0.65, z:  10.8, ry: -1.57, s: 0.90 }
+    ]
+  },
+  'board-pirate': {
+    island: true,
+    props: [
+      { file: './models/pirate/ship_large.glb', x: -9.5, y: -0.61, z: -1.8, ry:  0.42, s: 0.42 },
+      { file: './models/pirate/ship_small.glb', x:  9.2, y: -0.61, z:  2.2, ry: -2.55, s: 0.55 },
+      { file: './models/pirate/dock.glb',       x:  0.0, y: -0.35, z:  6.4, ry:  0.0,  s: 0.85 },
+      { file: './models/pirate/palm1.glb',      x: -6.2, y: -0.35, z: -6.0, ry:  0.5,  s: 0.95 },
+      { file: './models/pirate/palm2.glb',      x:  6.2, y: -0.35, z: -6.0, ry:  1.7,  s: 0.95 },
+      { file: './models/pirate/palm2.glb',      x: -6.2, y: -0.35, z:  6.0, ry:  2.8,  s: 0.95 },
+      { file: './models/pirate/palm1.glb',      x:  6.2, y: -0.35, z:  6.0, ry:  4.1,  s: 0.95 },
+      { file: './models/pirate/cannon.glb',     x: -5.4, y: -0.35, z:  3.5, ry:  1.57, s: 0.85 },
+      { file: './models/pirate/chest.glb',      x: -5.4, y: -0.35, z: -3.4, ry:  0.6,  s: 0.85 }
+    ]
+  },
+  'board-space': {
+    props: [
+      { file: './models/space/ship_frog.glb', x: -9.2, y:  0.29, z: -2.5, ry:  0.52, s: 0.76 },
+      { file: './models/space/ship_bee.glb',  x:  9.4, y:  0.52, z:  2.5, ry: -2.55, s: 0.78 },
+      { file: './models/space/rover.glb',     x: -8.6, y: -0.65, z:  4.2, ry:  0.82, s: 0.76 },
+      { file: './models/space/rover.glb',     x:  8.2, y: -0.65, z: -4.2, ry: -2.35, s: 0.72 },
+      { file: './models/space/dome.glb',      x:  4.2, y: -0.65, z: -9.6, ry: -0.35, s: 0.56 },
+      { file: './models/space/dome.glb',      x:  8.4, y: -0.65, z: -8.6, ry:  0.40, s: 0.44 },
+      { file: './models/space/solar.glb',     x: -5.6, y: -0.65, z: -8.6, ry:  0.35, s: 0.88 },
+      { file: './models/space/solar.glb',     x: -3.2, y: -0.65, z: -9.2, ry:  0.35, s: 0.88 },
+      { file: './models/space/solar.glb',     x: -0.8, y: -0.65, z: -9.8, ry:  0.35, s: 0.88 },
+      { file: './models/space/planet1.glb',   x: -18,  y:  9.37, z: -23,  ry:  0.30, s: 2.0  },
+      { file: './models/space/planet2.glb',   x:  21,  y: 11.17, z: -25,  ry:  1.10, s: 1.75 }
+    ]
+  },
+  'board-zombie': {
+    props: [
+      { file: './models/zombie/pickup.glb',      x: -7.8, y: -0.61, z:  2.2, ry:  0.48, s: 0.78 },
+      { file: './models/zombie/truck.glb',       x:  8.0, y: -0.61, z: -2.2, ry: -2.65, s: 0.72 },
+      { file: './models/zombie/container.glb',   x: -11.2, y: -0.65, z: -5.4, ry:  0.35, s: 0.75 },
+      { file: './models/zombie/watertower.glb',  x:  11.5, y: -0.65, z:  5.4, ry: -0.4,  s: 0.72 },
+      { file: './models/zombie/streetlight.glb', x: -10.5, y: -0.65, z:  6.0, ry:  0.75, s: 0.82 },
+      { file: './models/zombie/streetlight.glb', x:  10.5, y: -0.65, z: -6.0, ry: -2.35, s: 0.82 }
+    ]
+  },
+  'board-cube': {
+    props: [
+      { file: './models/cube/tree1.glb',    x:  -9.6, y: -0.65, z: -3.0, ry:  0.40, s: 1.50 },
+      { file: './models/cube/tree2.glb',    x:   9.6, y: -0.65, z:  3.0, ry: -1.80, s: 1.50 },
+      { file: './models/cube/tree1.glb',    x:  -8.8, y: -0.65, z:  7.8, ry:  1.10, s: 1.60 },
+      { file: './models/cube/crystal.glb',  x:   7.4, y: -0.65, z:  7.2, ry:  0.50, s: 1.35 },
+      { file: './models/cube/crystal.glb',  x:  -6.8, y: -0.65, z:  2.4, ry: -0.80, s: 1.25 },
+      { file: './models/cube/rock1.glb',    x:   6.8, y: -0.65, z: -2.4, ry:  0.90, s: 1.40 },
+      { file: './models/cube/chest.glb',    x:  -6.4, y: -0.65, z: -2.2, ry:  0.50, s: 1.15 }
+    ]
+  },
+  'board-blocky': {
+    groundAlign: true,
+    props: [
+      { file: './models/blocky/pointy_tower.glb', x:  -9.8, y: -0.65, z:  -8.6, ry:  0.40, s: 1.45 },
+      { file: './models/blocky/pointy_tower.glb', x:   9.8, y: -0.65, z:   8.6, ry: -2.60, s: 1.45 },
+      { file: './models/blocky/large_tower.glb',  x:  -9.8, y: -0.65, z:   8.6, ry:  0.80, s: 1.45 },
+      { file: './models/blocky/square_tower.glb', x:   9.8, y: -0.65, z:  -8.6, ry: -1.20, s: 1.45 },
+      { file: './models/blocky/wall_gate.glb',    x:   0.0, y: -0.65, z: -11.6, ry:  0.00, s: 2.20 },
+      { file: './models/blocky/bridge.glb',       x:   0.0, y: -0.65, z:  10.8, ry:  0.00, s: 2.00 },
+      { file: './models/blocky/banner.glb',       x:  -7.2, y: -0.65, z:   2.6, ry:  1.57, s: 2.20 }
+    ]
+  },
+  'board-adv': {
+    groundAlign: true,
+    props: [
+      { file: './models/adv/arch.glb',         x:   0.0, y: -0.65, z: -11.4, ry:  0.00, s: 1.45 },
+      { file: './models/adv/arch_door.glb',    x: -11.2, y: -0.65, z:   0.0, ry:  1.57, s: 1.35 },
+      { file: './models/adv/statue_horse.glb', x:  -9.6, y: -0.65, z:  -8.4, ry:  0.65, s: 1.05 },
+      { file: './models/adv/statue_horse.glb', x:   9.6, y: -0.65, z:   8.4, ry: -2.45, s: 1.05 },
+      { file: './models/adv/column.glb',       x:  -8.2, y: -0.65, z:   8.4, ry:  0.00, s: 1.20 },
+      { file: './models/adv/banner.glb',       x:  10.8, y: -0.65, z:  -3.2, ry: -1.57, s: 1.20 },
+      { file: './models/adv/woodfire.glb',     x:  -7.0, y: -0.65, z:   2.6, ry:  0.00, s: 1.30 }
+    ]
+  },
+  'board-rpg': {
+    props: [
+      { file: './models/rpg/barracks.glb', x: -12.6, y: -0.65, z: -2.8, ry:  0.45, s: 4.40 },
+      { file: './models/rpg/archery.glb',  x:  12.6, y: -0.65, z:  2.8, ry: -2.60, s: 4.40 },
+      { file: './models/rpg/temple.glb',   x: -12.2, y: -0.65, z:  7.0, ry:  0.90, s: 4.20 },
+      { file: './models/rpg/tower.glb',    x:  -8.6, y: -0.65, z: -8.6, ry:  0.60, s: 4.80 },
+      { file: './models/rpg/tower.glb',    x:   8.6, y: -0.65, z:  8.6, ry: -2.50, s: 4.80 },
+      { file: './models/rpg/pines.glb',    x:  -9.6, y: -0.65, z:  9.8, ry:  0.20, s: 5.20 },
+      { file: './models/rpg/trees.glb',    x:   9.6, y: -0.65, z: -9.8, ry:  1.40, s: 5.20 }
+    ]
+  },
+  'board-wiz': {
+    groundAlign: true,
+    props: [
+      { file: './models/wizard/clock_tower.glb', x:  -9.8, y: -0.65, z:  -9.2, ry:  0.40, s: 0.48 },
+      { file: './models/wizard/clock_tower.glb', x:   9.8, y: -0.65, z:   9.2, ry: -2.60, s: 0.48 },
+      { file: './models/wizard/house1.glb',      x: -11.4, y: -0.65, z:  -2.2, ry:  1.57, s: 0.50 },
+      { file: './models/wizard/house2.glb',      x:  11.4, y: -0.65, z:   2.2, ry: -1.57, s: 0.50 },
+      { file: './models/wizard/gate.glb',        x:   0.0, y: -0.65, z: -10.8, ry:  0.00, s: 1.25 },
+      { file: './models/wizard/tree.glb',        x:  -9.2, y: -0.65, z:   8.4, ry:  0.60, s: 0.65 },
+      { file: './models/wizard/cross_light.glb', x:  -6.8, y: -0.65, z:   2.6, ry:  1.57, s: 0.42 }
+    ]
+  }
+};
+
+function ensureLobbyThemeWorldProps(themeId) {
+  const isDefault = !themeId || themeId === 'default' || !LOBBY_THEME_WORLD_PROPS[themeId];
+  warzoneBoardPropsGroup.visible = isDefault;
+  warzoneEnvGroup.visible = isDefault;
+
+  lobbyThemePropsCache.forEach((grp, id) => {
+    grp.visible = !isDefault && id === themeId;
+  });
+  activeLobbyThemePropsId = isDefault ? 'default' : themeId;
+  if (isDefault || lobbyThemePropsCache.has(themeId)) return;
+
+  const spec = LOBBY_THEME_WORLD_PROPS[themeId];
+  const group = new THREE.Group();
+  lobbyThemePropsRoot.add(group);
+  lobbyThemePropsCache.set(themeId, group);
+
+  if (spec.island) {
+    const islandMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(8.8, 9.6, 0.34, 36),
+      new THREE.MeshStandardMaterial({ color: '#dcc08e', roughness: 0.92 })
+    );
+    islandMesh.position.y = -0.51;
+    islandMesh.receiveShadow = true;
+    group.add(islandMesh);
+  }
+
+  const maxProps = isMobileDevice ? Math.min(8, spec.props.length) : spec.props.length;
+  spec.props.slice(0, maxProps).forEach((cfg) => {
+    if (!lobbyPropGltfCache.has(cfg.file)) {
+      lobbyPropGltfCache.set(cfg.file, new Promise((resolve, reject) => {
+        gltfLoader.load(cfg.file, (gltf) => resolve(gltf), undefined, reject);
+      }));
+    }
+    lobbyPropGltfCache.get(cfg.file).then((gltf) => {
+      const obj = gltf.scene.clone(true);
+      obj.scale.setScalar(cfg.s);
+      obj.position.set(cfg.x, cfg.y ?? -0.65, cfg.z);
+      obj.rotation.y = cfg.ry;
+      obj.traverse((c) => {
+        if (!c.isMesh) return;
+        c.castShadow = !isMobileDevice;
+        c.receiveShadow = !isMobileDevice;
+      });
+      if (spec.groundAlign) {
+        obj.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(obj);
+        if (isFinite(box.min.y)) obj.position.y += ((cfg.y ?? -0.65) - box.min.y);
+      }
+      group.add(obj);
+      requestLobbyShadowUpdate();
+    }).catch(() => {});
+  });
+}
 
 function addSandbagStack(x, z, rotY, rows = 3) {
   const g = new THREE.Group();
@@ -531,4246 +520,5312 @@ function addSandbagStack(x, z, rotY, rows = 3) {
       bag.rotation.z = Math.PI / 2;
       bag.scale.set(0.75, 1, 1.1);
       bag.position.set((i - (count - 1) / 2) * 0.44, 0.08 + row * 0.14, 0);
-      bag.castShadow = true;
-      bag.receiveShadow = true;
       g.add(bag);
     }
   }
   g.position.set(x, 0.02, z);
   g.rotation.y = rotY;
-  slabGroup.add(g);
+  warzoneBoardPropsGroup.add(g);
 }
 
-const edge = BOARD_SPAN / 2 + 0.42;
-addSandbagStack(-edge + 0.55, -edge, 0, 3);
-addSandbagStack(-edge, -edge + 0.65, Math.PI / 2, 3);
-addSandbagStack(edge - 0.55, -edge, 0, 3);
-addSandbagStack(edge, -edge + 0.65, Math.PI / 2, 2);
-addSandbagStack(-edge + 0.55, edge, 0, 2);
-addSandbagStack(edge - 0.55, edge, 0, 2);
+const edge = BOARD_SPAN / 2 + 0.35;
+addSandbagStack(-edge + 0.6, -edge, 0, 3);
+addSandbagStack(edge - 0.6, -edge, 0, 3);
+addSandbagStack(-edge + 0.6, edge, 0, 2);
+addSandbagStack(edge - 0.6, edge, 0, 2);
 
-[[-edge + 0.1, edge - 1.15], [-edge + 0.1, edge - 1.52], [-edge + 0.44, edge - 1.33]].forEach(([bx, bz]) => {
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.44, 14), barrelMat);
+[[-edge + 0.15, edge - 1.1], [-edge + 0.15, edge - 1.5]].forEach(([bx, bz]) => {
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.44, 12), barrelMat);
   barrel.position.set(bx, 0.22, bz);
-  barrel.castShadow = true;
-  barrel.receiveShadow = true;
-  slabGroup.add(barrel);
+  warzoneBoardPropsGroup.add(barrel);
 });
 
 const tower = new THREE.Group();
-const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 1.35, 6), metalMat);
-mast.position.y = 0.68;
-mast.castShadow = true;
+const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 1.45, 6), metalMat);
+mast.position.y = 0.72;
 tower.add(mast);
 const dish = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 8, 0, Math.PI), metalMat);
-dish.position.set(0, 1.35, 0.05);
+dish.position.set(0, 1.45, 0.05);
 dish.rotation.x = -0.5;
 tower.add(dish);
-tower.position.set(edge - 0.1, 0, -edge + 0.1);
-slabGroup.add(tower);
+tower.position.set(edge - 0.15, 0, -edge + 0.15);
+warzoneBoardPropsGroup.add(tower);
 
-// Valley Ground & 360° Mountains (Pahad)
-const groundSoilDiff = loadPolyHavenTexture('./assets/pbr/soil_diff.jpg', true, 16, 16);
-const groundSoilNor = gfxCfg.pbrMaps ? loadPolyHavenTexture('./assets/pbr/soil_nor.jpg', false, 16, 16) : null;
-const groundMesh = new THREE.Mesh(
-  new THREE.CircleGeometry(65, gfxCfg.pbrMaps ? 48 : 28),
-  new THREE.MeshStandardMaterial({
-    map: groundSoilDiff,
-    normalMap: groundSoilNor,
-    color: '#9c866e',
-    roughness: 0.94
-  })
-);
-groundMesh.rotation.x = -Math.PI / 2;
-groundMesh.position.y = -0.82;
-groundMesh.receiveShadow = gfxCfg.shadows;
-scene.add(groundMesh);
-
-const mountainMats = [
-  new THREE.MeshStandardMaterial({ color: '#473e34', normalMap: soilNor, roughness: 0.95, flatShading: true }),
-  new THREE.MeshStandardMaterial({ color: '#5c5042', normalMap: soilNor, roughness: 0.92, flatShading: true }),
-  new THREE.MeshStandardMaterial({ color: '#4b523b', normalMap: soilNor, roughness: 0.94, flatShading: true })
-];
-const snowMat = new THREE.MeshStandardMaterial({
-  color: '#f1f5f9',
-  roughness: 0.62,
-  metalness: 0.05,
-  flatShading: true
-});
-
-function addMountainRing(count, minR, maxR, minH, maxH, minW, maxW) {
-  const actualCount = Math.max(10, Math.round(count * gfxCfg.mountainScale));
-  const hSegs = gfxCfg.mountainHSegs;
-  for (let i = 0; i < actualCount; i++) {
-    const angle = (i / actualCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
-    const radius = minR + Math.random() * (maxR - minR);
-    const height = minH + Math.random() * (maxH - minH);
-    const width = minW + Math.random() * (maxW - minW);
-    const sides = gfxCfg.mountainSidesBase + (i % 3);
-
-    const mGeo = new THREE.ConeGeometry(width, height, sides, hSegs);
-    const mPos = mGeo.attributes.position;
-    for (let v = 0; v < mPos.count; v++) {
-      const vx = mPos.getX(v);
-      const vy = mPos.getY(v);
-      const vz = mPos.getZ(v);
-      if (vy < height * 0.45) {
-        const a = Math.atan2(vz, vx);
-        const ridge = 1 + Math.sin(a * 3 + i) * 0.12 + Math.cos(a * 5 - i) * 0.07;
-        mPos.setX(v, vx * ridge);
-        mPos.setZ(v, vz * ridge);
-      }
-    }
-    mGeo.computeVertexNormals();
-
-    const mMesh = new THREE.Mesh(mGeo, mountainMats[i % mountainMats.length]);
-    mMesh.position.set(Math.cos(angle) * radius, -0.82 + height / 2 - 0.3, Math.sin(angle) * radius);
-    mMesh.rotation.y = Math.random() * Math.PI;
-    // Far outside sunLight's [-7.5, 7.5] shadow frustum: skip shadow pass draw calls
-    mMesh.castShadow = false;
-    mMesh.receiveShadow = false;
-
-    if (height >= 4.6) {
-      const snowRatio = 0.42 + Math.random() * 0.08;
-      const snowH = height * snowRatio;
-      const snowGeo = new THREE.ConeGeometry(width * snowRatio + 0.06, snowH, sides, hSegs);
-      const sPos = snowGeo.attributes.position;
-      for (let v = 0; v < sPos.count; v++) {
-        const vx = sPos.getX(v);
-        const vy = sPos.getY(v);
-        const vz = sPos.getZ(v);
-        const a = Math.atan2(vz, vx);
-        if (vy < snowH * 0.45) {
-          const ridge = 1 + Math.sin(a * 3 + i) * 0.13 + Math.cos(a * 5 - i) * 0.07;
-          sPos.setX(v, vx * ridge);
-          sPos.setZ(v, vz * ridge);
-        }
-        if (vy < -snowH * 0.2) {
-          const wave = Math.sin(a * 3 + i * 1.7) * (snowH * 0.22) + Math.cos(a * 5 - i) * (snowH * 0.12);
-          sPos.setY(v, vy + wave);
-        }
-      }
-      snowGeo.computeVertexNormals();
-
-      const snowCap = new THREE.Mesh(snowGeo, snowMat);
-      snowCap.position.y = height * (0.5 - snowRatio * 0.5) + 0.03;
-      snowCap.castShadow = false;
-      snowCap.receiveShadow = false;
-      mMesh.add(snowCap);
-    }
-
-    scene.add(mMesh);
-  }
-}
-const urlParams = new URLSearchParams(window.location.search);
-const _earlyMode = urlParams.get('mode') === 'squad'
-  ? 'squad'
-  : (urlParams.get('mode') === 'online' ? 'online' : (urlParams.get('mode') === 'pvp' ? 'pvp' : 'ai'));
-const _earlyMatchId = urlParams.get('matchId') || urlParams.get('match') || null;
-const onlineMatchMeta = ((_earlyMode === 'online' || _earlyMode === 'squad') && _earlyMatchId)
-  ? await fetchMatchData(_earlyMatchId)
-  : null;
-const boardEquippedForTheme = onlineMatchMeta
-  ? (onlineMatchMeta.boardTheme ? [onlineMatchMeta.boardTheme] : [])
-  : (loadProgress().equippedItems || []);
-
-const isPirateBoardMode = urlParams.get('previewPirate') === '1' ||
-  boardEquippedForTheme.includes('board-pirate');
-const isZombieBoardMode = !isPirateBoardMode && (
-  urlParams.get('previewZombie') === '1' ||
-  boardEquippedForTheme.includes('board-zombie')
-);
-const isSpaceBoardMode = !isPirateBoardMode && !isZombieBoardMode && (
-  urlParams.get('previewSpace') === '1' ||
-  boardEquippedForTheme.includes('board-space')
-);
-const isRpgBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && (
-  urlParams.get('previewRpg') === '1' ||
-  boardEquippedForTheme.includes('board-rpg')
-);
-const isCubeBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && (
-  urlParams.get('previewCube') === '1' ||
-  boardEquippedForTheme.includes('board-cube')
-);
-const isAdvBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && (
-  urlParams.get('previewAdv') === '1' ||
-  boardEquippedForTheme.includes('board-adv')
-);
-const isBlockyBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && !isAdvBoardMode && (
-  urlParams.get('previewBlocky') === '1' ||
-  boardEquippedForTheme.includes('board-blocky')
-);
-const isWizBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && !isAdvBoardMode && !isBlockyBoardMode && (
-  urlParams.get('previewWiz') === '1' ||
-  boardEquippedForTheme.includes('board-wiz')
-);
-const isTacticalBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && !isAdvBoardMode && !isBlockyBoardMode && !isWizBoardMode && (
-  urlParams.get('previewSkins') === '1' ||
-  boardEquippedForTheme.includes('board-tactical')
-);
-
-const isAnyThemedBoardMode = isPirateBoardMode || isZombieBoardMode || isSpaceBoardMode ||
-  isRpgBoardMode || isCubeBoardMode || isAdvBoardMode || isBlockyBoardMode || isWizBoardMode || isTacticalBoardMode;
-
-if (isSpaceBoardMode || isPirateBoardMode || isTacticalBoardMode) {
-  // Open deep-space / tropical ocean / full 360° city horizon with NO overlapping default snow mountains
-} else if (isAnyThemedBoardMode) {
-  // Distant horizon mountains so themed buildings, ships, towers & ground props never clip or overlap
-  addMountainRing(26, 28, 36, 5.5, 11.0, 5.5, 9.5);
-  addMountainRing(32, 38, 48, 9.5, 18.0, 7.5, 13.0);
-} else {
-  // Classic default Warzone mountain valley
-  addMountainRing(26, 13.5, 19, 3.2, 6.2, 2.8, 4.8);
-  addMountainRing(32, 21, 32, 7.0, 14.5, 4.8, 8.5);
-}
-
-// 4 Natural Leafy Trees on Ground Corners
-function addFourBattleTrees() {
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#4d3624', roughness: 0.95, flatShading: true });
-  const leafMats = [
-    new THREE.MeshStandardMaterial({ color: '#2f5224', roughness: 0.9, flatShading: true }),
-    new THREE.MeshStandardMaterial({ color: '#3d662d', roughness: 0.88, flatShading: true }),
-    new THREE.MeshStandardMaterial({ color: '#4b7834', roughness: 0.86, flatShading: true })
-  ];
-  const trunkGeo = new THREE.CylinderGeometry(0.07, 0.15, 1.3, 6);
-  trunkGeo.translate(0, 0.65, 0);
-  const branchGeo = new THREE.CylinderGeometry(0.035, 0.07, 0.65, 5);
-  branchGeo.translate(0, 0.32, 0);
-  const puffGeo = new THREE.IcosahedronGeometry(0.52, 1);
-  const pPos = puffGeo.attributes.position;
-  for (let i = 0; i < pPos.count; i++) {
-    const n = 0.88 + Math.sin(i * 1.7) * 0.14;
-    pPos.setXYZ(i, pPos.getX(i) * n, pPos.getY(i) * (n * 0.86), pPos.getZ(i) * n);
-  }
-  puffGeo.computeVertexNormals();
-
-  const corners = [
-    { x: -7.8, z: -7.8, s: 1.15, ry: 0.4 },
-    { x:  7.8, z: -7.8, s: 1.05, ry: 1.9 },
-    { x: -7.8, z:  7.8, s: 1.1,  ry: 3.1 },
-    { x:  7.8, z:  7.8, s: 1.2,  ry: 4.7 }
-  ];
-  const puffOffsets = [
-    { x: 0.0,   y: 1.65, z: 0.0,   s: 1.15 },
-    { x: 0.38,  y: 1.42, z: 0.2,   s: 0.88 },
-    { x: -0.35, y: 1.46, z: 0.18,  s: 0.85 },
-    { x: 0.14,  y: 1.38, z: -0.36, s: 0.9  },
-    { x: -0.2,  y: 1.74, z: -0.16, s: 0.82 }
-  ];
-
-  corners.forEach((c, idx) => {
-    const tree = new THREE.Group();
-    const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-    tree.add(trunk);
-
-    for (let b = 0; b < 2; b++) {
-      const br = new THREE.Mesh(branchGeo, trunkMat);
-      br.position.y = 0.92;
-      br.rotation.set(0.55, b === 0 ? 0.8 : -2.1, 0);
-      tree.add(br);
-    }
-
-    puffOffsets.forEach((off, pIdx) => {
-      const puff = new THREE.Mesh(puffGeo, leafMats[(idx + pIdx) % leafMats.length]);
-      puff.position.set(off.x, off.y, off.z);
-      puff.scale.set(off.s, off.s * 0.88, off.s);
-      puff.rotation.y = pIdx * 1.1;
-      tree.add(puff);
-    });
-
-    tree.position.set(c.x, -0.82, c.z);
-    tree.rotation.y = c.ry;
-    tree.scale.setScalar(c.s);
-    scene.add(tree);
-  });
-}
-if (!isPirateBoardMode && !isZombieBoardMode && !isSpaceBoardMode && !isRpgBoardMode && !isCubeBoardMode && !isAdvBoardMode && !isBlockyBoardMode && !isWizBoardMode && !isTacticalBoardMode) {
-  addFourBattleTrees();
-}
-
-// Shared single GLTFLoader for all theme prop packs (avoids 10 duplicate loader instances)
-const sharedPropLoader = new GLTFLoader();
-const propGltfCache = new Map();
-function placeCachedGLBProps(loader, props, opts = {}) {
-  const { groundAlign = false, forceOpaque = true } = opts;
-  const loadOnce = (file) => {
-    if (!propGltfCache.has(file)) {
-      propGltfCache.set(file, new Promise((resolve, reject) => {
-        loader.load(file, (gltf) => resolve({ gltf, used: false }), undefined, reject);
-      }));
-    }
-    return propGltfCache.get(file);
-  };
-  props.forEach((cfg) => {
-    loadOnce(cfg.file).then((entry) => {
-      // Use gltf.scene directly on first placement, and SkeletonUtils.clone on repeats
-      // so SkinnedMesh rigs (e.g. tank1.glb / tank2.glb) never detach from their parent transform.
-      const obj = entry.used ? SkeletonUtils.clone(entry.gltf.scene) : entry.gltf.scene;
-      entry.used = true;
-      obj.scale.setScalar(cfg.s);
-      obj.position.set(cfg.x, cfg.y ?? -0.82, cfg.z);
-      obj.rotation.y = cfg.ry;
-      obj.traverse((c) => {
-        if (!c.isMesh) return;
-        c.castShadow = gfxCfg.shadows;
-        c.receiveShadow = gfxCfg.shadows;
-        if (forceOpaque) {
-          const mats = Array.isArray(c.material) ? c.material : [c.material];
-          mats.forEach((m) => {
-            if (m && (m.transparent || m.alphaTest !== 0 || m.opacity !== 1)) {
-              m.transparent = false;
-              m.opacity = 1;
-              m.alphaTest = 0;
-              m.needsUpdate = true;
-            }
-          });
-        }
-      });
-      if (groundAlign) {
-        obj.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(obj);
-        if (isFinite(box.min.y)) obj.position.y += ((cfg.y ?? -0.82) - box.min.y);
-      }
-      scene.add(obj);
-      requestShadowUpdate();
-      markSceneActive();
-    }).catch(() => {});
-  });
-}
-
-// Flanking Warzone Tanks (or Pirate Cove Ships, Palms, Rocks, Docks, Cannons & Gold Chests)
-function addBattlefieldTanks() {
-  const tankLoader = sharedPropLoader;
-  const placements = [
-    { file: './models/tank1.glb', x: -7.2, y: -0.82, z:  2.2, ry:  0.55, s: 0.19 },
-    { file: './models/tank2.glb', x:  7.2, y: -0.82, z: -2.2, ry: -2.60, s: 0.19 }
-  ];
-  placeCachedGLBProps(tankLoader, placements, { forceOpaque: false });
-}
-
-function addPirateBattlefieldProps() {
-  // Ocean Water + Sandy Island Base around Chessboard
-  groundMesh.material.map = null;
-  groundMesh.material.normalMap = null;
-  groundMesh.material.color.set('#0e5a8a');
-  groundMesh.material.roughness = 0.22;
-  groundMesh.material.metalness = 0.15;
-  groundMesh.material.needsUpdate = true;
-
-  const islandMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(8.8, 9.6, 0.34, 36),
-    new THREE.MeshStandardMaterial({ color: '#dcc08e', roughness: 0.92 })
-  );
-  islandMesh.position.y = -0.68;
-  islandMesh.receiveShadow = true;
-  scene.add(islandMesh);
-
-  const pirateLoader = sharedPropLoader;
-  const props = [
-    { file: './models/pirate/ship_large.glb', x: -9.5, y: -0.78, z: -1.8, ry:  0.42, s: 0.42 },
-    { file: './models/pirate/ship_small.glb', x:  9.2, y: -0.78, z:  2.2, ry: -2.55, s: 0.55 },
-    { file: './models/pirate/dock.glb',       x:  0.0, y: -0.52, z:  6.4, ry:  0.0,  s: 0.85 },
-    { file: './models/pirate/dock.glb',       x:  0.0, y: -0.52, z: -6.4, ry:  Math.PI, s: 0.85 },
-    { file: './models/pirate/palm1.glb',      x: -6.2, y: -0.52, z: -6.0, ry:  0.5,  s: 0.95 },
-    { file: './models/pirate/palm2.glb',      x:  6.2, y: -0.52, z: -6.0, ry:  1.7,  s: 0.95 },
-    { file: './models/pirate/palm2.glb',      x: -6.2, y: -0.52, z:  6.0, ry:  2.8,  s: 0.95 },
-    { file: './models/pirate/palm1.glb',      x:  6.2, y: -0.52, z:  6.0, ry:  4.1,  s: 0.95 },
-    { file: './models/pirate/rock1.glb',      x: -6.4, y: -0.55, z:  1.6, ry:  0.4,  s: 1.05 },
-    { file: './models/pirate/rock2.glb',      x:  6.5, y: -0.55, z: -1.8, ry:  2.1,  s: 1.05 },
-    { file: './models/pirate/cannon.glb',     x: -5.4, y: -0.52, z:  3.5, ry:  1.57, s: 0.85 },
-    { file: './models/pirate/cannon.glb',     x:  5.4, y: -0.52, z: -3.5, ry: -1.57, s: 0.85 },
-    { file: './models/pirate/chest.glb',      x: -5.4, y: -0.52, z: -3.4, ry:  0.6,  s: 0.85 },
-    { file: './models/pirate/barrel.glb',     x:  5.3, y: -0.52, z:  3.5, ry:  0.3,  s: 0.85 }
-  ];
-  placeCachedGLBProps(pirateLoader, props);
-}
-
-function addZombieBattlefieldProps() {
-  groundMesh.material.map = null;
-  groundMesh.material.normalMap = null;
-  groundMesh.material.color.set('#262523');
-  groundMesh.material.roughness = 0.92;
-  groundMesh.material.needsUpdate = true;
-  if (scene.fog) scene.fog.color.set('#1a231c');
-
-  // City Asphalt Roads & Dashed Yellow Lane Markings around Chessboard
-  const roadMat = new THREE.MeshStandardMaterial({ color: '#1b1d21', roughness: 0.88 });
-  const curbMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.9 });
-  const dashMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
-  const roadSegments = [
-    { x:  0,   z:  7.8, w: 46, d: 3.4, horiz: true  },
-    { x:  0,   z: -7.8, w: 46, d: 3.4, horiz: true  },
-    { x: -7.8, z:  0,   w: 3.4, d: 46, horiz: false },
-    { x:  7.8, z:  0,   w: 3.4, d: 46, horiz: false }
-  ];
-  roadSegments.forEach((seg) => {
-    const road = new THREE.Mesh(new THREE.BoxGeometry(seg.w, 0.06, seg.d), roadMat);
-    road.position.set(seg.x, -0.80, seg.z);
-    road.receiveShadow = true;
-    scene.add(road);
-
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(seg.w + 0.35, 0.04, seg.d + 0.35), curbMat);
-    curb.position.set(seg.x, -0.815, seg.z);
-    curb.receiveShadow = true;
-    scene.add(curb);
-
-    for (let offset = -18; offset <= 18; offset += 2.2) {
-      const dash = new THREE.Mesh(
-        new THREE.BoxGeometry(seg.horiz ? 1.1 : 0.14, 0.02, seg.horiz ? 0.14 : 1.1),
-        dashMat
-      );
-      dash.position.set(seg.horiz ? offset : seg.x, -0.765, seg.horiz ? seg.z : offset);
-      scene.add(dash);
-    }
-  });
-
-  // 4 Corner Traffic Signals + Cones
-  const poleMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7, roughness: 0.35 });
-  const boxMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.5 });
-  const redLightMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
-  const yellowLightMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
-  const greenLightMat = new THREE.MeshBasicMaterial({ color: '#22c55e' });
-  const signalSpots = [
-    { x: -5.8, z: -5.8, ry:  0.78 },
-    { x:  5.8, z: -5.8, ry: -0.78 },
-    { x: -5.8, z:  5.8, ry:  2.35 },
-    { x:  5.8, z:  5.8, ry: -2.35 }
-  ];
-  signalSpots.forEach((sp, idx) => {
-    const sig = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.7, 8), poleMat);
-    pole.position.y = 1.35;
-    pole.castShadow = true;
-    sig.add(pole);
-
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.72, 0.24), boxMat);
-    head.position.y = 2.55;
-    sig.add(head);
-
-    [
-      { y: 2.75, mat: idx % 2 === 0 ? redLightMat : greenLightMat },
-      { y: 2.55, mat: yellowLightMat },
-      { y: 2.35, mat: idx % 2 === 0 ? greenLightMat : redLightMat }
-    ].forEach((l) => {
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), l.mat);
-      bulb.position.set(0, l.y, 0.12);
-      sig.add(bulb);
-    });
-
-    sig.position.set(sp.x, -0.82, sp.z);
-    sig.rotation.y = sp.ry;
-    scene.add(sig);
-  });
-
-  const coneMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.6 });
-  const coneSpots = [[-6.1, 2.1], [-6.1, -2.1], [6.1, 2.1], [6.1, -2.1], [2.4, 6.1], [-2.4, 6.1]];
-  coneSpots.forEach(([cx, cz]) => {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 8), coneMat);
-    cone.position.set(cx, -0.61, cz);
-    cone.castShadow = true;
-    scene.add(cone);
-  });
-
-  const zLoader = sharedPropLoader;
-  const props = [
-    { file: './models/zombie/pickup.glb',      x: -7.8, y: -0.78, z:  2.2, ry:  0.48, s: 0.78 },
-    { file: './models/zombie/truck.glb',       x:  8.0, y: -0.78, z: -2.2, ry: -2.65, s: 0.72 },
-    { file: './models/zombie/container.glb',   x: -11.2, y: -0.82, z: -5.4, ry:  0.35, s: 0.75 },
-    { file: './models/zombie/watertower.glb',  x:  11.5, y: -0.82, z:  5.4, ry: -0.4,  s: 0.72 },
-    { file: './models/zombie/barrier.glb',     x: -5.4, y: -0.82, z:  3.6, ry:  1.57, s: 0.85 },
-    { file: './models/zombie/barrier.glb',     x:  5.4, y: -0.82, z: -3.6, ry: -1.57, s: 0.85 },
-    { file: './models/zombie/streetlight.glb', x: -10.5, y: -0.82, z:  6.0, ry:  0.75, s: 0.82 },
-    { file: './models/zombie/streetlight.glb', x:  10.5, y: -0.82, z: -6.0, ry: -2.35, s: 0.82 },
-    { file: './models/zombie/barrel.glb',      x: -5.3, y: -0.82, z: -2.6, ry:  0.2,  s: 0.88 },
-    { file: './models/zombie/barrel.glb',      x:  5.3, y: -0.82, z:  2.6, ry:  1.1,  s: 0.88 }
-  ];
-  placeCachedGLBProps(zLoader, props);
-}
-
-function addSpaceBattlefieldProps() {
-  scene.background = new THREE.Color('#030612');
-  scene.fog = new THREE.FogExp2('#050a18', 0.011);
-  groundMesh.material.map = null;
-  groundMesh.material.normalMap = null;
-  groundMesh.material.color.set('#202634');
-  groundMesh.material.roughness = 0.94;
-  groundMesh.material.needsUpdate = true;
-
-  // Dual-tone crisp starfield (cool blue-white + faint warm stars)
-  const starCount = gfxCfg.quality === 'low' ? 280 : 520;
-  const starGeo = new THREE.BufferGeometry();
-  const starPos = new Float32Array(starCount * 3);
-  const starCols = new Float32Array(starCount * 3);
-  for (let i = 0; i < starCount; i++) {
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.random() * Math.PI * 0.46;
-    const r = 46 + Math.random() * 26;
-    starPos[i * 3] = Math.cos(theta) * Math.sin(phi) * r;
-    starPos[i * 3 + 1] = Math.cos(phi) * r + 3.5;
-    starPos[i * 3 + 2] = Math.sin(theta) * Math.sin(phi) * r;
-    const tint = Math.random();
-    if (tint < 0.25) { starCols[i * 3] = 0.72; starCols[i * 3 + 1] = 0.86; starCols[i * 3 + 2] = 1.0; }
-    else if (tint > 0.85) { starCols[i * 3] = 1.0; starCols[i * 3 + 1] = 0.88; starCols[i * 3 + 2] = 0.72; }
-    else { starCols[i * 3] = 0.92; starCols[i * 3 + 1] = 0.95; starCols[i * 3 + 2] = 0.99; }
-  }
-  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  starGeo.setAttribute('color', new THREE.BufferAttribute(starCols, 3));
-  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.24, vertexColors: true, transparent: true, opacity: 0.9 })));
-
-  // Ringed horizon halo around the primary planet for cinematic sci-fi silhouette
-  const planetRing = new THREE.Mesh(
-    new THREE.RingGeometry(4.2, 6.2, 48),
-    new THREE.MeshBasicMaterial({ color: '#94a3b8', transparent: true, opacity: 0.34, side: THREE.DoubleSide })
-  );
-  planetRing.position.set(-18, 9.2, -23);
-  planetRing.rotation.set(Math.PI * 0.38, 0.28, -0.22);
-  scene.add(planetRing);
-
-  const sLoader = sharedPropLoader;
-  // Multi-zone Lunar Colony reusing tiny existing GLBs (<1.1 MB total cached!)
-  const props = [
-    // West Landing Zone: transport ship + patrol rovers
-    { file: './models/space/ship_frog.glb', x: -9.2, y:  0.12, z: -2.5, ry:  0.52, s: 0.76 },
-    { file: './models/space/rover.glb',     x: -8.6, y: -0.82, z:  4.2, ry:  0.82, s: 0.76 },
-    { file: './models/space/rover.glb',     x:  8.2, y: -0.82, z: -4.2, ry: -2.35, s: 0.72 },
-    // East Interceptor Pad
-    { file: './models/space/ship_bee.glb',  x:  9.4, y:  0.35, z:  2.5, ry: -2.55, s: 0.78 },
-    // North Colony Bio-Dome Cluster (linked visually by corridor tubes in themeGrounds.js)
-    { file: './models/space/dome.glb',      x:  4.2, y: -0.82, z: -9.6, ry: -0.35, s: 0.56 },
-    { file: './models/space/dome.glb',      x:  8.4, y: -0.82, z: -8.6, ry:  0.40, s: 0.44 },
-    { file: './models/space/dome.glb',      x: 11.4, y: -0.82, z: -5.6, ry: -1.10, s: 0.38 },
-    // Solar Array Farm (2 neat rows of 3 panels — 28 KB cached once!)
-    { file: './models/space/solar.glb',     x: -5.6, y: -0.82, z: -8.6, ry:  0.35, s: 0.88 },
-    { file: './models/space/solar.glb',     x: -3.2, y: -0.82, z: -9.2, ry:  0.35, s: 0.88 },
-    { file: './models/space/solar.glb',     x: -0.8, y: -0.82, z: -9.8, ry:  0.35, s: 0.88 },
-    { file: './models/space/solar.glb',     x: -5.6, y: -0.82, z: -11.4, ry: 0.35, s: 0.88 },
-    { file: './models/space/solar.glb',     x: -3.2, y: -0.82, z: -12.0, ry: 0.35, s: 0.88 },
-    { file: './models/space/solar.glb',     x:  6.8, y: -0.82, z:  8.6, ry: -2.65, s: 0.86 },
-    // Dramatic Horizon Planets
-    { file: './models/space/planet1.glb',   x: -18,  y:  9.2,  z: -23,  ry:  0.30, s: 2.0  },
-    { file: './models/space/planet2.glb',   x:  21,  y: 11.0,  z: -25,  ry:  1.10, s: 1.75 },
-    // Geological rock clusters (13 KB cached once!)
-    { file: './models/space/rock.glb',      x: -12.4, y: -0.82, z:  1.8, ry:  0.20, s: 0.95 },
-    { file: './models/space/rock.glb',      x:  12.6, y: -0.82, z: -1.6, ry:  1.80, s: 1.05 },
-    { file: './models/space/rock.glb',      x:  -9.6, y: -0.82, z:  9.6, ry:  2.40, s: 0.88 },
-    { file: './models/space/rock.glb',      x:   9.8, y: -0.82, z:  9.8, ry:  0.90, s: 0.92 }
-  ];
-  placeCachedGLBProps(sLoader, props, { groundAlign: false });
-}
-
-function addRpgBattlefieldProps() {
-  groundMesh.material.map = null;
-  groundMesh.material.normalMap = null;
-  groundMesh.material.color.set('#476832');
-  groundMesh.material.roughness = 0.92;
-  groundMesh.material.needsUpdate = true;
-  if (scene.fog) scene.fog.color.set('#3d523a');
-
-  const rLoader = sharedPropLoader;
-  const props = [
-    { file: './models/rpg/barracks.glb', x: -12.6, y: -0.82, z: -2.8, ry:  0.45, s: 4.40 },
-    { file: './models/rpg/archery.glb',  x:  12.6, y: -0.82, z:  2.8, ry: -2.60, s: 4.40 },
-    { file: './models/rpg/temple.glb',   x: -12.2, y: -0.82, z:  7.0, ry:  0.90, s: 4.20 },
-    { file: './models/rpg/mine.glb',     x:  12.2, y: -0.82, z: -7.0, ry: -2.10, s: 4.40 },
-    { file: './models/rpg/tower.glb',    x:  -8.6, y: -0.82, z: -8.6, ry:  0.60, s: 4.80 },
-    { file: './models/rpg/tower.glb',    x:   8.6, y: -0.82, z:  8.6, ry: -2.50, s: 4.80 },
-    { file: './models/rpg/gold.glb',     x:   8.2, y: -0.82, z: -3.2, ry:  0.40, s: 3.20 },
-    { file: './models/rpg/pines.glb',    x:  -9.6, y: -0.82, z:  9.8, ry:  0.20, s: 5.20 },
-    { file: './models/rpg/trees.glb',    x:   9.6, y: -0.82, z: -9.8, ry:  1.40, s: 5.20 },
-    { file: './models/rpg/barrel.glb',   x:  -7.4, y: -0.82, z:  2.6, ry:  0.30, s: 2.80 }
-  ];
-  placeCachedGLBProps(rLoader, props);
-}
-
-function addCubeBattlefieldProps() {
-  groundMesh.material.map = null;
-  groundMesh.material.normalMap = null;
-  groundMesh.material.color.set('#559e42');
-  groundMesh.material.roughness = 0.90;
-  groundMesh.material.needsUpdate = true;
-  if (scene.fog) scene.fog.color.set('#4c7a49');
-
-  const cLoader = sharedPropLoader;
-  const props = [
-    { file: './models/cube/tree1.glb',    x:  -9.6, y: -0.82, z: -3.0, ry:  0.40, s: 1.50 },
-    { file: './models/cube/tree2.glb',    x:   9.6, y: -0.82, z:  3.0, ry: -1.80, s: 1.50 },
-    { file: './models/cube/tree1.glb',    x:  -8.8, y: -0.82, z:  7.8, ry:  1.10, s: 1.60 },
-    { file: './models/cube/tree2.glb',    x:   8.8, y: -0.82, z: -7.8, ry: -0.60, s: 1.60 },
-    { file: './models/cube/deadtree.glb', x:  -7.2, y: -0.82, z: -7.6, ry:  0.30, s: 1.40 },
-    { file: './models/cube/crystal.glb',  x:   7.4, y: -0.82, z:  7.2, ry:  0.50, s: 1.35 },
-    { file: './models/cube/crystal.glb',  x:  -6.8, y: -0.82, z:  2.4, ry: -0.80, s: 1.25 },
-    { file: './models/cube/rock1.glb',    x:   6.8, y: -0.82, z: -2.4, ry:  0.90, s: 1.40 },
-    { file: './models/cube/rock2.glb',    x: -11.2, y: -0.82, z:  1.4, ry:  0.20, s: 1.50 },
-    { file: './models/cube/cart.glb',     x:   7.0, y: -0.82, z:  2.6, ry: -0.60, s: 1.20 },
-    { file: './models/cube/chest.glb',    x:  -6.4, y: -0.82, z: -2.2, ry:  0.50, s: 1.15 },
-    { file: './models/cube/sheep.glb',    x:   6.4, y: -0.82, z: -5.4, ry: -2.10, s: 1.05 }
-  ];
-  placeCachedGLBProps(cLoader, props);
-}
-
-function addAdvBattlefieldProps() {
-  groundMesh.material.map = null;
-  groundMesh.material.normalMap = null;
-  groundMesh.material.color.set('#3d3a42');
-  groundMesh.material.roughness = 0.88;
-  groundMesh.material.needsUpdate = true;
-  if (scene.fog) scene.fog.color.set('#2b2628');
-
-  const aLoader = sharedPropLoader;
-  const props = [
-    { file: './models/adv/arch.glb',         x:   0.0, y: -0.82, z: -11.4, ry:  0.00, s: 1.45 },
-    { file: './models/adv/arch_door.glb',    x: -11.2, y: -0.82, z:   0.0, ry:  1.57, s: 1.35 },
-    { file: './models/adv/statue_horse.glb', x:  -9.6, y: -0.82, z:  -8.4, ry:  0.65, s: 1.05 },
-    { file: './models/adv/statue_horse.glb', x:   9.6, y: -0.82, z:   8.4, ry: -2.45, s: 1.05 },
-    { file: './models/adv/column.glb',       x:  -8.2, y: -0.82, z:   8.4, ry:  0.00, s: 1.20 },
-    { file: './models/adv/column.glb',       x:   8.2, y: -0.82, z:  -8.4, ry:  0.00, s: 1.20 },
-    { file: './models/adv/banner.glb',       x:  10.8, y: -0.82, z:  -3.2, ry: -1.57, s: 1.20 },
-    { file: './models/adv/banner.glb',       x:  10.8, y: -0.82, z:   3.2, ry: -1.57, s: 1.20 },
-    { file: './models/adv/wall.glb',         x: -10.8, y: -0.82, z:   5.2, ry:  1.57, s: 1.50 },
-    { file: './models/adv/chest_gold.glb',   x:  -7.4, y: -0.82, z:  -2.6, ry:  0.60, s: 1.20 },
-    { file: './models/adv/pedestal.glb',     x:   7.6, y: -0.82, z:  -2.6, ry:  0.40, s: 1.10 },
-    { file: './models/adv/woodfire.glb',     x:  -7.0, y: -0.82, z:   2.6, ry:  0.00, s: 1.30 },
-    { file: './models/adv/woodfire.glb',     x:   7.0, y: -0.82, z:   2.6, ry:  0.00, s: 1.30 },
-    { file: './models/adv/table_big.glb',    x:  10.4, y: -0.82, z:   0.0, ry:  0.00, s: 1.10 },
-    { file: './models/adv/barrel.glb',       x:  -8.6, y: -0.82, z:   4.6, ry:  0.30, s: 1.15 },
-    { file: './models/adv/crate.glb',        x:   8.6, y: -0.82, z:  -4.8, ry:  0.50, s: 1.10 }
-  ];
-  placeCachedGLBProps(aLoader, props, { groundAlign: true });
-}
-
-function addBlockyBattlefieldProps() {
-  groundMesh.material.map = null;
-  groundMesh.material.normalMap = null;
-  groundMesh.material.color.set('#5a8f49');
-  groundMesh.material.roughness = 0.90;
-  groundMesh.material.needsUpdate = true;
-  if (scene.fog) scene.fog.color.set('#5a7558');
-
-  const bLoader = sharedPropLoader;
-  const props = [
-    { file: './models/blocky/pointy_tower.glb', x:  -9.8, y: -0.82, z:  -8.6, ry:  0.40, s: 1.45 },
-    { file: './models/blocky/pointy_tower.glb', x:   9.8, y: -0.82, z:   8.6, ry: -2.60, s: 1.45 },
-    { file: './models/blocky/large_tower.glb',  x:  -9.8, y: -0.82, z:   8.6, ry:  0.80, s: 1.45 },
-    { file: './models/blocky/square_tower.glb', x:   9.8, y: -0.82, z:  -8.6, ry: -1.20, s: 1.45 },
-    { file: './models/blocky/watch_tower.glb',  x: -11.2, y: -0.82, z:   0.0, ry:  1.57, s: 1.45 },
-    { file: './models/blocky/wall_gate.glb',    x:   0.0, y: -0.82, z: -11.6, ry:  0.00, s: 2.20 },
-    { file: './models/blocky/wall_bricks.glb',  x:  11.0, y: -0.82, z:  -3.2, ry:  1.57, s: 2.10 },
-    { file: './models/blocky/wall_bricks.glb',  x:  11.0, y: -0.82, z:   3.2, ry:  1.57, s: 2.10 },
-    { file: './models/blocky/bridge.glb',       x:   0.0, y: -0.82, z:  10.8, ry:  0.00, s: 2.00 },
-    { file: './models/blocky/well.glb',          x:  -7.4, y: -0.82, z:  -2.6, ry:  0.50, s: 2.20 },
-    { file: './models/blocky/dummy.glb',         x:   7.4, y: -0.82, z:  -2.6, ry: -0.60, s: 1.60 },
-    { file: './models/blocky/dummy.glb',         x:  -7.4, y: -0.82, z:   5.2, ry:  0.40, s: 1.60 },
-    { file: './models/blocky/target.glb',        x:   7.6, y: -0.82, z:   2.6, ry: -1.20, s: 1.80 },
-    { file: './models/blocky/target.glb',        x:   7.6, y: -0.82, z:  -5.2, ry: -0.90, s: 1.80 },
-    { file: './models/blocky/banner.glb',        x:  -7.2, y: -0.82, z:   2.6, ry:  1.57, s: 2.20 },
-    { file: './models/blocky/banner.glb',        x:   7.2, y: -0.82, z:   0.0, ry: -1.57, s: 2.20 },
-    { file: './models/blocky/simple_tower.glb',  x:  -6.4, y: -0.82, z: -10.8, ry:  0.20, s: 1.40 },
-    { file: './models/blocky/small_tower.glb',   x:   6.4, y: -0.82, z: -10.8, ry: -0.20, s: 1.40 },
-    { file: './models/blocky/tall_wall.glb',     x: -11.0, y: -0.82, z:  -4.2, ry:  1.57, s: 2.10 },
-    { file: './models/blocky/wall_entrance.glb', x: -11.0, y: -0.82, z:   4.2, ry:  1.57, s: 2.10 },
-    { file: './models/blocky/tunnel.glb',        x:  -5.8, y: -0.82, z:  10.8, ry:  0.00, s: 1.80 },
-    { file: './models/blocky/door.glb',          x:   5.8, y: -0.82, z:  10.8, ry:  0.00, s: 1.80 }
-  ];
-  placeCachedGLBProps(bLoader, props, { groundAlign: true });
-}
-
-function addWizBattlefieldProps() {
-  groundMesh.material.map = null;
-  groundMesh.material.normalMap = null;
-  groundMesh.material.color.set('#2c2738');
-  groundMesh.material.roughness = 0.92;
-  groundMesh.material.needsUpdate = true;
-  if (scene.fog) scene.fog.color.set('#1f1a2b');
-
-  const wLoader = sharedPropLoader;
-  const props = [
-    { file: './models/wizard/clock_tower.glb', x:  -9.8, y: -0.82, z:  -9.2, ry:  0.40, s: 0.48 },
-    { file: './models/wizard/clock_tower.glb', x:   9.8, y: -0.82, z:   9.2, ry: -2.60, s: 0.48 },
-    { file: './models/wizard/house1.glb',      x: -11.4, y: -0.82, z:  -2.2, ry:  1.57, s: 0.50 },
-    { file: './models/wizard/house2.glb',      x:  11.4, y: -0.82, z:   2.2, ry: -1.57, s: 0.50 },
-    { file: './models/wizard/gate.glb',        x:   0.0, y: -0.82, z: -10.8, ry:  0.00, s: 1.25 },
-    { file: './models/wizard/fence.glb',       x:  -5.4, y: -0.82, z: -10.8, ry:  0.00, s: 0.90 },
-    { file: './models/wizard/fence.glb',       x:   5.4, y: -0.82, z: -10.8, ry:  0.00, s: 0.90 },
-    { file: './models/wizard/tree.glb',        x:  -9.2, y: -0.82, z:   8.4, ry:  0.60, s: 0.65 },
-    { file: './models/wizard/tree.glb',        x:   9.2, y: -0.82, z:  -8.4, ry: -0.80, s: 0.65 },
-    { file: './models/wizard/cross_light.glb', x:  -6.8, y: -0.82, z:   2.6, ry:  1.57, s: 0.42 },
-    { file: './models/wizard/cross_light.glb', x:   6.8, y: -0.82, z:  -2.6, ry: -1.57, s: 0.42 },
-    { file: './models/wizard/grave.glb',       x:  -7.2, y: -0.82, z:  -3.2, ry:  0.30, s: 0.45 },
-    { file: './models/wizard/coffin.glb',      x:   7.0, y: -0.82, z:   3.2, ry: -0.50, s: 0.85 },
-    { file: './models/wizard/rock.glb',        x:  -6.4, y: -0.82, z:   6.4, ry:  0.40, s: 1.40 },
-    { file: './models/wizard/rock.glb',        x:   6.4, y: -0.82, z:  -6.4, ry: -1.10, s: 1.40 }
-  ];
-  placeCachedGLBProps(wLoader, props, { groundAlign: true });
-}
-
-function addTacticalBattlefieldProps() {
-  // Bright overcast daylight city sky + soft aerial perspective haze (zero dark black silhouettes!)
-  scene.background = new THREE.Color('#869cb3');
-  scene.fog = new THREE.FogExp2('#8096ac', 0.0115);
-  groundMesh.material.map = null;
-  groundMesh.material.normalMap = null;
-  groundMesh.material.color.set('#48505c');
-  groundMesh.material.roughness = 0.90;
-  groundMesh.material.needsUpdate = true;
-
-  // Swap board slab from muddy brown soil to sleek architectural concrete plaza base
-  slabMat.map = concreteDiff || null;
-  slabMat.normalMap = concreteNor || null;
-  slabMat.color.set('#7a8492');
-  slabMat.roughness = 0.86;
-  slabMat.metalness = 0.06;
-  slabMat.needsUpdate = true;
-  rimMesh.material.color.set('#313844');
-
-  // Hide muddy default sandbags on the modern urban plaza? Keep clean corner concrete rim
-  const tLoader = sharedPropLoader;
-  const tacFiles = [
-    './models/tactical/b1_large.glb',
-    './models/tactical/b2_large.glb',
-    './models/tactical/b3_big.glb',
-    './models/tactical/b1_small.glb',
-    './models/tactical/b2_small.glb',
-    './models/tactical/b3_small.glb',
-    './models/tactical/b4.glb',
-    './models/tactical/house1.glb',
-    './models/tactical/house2.glb'
-  ];
-
-  // Ring 1 — strictly inside the 4 sidewalk city blocks (ZERO overlap on x=0 or z=0 roads, |x|>=7.2 & |z|>=7.2!)
-  const props = [
-    // NW Quadrant (back-left)
-    { file: tacFiles[0], x:  -7.8, y: -0.82, z: -12.6, ry:  0.00, s: 0.78 },
-    { file: tacFiles[7], x: -13.4, y: -0.82, z: -12.6, ry:  0.00, s: 0.88 },
-    { file: tacFiles[1], x: -12.8, y: -0.82, z:  -7.6, ry:  1.57, s: 0.78 },
-    // NE Quadrant (back-right)
-    { file: tacFiles[2], x:   7.8, y: -0.82, z: -12.6, ry:  0.00, s: 0.78 },
-    { file: tacFiles[8], x:  13.4, y: -0.82, z: -12.6, ry:  0.00, s: 0.88 },
-    { file: tacFiles[3], x:  12.8, y: -0.82, z:  -7.6, ry: -1.57, s: 0.78 },
-    // SW Quadrant (front-left)
-    { file: tacFiles[6], x: -12.8, y: -0.82, z:   7.6, ry:  1.57, s: 0.78 },
-    { file: tacFiles[8], x: -11.4, y: -0.82, z:  13.0, ry:  Math.PI, s: 0.84 },
-    // SE Quadrant (front-right)
-    { file: tacFiles[4], x:  12.8, y: -0.82, z:   7.6, ry: -1.57, s: 0.78 },
-    { file: tacFiles[7], x:  11.4, y: -0.82, z:  13.0, ry:  Math.PI, s: 0.84 }
-  ];
-
-  // Ring 2 — mid-city blocks strictly cleared outside both road corridors (|x|>=7.8 && |z|>=7.8!)
-  const ring2Count = gfxCfg.quality === 'low' ? 16 : 24;
-  for (let i = 0; i < ring2Count; i++) {
-    const ang = (i / ring2Count) * Math.PI * 2 + 0.14;
-    const tx = Math.cos(ang) * 22.0;
-    const tz = Math.sin(ang) * 22.0;
-    if (Math.abs(tx) < 7.8 || Math.abs(tz) < 7.8) continue;
-    const f = tacFiles[(i * 5 + 2) % tacFiles.length];
-    const isTall = f.includes('large') || f.includes('big');
-    props.push({
-      file: f,
-      x: tx,
-      y: -0.82,
-      z: tz,
-      ry: Math.atan2(-tx, -tz),
-      s: isTall ? 0.92 : 0.88
-    });
-  }
-
-  // Ring 3 — outer city skyline strictly cleared outside both roads (desktop/balanced+ only)
-  if (gfxCfg.quality !== 'low') {
-    const ring3Count = 28;
-    for (let i = 0; i < ring3Count; i++) {
-      const ang = (i / ring3Count) * Math.PI * 2 + 0.07;
-      const r = 31.0 + ((i % 3) * 3.0);
-      const tx = Math.cos(ang) * r;
-      const tz = Math.sin(ang) * r;
-      if (Math.abs(tx) < 8.4 || Math.abs(tz) < 8.4) continue;
-      const f = tacFiles[(i * 3 + 1) % tacFiles.length];
-      props.push({
-        file: f,
-        x: tx,
-        y: -0.82,
-        z: tz,
-        ry: Math.atan2(-tx, -tz),
-        s: f.includes('large') || f.includes('big') ? 1.08 : 0.98
-      });
-    }
-  }
-
-  placeCachedGLBProps(tLoader, props, { groundAlign: true });
-}
-
-const activeBoardThemeId = isPirateBoardMode ? 'board-pirate'
-  : isZombieBoardMode ? 'board-zombie'
-  : isSpaceBoardMode ? 'board-space'
-  : isRpgBoardMode ? 'board-rpg'
-  : isCubeBoardMode ? 'board-cube'
-  : isAdvBoardMode ? 'board-adv'
-  : isBlockyBoardMode ? 'board-blocky'
-  : isWizBoardMode ? 'board-wiz'
-  : isTacticalBoardMode ? 'board-tactical'
-  : 'default';
-
-if (isPirateBoardMode) addPirateBattlefieldProps();
-else if (isZombieBoardMode) addZombieBattlefieldProps();
-else if (isSpaceBoardMode) addSpaceBattlefieldProps();
-else if (isRpgBoardMode) addRpgBattlefieldProps();
-else if (isCubeBoardMode) addCubeBattlefieldProps();
-else if (isAdvBoardMode) addAdvBattlefieldProps();
-else if (isBlockyBoardMode) addBlockyBattlefieldProps();
-else if (isWizBoardMode) addWizBattlefieldProps();
-else if (isTacticalBoardMode) addTacticalBattlefieldProps();
-else addBattlefieldTanks();
-
-// Apply unique procedural 512x512 ground texture & 3D perimeter dressing AFTER theme prop setup
-// so none of the add*BattlefieldProps() calls overwrite groundMesh.material.map back to null!
-if (activeBoardThemeId !== 'default' && THEME_GROUND_META[activeBoardThemeId]) {
-  const gMeta = THEME_GROUND_META[activeBoardThemeId];
-  const gTex = getThemeGroundTexture(activeBoardThemeId);
-  if (gTex) {
-    groundMesh.material.map = gTex;
-    groundMesh.material.normalMap = null;
-    groundMesh.material.color.set('#ffffff');
-    groundMesh.material.roughness = gMeta.roughness;
-    groundMesh.material.metalness = gMeta.metalness;
-    groundMesh.material.needsUpdate = true;
-  }
-  const dressing = buildThemeGroundDressing(activeBoardThemeId, {
-    groundY: -0.82,
-    isLowGfx: gfxCfg.quality === 'low'
-  });
-  scene.add(dressing);
-}
-
-// 2 Opposite Chowkis (Player +Z & Opponent -Z)
+// 2 Opposing Chowkis (Outposts)
 function buildChowki(x, z, rotY, flagColor) {
   const chowki = new THREE.Group();
   const base = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.36, 2.6), slabMat);
-  base.position.y = -0.64;
-  base.receiveShadow = true;
-  base.castShadow = true;
+  base.position.y = -0.48;
   chowki.add(base);
 
   const wallMat = new THREE.MeshStandardMaterial({ color: '#786b56', roughness: 0.9 });
   const roofMat = new THREE.MeshStandardMaterial({ color: '#455038', roughness: 0.85 });
 
   const backWall = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 0.14), wallMat);
-  backWall.position.set(0, 0.12, -0.65);
+  backWall.position.set(0, 0.22, -0.65);
   chowki.add(backWall);
 
   [-0.68, 0.68].forEach((wx) => {
     const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.15, 1.3), wallMat);
-    sideWall.position.set(wx, 0.12, 0);
+    sideWall.position.set(wx, 0.22, 0);
     chowki.add(sideWall);
   });
 
   const roof = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.12, 1.72), roofMat);
-  roof.position.set(0, 0.74, 0);
+  roof.position.set(0, 0.84, 0);
   roof.rotation.x = 0.12;
   chowki.add(roof);
 
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.3, 6), metalMat);
-  pole.position.set(0.75, 1.35, -0.55);
+  pole.position.set(0.75, 1.45, -0.55);
   chowki.add(pole);
 
   const flag = new THREE.Mesh(
     new THREE.BoxGeometry(0.45, 0.25, 0.02),
     new THREE.MeshStandardMaterial({ color: flagColor, roughness: 0.7 })
   );
-  flag.position.set(0.98, 1.85, -0.55);
+  flag.position.set(0.98, 1.95, -0.55);
   chowki.add(flag);
 
-  if (gfxCfg.extraLights) {
-    const lantern = new THREE.PointLight('#ffb347', 1.8, 5);
-    lantern.position.set(0, 0.45, 0.1);
+  if (!isMobileDevice) {
+    const lantern = new THREE.PointLight('#ffb347', 2.0, 6);
+    lantern.position.set(0, 0.55, 0.1);
     chowki.add(lantern);
   }
 
   chowki.position.set(x, 0, z);
   chowki.rotation.y = rotY;
-  scene.add(chowki);
-  return flag;
+  warzoneEnvGroup.add(chowki);
 }
-let playerChowkiFlag = null;
-if (activeBoardThemeId === 'default') {
-  playerChowkiFlag = buildChowki(0, 7.3, Math.PI, '#eab308');
-  buildChowki(0, -7.3, 0, '#111827');
-}
+buildChowki(0, 7.2, Math.PI, '#eab308');
+buildChowki(0, -7.2, 0, '#111827');
 
-// ==================== PIECE MANAGEMENT, MUZZLE SPARKS & ANIMATIONS ====================
-function squareToWorld(row, col) {
-  return new THREE.Vector3((col - 3.5) * TILE_SIZE, 0.08, (row - 3.5) * TILE_SIZE);
-}
+// 360° Rocky Snow-Capped Mountains (Pahad) with wavy uneven snow
+const mountainMats = [
+  new THREE.MeshStandardMaterial({ color: '#473e34', normalMap: soilNor, roughness: 0.95, flatShading: true }),
+  new THREE.MeshStandardMaterial({ color: '#5c5042', normalMap: soilNor, roughness: 0.92, flatShading: true }),
+  new THREE.MeshStandardMaterial({ color: '#4b523b', normalMap: soilNor, roughness: 0.94, flatShading: true })
+];
+const snowMat = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.62, flatShading: true });
 
-function buildPieceMesh(code) {
-  const team = code[0];
-  const type = code[1];
-  switch (type) {
-    case 'K': return createGeneralKing(team);
-    case 'Q': return createGeneralQueen(team);
-    case 'B': return createSniperBishop(team);
-    case 'N': return createGrenadeKnight(team);
-    case 'R': return createRocketRook(team);
-    case 'P': return createSoldierPawn(team);
-    default: return null;
-  }
-}
+function displaceMountainGeo(geo, width, height, isSnow = false) {
+  const pos = geo.attributes.position;
+  const seed = Math.random() * 10;
+  for (let idx = 0; idx < pos.count; idx++) {
+    let x = pos.getX(idx);
+    let y = pos.getY(idx);
+    let z = pos.getZ(idx);
+    const r = Math.hypot(x, z);
+    const angle = Math.atan2(z, x);
+    // Keep top peak centered
+    if (r < 0.02) continue;
 
-let pieceGrid = Array.from({ length: 8 }, () => Array(8).fill(null));
-let allPiecesGroup = new THREE.Group();
-slabGroup.add(allPiecesGroup);
-
-const activeWalkAnims = [];
-const activeCombatAnims = [];
-const activeDeathAnims = [];
-const activeDebris = [];
-const activeBloodPools = [];
-const activeFlashes = [];
-const activeSparks = [];
-let cameraShake = 0;
-
-let lastAppliedThemeKey = '';
-function applyBattlefieldTheme() {
-  const equipped = progress.equippedItems || [];
-  const hasFlag = equipped.includes('chowki-flag');
-  const nightOps = equipped.includes('night-ops') || urlParams.get('night') === '1';
-  const themeKey = `${hasFlag ? 1 : 0}_${nightOps ? 1 : 0}`;
-  if (themeKey === lastAppliedThemeKey) return;
-  lastAppliedThemeKey = themeKey;
-
-  if (playerChowkiFlag) {
-    playerChowkiFlag.material.color.set(hasFlag ? '#dc2626' : '#eab308');
-  }
-  renderer.toneMappingExposure = nightOps ? 0.65 : (activeBoardThemeId === 'board-space' ? 1.05 : 1.12);
-  if (activeBoardThemeId === 'board-space' && !nightOps) {
-    sunLight.color.set('#dceaff');
-    sunLight.intensity = 2.15;
-    hemiLight.color.set('#64748b');
-    hemiLight.intensity = gfxCfg.extraLights ? 0.78 : 1.05;
-    if (scene.fog) scene.fog.color.set('#050a18');
-  } else if (activeBoardThemeId === 'board-tactical' && !nightOps) {
-    sunLight.color.set('#fff7ea');
-    sunLight.intensity = 2.45;
-    hemiLight.color.set('#d8e8f8');
-    hemiLight.intensity = gfxCfg.extraLights ? 1.25 : 1.45;
-    if (scene.fog) scene.fog.color.set('#8096ac');
-  } else {
-    sunLight.color.set(nightOps ? '#93c5fd' : '#ffe4b5');
-    sunLight.intensity = nightOps ? 1.05 : 2.6;
-    hemiLight.color.set(nightOps ? '#475569' : '#d6cbb8');
-    hemiLight.intensity = nightOps ? 0.55 : (gfxCfg.extraLights ? 0.9 : 1.18);
-    if (scene.fog) {
-      const themeFog = THEME_GROUND_META[activeBoardThemeId]?.fogTint;
-      scene.fog.color.set(nightOps ? '#070d1a' : (themeFog || '#261d17'));
+    if (isSnow) {
+      // Wavy uneven snowline (deep gullies + ridges, especially on lower edge)
+      const hNorm = (y + height / 2) / height; // 0 = bottom edge, 1 = peak
+      const edgeWeight = Math.max(0.15, 1 - hNorm * 0.85);
+      const wave =
+        Math.sin(angle * 3 + seed) * 0.32 +
+        Math.cos(angle * 5 - seed * 1.4) * 0.22 +
+        (Math.random() - 0.5) * 0.18;
+      y += wave * height * 0.42 * edgeWeight;
+      const radialPush = 1 + (Math.sin(angle * 4 + seed) * 0.09 + (Math.random() - 0.5) * 0.08) * edgeWeight;
+      x *= radialPush;
+      z *= radialPush;
+    } else {
+      const crag = 1 + (Math.sin(angle * 4 + seed) * 0.08 + (Math.random() - 0.5) * 0.09);
+      x *= crag;
+      z *= crag;
     }
+    pos.setXYZ(idx, x, y, z);
   }
-  markSceneActive();
+  geo.computeVertexNormals();
 }
 
-// Shared radial muzzle-flash texture + single dynamic flash light
-function createFlashTexture() {
-  const size = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  const grad = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
-  grad.addColorStop(0.0, 'rgba(255, 255, 235, 1.0)');
-  grad.addColorStop(0.22, 'rgba(255, 205, 75, 0.95)');
-  grad.addColorStop(0.55, 'rgba(255, 95, 12, 0.45)');
-  grad.addColorStop(1.0, 'rgba(255, 40, 0, 0.0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, size, size);
-  return new THREE.CanvasTexture(canvas);
+function addLobbyMountains(count, minR, maxR, minH, maxH, minW, maxW) {
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
+    const radius = minR + Math.random() * (maxR - minR);
+    const height = minH + Math.random() * (maxH - minH);
+    const width = minW + Math.random() * (maxW - minW);
+    const mGeo = new THREE.ConeGeometry(width, height, 16, 4);
+    displaceMountainGeo(mGeo, width, height, false);
+    const mMesh = new THREE.Mesh(mGeo, mountainMats[i % mountainMats.length]);
+    mMesh.position.set(Math.cos(angle) * radius, -0.65 + height / 2 - 0.25, Math.sin(angle) * radius);
+    mMesh.rotation.y = Math.random() * Math.PI;
+
+    if (height >= 4.4) {
+      const sW = width * 0.47;
+      const sH = height * 0.46;
+      const snowGeo = new THREE.ConeGeometry(sW, sH, 16, 4);
+      displaceMountainGeo(snowGeo, sW, sH, true);
+      const snowCap = new THREE.Mesh(snowGeo, snowMat);
+      snowCap.position.y = height * 0.27 + 0.03;
+      mMesh.add(snowCap);
+    }
+
+    warzoneEnvGroup.add(mMesh);
+  }
 }
+addLobbyMountains(22, 13.5, 18.5, 3.2, 6.2, 2.8, 4.8);
+addLobbyMountains(26, 20.5, 30.0, 6.8, 13.5, 4.8, 8.2);
 
-const MUZZLE_FLASH_TEX = createFlashTexture();
-const gunFlashLight = new THREE.PointLight('#ffaa33', 0, 6);
-if (gfxCfg.extraLights) scene.add(gunFlashLight);
-let gunFlashTimer = 0;
-let gunFlashDuration = 0.09;
-let gunFlashPeak = 5.5;
+// Dynamic 4-Corner Decor Group (swaps cleanly with Board Theme or player's Decor pick)
+const lobbyDecorGroup = new THREE.Group();
+scene.add(lobbyDecorGroup);
+const lobbyDecorAnimated = [];
+let activeDecorKey = '';
 
-function disposeObject(obj) {
-  if (!obj) return;
-  obj.parent?.remove(obj);
-  obj.traverse?.((child) => {
-    if (child.isMesh || child.isPoints || child.isLine) {
-      child.geometry?.dispose();
-      if (Array.isArray(child.material)) {
-        child.material.forEach((m) => m?.dispose());
-      } else {
-        child.material?.dispose();
+const DECOR_CORNERS = [
+  { x: -7.8, z: -7.8, s: 1.15, ry: 0.4 },
+  { x:  7.8, z: -7.8, s: 1.05, ry: 1.9 },
+  { x: -7.8, z:  7.8, s: 1.1,  ry: 3.1 },
+  { x:  7.8, z:  7.8, s: 1.2,  ry: 4.7 }
+];
+
+function clearLobbyDecor() {
+  lobbyDecorAnimated.length = 0;
+  const geos = new Set();
+  const mats = new Set();
+  lobbyDecorGroup.traverse((o) => {
+    if (o.isMesh) {
+      if (o.geometry) geos.add(o.geometry);
+      if (o.material) {
+        if (Array.isArray(o.material)) o.material.forEach((m) => mats.add(m));
+        else mats.add(o.material);
       }
     }
   });
+  while (lobbyDecorGroup.children.length > 0) {
+    lobbyDecorGroup.remove(lobbyDecorGroup.children[0]);
+  }
+  geos.forEach((g) => g.dispose());
+  mats.forEach((m) => m.dispose());
 }
 
-function clearActiveAnims() {
-  activeWalkAnims.length = 0;
-  for (const a of activeCombatAnims) {
-    disposeObject(a.proj);
-    disposeObject(a.explosion);
-    disposeObject(a.tracer);
-    disposeObject(a.barrelFlash);
-    disposeObject(a.laserBeam);
+function buildLobbyDecor(decorId, accentHex = '#f59e0b') {
+  const key = `${decorId}|${accentHex}`;
+  if (key === activeDecorKey) return;
+  activeDecorKey = key;
+  clearLobbyDecor();
+
+  if (decorId === 'trees') {
+    const trunkMat = new THREE.MeshStandardMaterial({ color: '#4d3624', roughness: 0.95, flatShading: true });
+    const leafMats = [
+      new THREE.MeshStandardMaterial({ color: '#2f5224', roughness: 0.9, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: '#3d662d', roughness: 0.88, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: '#4b7834', roughness: 0.86, flatShading: true })
+    ];
+    const trunkGeo = new THREE.CylinderGeometry(0.07, 0.15, 1.3, 6);
+    trunkGeo.translate(0, 0.65, 0);
+    const branchGeo = new THREE.CylinderGeometry(0.035, 0.07, 0.65, 5);
+    branchGeo.translate(0, 0.32, 0);
+    const puffGeo = new THREE.IcosahedronGeometry(0.52, 1);
+    const pPos = puffGeo.attributes.position;
+    for (let i = 0; i < pPos.count; i++) {
+      const n = 0.88 + Math.sin(i * 1.7) * 0.14;
+      pPos.setXYZ(i, pPos.getX(i) * n, pPos.getY(i) * (n * 0.86), pPos.getZ(i) * n);
+    }
+    puffGeo.computeVertexNormals();
+    const puffOffsets = [
+      { x: 0.0,   y: 1.65, z: 0.0,   s: 1.15 },
+      { x: 0.38,  y: 1.42, z: 0.2,   s: 0.88 },
+      { x: -0.35, y: 1.46, z: 0.18,  s: 0.85 },
+      { x: 0.14,  y: 1.38, z: -0.36, s: 0.9  },
+      { x: -0.2,  y: 1.74, z: -0.16, s: 0.82 }
+    ];
+    DECOR_CORNERS.forEach((c, idx) => {
+      const tree = new THREE.Group();
+      tree.add(new THREE.Mesh(trunkGeo, trunkMat));
+      for (let b = 0; b < 2; b++) {
+        const br = new THREE.Mesh(branchGeo, trunkMat);
+        br.position.y = 0.92;
+        br.rotation.set(0.55, b === 0 ? 0.8 : -2.1, 0);
+        tree.add(br);
+      }
+      puffOffsets.forEach((off, pIdx) => {
+        const puff = new THREE.Mesh(puffGeo, leafMats[(idx + pIdx) % leafMats.length]);
+        puff.position.set(off.x, off.y, off.z);
+        puff.scale.set(off.s, off.s * 0.88, off.s);
+        puff.rotation.y = pIdx * 1.1;
+        tree.add(puff);
+      });
+      tree.position.set(c.x, -0.66, c.z);
+      tree.rotation.y = c.ry;
+      tree.scale.setScalar(c.s);
+      lobbyDecorGroup.add(tree);
+    });
+    return;
   }
-  activeCombatAnims.length = 0;
-  for (const d of activeDeathAnims) disposePieceInstance(d.mesh);
-  activeDeathAnims.length = 0;
 
-  for (const db of activeDebris) {
-    db.mesh.parent?.remove(db.mesh);
+  if (decorId === 'flags') {
+    const poleMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7, roughness: 0.35 });
+    const baseMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.8 });
+    const clothMat = new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.25, roughness: 0.6, side: THREE.DoubleSide });
+    const goldMat = new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.85, roughness: 0.2 });
+    const baseGeo = new THREE.CylinderGeometry(0.42, 0.52, 0.28, 6);
+    const poleGeo = new THREE.CylinderGeometry(0.045, 0.055, 3.3, 8);
+    const finGeo = new THREE.OctahedronGeometry(0.14, 0);
+    const bannerGeo = new THREE.PlaneGeometry(0.75, 1.75);
+    DECOR_CORNERS.forEach((c, idx) => {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(baseGeo, baseMat);
+      base.position.y = 0.14;
+      g.add(base);
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.y = 1.65;
+      g.add(pole);
+      const fin = new THREE.Mesh(finGeo, goldMat);
+      fin.position.y = 3.38;
+      g.add(fin);
+      const banner = new THREE.Mesh(bannerGeo, clothMat);
+      banner.position.set(0.42, 2.35, 0);
+      g.add(banner);
+      lobbyDecorAnimated.push({ obj: banner, kind: 'flag', phase: idx * 1.4 });
+      g.position.set(c.x, -0.66, c.z);
+      g.rotation.y = Math.atan2(-c.x, -c.z) + Math.PI / 2;
+      g.scale.setScalar(c.s);
+      lobbyDecorGroup.add(g);
+    });
+    return;
   }
-  activeDebris.length = 0;
 
-  for (const bp of activeBloodPools) disposeObject(bp.mesh);
-  activeBloodPools.length = 0;
-
-  for (const f of activeFlashes) {
-    scene.remove(f.sprite);
-    f.sprite.material.dispose();
+  if (decorId === 'braziers') {
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#3b3733', roughness: 0.92, flatShading: true });
+    const ironMat = new THREE.MeshStandardMaterial({ color: '#1c1917', metalness: 0.75, roughness: 0.4 });
+    const flameMat = new THREE.MeshBasicMaterial({ color: '#ff8a1f' });
+    const coreMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+    const pillarGeo = new THREE.CylinderGeometry(0.32, 0.48, 1.45, 6);
+    const bowlGeo = new THREE.CylinderGeometry(0.55, 0.28, 0.32, 8);
+    const flameGeo = new THREE.ConeGeometry(0.32, 0.9, 6);
+    const coreGeo = new THREE.ConeGeometry(0.18, 0.56, 5);
+    DECOR_CORNERS.forEach((c, idx) => {
+      const g = new THREE.Group();
+      const pillar = new THREE.Mesh(pillarGeo, stoneMat);
+      pillar.position.y = 0.72;
+      g.add(pillar);
+      const bowl = new THREE.Mesh(bowlGeo, ironMat);
+      bowl.position.y = 1.56;
+      g.add(bowl);
+      const flame = new THREE.Mesh(flameGeo, flameMat);
+      flame.position.y = 2.02;
+      g.add(flame);
+      const core = new THREE.Mesh(coreGeo, coreMat);
+      core.position.y = 1.92;
+      g.add(core);
+      lobbyDecorAnimated.push({ obj: flame, kind: 'flame', phase: idx * 1.7, baseY: 2.02 });
+      g.position.set(c.x, -0.66, c.z);
+      g.scale.setScalar(c.s * 1.05);
+      lobbyDecorGroup.add(g);
+    });
+    return;
   }
-  activeFlashes.length = 0;
 
-  for (const s of activeSparks) {
-    scene.remove(s.points);
-    s.points.geometry.dispose();
-    s.points.material.dispose();
+  if (decorId === 'beacons') {
+    const bodyMat = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.75, roughness: 0.3 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#22d3ee' });
+    const beamMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
+    const baseGeo = new THREE.CylinderGeometry(0.35, 0.55, 0.6, 8);
+    const mastGeo = new THREE.CylinderGeometry(0.1, 0.18, 2.3, 8);
+    const orbGeo = new THREE.SphereGeometry(0.24, 12, 10);
+    const beamGeo = new THREE.ConeGeometry(0.95, 5.2, 12, 1, true);
+    DECOR_CORNERS.forEach((c, idx) => {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(baseGeo, bodyMat);
+      base.position.y = 0.3;
+      g.add(base);
+      const mast = new THREE.Mesh(mastGeo, bodyMat);
+      mast.position.y = 1.45;
+      g.add(mast);
+      const orb = new THREE.Mesh(orbGeo, glowMat);
+      orb.position.y = 2.75;
+      g.add(orb);
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.position.y = 5.2;
+      beam.rotation.x = Math.PI;
+      g.add(beam);
+      lobbyDecorAnimated.push({ obj: orb, kind: 'pulse', phase: idx * 1.3 });
+      g.position.set(c.x, -0.66, c.z);
+      g.scale.setScalar(c.s);
+      lobbyDecorGroup.add(g);
+    });
+    return;
   }
-  activeSparks.length = 0;
 
-  gunFlashLight.intensity = 0;
-  gunFlashTimer = 0;
-  cameraShake = 0;
+  // Arcane Pylons ('crystals')
+  const rockMat = new THREE.MeshStandardMaterial({ color: '#2a223a', roughness: 0.85, flatShading: true });
+  const crysMat = new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.7, roughness: 0.15, metalness: 0.3 });
+  const baseGeo = new THREE.CylinderGeometry(0.45, 0.65, 0.65, 6);
+  const crysGeo = new THREE.OctahedronGeometry(0.48, 0);
+  const miniGeo = new THREE.OctahedronGeometry(0.2, 0);
+  DECOR_CORNERS.forEach((c, idx) => {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(baseGeo, rockMat);
+    base.position.y = 0.32;
+    g.add(base);
+    const crystal = new THREE.Mesh(crysGeo, crysMat);
+    crystal.position.y = 2.0;
+    crystal.scale.set(0.75, 1.9, 0.75);
+    g.add(crystal);
+    const mini = new THREE.Mesh(miniGeo, crysMat);
+    mini.position.set(0.58, 1.65, 0);
+    g.add(mini);
+    lobbyDecorAnimated.push({ obj: crystal, kind: 'float', phase: idx * 1.6, baseY: 2.0 });
+    lobbyDecorAnimated.push({ obj: mini, kind: 'float', phase: idx * 1.6 + 2.1, baseY: 1.65 });
+    g.position.set(c.x, -0.66, c.z);
+    g.scale.setScalar(c.s);
+    lobbyDecorGroup.add(g);
+  });
 }
 
-function getMuzzleWorldPos(attacker, fallbackPos) {
-  attacker.updateMatrixWorld(true);
-  const muzzle = attacker.userData.muzzleNode || attacker.getObjectByName('MuzzlePoint');
-  if (muzzle) {
-    attacker.userData.muzzleNode = muzzle;
-    const wp = new THREE.Vector3();
-    muzzle.getWorldPosition(wp);
-    return wp;
+// Lightweight Ambient Particles (hidden automatically on Low graphics quality)
+const PARTICLE_COUNT = 75;
+const particleGeo = new THREE.BufferGeometry();
+const particlePos = new Float32Array(PARTICLE_COUNT * 3);
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+  particlePos[i * 3] = (Math.random() - 0.5) * 18;
+  particlePos[i * 3 + 1] = Math.random() * 6.5 - 0.2;
+  particlePos[i * 3 + 2] = (Math.random() - 0.5) * 18;
+}
+particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+const particleMat = new THREE.PointsMaterial({
+  color: '#fde68a',
+  size: 0.085,
+  transparent: true,
+  opacity: 0.65,
+  depthWrite: false
+});
+const lobbyParticles = new THREE.Points(particleGeo, particleMat);
+scene.add(lobbyParticles);
+
+let lobbyParticlesWanted = true;
+let activeStageTab = 'boards';
+const leaderProfileCache = new Map();
+function updateLobbyParticlesVisibility() {
+  lobbyParticles.visible = Boolean(lobbyParticlesWanted && gfxCfg.quality !== 'low');
+}
+updateLobbyParticlesVisibility();
+
+buildLobbyDecor('trees', '#f59e0b');
+
+// Flanking Warzone Tanks around Lobby Chessboard
+function addLobbyTanks() {
+  const tankLoader = new GLTFLoader();
+  const placements = [
+    { file: './models/tank1.glb', x: -7.2, z:  2.2, ry:  0.55, s: 0.19 },
+    { file: './models/tank2.glb', x:  7.2, z: -2.2, ry: -2.60, s: 0.19 }
+  ];
+  placements.forEach((cfg) => {
+    tankLoader.load(cfg.file, (gltf) => {
+      const tank = gltf.scene;
+      tank.scale.setScalar(cfg.s);
+      tank.position.set(cfg.x, -0.65, cfg.z);
+      tank.rotation.y = cfg.ry;
+      tank.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = !isMobileDevice;
+          c.receiveShadow = !isMobileDevice;
+        }
+      });
+      warzoneEnvGroup.add(tank);
+      requestLobbyShadowUpdate();
+    });
+  });
+}
+addLobbyTanks();
+
+const BOARD_TILE_TOP_Y = 0.06;
+const KING_PEDESTAL_HEIGHT = 0.075;
+const KING_PEDESTAL_TOP_Y = BOARD_TILE_TOP_Y + KING_PEDESTAL_HEIGHT;
+
+const DEFAULT_LOBBY_KING = {
+  id: 'default',
+  name: 'Field Commander',
+  url: './models/king.glb',
+  accent: '#facc15',
+  floats: false,
+  height: 1.92
+};
+
+const LOBBY_KING_SKINS = {
+  'skin-king-royal': { id: 'skin-king-royal', name: 'Aegis Sovereign',    url: './models/skins/king_royal.glb',  accent: '#38bdf8', floats: false, height: 1.92 },
+  'pirate-king':     { id: 'pirate-king',     name: 'Captain Barbarossa', url: './models/skins/pirate_king.glb', accent: '#f59e0b', floats: false, height: 1.90 },
+  'zombie-king':     { id: 'zombie-king',     name: 'Warden Matt',        url: './models/skins/zombie_king.glb', accent: '#4ade80', floats: false, height: 1.90 },
+  'space-king':      { id: 'space-king',      name: 'Hyperion Mech',      url: './models/skins/space_king.glb',  accent: '#22d3ee', floats: false, height: 1.92 },
+  'rpg-king':        { id: 'rpg-king',        name: 'Archon Sage',        url: './models/skins/rpg_king.glb',    accent: '#c084fc', floats: false, height: 1.92 },
+  'adv-king':        { id: 'adv-king',        name: 'Ironfang Warlord',   url: './models/skins/adv_king.glb',    accent: '#fb923c', floats: false, height: 1.90 },
+  'cube-king':       { id: 'cube-king',       name: 'Obsidian Troll',     url: './models/skins/cube_king.glb',   accent: '#84cc16', floats: false, height: 1.88 },
+  'blocky-king':     { id: 'blocky-king',     name: 'Valor Knight',       url: './models/skins/blocky_rook.glb', accent: '#f97316', floats: false, height: 1.88 },
+  'wiz-king':        { id: 'wiz-king',        name: 'Bloodmoon Archmage', url: './models/skins/wiz_queen.glb',   accent: '#a855f7', floats: true,  height: 1.86 }
+};
+
+function getEquippedKingInfo(equipped = []) {
+  const eq = Array.isArray(equipped) ? equipped : [];
+  // Scan newest-equipped first so the most recently equipped themed King always shows!
+  for (let i = eq.length - 1; i >= 0; i--) {
+    const info = LOBBY_KING_SKINS[eq[i]];
+    if (info) return info;
   }
-  return fallbackPos.clone();
+  return DEFAULT_LOBBY_KING;
 }
 
-const SHARED_DEBRIS_GEO_SM = new THREE.DodecahedronGeometry(0.05, 0);
-const SHARED_DEBRIS_GEO_LG = new THREE.DodecahedronGeometry(0.08, 0);
-const SHARED_DEBRIS_MAT_SMOKE = new THREE.MeshStandardMaterial({ color: '#555', roughness: 0.8 });
-const SHARED_DEBRIS_MAT_FIRE = new THREE.MeshStandardMaterial({ color: '#ff7b00', roughness: 0.8 });
-const SHARED_BLOOD_GEO = new THREE.SphereGeometry(0.036, 5, 5);
-const SHARED_BLOOD_MAT_DARK = new THREE.MeshStandardMaterial({ color: '#7f1d1d', roughness: 0.25, metalness: 0.1 });
-const SHARED_BLOOD_MAT_BRIGHT = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.25, metalness: 0.1 });
+function getKingModelUrl(equipped = []) {
+  return getEquippedKingInfo(equipped).url;
+}
 
-function spawnMuzzleSpark(origin, targetPoint, isSniper = false) {
-  const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: MUZZLE_FLASH_TEX,
-      color: isSniper ? '#bae6fd' : '#ffd27d',
-      blending: THREE.AdditiveBlending,
+// Cached radial glow + vertical spotlight cone textures (zero extra WebGL lights!)
+function createPedestalHaloTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = 128;
+  cv.height = 128;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 24, 64, 64, 62);
+  g.addColorStop(0.0, 'rgba(255,255,255,0.45)');
+  g.addColorStop(0.58, 'rgba(255,255,255,0.32)');
+  g.addColorStop(0.82, 'rgba(255,255,255,0.08)');
+  g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.needsUpdate = true;
+  return tex;
+}
+function createPedestalBeamTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = 32;
+  cv.height = 128;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createLinearGradient(0, 128, 0, 0);
+  g.addColorStop(0.0, 'rgba(255,255,255,0.22)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.09)');
+  g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 128);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const pedestalHaloTex = createPedestalHaloTexture();
+const pedestalBeamTex = createPedestalBeamTexture();
+const pedestalBaseMat = new THREE.MeshStandardMaterial({ color: '#111827', metalness: 0.72, roughness: 0.34 });
+const pedestalTopMat = new THREE.MeshStandardMaterial({ color: '#1b2435', metalness: 0.58, roughness: 0.28 });
+const pedestalTrimGeo = new THREE.CylinderGeometry(0.82, 0.90, 0.045, 48);
+const pedestalPlateGeo = new THREE.CylinderGeometry(0.69, 0.76, 0.030, 48);
+const pedestalRingGeo = new THREE.RingGeometry(0.71, 0.80, 48);
+const pedestalInnerRingGeo = new THREE.RingGeometry(0.58, 0.62, 48);
+const pedestalHaloGeo = new THREE.CircleGeometry(1.18, 48);
+const pedestalBeamGeo = new THREE.CylinderGeometry(0.56, 0.79, 2.35, 28, 1, true);
+
+function createHeroPedestal(accentColor = '#eab308', scale = 1) {
+  const group = new THREE.Group();
+  group.position.set(0, BOARD_TILE_TOP_Y, 0);
+  group.scale.setScalar(scale);
+
+  const base = new THREE.Mesh(pedestalTrimGeo, pedestalBaseMat);
+  base.position.y = 0.0225;
+  base.receiveShadow = true;
+  group.add(base);
+
+  const plate = new THREE.Mesh(pedestalPlateGeo, pedestalTopMat);
+  plate.position.y = 0.045 + 0.015;
+  plate.receiveShadow = true;
+  group.add(plate);
+
+  const ring = new THREE.Mesh(
+    pedestalRingGeo,
+    new THREE.MeshBasicMaterial({ color: accentColor, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.048;
+  group.add(ring);
+
+  const accentRing = new THREE.Mesh(
+    pedestalInnerRingGeo,
+    new THREE.MeshBasicMaterial({ color: accentColor, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+  );
+  accentRing.rotation.x = -Math.PI / 2;
+  accentRing.position.y = KING_PEDESTAL_HEIGHT + 0.002;
+  group.add(accentRing);
+
+  const halo = new THREE.Mesh(
+    pedestalHaloGeo,
+    new THREE.MeshBasicMaterial({
+      map: pedestalHaloTex,
+      color: accentColor,
       transparent: true,
-      depthWrite: false,
-      opacity: 1
+      opacity: 0.52,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
     })
   );
-  sprite.position.copy(origin);
-  sprite.scale.setScalar(isSniper ? 0.5 + Math.random() * 0.16 : 0.36 + Math.random() * 0.14);
-  sprite.material.rotation = Math.random() * Math.PI * 2;
-  scene.add(sprite);
-  activeFlashes.push({ sprite, life: 0.09, maxLife: 0.09 });
+  halo.rotation.x = -Math.PI / 2;
+  halo.position.y = 0.006;
+  group.add(halo);
 
-  if (gfxCfg.extraLights) {
-    gunFlashLight.position.copy(origin);
-    gunFlashLight.color.set(isSniper ? '#7dd3fc' : '#ffaa33');
-    gunFlashPeak = isSniper ? 7.5 : 5.5;
-    gunFlashDuration = 0.09;
-    gunFlashTimer = gunFlashDuration;
-    gunFlashLight.intensity = gunFlashPeak;
-  }
-
-  const forward = new THREE.Vector3().subVectors(targetPoint, origin).normalize();
-  const baseSparks = isSniper ? 20 : 14;
-  const count = Math.max(4, Math.round(baseSparks * gfxCfg.particleScale));
-  const positions = new Float32Array(count * 3);
-  const velocities = [];
-  for (let i = 0; i < count; i++) {
-    positions[i * 3] = origin.x;
-    positions[i * 3 + 1] = origin.y;
-    positions[i * 3 + 2] = origin.z;
-    velocities.push(
-      forward.clone()
-        .multiplyScalar((isSniper ? 4.2 : 3.0) + Math.random() * 3.5)
-        .add(new THREE.Vector3(
-          (Math.random() - 0.5) * 0.9,
-          (Math.random() - 0.35) * 0.7,
-          (Math.random() - 0.5) * 0.9
-        ))
-    );
-  }
-  const sparkGeo = new THREE.BufferGeometry();
-  sparkGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  const sparkMat = new THREE.PointsMaterial({
-    color: isSniper ? '#bae6fd' : '#ffdf7e',
-    size: 0.075,
-    blending: THREE.AdditiveBlending,
-    transparent: true,
-    depthWrite: false,
-    opacity: 1
-  });
-  const points = new THREE.Points(sparkGeo, sparkMat);
-  scene.add(points);
-  activeSparks.push({ points, velocities, life: 0.19, maxLife: 0.19 });
-  markSceneActive();
-}
-
-function spawnSmokeAndDebris(pos, count = 12, isBig = false) {
-  const actualCount = Math.max(2, Math.round(count * gfxCfg.particleScale));
-  const geo = isBig ? SHARED_DEBRIS_GEO_LG : SHARED_DEBRIS_GEO_SM;
-  for (let i = 0; i < actualCount; i++) {
-    const p = new THREE.Mesh(
-      geo,
-      i % 2 === 0 ? SHARED_DEBRIS_MAT_SMOKE : SHARED_DEBRIS_MAT_FIRE
-    );
-    p.position.set(pos.x, pos.y + 0.3, pos.z);
-    slabGroup.add(p);
-    activeDebris.push({
-      mesh: p,
-      vel: new THREE.Vector3(
-        (Math.random() - 0.5) * (isBig ? 4.5 : 2.6),
-        1.5 + Math.random() * (isBig ? 3.5 : 2.0),
-        (Math.random() - 0.5) * (isBig ? 4.5 : 2.6)
-      ),
-      life: 0.65
-    });
-  }
-  markSceneActive();
-}
-
-function spawnBloodSplatter(pos) {
-  const actualCount = Math.max(3, Math.round(14 * gfxCfg.particleScale));
-  for (let i = 0; i < actualCount; i++) {
-    const drop = new THREE.Mesh(
-      SHARED_BLOOD_GEO,
-      i % 3 === 0 ? SHARED_BLOOD_MAT_DARK : SHARED_BLOOD_MAT_BRIGHT
-    );
-    drop.scale.setScalar(0.68 + Math.random() * 0.72);
-    drop.position.set(pos.x, pos.y + 0.62, pos.z);
-    slabGroup.add(drop);
-    activeDebris.push({
-      mesh: drop,
-      vel: new THREE.Vector3(
-        (Math.random() - 0.5) * 3.0,
-        0.8 + Math.random() * 2.2,
-        (Math.random() - 0.5) * 3.0
-      ),
-      life: 0.42 + Math.random() * 0.18
-    });
-  }
-  markSceneActive();
-}
-
-function triggerDeathFall(targetMesh) {
-  if (!targetMesh || targetMesh.userData.isDying) return;
-  targetMesh.userData.isDying = true;
-  targetMesh.userData.isWalking = false;
-
-  spawnBloodSplatter(targetMesh.position);
-
-  const { idleAction, walkAction, shootAction, deathAction } = targetMesh.userData;
-  if (idleAction) idleAction.fadeOut(0.1);
-  if (walkAction) walkAction.fadeOut(0.1);
-  if (shootAction) shootAction.fadeOut(0.1);
-
-  let hasClip = false;
-  let removeAt = 0.85;
-  if (deathAction) {
-    hasClip = true;
-    deathAction.setLoop(THREE.LoopOnce, 1);
-    deathAction.clampWhenFinished = true;
-    deathAction.reset().fadeIn(0.1).play();
-    const dur = deathAction.getClip ? deathAction.getClip().duration : 1.0;
-    removeAt = Math.max(0.9, dur * 0.85);
-  }
-
-  activeDeathAnims.push({
-    mesh: targetMesh,
-    elapsed: 0,
-    removeAt,
-    hasClip,
-    fallDir: (Math.random() > 0.5 ? 1 : -1) * 0.2
-  });
-}
-
-function queueWalk(pieceMesh, targetPos, onDone) {
-  const startPos = pieceMesh.position.clone();
-  const dist = startPos.distanceTo(targetPos);
-
-  const tiles = Math.max(1, dist / TILE_SIZE);
-  const duration = Math.min(1.45, Math.max(0.34, 0.16 + tiles * 0.20));
-
-  const walkAction = pieceMesh.userData.walkAction;
-  const idleAction = pieceMesh.userData.idleAction;
-  const shootAction = pieceMesh.userData.shootAction;
-
-  pieceMesh.userData.isWalking = true;
-  if (shootAction) shootAction.fadeOut(0.12);
-
-  if (walkAction) {
-    walkAction.setLoop(THREE.LoopRepeat, Infinity);
-    const clipDur = walkAction.getClip ? (walkAction.getClip().duration || 1.0) : 1.0;
-    walkAction.timeScale = Math.min(3.8, Math.max(1.5, (tiles * 1.15 * clipDur) / duration));
-    if (idleAction) idleAction.fadeOut(0.12);
-    walkAction.reset().fadeIn(0.12).play();
-  } else {
-    if (idleAction && shootAction) idleAction.reset().fadeIn(0.12).play();
-    playSound('step');
-  }
-
-  activeWalkAnims.push({
-    mesh: pieceMesh,
-    startPos,
-    targetPos: targetPos.clone(),
-    elapsed: 0,
-    duration,
-    tiles,
-    lastStepIdx: 0,
-    lastWalkPhase: 0,
-    onDone
-  });
-}
-
-let killStreakCount = 0;
-let killBannerTimer = null;
-let firstBloodTimer = null;
-
-let killBannerExitTimer = null;
-let firstBloodExitTimer = null;
-
-function renderResultStickerHtml(kind, src, alt) {
-  return `<div class="result-fx-wrap fx-${kind}"><span class="result-fx-halo" aria-hidden="true"></span><span class="result-fx-ring" aria-hidden="true"></span><img class="result-sticker-img" src="${src}" alt="${alt}" /></div>`;
-}
-
-function openResultModal(kind = 'victory') {
-  if (!resultModal) return;
-  if (isOnlineMatch) {
-    if (retryLevelBtn) retryLevelBtn.style.display = 'none';
-    if (nextLevelBtn) nextLevelBtn.style.display = 'none';
-    if (exitMatchBtn) {
-      exitMatchBtn.style.display = 'inline-block';
-      exitMatchBtn.classList.add('accent-btn');
-      exitMatchBtn.textContent = '🏠 Exit to Lobby';
-    }
-  } else {
-    if (retryLevelBtn) retryLevelBtn.style.display = 'inline-block';
-    if (exitMatchBtn) {
-      exitMatchBtn.style.display = 'inline-block';
-      exitMatchBtn.classList.remove('accent-btn');
-      exitMatchBtn.textContent = '🏠 Lobby';
-    }
-  }
-  resultModal.classList.remove('hidden', 'res-victory', 'res-defeat', 'res-draw');
-  void resultModal.offsetWidth;
-  const cls = kind === 'defeat' ? 'res-defeat' : (kind === 'draw' ? 'res-draw' : 'res-victory');
-  resultModal.classList.add(cls);
-}
-
-function showEventSticker(src = 'assets/sticker-first-blood.png', durationMs = 2800) {
-  if (!firstBloodStickerEl || !eventStickerImgEl) return;
-  const fxClass = src.includes('check')
-    ? 'fx-check'
-    : (src.includes('castling') || src.includes('en-passant') ? 'fx-special' : 'fx-first-blood');
-  eventStickerImgEl.src = src;
-  firstBloodStickerEl.classList.remove('hidden', 'is-active', 'is-exit', 'fx-first-blood', 'fx-check', 'fx-special');
-  void firstBloodStickerEl.offsetWidth;
-  firstBloodStickerEl.classList.add(fxClass, 'is-active');
-  clearTimeout(firstBloodTimer);
-  clearTimeout(firstBloodExitTimer);
-  const exitDelay = Math.max(900, durationMs - 650);
-  firstBloodExitTimer = setTimeout(() => {
-    firstBloodStickerEl.classList.remove('is-active');
-    firstBloodStickerEl.classList.add('is-exit');
-  }, exitDelay);
-  firstBloodTimer = setTimeout(() => {
-    firstBloodStickerEl.classList.add('hidden');
-    firstBloodStickerEl.classList.remove('is-exit', 'is-active');
-  }, durationMs);
-}
-
-function showKillBanner(text) {
-  if (!killBannerEl) return;
-  killBannerEl.textContent = text;
-  killBannerEl.classList.remove('hidden', 'is-exit');
-  void killBannerEl.offsetWidth;
-  clearTimeout(killBannerTimer);
-  clearTimeout(killBannerExitTimer);
-  killBannerExitTimer = setTimeout(() => {
-    killBannerEl.classList.add('is-exit');
-  }, 2150);
-  killBannerTimer = setTimeout(() => {
-    killBannerEl.classList.add('hidden');
-    killBannerEl.classList.remove('is-exit');
-  }, 2800);
-}
-
-function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, onComplete) {
-  const type = pieceCode[1];
-  if (pieceCode[0] === playerSide) {
-    killStreakCount++;
-    if (killStreakCount === 1) {
-      showEventSticker('assets/sticker-first-blood.png', 2100);
-    } else {
-      const label =
-        type === 'B' ? '🎯 SNIPER ELIMINATION!' :
-        type === 'N' ? '💥 GRENADE BLAST!' :
-        type === 'R' ? '🚀 ROCKET STRIKE!' :
-        `🔥 ${killStreakCount}X KILL STREAK!`;
-      showKillBanner(label);
-    }
-  }
-
-  const attackStyle = attackerMesh.userData.attackStyle;
-  if (attackStyle === 'melee-hook' || attackStyle === 'melee-sword' || attackStyle === 'melee-bite' || attackStyle === 'melee-boxing') {
-    const dirToTarget = new THREE.Vector3().subVectors(targetPos, attackerMesh.position);
-    const dist = dirToTarget.length();
-    const closePos = dist > 0.72
-      ? targetPos.clone().addScaledVector(dirToTarget.normalize(), -0.68)
-      : attackerMesh.position.clone();
-    activeCombatAnims.push({
-      kind: attackStyle === 'melee-boxing' ? 'melee-boxing' : 'pirate-melee',
-      attackStyle,
-      attacker: attackerMesh,
-      victim: victimMesh,
-      startPos: attackerMesh.position.clone(),
-      closePos,
-      targetPos: targetPos.clone(),
-      baseRotY: attackerMesh.rotation.y,
-      elapsed: 0,
-      walkStarted: false,
-      shootStarted: false,
-      hits: 0,
-      struck: false,
-      onComplete
-    });
-  } else if (attackStyle === 'bow-arrow') {
-    const arrowGroup = new THREE.Group();
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.018, 0.018, 0.52, 8),
-      new THREE.MeshStandardMaterial({ color: '#8b5a2b', roughness: 0.6 })
-    );
-    shaft.rotation.x = Math.PI / 2;
-    const tip = new THREE.Mesh(
-      new THREE.ConeGeometry(0.042, 0.12, 8),
-      new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.75, roughness: 0.25 })
-    );
-    tip.rotation.x = Math.PI / 2;
-    tip.position.z = 0.29;
-    arrowGroup.add(shaft, tip);
-    arrowGroup.visible = false;
-    slabGroup.add(arrowGroup);
-
-    activeCombatAnims.push({
-      kind: 'bow-arrow',
-      attacker: attackerMesh,
-      victim: victimMesh,
-      startPos: attackerMesh.position.clone(),
-      targetPos: targetPos.clone(),
-      proj: arrowGroup,
-      elapsed: 0,
-      shootStarted: false,
-      struck: false,
-      onComplete
-    });
-  } else if (attackStyle === 'magic-fire') {
-    const fireColors = {
-      P: { orb: '#22c55e', core: '#bbf7d0', blast: '#16a34a' }, // Green clothes -> Green fire
-      N: { orb: '#9333ea', core: '#f3e8ff', blast: '#7e22ce' }, // Purple clothes -> Purple fire
-      B: { orb: '#06b6d4', core: '#cffafe', blast: '#22d3ee' }, // Teal clothes -> Teal fire
-      R: { orb: '#fde047', core: '#ffffff', blast: '#facc15' }, // White/Gold clothes -> Gold-White fire
-      Q: { orb: '#ef4444', core: '#fed7aa', blast: '#ff4500' }, // Red clothes -> Red fire
-      K: { orb: '#3b82f6', core: '#dbeafe', blast: '#60a5fa' }  // Blue clothes -> Blue fire
-    };
-    const fp = fireColors[type] || fireColors.N;
-
-    const fireOrb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16, 16, 16),
-      new THREE.MeshBasicMaterial({ color: fp.orb })
-    );
-    const fireCore = new THREE.Mesh(
-      new THREE.SphereGeometry(0.09, 12, 12),
-      new THREE.MeshBasicMaterial({ color: fp.core })
-    );
-    fireOrb.add(fireCore);
-    fireOrb.visible = false;
-    slabGroup.add(fireOrb);
-
-    const explosion = new THREE.Mesh(
-      new THREE.SphereGeometry(0.28, 16, 16),
-      new THREE.MeshBasicMaterial({ color: fp.blast, transparent: true, opacity: 0.95 })
-    );
-    explosion.position.set(targetPos.x, targetPos.y + 0.35, targetPos.z);
-    explosion.visible = false;
-    slabGroup.add(explosion);
-
-    activeCombatAnims.push({
-      kind: 'magic-fire',
-      attacker: attackerMesh,
-      victim: victimMesh,
-      startPos: attackerMesh.position.clone(),
-      targetPos: targetPos.clone(),
-      proj: fireOrb,
-      explosion,
-      elapsed: 0,
-      castSparked: false,
-      exploded: false,
-      onComplete
-    });
-  } else if (attackStyle === 'throw-lute') {
-    const luteProj = getCachedLuteMesh() || new THREE.Mesh(
-      new THREE.BoxGeometry(0.16, 0.08, 0.42),
-      new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.4 })
-    );
-    luteProj.visible = false;
-    slabGroup.add(luteProj);
-
-    const explosion = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 14, 14),
-      new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.95 })
-    );
-    explosion.position.set(targetPos.x, targetPos.y + 0.35, targetPos.z);
-    explosion.visible = false;
-    slabGroup.add(explosion);
-
-    activeCombatAnims.push({
-      kind: 'throw-lute',
-      attacker: attackerMesh,
-      victim: victimMesh,
-      startPos: attackerMesh.position.clone(),
-      targetPos: targetPos.clone(),
-      proj: luteProj,
-      explosion,
-      elapsed: 0,
-      exploded: false,
-      shootStarted: false,
-      onComplete
-    });
-  } else if (type === 'N' && attackStyle !== 'gun-smg') {
-    const projGrenade = new THREE.Mesh(
-      new THREE.SphereGeometry(0.065, 10, 10),
-      new THREE.MeshStandardMaterial({ color: '#3f5a2e', roughness: 0.45 })
-    );
-    projGrenade.visible = false;
-    slabGroup.add(projGrenade);
-
-    const explosion = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 14, 14),
-      new THREE.MeshBasicMaterial({ color: '#ff7b00', transparent: true, opacity: 0.95 })
-    );
-    explosion.position.set(targetPos.x, targetPos.y + 0.35, targetPos.z);
-    explosion.visible = false;
-    slabGroup.add(explosion);
-
-    activeCombatAnims.push({
-      kind: 'grenade',
-      attacker: attackerMesh,
-      victim: victimMesh,
-      startPos: attackerMesh.position.clone(),
-      targetPos: targetPos.clone(),
-      proj: projGrenade,
-      explosion,
-      elapsed: 0,
-      exploded: false,
-      shootStarted: false,
-      onComplete
-    });
-  } else if (type === 'R') {
-    const missile = new THREE.Group();
-    const mBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.045, 0.045, 0.34, 10),
-      new THREE.MeshStandardMaterial({ color: '#3f5a2e', metalness: 0.6 })
-    );
-    mBody.rotation.x = Math.PI / 2;
-    missile.add(mBody);
-    const mFlame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.06, 0.25, 8),
-      new THREE.MeshBasicMaterial({ color: '#ff9900', transparent: true, opacity: 0.95 })
-    );
-    mFlame.rotation.x = -Math.PI / 2;
-    mFlame.position.z = -0.28;
-    missile.add(mFlame);
-    missile.visible = false;
-    slabGroup.add(missile);
-
-    const explosion = new THREE.Mesh(
-      new THREE.SphereGeometry(0.28, 16, 16),
-      new THREE.MeshBasicMaterial({ color: '#ff5500', transparent: true, opacity: 0.95 })
-    );
-    explosion.position.set(targetPos.x, targetPos.y + 0.4, targetPos.z);
-    explosion.visible = false;
-    slabGroup.add(explosion);
-
-    activeCombatAnims.push({
-      kind: 'missile',
-      attacker: attackerMesh,
-      victim: victimMesh,
-      startPos: attackerMesh.position.clone(),
-      targetPos: targetPos.clone(),
-      proj: missile,
-      explosion,
-      elapsed: 0,
-      launched: false,
-      exploded: false,
-      shootStarted: false,
-      onComplete
-    });
-  } else {
-    const isSniper = type === 'B';
-    const isBurst = type === 'Q' || attackStyle === 'gun-smg';
-    const equipped = progress.equippedItems || [];
-    const hasAkTracer = equipped.includes('ak-tracer');
-    const hasCyanSniper = equipped.includes('sniper-cyan');
-    const tracerGeo = new THREE.CylinderGeometry(
-      isSniper ? 0.022 : (hasAkTracer ? 0.024 : 0.014),
-      isSniper ? 0.022 : (hasAkTracer ? 0.024 : 0.014),
-      isSniper ? 0.95 : 0.42,
-      6
-    );
-    tracerGeo.rotateX(Math.PI / 2);
-    const tracer = new THREE.Mesh(
-      tracerGeo,
-      new THREE.MeshBasicMaterial({ color: isSniper ? '#38bdf8' : (hasAkTracer ? '#ff4d00' : '#ffd166') })
-    );
-    tracer.visible = false;
-    scene.add(tracer);
-
-    let laserBeam = null;
-    if (isSniper) {
-      const laserGeo = new THREE.CylinderGeometry(0.012, 0.012, 1, 6);
-      laserGeo.rotateX(Math.PI / 2);
-      laserBeam = new THREE.Mesh(
-        laserGeo,
-        new THREE.MeshBasicMaterial({ color: hasCyanSniper ? '#38bdf8' : '#ff1e1e', transparent: true, opacity: 0.88 })
-      );
-      laserBeam.visible = false;
-      scene.add(laserBeam);
-    }
-
-    activeCombatAnims.push({
-      kind: isSniper ? 'sniper' : isBurst ? 'burst' : 'pistol',
-      attacker: attackerMesh,
-      victim: victimMesh,
-      startPos: attackerMesh.position.clone(),
-      targetPos: targetPos.clone(),
-      tracer,
-      barrelFlash: null,
-      laserBeam,
-      laserPlayed: false,
-      shootStarted: false,
-      lastMuzzle: null,
-      burstCount: 0,
-      elapsed: 0,
-      fired: false,
-      onComplete
-    });
-  }
-}
-
-// ==================== GAMEPLAY & 2000-LEVEL PROGRESSION ====================
-let gameState = createInitialState();
-let gameMode = _earlyMode;
-const isOnlineMatch = gameMode === 'online' || gameMode === 'squad';
-let localUserEmail = '';
-let localUserName = 'Commander';
-try {
-  const _u = JSON.parse(localStorage.getItem('soldierChessUser') || 'null');
-  if (_u) {
-    localUserEmail = String(_u.email || '').trim().toLowerCase();
-    localUserName = String(_u.name || 'Commander');
-  }
-} catch (_) {}
-const HUD_SVGS = {
-  ai: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="2"/><circle cx="9.5" cy="13.5" r="1.2"/><circle cx="14.5" cy="13.5" r="1.2"/><line x1="12" y1="4" x2="12" y2="8"/></svg>',
-  pvp: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
-  squad: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 6v6c0 5 3.4 9.7 8 10 4.6-.3 8-5 8-10V6l-8-4z"/><path d="m9 12 2 2 4-4"/></svg>',
-  online: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg>',
-  hint: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.4 1 2.3h6c0-.9.3-1.7 1-2.3A7 7 0 0 0 12 2z"/></svg>',
-  pause: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
-  play: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
-  top: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>',
-  cam3d: '<svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>'
-};
-function setHudBtn(el, iconKey, label) {
-  if (!el) return;
-  el.innerHTML = `${HUD_SVGS[iconKey] || ''}<span>${label}</span>`;
-}
-if (modeToggleBtn) {
-  if (gameMode === 'squad') setHudBtn(modeToggleBtn, 'squad', '2v2 Squad');
-  else if (gameMode === 'online') setHudBtn(modeToggleBtn, 'online', 'Online');
-  else if (gameMode === 'ai') setHudBtn(modeToggleBtn, 'ai', 'vs AI');
-  else setHudBtn(modeToggleBtn, 'pvp', '2 Players');
-}
-if (isOnlineMatch) {
-  if (undoBtn) undoBtn.classList.add('hidden');
-  if (hintBtn) hintBtn.classList.add('hidden');
-  if (restartBtn) restartBtn.classList.add('hidden');
-  if (pauseBtn) pauseBtn.classList.add('hidden');
-  if (modeToggleBtn) modeToggleBtn.disabled = true;
-}
-let matchHintsUsed = 0;
-let matchUndosUsed = 0;
-function updateHintUndoLabels() {
-  if (hintBtn && !isOnlineMatch) {
-    const hCost = matchHintsUsed === 0 ? 0 : HINT_COST_OFFLINE;
-    setHudBtn(hintBtn, 'hint', hCost > 0 ? `Hint (${hCost}🪙)` : 'Hint (Free)');
-    hintBtn.title = hCost > 0
-      ? `Best Move Hint (${hCost} Coins)`
-      : 'Best Move Hint (1st Hint Free, then 150 Coins)';
-  }
-  if (undoBtn && !isOnlineMatch) {
-    const uCost = matchUndosUsed === 0 ? 0 : UNDO_COST_OFFLINE;
-    setHudBtn(undoBtn, 'undo', uCost > 0 ? `Undo (${uCost}🪙)` : 'Undo (Free)');
-    undoBtn.title = uCost > 0
-      ? `Undo Move (${uCost} Coins)`
-      : 'Undo Move (1st Undo Free, then 100 Coins)';
-  }
-}
-if (hintBtn) {
-  const analyzeResultBtn = document.getElementById('analyzeResultBtn');
-  if (analyzeResultBtn) {
-    analyzeResultBtn.addEventListener('click', () => {
-      window.location.href = 'lobby.html?analyzeLatest=1';
-    });
-  }
-}
-updateHintUndoLabels();
-const onlineMatchId = _earlyMatchId;
-let playerSide = (isOnlineMatch && urlParams.get('side') === 'b') ? 'b' : 'w';
-let lastOnlineMoveIdx = 0;
-
-// ==================== ADVENTURE 2v2 POWER CARDS STATE ====================
-const cardEffectsGroup = new THREE.Group();
-scene.add(cardEffectsGroup);
-const activeCardEffects = {
-  fog: null,         // { byTeam, expiresAt }
-  ghosts: [],        // { r, c, byTeam, expiresAt }
-  shields: [],       // { r, c, byTeam, expiresAt }
-  freezes: [],       // { r, c, byTeam, expiresAt }
-  decoys: [],        // { r, c, byTeam, expiresAt, mesh }
-  rallySq: null      // { r, c, expiresAt }
-};
-let activeCardCastId = null;
-let swapFirstSq = null;
-const isTestCardsMode = urlParams.get('testCards') === '1';
-let cardViewPerspective = playerSide;
-function buildMatchCardHand() {
-  const equipped = (loadCardState().loadout || []).filter((id) => Boolean(getCardDef(id))).slice(0, MAX_CARD_LOADOUT);
-  if (isTestCardsMode) {
-    const hand = [...equipped];
-    const defaults = ['fog_half', 'freeze_piece', 'shield_piece', ...CARD_DEFS.map((c) => c.id)];
-    for (const id of defaults) {
-      if (hand.length >= MAX_CARD_LOADOUT) break;
-      if (getCardDef(id) && !hand.includes(id)) hand.push(id);
-    }
-    return hand.slice(0, MAX_CARD_LOADOUT);
-  }
-  return gameMode === 'squad' ? equipped : [];
-}
-let myMatchCards = buildMatchCardHand();
-const cardRecoilMap = new Map(); // cardId -> { until: tsMs, totalMs: ms }
-const exhaustedMatchCards = new Set(); // cards whose inventory dropped to 0
-let cardRecoilTimer = null;
-let teamCardUsedTurnIdx = -1;
-let hoveredOrFocusedCardId = null;
-
-function getCardRecoilState(cid) {
-  const rec = cardRecoilMap.get(cid);
-  if (!rec) return { remainingSec: 0, pct: 0, active: false };
-  const remMs = rec.until - Date.now();
-  if (remMs <= 0) {
-    cardRecoilMap.delete(cid);
-    return { remainingSec: 0, pct: 0, active: false };
-  }
-  return {
-    remainingSec: Math.ceil(remMs / 1000),
-    pct: Math.min(100, Math.max(0, (remMs / rec.totalMs) * 100)),
-    active: true
-  };
-}
-
-function updateRecoilDOMTicks() {
-  let anyActive = false;
-  const tray = document.getElementById('cardTray');
-  if (tray) {
-    tray.querySelectorAll('[data-cast-card]').forEach((btn) => {
-      const cid = btn.getAttribute('data-cast-card');
-      const st = getCardRecoilState(cid);
-      const ov = btn.querySelector('.pcm-recoil-ov');
-      if (st.active) {
-        anyActive = true;
-        btn.classList.add('is-recoiling');
-        btn.disabled = true;
-        if (ov) {
-          ov.style.setProperty('--recoil-pct', `${st.pct}%`);
-          const lbl = ov.querySelector('.pcm-recoil-sec');
-          if (lbl) lbl.textContent = `${st.remainingSec}s`;
-          ov.classList.remove('hidden');
-        }
-      } else if (btn.classList.contains('is-recoiling')) {
-        btn.classList.remove('is-recoiling');
-        if (!exhaustedMatchCards.has(cid)) {
-          btn.disabled = false;
-          btn.classList.add('just-ready');
-          setTimeout(() => btn.classList.remove('just-ready'), 700);
-        }
-        if (ov) ov.classList.add('hidden');
-      }
-    });
-  }
-  if (!anyActive && cardRecoilTimer) {
-    clearInterval(cardRecoilTimer);
-    cardRecoilTimer = null;
-  }
-}
-
-function startCardRecoil(cid, seconds) {
-  const sec = Math.max(1, Number(seconds) || 18);
-  cardRecoilMap.set(cid, { until: Date.now() + sec * 1000, totalMs: sec * 1000 });
-  if (!cardRecoilTimer) {
-    cardRecoilTimer = setInterval(updateRecoilDOMTicks, 250);
-  }
-}
-
-function clearCardVisualsOnly() {
-  while (cardEffectsGroup.children.length > 0) {
-    cardEffectsGroup.remove(cardEffectsGroup.children[0]);
-  }
-}
-
-function setMeshOpacityRecursive(obj, opacity) {
-  if (!obj) return;
-  const needTrans = opacity < 0.99;
-  obj.traverse((c) => {
-    if (!c.isMesh || !c.material) return;
-    if (needTrans) {
-      if (!c.userData._ghostMatCloned) {
-        c.userData._origMat = c.material;
-        c.material = c.material.clone();
-        c.userData._ghostMatCloned = true;
-      }
-      if (c.material.opacity !== opacity || !c.material.transparent) {
-        c.material.transparent = true;
-        c.material.opacity = opacity;
-      }
-    } else if (c.userData._ghostMatCloned && c.userData._origMat) {
-      c.material.dispose();
-      c.material = c.userData._origMat;
-      c.userData._origMat = null;
-      c.userData._ghostMatCloned = false;
-    } else if (c.material.opacity !== 1 || c.material.transparent) {
-      c.material.opacity = 1;
-      c.material.transparent = false;
-    }
-  });
-}
-
-function refreshCardVisuals() {
-  if (gameMode !== 'squad' && !isTestCardsMode) return;
-  clearCardVisualsOnly();
-  const curIdx = moveHistory.length;
-  if (activeCardEffects.fog && activeCardEffects.fog.expiresAt <= curIdx) activeCardEffects.fog = null;
-  activeCardEffects.ghosts = activeCardEffects.ghosts.filter((g) => g.expiresAt > curIdx);
-  activeCardEffects.shields = activeCardEffects.shields.filter((s) => s.expiresAt > curIdx);
-  activeCardEffects.freezes = activeCardEffects.freezes.filter((f) => f.expiresAt > curIdx);
-  activeCardEffects.decoys = activeCardEffects.decoys.filter((d) => d.expiresAt > curIdx);
-  if (activeCardEffects.rallySq && activeCardEffects.rallySq.expiresAt <= curIdx) activeCardEffects.rallySq = null;
-
-  // Reset piece visibility/opacity first
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
-      const m = pieceGrid[r][c];
-      if (!m) continue;
-      m.visible = true;
-      setMeshOpacityRecursive(m, 1);
-    }
-  }
-
-  // Half-Board Fog cloud plane
-  if (activeCardEffects.fog) {
-    const fTeam = activeCardEffects.fog.byTeam;
-    const isEnemyFog = fTeam !== cardViewPerspective;
-    const fogGeo = new THREE.BoxGeometry(BOARD_SPAN + 0.25, 1.35, BOARD_SPAN / 2 + 0.15);
-    const fogMat = new THREE.MeshBasicMaterial({
-      color: isEnemyFog ? '#0f172a' : '#334155',
+  const beam = new THREE.Mesh(
+    pedestalBeamGeo,
+    new THREE.MeshBasicMaterial({
+      map: pedestalBeamTex,
+      color: accentColor,
       transparent: true,
-      opacity: isEnemyFog ? 0.97 : 0.36,
-      depthWrite: isEnemyFog
+      opacity: 0.36,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    })
+  );
+  beam.position.y = KING_PEDESTAL_HEIGHT + 1.175;
+  beam.visible = gfxCfg.quality !== 'low';
+  group.add(beam);
+
+  scene.add(group);
+  return { group, ring, accentRing, halo, beam };
+}
+
+function setPedestalAccent(ped, colorHex) {
+  if (!ped || !colorHex) return;
+  ped.accentRing.material.color.set(colorHex);
+  ped.halo.material.color.set(colorHex);
+  ped.beam.material.color.set(colorHex);
+}
+
+const heroPedestal = createHeroPedestal('#eab308', 1.0);
+const podiumRing = heroPedestal.ring;
+
+// Load battlefield King model (or most recently equipped themed King) with Idle animation
+let kingMixer = null;
+let kingRoot = null;
+let kingBaseScaleY = 1;
+let kingBaseY = KING_PEDESTAL_TOP_Y;
+let kingFloats = false;
+let loadedKingUrl = null;
+let kingLoadToken = 0;
+let activeKingInfo = DEFAULT_LOBBY_KING;
+const gltfLoader = new GLTFLoader();
+
+function updateHeroPedestalFxVisibility() {
+  const showBeam = gfxCfg.quality !== 'low';
+  heroPedestal.beam.visible = showBeam;
+  heroPedestal.halo.visible = true;
+  if (typeof partnerSlots !== 'undefined' && Array.isArray(partnerSlots)) {
+    partnerSlots.forEach((s) => {
+      if (s.pedestal) s.pedestal.beam.visible = showBeam && s.pedestal.group.visible;
     });
-    const fogMesh = new THREE.Mesh(fogGeo, fogMat);
-    fogMesh.position.set(0, 0.72, fTeam === 'w' ? BOARD_SPAN / 4 : -BOARD_SPAN / 4);
-    cardEffectsGroup.add(fogMesh);
+  }
+}
+
+function fitAndGroundLobbyKing(gltf, kingInfo, posX) {
+  const model = gltf.scene;
+  const rawBox = new THREE.Box3().setFromObject(model);
+  const rawSize = new THREE.Vector3();
+  rawBox.getSize(rawSize);
+  const targetH = kingInfo?.height || 1.92;
+  const scale = rawSize.y > 0.01 ? targetH / rawSize.y : 1;
+  model.scale.setScalar(scale);
+
+  // Evaluate Idle animation frame 0 BEFORE measuring bounds so boots plant in actual standing pose!
+  let mixer = null;
+  const clips = gltf.animations || [];
+  if (clips.length > 0) {
+    mixer = new THREE.AnimationMixer(model);
+    const idle = clips.find((c) => (c.name || '').toLowerCase() === 'idle') ||
+                 clips.find((c) => /idle|stand|breath/i.test(c.name)) ||
+                 clips[0];
+    mixer.clipAction(idle).play();
+    mixer.update(0.016);
   }
 
-  // Ghost pieces (invisible to enemy, translucent to ally)
-  for (const g of activeCardEffects.ghosts) {
-    const m = pieceGrid[g.r]?.[g.c];
-    if (!m) continue;
-    if (g.byTeam !== cardViewPerspective) {
-      m.visible = false;
-    } else {
-      setMeshOpacityRecursive(m, 0.34);
+  model.updateMatrixWorld(true);
+  const scaledBox = new THREE.Box3().setFromObject(model);
+  // Measure body-only bounds (ignoring protruding swords/axes/staves/weapons) so feet sit dead-flush on pedestal
+  const bodyBox = new THREE.Box3();
+  model.traverse((c) => {
+    if (c.isMesh && !/axe|guitar|knife|pistol|rifle|shotgun|smg|spear|bat|weapon|cutlass|sword|lute|staff|wand/i.test(c.name || '')) {
+      bodyBox.expandByObject(c);
     }
-  }
+  });
+  const fitBox = bodyBox.isEmpty() ? scaledBox : bodyBox;
+  const center = new THREE.Vector3();
+  fitBox.getCenter(center);
 
-  // Shield rings (golden forcefield)
-  for (const s of activeCardEffects.shields) {
-    const pos = squareToWorld(s.r, s.c);
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.42, 0.055, 8, 24),
-      new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.92 })
-    );
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(pos.x, 0.42, pos.z);
-    cardEffectsGroup.add(ring);
-  }
+  const floats = Boolean(kingInfo?.floats);
+  const baseY = (floats ? (KING_PEDESTAL_TOP_Y + 0.16) : (KING_PEDESTAL_TOP_Y - 0.006)) - fitBox.min.y;
+  model.position.set(-center.x + posX, baseY, -center.z);
 
-  // Freeze rings (icy blue)
-  for (const f of activeCardEffects.freezes) {
-    const pos = squareToWorld(f.r, f.c);
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.28, 0.46, 16),
-      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.85, side: THREE.DoubleSide })
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(pos.x, 0.11, pos.z);
-    cardEffectsGroup.add(ring);
-  }
-
-  // Decoy Pawns (illusion on empty square)
-  for (const d of activeCardEffects.decoys) {
-    const pos = squareToWorld(d.r, d.c);
-    const fake = buildPieceMesh(`${d.byTeam}P`);
-    if (fake) {
-      fake.position.copy(pos);
-      fake.rotation.y = d.byTeam === 'w' ? Math.PI : 0;
-      if (d.byTeam === cardViewPerspective) setMeshOpacityRecursive(fake, 0.55);
-      cardEffectsGroup.add(fake);
-    }
-  }
-
-  // Rally highlight (enemy last move)
-  if (activeCardEffects.rallySq) {
-    const pos = squareToWorld(activeCardEffects.rallySq.r, activeCardEffects.rallySq.c);
-    const rMesh = new THREE.Mesh(
-      new THREE.RingGeometry(0.32, 0.48, 24),
-      new THREE.MeshBasicMaterial({ color: '#22c55e', side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
-    );
-    rMesh.rotation.x = -Math.PI / 2;
-    rMesh.position.set(pos.x, 0.12, pos.z);
-    cardEffectsGroup.add(rMesh);
-  }
-
-  // Highlight valid target squares when a targeted Power Card is selected
-  if (activeCardCastId) {
-    const cDef = getCardDef(activeCardCastId);
-    if (cDef && cDef.target !== 'none') {
-      const ringGeo = new THREE.RingGeometry(0.3, 0.44, 18);
-      const ringMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide, transparent: true, opacity: 0.88 });
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const code = gameState.board[r][c];
-          const ok =
-            (cDef.target === 'friendly' && code && code[0] === playerSide) ||
-            (cDef.target === 'enemy_non_king' && code && code[0] !== playerSide && code[1] !== 'K') ||
-            (cDef.target === 'empty_half' && !code && (playerSide === 'w' ? r >= 4 : r <= 3)) ||
-            (cDef.target === 'friendly_pair' && code && code[0] === playerSide && code[1] !== 'K') ||
-            (cDef.target === 'friendly_pawn' && code === `${playerSide}P`);
-          if (ok) {
-            const p = squareToWorld(r, c);
-            const tRing = new THREE.Mesh(ringGeo, ringMat);
-            tRing.rotation.x = -Math.PI / 2;
-            tRing.position.set(p.x, 0.125, p.z);
-            cardEffectsGroup.add(tRing);
-          }
+  model.traverse((c) => {
+    if (c.isMesh) {
+      c.castShadow = !isMobileDevice;
+      c.receiveShadow = !isMobileDevice;
+      if (c.material) {
+        c.material.envMapIntensity = isMobileDevice ? 0.28 : 0.82;
+        if (c.material.map) {
+          c.material.map.anisotropy = isMobileDevice ? 2 : 8;
         }
       }
     }
-  }
-  markSceneActive();
-}
-
-function shiftCardCoordsOnMove(move) {
-  for (const arr of [activeCardEffects.ghosts, activeCardEffects.shields, activeCardEffects.freezes]) {
-    for (let i = arr.length - 1; i >= 0; i--) {
-      const it = arr[i];
-      if (it.r === move.toR && it.c === move.toC && (it.r !== move.fromR || it.c !== move.fromC)) {
-        arr.splice(i, 1); // captured piece loses effect
-      } else if (it.r === move.fromR && it.c === move.fromC) {
-        it.r = move.toR;
-        it.c = move.toC;
-      }
-    }
-  }
-  // Stepping on a decoy reveals & removes it
-  activeCardEffects.decoys = activeCardEffects.decoys.filter((d) => !(d.r === move.toR && d.c === move.toC));
-}
-
-function applyCardEventLocal(ev) {
-  if (gameMode !== 'squad' && !isTestCardsMode) return;
-  if (!ev || !ev.cardId) return;
-  const def = getCardDef(ev.cardId);
-  if (!def) return;
-  const curIdx = moveHistory.length;
-  const dur = (def.durationTurns || 0) * 2;
-  const byTeam = ev.byTeam === 'b' ? 'b' : 'w';
-  if (byTeam === playerSide) teamCardUsedTurnIdx = curIdx;
-
-  if (ev.cardId === 'fog_half') {
-    activeCardEffects.fog = { byTeam, expiresAt: curIdx + dur };
-  } else if (ev.cardId === 'ghost_piece' && ev.target) {
-    activeCardEffects.ghosts.push({ r: ev.target.r, c: ev.target.c, byTeam, expiresAt: curIdx + dur });
-  } else if (ev.cardId === 'shield_piece' && ev.target) {
-    activeCardEffects.shields.push({ r: ev.target.r, c: ev.target.c, byTeam, expiresAt: curIdx + dur });
-  } else if (ev.cardId === 'freeze_piece' && ev.target) {
-    activeCardEffects.freezes.push({ r: ev.target.r, c: ev.target.c, byTeam, expiresAt: curIdx + dur });
-  } else if (ev.cardId === 'radar_scan') {
-    if (activeCardEffects.fog && activeCardEffects.fog.byTeam !== byTeam) activeCardEffects.fog = null;
-    activeCardEffects.ghosts = activeCardEffects.ghosts.filter((g) => g.byTeam === byTeam);
-  } else if (ev.cardId === 'time_drain') {
-    if (byTeam === 'w') blackSeconds += 15;
-    else whiteSeconds += 15;
-    updateTimersUI();
-  } else if (ev.cardId === 'decoy_pawn' && ev.target) {
-    activeCardEffects.decoys.push({ r: ev.target.r, c: ev.target.c, byTeam, expiresAt: curIdx + dur });
-  } else if (ev.cardId === 'cleanse_rally') {
-    activeCardEffects.freezes = activeCardEffects.freezes.filter((f) => f.byTeam !== byTeam);
-    const last = moveHistory[moveHistory.length - 1];
-    if (last?.move) {
-      activeCardEffects.rallySq = { r: last.move.toR, c: last.move.toC, expiresAt: curIdx + 2 };
-    }
-  } else if (ev.cardId === 'swap_allies' && ev.target && ev.target2) {
-    const { r: r1, c: c1 } = ev.target;
-    const { r: r2, c: c2 } = ev.target2;
-    const p1 = gameState.board[r1][c1];
-    const p2 = gameState.board[r2][c2];
-    if (p1 && p2) {
-      gameState.board[r1][c1] = p2;
-      gameState.board[r2][c2] = p1;
-      const m1 = pieceGrid[r1][c1];
-      const m2 = pieceGrid[r2][c2];
-      pieceGrid[r1][c1] = m2;
-      pieceGrid[r2][c2] = m1;
-      if (m1) m1.position.copy(squareToWorld(r2, c2));
-      if (m2) m2.position.copy(squareToWorld(r1, c1));
-    }
-  } else if (ev.cardId === 'turbo_pawn' && ev.target && ev.target2) {
-    const { r: fr, c: fc } = ev.target;
-    const { r: tr, c: tc } = ev.target2;
-    const code = gameState.board[fr][fc];
-    if (code && !gameState.board[tr][tc]) {
-      gameState.board[tr][tc] = code;
-      gameState.board[fr][fc] = null;
-      const m = pieceGrid[fr][fc];
-      pieceGrid[tr][tc] = m;
-      pieceGrid[fr][fc] = null;
-      if (m) m.position.copy(squareToWorld(tr, tc));
-      shiftCardCoordsOnMove({ fromR: fr, fromC: fc, toR: tr, toC: tc });
-    }
-  }
-
-  refreshCardVisuals();
-  showKillBanner(`${def.icon} ${byTeam === 'w' ? 'White' : 'Black'}: ${def.name}!`);
-  if (statusEl) statusEl.textContent = `${def.icon} ${def.name} activated!`;
-  markSceneActive();
-}
-
-const CARD_SHORT_META = {
-  fog_half:      { tag: 'FOG',    cost: '2T' },
-  ghost_piece:   { tag: 'GHOST',  cost: '2T' },
-  shield_piece:  { tag: 'SHIELD', cost: '1T' },
-  freeze_piece:  { tag: 'FREEZE', cost: '1T' },
-  radar_scan:    { tag: 'SCAN',   cost: 'INST' },
-  swap_allies:   { tag: 'SWAP',   cost: 'INST' },
-  turbo_pawn:    { tag: 'BOOST',  cost: 'INST' },
-  time_drain:    { tag: '-15S',   cost: 'INST' },
-  decoy_pawn:    { tag: 'DECOY',  cost: '2T' },
-  cleanse_rally: { tag: 'RALLY',  cost: 'INST' }
-};
-
-function getRarityStars(rarity) {
-  if (rarity === 'epic') return '★★★';
-  if (rarity === 'rare') return '★★';
-  return '★';
-}
-
-function renderCardTray() {
-  const tray = document.getElementById('cardTray');
-  if (!tray) return;
-  if (gameMode !== 'squad' && !isTestCardsMode) {
-    tray.classList.add('hidden');
-    document.body.classList.remove('has-card-tray');
-    return;
-  }
-  tray.classList.remove('hidden');
-  document.body.classList.add('has-card-tray');
-  if (!myMatchCards.length) {
-    tray.innerHTML = '<div class="card-tray-util"><span class="card-util-btn" style="opacity:0.65;">No Cards Loaded</span></div>';
-    return;
-  }
-  const n = myMatchCards.length;
-  const isCompactStack = n > 3;
-  tray.classList.toggle('is-poker-3', !isCompactStack);
-  tray.classList.toggle('is-stack-many', isCompactStack);
-
-  const mid = (n - 1) / 2;
-  const html = myMatchCards.map((cid, idx) => {
-    const def = getCardDef(cid);
-    if (!def) return '';
-    const rec = getCardRecoilState(cid);
-    const empty = !isTestCardsMode && exhaustedMatchCards.has(cid);
-    const active = activeCardCastId === cid;
-    const tag = def.tag || (CARD_SHORT_META[cid]?.tag) || 'CARD';
-    const cost = def.durationTurns ? `${def.durationTurns}T` : 'INST';
-    const recoilSec = def.recoilSec || 20;
-    const stars = getRarityStars(def.rarity);
-    // Poker-hand fan angle & vertical lift
-    const spread = idx - mid;
-    const maxAngle = isCompactStack ? 2.4 : 11;
-    const angle = (spread * maxAngle).toFixed(1);
-    const liftY = Math.round(Math.abs(spread) * (isCompactStack ? 2.2 : 8));
-    const shortInfo = def.desc.length > 68 ? def.desc.slice(0, 66) + '…' : def.desc;
-    const miniTag = shortInfo.length > 34 ? shortInfo.slice(0, 32) + '…' : shortInfo;
-    return `<button type="button" class="poke-card-mini rarity-${def.rarity} ${active ? 'active' : ''} ${rec.active ? 'is-recoiling' : ''}" data-cast-card="${cid}" style="--fan-deg:${angle}deg;--fan-y:${liftY}px;--z:${idx + 1};" ${(rec.active || empty) ? 'disabled' : ''}>
-      <span class="pcm-top"><span class="pcm-name">${def.name}</span><span class="pcm-cost">${cost}</span></span>
-      <span class="pcm-art" aria-hidden="true">${def.icon}<span class="pcm-recoil-chip">⏱${recoilSec}s</span></span>
-      <span class="pcm-mini-desc">${miniTag}</span>
-      <span class="pcm-foot"><span class="pcm-tag">${tag}</span><span class="pcm-stars">${stars}</span></span>
-      <span class="pcm-recoil-ov ${rec.active ? '' : 'hidden'}" style="--recoil-pct:${rec.pct}%;"><span class="pcm-recoil-sec">${rec.remainingSec}s</span></span>
-      ${empty ? '<span class="pcm-used-stamp">EMPTY</span>' : ''}
-      <span class="pcm-info-pop"><strong>${def.icon} ${def.name}</strong><span>${shortInfo}</span><em>⏱ ${recoilSec}s Recoil • ${def.rarity.toUpperCase()}</em></span>
-    </button>`;
-  }).join('');
-
-  const testControls = isTestCardsMode
-    ? `<div class="card-tray-util">
-         <button type="button" class="card-util-btn ${cardViewPerspective !== playerSide ? 'active' : ''}" id="toggleCardViewBtn">${cardViewPerspective === playerSide ? '👁️ Enemy' : '👁️ Ally'}</button>
-         <button type="button" class="card-util-btn" id="clearCardFxBtn">♻️ Clear</button>
-       </div>`
-    : '';
-  const cancelBtn = activeCardCastId
-    ? `<div class="card-tray-util"><button type="button" class="card-util-btn cancel" id="cancelCardCastBtn">✕ Cancel</button></div>`
-    : '';
-  tray.innerHTML = `<div class="poker-hand-row">${html}</div>${testControls}${cancelBtn}`;
-
-  document.getElementById('toggleCardViewBtn')?.addEventListener('click', () => {
-    cardViewPerspective = cardViewPerspective === 'w' ? 'b' : 'w';
-    refreshCardVisuals();
-    renderCardTray();
-    statusEl.textContent = cardViewPerspective === playerSide
-      ? '👁️ Ally View (your Fog/Ghost are transparent)'
-      : '👁️ Enemy View (Fog hides board & Ghost is invisible!)';
-  });
-  document.getElementById('clearCardFxBtn')?.addEventListener('click', () => {
-    activeCardEffects.fog = null;
-    activeCardEffects.ghosts = [];
-    activeCardEffects.shields = [];
-    activeCardEffects.freezes = [];
-    activeCardEffects.decoys = [];
-    activeCardEffects.rallySq = null;
-    activeCardCastId = null;
-    swapFirstSq = null;
-    cardRecoilMap.clear();
-    updateRecoilDOMTicks();
-    refreshCardVisuals();
-    renderCardTray();
   });
 
-  tray.querySelectorAll('[data-cast-card]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const cid = btn.getAttribute('data-cast-card');
-      const def = getCardDef(cid);
-      if (!def) return;
-      const rec = getCardRecoilState(cid);
-      if (rec.active) {
-        statusEl.textContent = `⏱ ${def.name} recoiling (${rec.remainingSec}s left)!`;
-        return;
-      }
-      if (!isTestCardsMode && exhaustedMatchCards.has(cid)) {
-        statusEl.textContent = `No more ${def.name} copies left!`;
-        return;
-      }
-      if (gameState.turn !== playerSide) {
-        statusEl.textContent = 'Cards can only be played on your team turn!';
-        return;
-      }
-      if (!isTestCardsMode && teamCardUsedTurnIdx === moveHistory.length) {
-        statusEl.textContent = 'Only 1 card per team turn!';
-        return;
-      }
-      if (def.target === 'none') {
-        await fireCardPlay(cid, null, null);
-      } else {
-        activeCardCastId = cid;
-        swapFirstSq = null;
-        refreshCardVisuals();
-        renderCardTray();
-        const targetLabel =
-          def.target === 'friendly' ? 'Tap any of YOUR pieces (blue rings)!' :
-          def.target === 'enemy_non_king' ? 'Tap any ENEMY piece (not King)!' :
-          def.target === 'empty_half' ? 'Tap an EMPTY square on YOUR half!' :
-          def.target === 'friendly_pair' ? 'Tap 1st of YOUR pieces to swap!' :
-          'Tap one of YOUR Pawns (blue rings)!';
-        statusEl.textContent = `${def.icon} ${def.name}: ${targetLabel}`;
-        showKillBanner(`${def.icon} ${targetLabel}`);
-        markSceneActive();
-      }
-    });
-  });
-  document.getElementById('cancelCardCastBtn')?.addEventListener('click', () => {
-    activeCardCastId = null;
-    swapFirstSq = null;
-    refreshCardVisuals();
-    renderCardTray();
-    updateHUD();
-    markSceneActive();
-  });
+  return { model, mixer, scale, baseY, floats };
 }
 
-async function fireCardPlay(cardId, target, target2) {
-  if (gameMode !== 'squad' && !isTestCardsMode) return;
-  const def = getCardDef(cardId);
-  if (!isTestCardsMode) {
-    consumeCard(cardId);
-    const invLeft = (loadCardState().inventory || {})[cardId] || 0;
-    if (invLeft <= 0) exhaustedMatchCards.add(cardId);
-    teamCardUsedTurnIdx = moveHistory.length;
-  }
-  startCardRecoil(cardId, def?.recoilSec || 20);
-  activeCardCastId = null;
-  swapFirstSq = null;
-  const ev = { cardId, byTeam: playerSide, byEmail: localUserEmail, target: target || null, target2: target2 || null };
-  applyCardEventLocal(ev);
-  if (onlineMatchId) {
-    pushCardPlay(onlineMatchId, ev).catch(() => {});
-  }
-  renderCardTray();
-}
-
-// ==================== LIVE IN-MATCH CHAT (EMOJIS, TACTICAL STICKERS & CORNER POP-UP) ====================
-const MATCH_EMOJIS = ['🔥', '😎', '😂', '😱', '🫡', '👏', '💪', '👑', '⚔️', '🎯', '😢', '🤝'];
-const MATCH_STICKERS = [
-  { id: 'gg', label: 'GG!', bg1: '#f59e0b', bg2: '#78350f', ring: '#fef08a', glyph: '🏆' },
-  { id: 'boom', label: 'BOOM!', bg1: '#ef4444', bg2: '#450a0a', ring: '#fca5a5', glyph: '💥' },
-  { id: 'salute', label: 'RESPECT', bg1: '#65a30d', bg2: '#1f2937', ring: '#fde047', glyph: '🫡' },
-  { id: 'freeze', label: 'ICE COLD', bg1: '#06b6d4', bg2: '#0c4a6e', ring: '#bae6fd', glyph: '🧊' },
-  { id: 'crown', label: 'ROYAL', bg1: '#eab308', bg2: '#422006', ring: '#fef08a', glyph: '👑' },
-  { id: 'laugh', label: 'HAHA!', bg1: '#f97316', bg2: '#431407', ring: '#fdba74', glyph: '😂' },
-  { id: 'shock', label: 'WHOA!', bg1: '#a855f7', bg2: '#2e1065', ring: '#e9d5ff', glyph: '⚡' },
-  { id: 'shield', label: 'BLOCKED', bg1: '#3b82f6', bg2: '#172554', ring: '#93c5fd', glyph: '🛡️' }
-];
-const STICKER_BY_ID = Object.fromEntries(MATCH_STICKERS.map((s) => [s.id, s]));
-
-function makeStickerSvg(stk) {
-  return `<svg viewBox="0 0 96 96" aria-hidden="true">
-    <defs>
-      <radialGradient id="sg_${stk.id}" cx="35%" cy="28%" r="78%">
-        <stop offset="0%" stop-color="${stk.bg1}"/>
-        <stop offset="100%" stop-color="${stk.bg2}"/>
-      </radialGradient>
-    </defs>
-    <rect x="4" y="4" width="88" height="88" rx="22" fill="url(#sg_${stk.id})" stroke="${stk.ring}" stroke-width="4.5"/>
-    <circle cx="48" cy="41" r="24" fill="rgba(0,0,0,0.22)"/>
-    <text x="48" y="54" text-anchor="middle" font-size="38">${stk.glyph}</text>
-    <rect x="12" y="69" width="72" height="17" rx="8" fill="rgba(8,12,20,0.88)" stroke="${stk.ring}" stroke-width="1.4"/>
-    <text x="48" y="81" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10" font-weight="900" fill="${stk.ring}" letter-spacing="0.8">${stk.label}</text>
-  </svg>`;
-}
-
-function isPureEmojiMsg(txt) {
-  const s = String(txt || '').trim();
-  return s.length > 0 && s.length <= 6 && !/[A-Za-z0-9]/.test(s);
-}
-
-let _crpTimer = null;
-let _crpLeaveTimer = null;
-function showCornerReactionPop({ sender = 'COMMANDER', label = '', text = '', isTeam = false, sticker = null, emoji = '' }) {
-  const pop = document.getElementById('chatReactionPop');
-  const media = document.getElementById('crpMedia');
-  const senderEl = document.getElementById('crpSender');
-  const labelEl = document.getElementById('crpLabel');
-  if (!pop || !media) return;
-  clearTimeout(_crpTimer);
-  clearTimeout(_crpLeaveTimer);
-  pop.classList.remove('hidden', 'is-leaving', 'is-text-msg', 'is-team-msg');
-  if (sticker) {
-    media.innerHTML = makeStickerSvg(sticker);
-    if (labelEl) labelEl.textContent = sticker.label;
-  } else if (emoji) {
-    media.textContent = emoji;
-    if (labelEl) labelEl.textContent = label || 'REACTION';
-  } else {
-    pop.classList.add('is-text-msg');
-    if (isTeam) pop.classList.add('is-team-msg');
-    media.textContent = '💬';
-    if (labelEl) labelEl.textContent = String(text || label || '').slice(0, 120);
-  }
-  if (senderEl) senderEl.textContent = String(sender || 'COMMANDER').toUpperCase();
-  void pop.offsetWidth;
-  const stayMs = text ? 3400 : 2800;
-  _crpTimer = setTimeout(() => {
-    pop.classList.add('is-leaving');
-    _crpLeaveTimer = setTimeout(() => pop.classList.add('hidden'), 340);
-  }, stayMs);
-}
-
-let activeChatChannel = gameMode === 'squad' ? 'team' : 'all';
-let chatUnreadCount = 0;
-
-function initMatchChatUI() {
-  const toggleBtn = document.getElementById('chatToggleBtn');
-  const drawer = document.getElementById('chatDrawer');
-  const tabsEl = document.getElementById('chatChannelTabs');
-  const unreadEl = document.getElementById('chatUnreadBadge');
-  const listEl = document.getElementById('chatMessages');
-  const inputEl = document.getElementById('chatInput');
-  const sendBtn = document.getElementById('chatSendBtn');
-  const emojiGrid = document.getElementById('chatEmojiGrid');
-  const stickerGrid = document.getElementById('chatStickerGrid');
-  const quickRow = document.getElementById('chatQuickRow');
-  if (!toggleBtn || !drawer) return;
-
-  const canUseOnlineChat = Boolean(isOnlineMatch && onlineMatchId);
-  if (!canUseOnlineChat && !isTestCardsMode) {
-    toggleBtn.classList.add('hidden');
-    return;
-  }
-  toggleBtn.classList.remove('hidden');
-  if (gameMode === 'squad' && tabsEl) tabsEl.classList.remove('hidden');
-
-  if (emojiGrid) {
-    emojiGrid.innerHTML = MATCH_EMOJIS.map((em) => `<button type="button" class="chat-emoji-btn" data-emoji="${em}">${em}</button>`).join('');
-  }
-  if (stickerGrid) {
-    stickerGrid.innerHTML = MATCH_STICKERS.map((s) => `<button type="button" class="chat-sticker-btn" data-sticker="${s.id}">${makeStickerSvg(s)}<span>${s.label}</span></button>`).join('');
-  }
-
-  document.querySelectorAll('#chatPickerTabs [data-cpick]').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      const mode = tab.getAttribute('data-cpick');
-      document.querySelectorAll('#chatPickerTabs [data-cpick]').forEach((t) => t.classList.toggle('active', t === tab));
-      quickRow?.classList.toggle('hidden', mode !== 'quick');
-      emojiGrid?.classList.toggle('hidden', mode !== 'emoji');
-      stickerGrid?.classList.toggle('hidden', mode !== 'sticker');
-    });
-  });
-
-  toggleBtn.addEventListener('click', () => {
-    drawer.classList.toggle('hidden');
-    if (!drawer.classList.contains('hidden')) {
-      chatUnreadCount = 0;
-      if (unreadEl) { unreadEl.classList.add('hidden'); unreadEl.textContent = '0'; }
-    }
-  });
-  document.getElementById('closeChatBtn')?.addEventListener('click', () => drawer.classList.add('hidden'));
-  document.getElementById('chatReactionPop')?.addEventListener('click', () => {
-    drawer.classList.remove('hidden');
-    chatUnreadCount = 0;
-    if (unreadEl) { unreadEl.classList.add('hidden'); unreadEl.textContent = '0'; }
-    document.getElementById('chatReactionPop')?.classList.add('hidden');
-  });
-
-  tabsEl?.querySelectorAll('[data-chat-ch]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeChatChannel = btn.getAttribute('data-chat-ch');
-      tabsEl.querySelectorAll('[data-chat-ch]').forEach((b) => b.classList.toggle('active', b === btn));
-    });
-  });
-
-  const renderIncomingChatMsg = (msg) => {
-    if (msg.channel === 'team' && msg.team !== playerSide) return; // keep Team chat secret!
-    const isMine = (msg.senderEmail || '').toLowerCase() === localUserEmail && localUserEmail !== '';
-    const tag = msg.channel === 'team' ? '[TEAM]' : `[${msg.team === 'w' ? 'W' : 'B'}]`;
-    const rawText = String(msg.text || '');
-    const stkMatch = rawText.match(/^\[STICKER:([a-z0-9_]+)\]$/i);
-    const stk = stkMatch ? STICKER_BY_ID[stkMatch[1].toLowerCase()] : null;
-
-    const row = document.createElement('div');
-    if (stk) {
-      row.className = `chat-msg is-sticker ${msg.channel === 'team' ? 'team' : ''} ${isMine ? 'mine' : ''}`;
-      const svgWrap = document.createElement('div');
-      svgWrap.className = 'chat-msg-stk-svg';
-      svgWrap.innerHTML = makeStickerSvg(stk);
-      const txt = document.createElement('span');
-      txt.textContent = `${tag} ${isMine ? 'You' : msg.senderName}: ${stk.label}`;
-      row.appendChild(svgWrap);
-      row.appendChild(txt);
-      showCornerReactionPop({ sender: `${isMine ? 'YOU' : msg.senderName} ${tag}`, sticker: stk });
-    } else {
-      row.className = `chat-msg ${msg.channel === 'team' ? 'team' : ''} ${isMine ? 'mine' : ''}`;
-      row.textContent = `${tag} ${isMine ? 'You' : msg.senderName}: ${rawText}`;
-      if (isPureEmojiMsg(rawText)) {
-        showCornerReactionPop({ sender: `${isMine ? 'YOU' : msg.senderName} ${tag}`, emoji: rawText, label: 'EMOTE' });
-      } else if (rawText) {
-        // Pop up normal & quick chat messages in the corner (always for incoming when chat is closed, and on send for preview)
-        showCornerReactionPop({
-          sender: `${isMine ? 'YOU' : msg.senderName} ${tag}`,
-          text: rawText,
-          isTeam: msg.channel === 'team'
-        });
-      }
-    }
-    listEl?.appendChild(row);
-    if (listEl) listEl.scrollTop = listEl.scrollHeight;
-    if (drawer.classList.contains('hidden') && !isMine) {
-      chatUnreadCount++;
-      if (unreadEl) { unreadEl.textContent = String(chatUnreadCount); unreadEl.classList.remove('hidden'); }
-    }
-  };
-
-  const sendChatText = (text) => {
-    const clean = (text || '').trim();
-    if (!clean) return;
-    const payload = {
-      text: clean,
-      senderName: localUserName,
-      senderEmail: localUserEmail,
-      team: playerSide,
-      channel: gameMode === 'squad' ? activeChatChannel : 'all'
-    };
-    if (canUseOnlineChat) {
-      pushMatchChat(onlineMatchId, payload).catch(() => {});
-    } else {
-      renderIncomingChatMsg(payload);
-    }
-  };
-
-  sendBtn?.addEventListener('click', () => {
-    sendChatText(inputEl?.value || '');
-    if (inputEl) inputEl.value = '';
-  });
-  inputEl?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      sendChatText(inputEl.value);
-      inputEl.value = '';
-    }
-  });
-  quickRow?.querySelectorAll('[data-qmsg]').forEach((btn) => {
-    btn.addEventListener('click', () => sendChatText(btn.getAttribute('data-qmsg')));
-  });
-  emojiGrid?.querySelectorAll('[data-emoji]').forEach((btn) => {
-    btn.addEventListener('click', () => sendChatText(btn.getAttribute('data-emoji')));
-  });
-  stickerGrid?.querySelectorAll('[data-sticker]').forEach((btn) => {
-    btn.addEventListener('click', () => sendChatText(`[STICKER:${btn.getAttribute('data-sticker')}]`));
-  });
-
-  if (canUseOnlineChat) {
-    listenMatchChat(onlineMatchId, renderIncomingChatMsg);
-  }
-}
-let isPaused = false;
-let whiteSeconds = 0;
-let blackSeconds = 0;
-let desiredCamPos = null;
-let isTopView = false;
-let progress = loadProgress();
-
-function aimCameraAtSide(side) {
-  if (isTopView) return;
-  desiredCamPos = new THREE.Vector3(0, DEFAULT_CAM_POS.y, side === 'w' ? DEFAULT_CAM_POS.z : -DEFAULT_CAM_POS.z);
-  markSceneActive();
-}
-
-function formatTime(totalSec) {
-  const s = Math.floor(totalSec);
-  const mins = String(Math.floor(s / 60)).padStart(2, '0');
-  const secs = String(s % 60).padStart(2, '0');
-  return `${mins}:${secs}`;
-}
-
-function updateTimersUI() {
-  if (whiteTimeText) whiteTimeText.textContent = formatTime(whiteSeconds);
-  if (blackTimeText) blackTimeText.textContent = formatTime(blackSeconds);
-  if (whiteTimerPill) whiteTimerPill.classList.toggle('active', !gameState.gameOver && gameState.turn === 'w');
-  if (blackTimerPill) blackTimerPill.classList.toggle('active', !gameState.gameOver && gameState.turn === 'b');
-}
-let currentLevelCfg = getLevelConfig(progress.currentLevel);
-let selectedSq = null;
-let legalMovesForSelected = [];
-let isAnimating = false;
-let aiThinking = false;
-let moveHistory = [];
-let capturedByWhite = [];
-let capturedByBlack = [];
-
-const CAP_ICONS = { P: '🪖', N: '💣', B: '🎯', R: '🚀', Q: '⭐', K: '👑' };
-const MAT_VALS = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
-
-function renderCapturedAndLog() {
-  whiteCapIcons.textContent = capturedByWhite.length
-    ? capturedByWhite.map(c => CAP_ICONS[c[1]] || c[1]).join('')
-    : '—';
-  blackCapIcons.textContent = capturedByBlack.length
-    ? capturedByBlack.map(c => CAP_ICONS[c[1]] || c[1]).join('')
-    : '—';
-
-  const wScore = capturedByWhite.reduce((s, c) => s + (MAT_VALS[c[1]] || 0), 0);
-  const bScore = capturedByBlack.reduce((s, c) => s + (MAT_VALS[c[1]] || 0), 0);
-  const diff = wScore - bScore;
-  whiteMatDiff.textContent = diff > 0 ? `+${diff}` : '';
-  blackMatDiff.textContent = diff < 0 ? `+${-diff}` : '';
-
-  moveCountBadge.textContent = String(moveHistory.length);
-  if (moveHistory.length === 0) {
-    moveDrawerList.innerHTML = '<div class="empty-moves">No moves yet.</div>';
-    return;
-  }
-  let html = '';
-  for (let i = 0; i < moveHistory.length; i += 2) {
-    const num = Math.floor(i / 2) + 1;
-    const wMove = moveHistory[i] ? moveHistory[i].label : '';
-    const bMove = moveHistory[i + 1] ? moveHistory[i + 1].label : '';
-    html += `<div class="move-entry-row"><span class="move-entry-num">${num}.</span><span>${wMove}</span><span>${bMove}</span></div>`;
-  }
-  moveDrawerList.innerHTML = html;
-  moveDrawerList.scrollTop = moveDrawerList.scrollHeight;
-}
-
-function syncBoardMeshesFromState() {
-  while (allPiecesGroup.children.length > 0) {
-    disposePieceInstance(allPiecesGroup.children[0]);
-  }
-  pieceGrid = Array.from({ length: 8 }, () => Array(8).fill(null));
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
-      const code = gameState.board[r][c];
-      if (!code) continue;
-      const mesh = buildPieceMesh(code);
-      const pos = squareToWorld(r, c);
-      mesh.position.copy(pos);
-      mesh.rotation.y = code[0] === 'w' ? Math.PI : 0;
-      mesh.userData.team = code[0];
-      mesh.userData.baseScaleY = mesh.scale.y || 1;
-      allPiecesGroup.add(mesh);
-      pieceGrid[r][c] = mesh;
-    }
-  }
-  requestShadowUpdate();
-  markSceneActive();
-}
-
-function updateHUD() {
-  const rank = getRankForPoints(progress.rankPoints || 0);
-  rankChipEl.textContent = `${rank.badge} ${rank.title} (${progress.rankPoints || 0} RP)`;
-  if (coinCountEl) coinCountEl.textContent = String(progress.coins ?? 0);
-
-const advTeamSize = Number(onlineMatchMeta?.teamSize || urlParams.get('size') || 2);
-  greetingEl.textContent = gameMode === 'squad'
-    ? `${advTeamSize}v${advTeamSize} Adventure (${playerSide === 'w' ? 'White' : 'Black'})`
-    : (gameMode === 'online'
-        ? `Online (${playerSide === 'w' ? 'White' : 'Black'})`
-        : (gameMode === 'ai' ? `Level ${currentLevelCfg.level}` : '2 Players'));
-
-  if (gameState.gameOver) return;
-  if (isPaused) {
-    statusEl.textContent = '⏸️ Game Paused — Click Resume to continue';
-    return;
-  }
-  if (aiThinking) {
-    statusEl.textContent = `Level ${currentLevelCfg.level} AI is thinking...`;
-    return;
-  }
-  const sideLabel = gameState.turn === 'w' ? 'White' : 'Black';
-  const who = gameMode === 'ai'
-    ? (gameState.turn === playerSide ? `Your Turn (${sideLabel})` : `AI Turn (${sideLabel})`)
-    : `${gameState.turn === 'w' ? 'Player 1' : 'Player 2'} (${sideLabel})`;
-  const chk = isInCheck(gameState.board, gameState.turn) ? ' — CHECK!' : '';
-  statusEl.textContent = `${who}${chk}`;
-  applyBattlefieldTheme();
-  updateTimersUI();
-  updateHintUndoLabels();
-}
-
-function triggerAIIfNeeded() {
-  if (isPaused || gameState.gameOver || gameMode !== 'ai' || gameState.turn === playerSide) return;
-  aiThinking = true;
-  updateHUD();
+const lobbyLoadStart = Date.now();
+function hideLobbyLoadingOverlay() {
+  const ov = document.getElementById('lobbyLoadingOverlay');
+  if (!ov || ov.dataset.hiding) return;
+  ov.dataset.hiding = '1';
+  const bar = document.getElementById('lobbyLoadingBar');
+  const txt = document.getElementById('lobbyLoadingText');
+  if (bar) bar.style.width = '100%';
+  if (txt) txt.textContent = 'Command Lobby Ready!';
+  const elapsed = Date.now() - lobbyLoadStart;
+  const delay = Math.max(0, 1100 - elapsed);
   setTimeout(() => {
-    aiThinking = false;
-    if (isPaused || gameState.gameOver || gameState.turn === playerSide) return;
-    let aiMove = chooseAIMove(gameState, currentLevelCfg);
-    if (isTestCardsMode && aiMove) {
-      const isBadMove = (m) =>
-        activeCardEffects.freezes.some((f) => f.r === m.fromR && f.c === m.fromC && f.byTeam === playerSide) ||
-        activeCardEffects.shields.some((s) => s.r === m.toR && s.c === m.toC && s.byTeam === playerSide && gameState.board[m.toR][m.toC]);
-      if (isBadMove(aiMove)) {
-        const alt = getLegalMoves(gameState, gameState.turn).find((m) => !isBadMove(m));
-        if (alt) aiMove = alt;
-      }
-    }
-    if (aiMove) executeMove(aiMove);
-  }, 80);
+    ov.style.opacity = '0';
+    if (typeof tryLockLandscape === 'function') tryLockLandscape();
+    setTimeout(() => ov.remove(), 480);
+  }, delay);
 }
+setTimeout(() => {
+  const bar = document.getElementById('lobbyLoadingBar');
+  if (bar && bar.style.width !== '100%') bar.style.width = '78%';
+}, 250);
+setTimeout(hideLobbyLoadingOverlay, 6000);
 
-function startLevel(levelNum) {
-  progress.currentLevel = levelNum;
-  currentLevelCfg = getLevelConfig(levelNum);
-  gameState = createInitialState();
-  selectedSq = null;
-  legalMovesForSelected = [];
-  isAnimating = false;
-  aiThinking = false;
-  isPaused = false;
-  killStreakCount = 0;
-  whiteSeconds = 0;
-  blackSeconds = 0;
-  matchHintsUsed = 0;
-  matchUndosUsed = 0;
-  applyBattlefieldTheme();
-  updateTimersUI();
-  warzoneAudio.setPaused(false);
-  setHudBtn(pauseBtn, 'pause', 'Pause');
-  modalPauseBtn.textContent = '⏸️ Pause Game';
-  moveHistory = [];
-  capturedByWhite = [];
-  capturedByBlack = [];
-  clearLegalMarkers();
-  clearHintRings();
-  clearActiveAnims();
-  // Clean up any active card recoil timers / effects between matches
-  cardRecoilMap.clear();
-  exhaustedMatchCards.clear();
-  teamCardUsedTurnIdx = -1;
-  activeCardCastId = null;
-  swapFirstSq = null;
-  activeCardEffects.fog = null;
-  activeCardEffects.ghosts = [];
-  activeCardEffects.shields = [];
-  activeCardEffects.freezes = [];
-  activeCardEffects.decoys = [];
-  activeCardEffects.rallySq = null;
-  updateRecoilDOMTicks();
-  renderCardTray();
-  syncBoardMeshesFromState();
-  updateCheckIndicator(false);
-  renderCapturedAndLog();
-  resultModal.classList.add('hidden');
-  camera.position.set(0, DEFAULT_CAM_POS.y, playerSide === 'w' ? DEFAULT_CAM_POS.z : -DEFAULT_CAM_POS.z);
-  controls.target.set(0, 0.2, 0);
-  controls.update();
-  updateHUD();
-  triggerAIIfNeeded();
+let selectedSquadSize = Math.max(1, Math.min(3, Number(localStorage.getItem('soldierChessSquadSize') || 2)));
+let kingBasePosX = 0;
+let currentSquad = null;
+let squadUnsub = null;
+let squadQueueCancel = null;
+
+function createPartnerSlot(color = '#38bdf8') {
+  const pedestal = createHeroPedestal(color, 0.92);
+  pedestal.group.position.set(0.88, BOARD_TILE_TOP_Y, 0);
+  pedestal.group.visible = false;
+  return { root: null, mixer: null, baseScaleY: 1, baseY: KING_PEDESTAL_TOP_Y, floats: false, url: null, loadToken: 0, posX: 0.88, ring: pedestal.ring, pedestal };
 }
+const partnerSlots = [createPartnerSlot('#38bdf8'), createPartnerSlot('#c084fc')];
 
-function checkGameEnd() {
-  const moves = getLegalMoves(gameState, gameState.turn);
-  const inCheck = isInCheck(gameState.board, gameState.turn);
+function loadLobbyKingModel(forceFallback = false) {
+  const prog = dedupeEquippedBySlot(syncLevelKingUnlocks(loadProgress()));
+  const kingInfo = forceFallback ? DEFAULT_LOBBY_KING : getEquippedKingInfo(prog.equippedItems || []);
+  const targetUrl = kingInfo.url;
+  activeKingInfo = kingInfo;
 
-  if (moves.length === 0) {
-    gameState.gameOver = true;
-    if (inCheck) {
-      const whiteWon = gameState.turn === 'b';
-      if (gameMode === 'ai' && whiteWon === (playerSide === 'w')) {
-        if (isTestCardsMode) {
-          playSound('win');
-          resultIconEl.innerHTML = renderResultStickerHtml('victory', 'assets/sticker-victory.png', 'Practice Complete');
-          resultTitleEl.textContent = 'Practice Win!';
-          resultDescEl.textContent = 'Card Test Sandbox complete — no Coins, XP, or Stage rewards earned.';
-          rankUnlockBox.classList.add('hidden');
-          if (coinRewardBox) coinRewardBox.classList.add('hidden');
-          nextLevelBtn.style.display = 'none';
-          openResultModal('victory');
-          updateHUD();
-          return true;
-        }
-        const wonLvl = currentLevelCfg.level;
-        const winCoins = getAiLevelCoinReward(wonLvl);
-        progress = unlockNextLevel(wonLvl);
-        progress = addCoins(winCoins);
-        const xpRes = awardPlayerXP(60, true);
-        progress = xpRes.prog;
-        const milestone = xpRes.milestone;
-        progress = recordMatchStats('ai', true, 20);
-        incrementMissionProgress('win_ai', 1);
-        incrementMissionProgress('play_match', 1);
-        recordMatchHistory({
-          mode: 'ai',
-          result: 'win',
-          detail: `Cleared AI Stage ${wonLvl} (+${xpRes.xpGained} XP${xpRes.leveledUp ? ` → Lv.${xpRes.newLevel}` : ''})`,
-          coinsEarned: winCoins + (milestone.claimed ? milestone.coins : 0),
-          moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
-        });
-        playSound('win');
+  // Always sync pedestal accent glow with the equipped King's theme immediately
+  setPedestalAccent(heroPedestal, kingInfo.accent);
 
-        resultIconEl.innerHTML = renderResultStickerHtml('victory', 'assets/sticker-victory.png', 'Victory');
-        resultTitleEl.textContent = `AI Stage ${wonLvl} Cleared!`;
-        resultDescEl.textContent = xpRes.leveledUp
-          ? `LEVEL UP! Player Lv.${xpRes.newLevel} • +${xpRes.xpGained} XP`
-          : `Checkmate! +${xpRes.xpGained} XP (Player Lv.${xpRes.newLevel})`;
-
-        rankUnlockBox.classList.add('hidden');
-        const crateRes = recordMilestoneWinForCrate();
-        if (coinRewardBox && coinRewardText) {
-          coinRewardBox.classList.remove('hidden');
-          const mExtra = milestone.claimed && milestone.coins > 0 ? ` + 🏆 ${milestone.coins} Milestone` : '';
-          coinRewardText.textContent = `+${winCoins} Coins${mExtra} • Check Cards to claim earned cards!`;
-        }
-        nextLevelBtn.style.display = wonLvl < MAX_LEVELS ? 'inline-block' : 'none';
-        openResultModal('victory');
-
-        if (milestone.claimed && milestoneModal) {
-          showMilestonePopup(milestone);
-        }
-      } else {
-        const winner = whiteWon ? 'White' : 'Black';
-        const isVictory = gameMode === 'pvp' || whiteWon === (playerSide === 'w');
-        resultIconEl.innerHTML = isVictory
-          ? renderResultStickerHtml('victory', 'assets/sticker-victory.png', 'Victory')
-          : renderResultStickerHtml('defeat', 'assets/sticker-defeat.png', 'Defeat');
-        resultTitleEl.textContent = isVictory ? 'Victory!' : 'Mission Failed';
-        resultDescEl.textContent = `Checkmate! ${winner} wins.`;
-        rankUnlockBox.classList.add('hidden');
-        if (isOnlineMatch) {
-          const rRes = updateOnlineRank(isVictory);
-          progress = rRes.prog;
-          const winCoins = gameMode === 'squad' ? 1600 : 1200;
-          const lossCoins = gameMode === 'squad' ? 250 : 200;
-          const earnedCoins = isVictory ? winCoins : lossCoins;
-          const xpRes = awardPlayerXP(isVictory ? (gameMode === 'squad' ? 120 : 100) : (gameMode === 'squad' ? 40 : 35), true);
-          progress = xpRes.prog;
-          if (isVictory) {
-            progress = addCoins(winCoins);
-            if (gameMode === 'squad') recordSquadWin();
-            const crateRes = recordMilestoneWinForCrate();
-            if (rRes.newRank.title !== rRes.oldRank.title) {
-              rankUnlockBox.classList.remove('hidden');
-              newRankBadgeEl.textContent = rRes.newRank.badge;
-              newRankTextEl.textContent = `Rank Up: ${rRes.newRank.title} (+25 RP)!`;
-            }
-            if (coinRewardBox && coinRewardText) {
-              coinRewardBox.classList.remove('hidden');
-              const mExtra = xpRes.milestone.claimed && xpRes.milestone.coins > 0 ? ` + 🏆 ${xpRes.milestone.coins}` : '';
-              coinRewardText.textContent = `+${winCoins} Coins${mExtra} & +${xpRes.xpGained} XP • Check Cards to claim!`;
-            }
-          } else {
-            progress = addCoins(lossCoins);
-            resultDescEl.textContent = `Checkmate! ${winner} wins. (${rRes.delta} RP • +${xpRes.xpGained} XP)`;
-            if (coinRewardBox && coinRewardText) {
-              coinRewardBox.classList.remove('hidden');
-              const mExtra = xpRes.milestone.claimed && xpRes.milestone.coins > 0 ? ` + 🏆 ${xpRes.milestone.coins}` : '';
-              coinRewardText.textContent = `+${lossCoins} Effort Bonus Coins${mExtra} & +${xpRes.xpGained} XP!`;
-            }
-          }
-          if (xpRes.milestone.claimed && milestoneModal) {
-            showMilestonePopup(xpRes.milestone);
-          }
-          recordMatchHistory({
-            mode: gameMode,
-            result: isVictory ? 'win' : 'loss',
-            detail: `${gameMode === 'squad' ? '2v2 Squad' : 'Online'} ${isVictory ? 'Win (+25 RP)' : 'Loss (-15 RP)'}`,
-            coinsEarned: earnedCoins,
-            moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
-          });
-          incrementMissionProgress('play_match', 1);
-        } else if (gameMode === 'pvp') {
-          progress = addCoins(150);
-          const xpRes = awardPlayerXP(40, true);
-          progress = xpRes.prog;
-          progress = recordMatchStats('pvp', true, 5);
-          incrementMissionProgress('play_pvp', 1);
-          incrementMissionProgress('play_match', 1);
-          recordMatchHistory({
-            mode: 'pvp',
-            result: 'win',
-            detail: `${winner} won 2-Player match (+${xpRes.xpGained} XP)`,
-            coinsEarned: 150,
-            moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
-          });
-          if (coinRewardBox && coinRewardText) {
-            coinRewardBox.classList.remove('hidden');
-            coinRewardText.textContent = `+150 Coins & +${xpRes.xpGained} XP (Lv.${xpRes.newLevel})!`;
-          }
-          if (xpRes.milestone.claimed && milestoneModal) {
-            showMilestonePopup(xpRes.milestone);
-          }
-        } else {
-          let aiLossCoins = 0;
-          if (gameMode === 'ai' && !isTestCardsMode) {
-            recordAiLoss();
-            if (moveHistory.length >= 10) {
-              aiLossCoins = 100;
-              progress = addCoins(aiLossCoins);
-            }
-            const xpRes = awardPlayerXP(20, true);
-            progress = xpRes.prog;
-            resultDescEl.textContent = `Checkmate! ${winner} wins. (+${xpRes.xpGained} XP • Lv.${xpRes.newLevel})`;
-            if (xpRes.milestone.claimed && milestoneModal) {
-              showMilestonePopup(xpRes.milestone);
-            }
-          } else if (gameMode === 'ai' && isTestCardsMode) {
-            resultDescEl.textContent = `Checkmate! ${winner} wins. (Card Test Sandbox — no rewards/losses recorded.)`;
-          }
-          if (!isTestCardsMode) {
-            incrementMissionProgress('play_match', 1);
-            recordMatchHistory({
-              mode: 'ai',
-              result: 'loss',
-              detail: `Defeat on Level ${currentLevelCfg.level}`,
-              coinsEarned: aiLossCoins,
-              moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
-            });
-          }
-          if (coinRewardBox && coinRewardText) {
-            if (aiLossCoins > 0) {
-              coinRewardBox.classList.remove('hidden');
-              coinRewardText.textContent = `+${aiLossCoins} Effort Bonus Coins (Played ${moveHistory.length} moves)!`;
-            } else {
-              coinRewardBox.classList.add('hidden');
-            }
-          }
-        }
-        nextLevelBtn.style.display = 'none';
-        openResultModal(isVictory ? 'victory' : 'defeat');
-      }
-      statusEl.textContent = `Checkmate! ${gameState.turn === 'b' ? 'White' : 'Black'} wins!`;
-    } else if (isTestCardsMode) {
-      gameState.gameOver = true;
-      resultIconEl.innerHTML = renderResultStickerHtml('draw', 'assets/sticker-draw.png', 'Match Draw');
-      resultTitleEl.textContent = 'Stalemate';
-      resultDescEl.textContent = 'Card Test Sandbox draw — no rewards recorded.';
-      rankUnlockBox.classList.add('hidden');
-      if (coinRewardBox) coinRewardBox.classList.add('hidden');
-      nextLevelBtn.style.display = 'none';
-      openResultModal('draw');
-      updateHUD();
-      return true;
-    } else {
-      gameState.gameOver = true;
-      const drawXp = awardPlayerXP(30, true);
-      progress = drawXp.prog;
-      recordMatchHistory({
-        mode: gameMode,
-        result: 'draw',
-        detail: `Stalemate (+${drawXp.xpGained} XP)`,
-        coinsEarned: 0,
-        moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
-      });
-      resultIconEl.innerHTML = renderResultStickerHtml('draw', 'assets/sticker-draw.png', 'Match Draw');
-      resultTitleEl.textContent = 'Stalemate';
-      resultDescEl.textContent = `Draw — No legal moves remaining. (+${drawXp.xpGained} XP • Lv.${drawXp.newLevel})`;
-      rankUnlockBox.classList.add('hidden');
-      if (coinRewardBox) coinRewardBox.classList.add('hidden');
-      nextLevelBtn.style.display = 'none';
-      openResultModal('draw');
-      if (drawXp.milestone.claimed && milestoneModal) showMilestonePopup(drawXp.milestone);
-    }
-    updateHUD();
-    return true;
-  }
-
-  if (gameState.halfMoveClock >= 100 || isInsufficientMaterial(gameState.board)) {
-    gameState.gameOver = true;
-    if (isTestCardsMode) {
-      resultIconEl.innerHTML = renderResultStickerHtml('draw', 'assets/sticker-draw.png', 'Match Draw');
-      resultTitleEl.textContent = 'Draw';
-      resultDescEl.textContent = 'Card Test Sandbox draw — no rewards recorded.';
-      rankUnlockBox.classList.add('hidden');
-      if (coinRewardBox) coinRewardBox.classList.add('hidden');
-      nextLevelBtn.style.display = 'none';
-      openResultModal('draw');
-      updateHUD();
-      return true;
-    }
-    const drawXp = awardPlayerXP(30, true);
-    progress = drawXp.prog;
-    recordMatchHistory({
-      mode: gameMode,
-      result: 'draw',
-      detail: `Draw (+${drawXp.xpGained} XP)`,
-      coinsEarned: 0,
-      moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
-    });
-    resultIconEl.innerHTML = renderResultStickerHtml('draw', 'assets/sticker-draw.png', 'Match Draw');
-    resultTitleEl.textContent = 'Draw';
-    resultDescEl.textContent = `Insufficient material or 50-move draw. (+${drawXp.xpGained} XP • Lv.${drawXp.newLevel})`;
-    rankUnlockBox.classList.add('hidden');
-    if (coinRewardBox) coinRewardBox.classList.add('hidden');
-    nextLevelBtn.style.display = 'none';
-    openResultModal('draw');
-    if (drawXp.milestone.claimed && milestoneModal) showMilestonePopup(drawXp.milestone);
-    return true;
-  }
-  return false;
-}
-
-function executeMove(move, isRemote = false) {
-  const pieceCode = gameState.board[move.fromR][move.fromC];
-  const snapshot = cloneState(gameState);
-  const capWBefore = capturedByWhite.slice();
-  const capBBefore = capturedByBlack.slice();
-  const { next, captured, capCoords, rookMove } = applyMove(gameState, move);
-
-  const fromStr = FILES[move.fromC] + (8 - move.fromR);
-  const toStr = FILES[move.toC] + (8 - move.toR);
-  const pTag = pieceCode[1] === 'P' ? '' : pieceCode[1];
-  const label = move.castle === 'K' ? 'O-O' : move.castle === 'Q' ? 'O-O-O' : `${pTag}${fromStr}${captured ? 'x' : '→'}${toStr}`;
-
-  if (captured) {
-    if (pieceCode[0] === 'w') capturedByWhite.push(captured);
-    else capturedByBlack.push(captured);
-  }
-  moveHistory.push({
-    label,
-    snapshot,
-    capWBefore,
-    capBBefore,
-    move: { fromR: move.fromR, fromC: move.fromC, toR: move.toR, toC: move.toC, promo: move.promo || null }
-  });
-  if (isOnlineMatch && onlineMatchId && !isRemote) {
-    lastOnlineMoveIdx = moveHistory.length;
-    pushOnlineMove(onlineMatchId, {
-      fromR: move.fromR,
-      fromC: move.fromC,
-      toR: move.toR,
-      toC: move.toC,
-      promo: move.promo || null,
-      by: playerSide,
-      byEmail: localUserEmail,
-      idx: lastOnlineMoveIdx
-    }).catch((err) => console.warn('pushOnlineMove failed:', err));
-  }
-  shiftCardCoordsOnMove(move);
-  renderCapturedAndLog();
-  if (gameMode === 'squad' || isTestCardsMode) setTimeout(refreshCardVisuals, 10);
-
-  const attackerMesh = pieceGrid[move.fromR][move.fromC];
-  const victimMesh = capCoords ? pieceGrid[capCoords.r][capCoords.c] : null;
-  const targetPos = squareToWorld(move.toR, move.toC);
-
-  pieceGrid[move.fromR][move.fromC] = null;
-  if (capCoords) pieceGrid[capCoords.r][capCoords.c] = null;
-
-  let finalMesh = attackerMesh;
-  if (move.promo) {
-    incrementAchievementStat('promotions', 1);
-    if (gameMode === 'pvp' || pieceCode[0] === playerSide) {
-      incrementMissionProgress('promote', 1);
-    }
-    const prevPos = attackerMesh.position.clone();
-    const prevRotY = attackerMesh.rotation.y;
-    disposePieceInstance(attackerMesh);
-    finalMesh = buildPieceMesh(pieceCode[0] + move.promo);
-    finalMesh.position.copy(prevPos);
-    finalMesh.rotation.y = prevRotY;
-    finalMesh.userData.team = pieceCode[0];
-    finalMesh.userData.baseScaleY = finalMesh.scale.y || 1;
-    allPiecesGroup.add(finalMesh);
-  }
-  pieceGrid[move.toR][move.toC] = finalMesh;
-
-  if (rookMove) {
-    incrementAchievementStat('castles', 1);
-    if (gameMode === 'pvp' || pieceCode[0] === playerSide) {
-      incrementMissionProgress('castle', 1);
-    }
-    const rookMesh = pieceGrid[rookMove.fromR][rookMove.fromC];
-    pieceGrid[rookMove.fromR][rookMove.fromC] = null;
-    pieceGrid[rookMove.toR][rookMove.toC] = rookMesh;
-    if (rookMesh) queueWalk(rookMesh, squareToWorld(rookMove.toR, rookMove.toC));
-    showEventSticker('assets/sticker-castling.png', 2000);
-  } else if (move.enPassant) {
-    showEventSticker('assets/sticker-en-passant.png', 2000);
-  }
-
-  gameState = next;
-  selectedSq = null;
-  legalMovesForSelected = [];
-  clearLegalMarkers();
-  clearHintRings();
-  isAnimating = true;
-
-  const finishTurn = () => {
-    isAnimating = false;
-    updateCheckIndicator(true);
-    updateHUD();
-    if (!checkGameEnd()) {
-      if (gameMode === 'pvp') {
-        aimCameraAtSide(gameState.turn);
-      } else {
-        triggerAIIfNeeded();
-      }
-    }
-  };
-
-  if (captured && victimMesh) {
-    if (gameMode === 'pvp' || pieceCode[0] === playerSide) {
-      incrementMissionProgress('capture', 1);
-      if (captured[1] === 'Q') incrementMissionProgress('capture_queen', 1);
-      recordCaptureStat(1);
-      awardPlayerXP(4, false);
-    }
-    runCombatElimination(pieceCode, finalMesh, victimMesh, targetPos, finishTurn);
-  } else {
-    queueWalk(finalMesh, targetPos, finishTurn);
-  }
-}
-
-// ==================== RAYCASTING (CLICK / TAP PIECE OR SQUARE) ====================
-const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
-let downPos = { x: 0, y: 0 };
-
-window.addEventListener('pointerdown', () => {
-  if (window.innerWidth <= 950 && screen.orientation && screen.orientation.lock) {
-    screen.orientation.lock('landscape').catch(() => {});
-  }
-}, { once: true });
-
-renderer.domElement.addEventListener('pointerdown', (e) => {
-  downPos = { x: e.clientX, y: e.clientY };
-  markSceneActive();
-});
-renderer.domElement.addEventListener('wheel', markSceneActive, { passive: true });
-
-function findGridCoordsForPieceRoot(rootObj) {
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
-      if (pieceGrid[r][c] === rootObj) return { row: r, col: c };
-    }
-  }
-  return null;
-}
-
-function pickBoardSquareFromRay() {
-  // 1) First raycast against full 3D piece bodies (head, torso, weapon, shield, legs — not just the bottom tile!)
-  const pieceHits = raycaster.intersectObjects(allPiecesGroup.children, true);
-  let fallbackPieceCoord = null;
-  const seenRoots = new Set();
-  for (let i = 0; i < pieceHits.length; i++) {
-    let cur = pieceHits[i].object;
-    while (cur && cur.parent && cur.parent !== allPiecesGroup) {
-      cur = cur.parent;
-    }
-    if (!cur || cur.parent !== allPiecesGroup || seenRoots.has(cur)) continue;
-    seenRoots.add(cur);
-    if (!cur.visible) continue;
-    const coords = findGridCoordsForPieceRoot(cur);
-    if (!coords) continue;
-    const { row, col } = coords;
-    const code = gameState.board[row]?.[col];
-    if (!code) continue;
-    // Skip hidden enemy Ghost pieces so ray passes through them fairly
-    const isHiddenGhost = activeCardEffects.ghosts.some(
-      (g) => g.r === row && g.c === col && g.byTeam !== cardViewPerspective
-    );
-    if (isHiddenGhost) continue;
-    // Priority: if a friendly piece is already selected & this piece is a legal capture target, grab it immediately!
-    if (selectedSq && legalMovesForSelected.some((m) => m.toR === row && m.toC === col)) {
-      return coords;
-    }
-    // Priority: clicking any part of your own piece selects it immediately
-    if (code[0] === gameState.turn) {
-      return coords;
-    }
-    if (!fallbackPieceCoord) fallbackPieceCoord = coords;
-  }
-  if (fallbackPieceCoord) return fallbackPieceCoord;
-
-  // 2) Fallback: raycast against flat chessboard tiles for empty destination squares
-  const tileHits = raycaster.intersectObjects(tileMeshes, false);
-  if (tileHits.length === 0) return null;
-  return tileHits[0].object.userData;
-}
-
-renderer.domElement.addEventListener('pointerup', async (e) => {
-  const tapTol = e.pointerType === 'touch' ? 14 : 9;
-  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > tapTol) return;
-  if (isPaused || gameState.gameOver || isAnimating || aiThinking) return;
-  if ((gameMode === 'ai' || isOnlineMatch) && gameState.turn !== playerSide) return;
-
-  const rect = renderer.domElement.getBoundingClientRect();
-  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-  raycaster.setFromCamera(pointer, camera);
-
-  const picked = pickBoardSquareFromRay();
-  if (!picked) return;
-  const { row, col } = picked;
-
-  // Handle Power Card targeting in Adventure 2v2 mode
-  if (activeCardCastId && (gameMode === 'squad' || isTestCardsMode)) {
-    const def = getCardDef(activeCardCastId);
-    const code = gameState.board[row][col];
-    if (def?.target === 'friendly' && code && code[0] === playerSide) {
-      await fireCardPlay(activeCardCastId, { r: row, c: col }, null);
-      return;
-    }
-    if (def?.target === 'enemy_non_king' && code && code[0] !== playerSide && code[1] !== 'K') {
-      await fireCardPlay(activeCardCastId, { r: row, c: col }, null);
-      return;
-    }
-    if (def?.target === 'empty_half' && !code) {
-      const inOwnHalf = playerSide === 'w' ? row >= 4 : row <= 3;
-      if (inOwnHalf) {
-        await fireCardPlay(activeCardCastId, { r: row, c: col }, null);
-        return;
-      }
-      statusEl.textContent = 'Pick an empty square on YOUR half!';
-      return;
-    }
-    if (def?.target === 'friendly_pair' && code && code[0] === playerSide && code[1] !== 'K') {
-      if (!swapFirstSq) {
-        swapFirstSq = { r: row, c: col };
-        statusEl.textContent = '🔄 Swap: Now tap 2nd friendly piece (not King)!';
-        return;
-      }
-      if (swapFirstSq.r !== row || swapFirstSq.c !== col) {
-        await fireCardPlay(activeCardCastId, swapFirstSq, { r: row, c: col });
-        return;
-      }
-    }
-    if (def?.target === 'friendly_pawn' && code === `${playerSide}P`) {
-      const dir = playerSide === 'w' ? -1 : 1;
-      const r1 = row + dir;
-      const r2 = row + dir * 2;
-      const destR = (r2 >= 0 && r2 < 8 && !gameState.board[r1]?.[col] && !gameState.board[r2]?.[col])
-        ? r2
-        : ((r1 >= 0 && r1 < 8 && !gameState.board[r1]?.[col]) ? r1 : -1);
-      if (destR >= 0) {
-        await fireCardPlay(activeCardCastId, { r: row, c: col }, { r: destR, c: col });
-        return;
-      }
-      statusEl.textContent = 'That Pawn is blocked!';
-      return;
-    }
-    statusEl.textContent = `${def?.icon || '🃏'} Invalid square! Tap a blue-ringed square (or ✕ to cancel).`;
+  if (loadedKingUrl === targetUrl && kingRoot) {
+    kingRoot.position.x = kingRoot.position.x - (kingRoot.userData?.lastPosX || 0) + kingBasePosX;
+    kingRoot.userData.lastPosX = kingBasePosX;
+    hideLobbyLoadingOverlay();
     return;
   }
+  loadedKingUrl = targetUrl;
+  const myToken = ++kingLoadToken;
 
-  if (selectedSq) {
-    const match = legalMovesForSelected.find(m => m.toR === row && m.toC === col);
-    if (match) {
-      // Block capture if target square has an active Iron Shield card!
-      const isShielded = activeCardEffects.shields.some((s) => s.r === row && s.c === col && s.byTeam !== gameState.turn);
-      if (isShielded && gameState.board[row][col]) {
-        statusEl.textContent = '🛡️ That piece is protected by Iron Shield!';
-        return;
-      }
-      const runWithSquadLock = async (mv) => {
-        if (gameMode === 'squad' && onlineMatchId) {
-          const gotLock = await claimTurnLock(onlineMatchId, moveHistory.length + 1, localUserEmail);
-          if (!gotLock) {
-            statusEl.textContent = '🤝 Teammate already played this turn!';
-            return;
-          }
+  gltfLoader.load(
+    targetUrl,
+    (gltf) => {
+      if (myToken !== kingLoadToken) return; // Stale async load — ignore!
+      if (kingRoot) {
+        if (kingMixer) {
+          kingMixer.stopAllAction();
+          kingMixer.uncacheRoot(kingRoot);
+          kingMixer = null;
         }
-        executeMove(mv);
-      };
-      if (match.promo) {
-        promoModal.classList.remove('hidden');
-        const onPick = (ev) => {
-          const btn = ev.target.closest('button[data-promo]');
-          if (!btn) return;
-          promoModal.classList.add('hidden');
-          promoGrid.removeEventListener('click', onPick);
-          runWithSquadLock({ ...match, promo: btn.dataset.promo });
-        };
-        promoGrid.addEventListener('click', onPick);
+        scene.remove(kingRoot);
+        kingRoot = null;
+      }
+      const fitted = fitAndGroundLobbyKing(gltf, kingInfo, kingBasePosX);
+      fitted.model.userData.lastPosX = kingBasePosX;
+      scene.add(fitted.model);
+      kingRoot = fitted.model;
+      kingMixer = fitted.mixer;
+      kingBaseScaleY = fitted.scale;
+      kingBaseY = fitted.baseY;
+      kingFloats = fitted.floats;
+      requestLobbyShadowUpdate();
+      hideLobbyLoadingOverlay();
+    },
+    undefined,
+    () => {
+      if (myToken !== kingLoadToken) return;
+      if (!forceFallback && targetUrl !== DEFAULT_LOBBY_KING.url) {
+        loadedKingUrl = null;
+        loadLobbyKingModel(true);
         return;
       }
-      await runWithSquadLock(match);
-      return;
+      hideLobbyLoadingOverlay();
     }
-  }
+  );
+}
+loadLobbyKingModel();
 
-  const clickedCode = gameState.board[row][col];
-  if (clickedCode && clickedCode[0] === gameState.turn) {
-    const isFrozen = activeCardEffects.freezes.some((f) => f.r === row && f.c === col && f.byTeam !== gameState.turn);
-    if (isFrozen) {
-      statusEl.textContent = '🧊 This piece is Frozen for 1 turn!';
-      return;
+function loadSlotKingModel(slot, partnerMeta, posX, plateEl) {
+  if (!partnerMeta) {
+    slot.loadToken++;
+    if (slot.root) {
+      if (slot.mixer) {
+        slot.mixer.stopAllAction();
+        slot.mixer.uncacheRoot(slot.root);
+        slot.mixer = null;
+      }
+      scene.remove(slot.root);
+      slot.root = null;
+      slot.url = null;
     }
-    selectedSq = { r: row, c: col };
-    legalMovesForSelected = getLegalMoves(gameState, gameState.turn).filter(
-      m => m.fromR === row && m.fromC === col
-    );
-    showLegalMarkers(legalMovesForSelected, gameState.board);
-    statusEl.textContent = `Selected ${FILES[col].toUpperCase()}${8 - row} — Choose target square`;
-  } else {
-    selectedSq = null;
-    legalMovesForSelected = [];
-    clearLegalMarkers();
-    updateHUD();
+    slot.pedestal.group.visible = false;
+    slot.pedestal.beam.visible = false;
+    if (plateEl) plateEl.classList.add('hidden');
+    return;
   }
-});
-
-// ==================== 2000-LEVEL MODAL UI ====================
-let activeTierStart = 1;
-
-function renderLevelsModal() {
-  const rank = getRankForPoints(progress.rankPoints || 0);
-  campaignSummaryEl.textContent = `Unlocked: ${progress.unlockedLevel} / ${MAX_LEVELS} • Rank: ${rank.badge} ${rank.title} • Coins: ${progress.coins ?? 0}`;
-
-  tierTabsEl.innerHTML = '';
-  for (let s = 1; s <= MAX_LEVELS; s += 50) {
-    const e = Math.min(MAX_LEVELS, s + 49);
-    const tab = document.createElement('button');
-    tab.className = `tier-tab ${activeTierStart === s ? 'active' : ''}`;
-    tab.textContent = `${s}–${e}`;
-    tab.addEventListener('click', () => {
-      activeTierStart = s;
-      renderLevelsModal();
-    });
-    tierTabsEl.appendChild(tab);
+  const prevX = slot.posX;
+  slot.posX = posX;
+  slot.pedestal.group.visible = true;
+  slot.pedestal.group.position.x = posX;
+  slot.pedestal.beam.visible = gfxCfg.quality !== 'low';
+  if (slot.root && prevX !== posX) {
+    slot.root.position.x += (posX - prevX);
   }
+  if (plateEl) {
+    plateEl.textContent = `🤝 ${partnerMeta.name || 'Partner'} • ${(partnerMeta.rank || 'Recruit').replace(/^\S+\s*/, '')}`;
+    plateEl.classList.remove('hidden');
+  }
+  const kingInfo = getEquippedKingInfo(partnerMeta.equippedItems || []);
+  const targetUrl = kingInfo.url;
+  setPedestalAccent(slot.pedestal, kingInfo.accent);
+  if (slot.url === targetUrl && slot.root) return;
+  slot.url = targetUrl;
+  const myToken = ++slot.loadToken;
 
-  levelsGridEl.innerHTML = '';
-  const end = Math.min(MAX_LEVELS, activeTierStart + 49);
-  for (let lvl = activeTierStart; lvl <= end; lvl++) {
-    const unlocked = lvl <= progress.unlockedLevel;
-    const rnk = getRankForPoints(lvl * 10);
-    const btn = document.createElement('button');
-    btn.className = `level-tile ${unlocked ? '' : 'locked'} ${lvl === currentLevelCfg.level ? 'current' : ''}`;
-    btn.disabled = !unlocked;
-    btn.innerHTML = `<span class="lvl-num">${unlocked ? '' : '🔒 '}L${lvl}</span><span class="lvl-rank">${rnk.badge} ${rnk.title}</span>`;
-    if (unlocked) {
-      btn.addEventListener('click', () => {
-        gameMode = 'ai';
-        setHudBtn(modeToggleBtn, 'ai', 'vs AI');
-        levelsModal.classList.add('hidden');
-        startLevel(lvl);
+  gltfLoader.load(
+    targetUrl,
+    (gltf) => {
+      if (myToken !== slot.loadToken) return;
+      if (slot.root) {
+        if (slot.mixer) {
+          slot.mixer.stopAllAction();
+          slot.mixer.uncacheRoot(slot.root);
+          slot.mixer = null;
+        }
+        scene.remove(slot.root);
+        slot.root = null;
+      }
+      const fitted = fitAndGroundLobbyKing(gltf, kingInfo, slot.posX);
+      scene.add(fitted.model);
+      slot.root = fitted.model;
+      slot.mixer = fitted.mixer;
+      slot.baseScaleY = fitted.scale;
+      slot.baseY = fitted.baseY;
+      slot.floats = fitted.floats;
+      requestLobbyShadowUpdate();
+    },
+    undefined,
+    () => {
+      if (myToken !== slot.loadToken || targetUrl === DEFAULT_LOBBY_KING.url) return;
+      slot.url = DEFAULT_LOBBY_KING.url;
+      gltfLoader.load(DEFAULT_LOBBY_KING.url, (gltf) => {
+        if (myToken !== slot.loadToken) return;
+        const fitted = fitAndGroundLobbyKing(gltf, DEFAULT_LOBBY_KING, slot.posX);
+        scene.add(fitted.model);
+        slot.root = fitted.model;
+        slot.mixer = fitted.mixer;
+        slot.baseScaleY = fitted.scale;
+        slot.baseY = fitted.baseY;
+        slot.floats = fitted.floats;
       });
     }
-    levelsGridEl.appendChild(btn);
-  }
+  );
 }
 
-// HUD Button Events
-if (levelsBtn) {
-  levelsBtn.addEventListener('click', () => {
-    activeTierStart = Math.floor((currentLevelCfg.level - 1) / 50) * 50 + 1;
-    renderLevelsModal();
-    levelsModal.classList.remove('hidden');
-  });
-}
-if (closeLevelsBtn) closeLevelsBtn.addEventListener('click', () => levelsModal.classList.add('hidden'));
+function updateLobbySquadKings(partnerMetas = []) {
+  const list = (Array.isArray(partnerMetas) ? partnerMetas : []).filter(Boolean).slice(0, 2);
+  const plate1 = document.getElementById('partnerNamePlate');
+  const plate2 = document.getElementById('partner2NamePlate');
 
-modeToggleBtn.addEventListener('click', () => {
-  if (isOnlineMatch || isAnimating || aiThinking) return;
-  gameMode = gameMode === 'ai' ? 'pvp' : 'ai';
-  setHudBtn(modeToggleBtn, gameMode === 'ai' ? 'ai' : 'pvp', gameMode === 'ai' ? 'vs AI' : '2 Players');
-  selectedSq = null;
-  legalMovesForSelected = [];
-  clearLegalMarkers();
-  updateHUD();
-  if (gameMode === 'pvp') {
-    aimCameraAtSide(gameState.turn);
+  const prevX = kingBasePosX;
+  if (list.length === 0) {
+    kingBasePosX = 0;
+    loadSlotKingModel(partnerSlots[0], null, 0.88, plate1);
+    loadSlotKingModel(partnerSlots[1], null, 1.42, plate2);
+  } else if (list.length === 1) {
+    kingBasePosX = -0.88;
+    loadSlotKingModel(partnerSlots[0], list[0], 0.88, plate1);
+    loadSlotKingModel(partnerSlots[1], null, 1.42, plate2);
   } else {
-    aimCameraAtSide(playerSide);
-    triggerAIIfNeeded();
+    // 3v3 Trio formation: Partner 1 left, You center, Partner 2 right
+    kingBasePosX = 0;
+    loadSlotKingModel(partnerSlots[0], list[0], -1.42, plate1);
+    loadSlotKingModel(partnerSlots[1], list[1], 1.42, plate2);
   }
-});
+  heroPedestal.group.position.x = kingBasePosX;
+  if (kingRoot && prevX !== kingBasePosX) {
+    kingRoot.position.x += (kingBasePosX - prevX);
+    kingRoot.userData.lastPosX = kingBasePosX;
+  }
+  // Slightly widen camera when 3 Kings stand together so none clip on mobile landscape
+  if (list.length >= 2 && camera.position.z < 5.2) {
+    camera.position.z = 5.4;
+  }
+}
 
-restartBtn.addEventListener('click', () => {
-  if (isOnlineMatch) return;
-  startLevel(currentLevelCfg.level);
-});
-
-undoBtn.addEventListener('click', () => {
-  if (isOnlineMatch || isPaused || isAnimating || aiThinking || moveHistory.length === 0) return;
-  let steps = 1;
-  if (gameMode === 'ai' && gameState.turn === playerSide && moveHistory.length >= 2) {
-    steps = 2;
-  }
-  const idx = moveHistory.length - steps;
-  if (idx < 0) return;
-  const undoCost = matchUndosUsed === 0 ? 0 : UNDO_COST_OFFLINE;
-  if (undoCost > 0) {
-    const res = spendCoins(undoCost);
-    if (!res.ok) {
-      statusEl.textContent = `⚠️ Need ${undoCost} Coins for extra Undo!`;
-      return;
-    }
-    progress = res.prog;
-  }
-  matchUndosUsed += 1;
-  const entry = moveHistory[idx];
-  gameState = cloneState(entry.snapshot);
-  capturedByWhite = entry.capWBefore.slice();
-  capturedByBlack = entry.capBBefore.slice();
-  moveHistory = moveHistory.slice(0, idx);
-  selectedSq = null;
-  legalMovesForSelected = [];
-  clearLegalMarkers();
-  clearHintRings();
-  clearActiveAnims();
-  // Clean up any active card recoil timers / effects between matches
-  cardRecoilMap.clear();
-  exhaustedMatchCards.clear();
-  teamCardUsedTurnIdx = -1;
-  activeCardCastId = null;
-  swapFirstSq = null;
-  activeCardEffects.fog = null;
-  activeCardEffects.ghosts = [];
-  activeCardEffects.shields = [];
-  activeCardEffects.freezes = [];
-  activeCardEffects.decoys = [];
-  activeCardEffects.rallySq = null;
-  updateRecoilDOMTicks();
-  renderCardTray();
-  syncBoardMeshesFromState();
-  updateCheckIndicator(false);
-  renderCapturedAndLog();
-  resultModal.classList.add('hidden');
-  if (gameMode === 'pvp') {
-    aimCameraAtSide(gameState.turn);
-  }
-  updateHUD();
-  if (undoCost > 0) {
-    statusEl.textContent = `↩️ Move undone (-${undoCost} Coins)`;
-  }
-});
-
-if (hintBtn) {
-  hintBtn.addEventListener('click', () => {
-    if (isOnlineMatch || isPaused || isAnimating || aiThinking || gameState.gameOver) return;
-    if (gameMode === 'ai' && gameState.turn !== playerSide) return;
-    const hintCost = matchHintsUsed === 0 ? 0 : HINT_COST_OFFLINE;
-    if (hintCost > 0) {
-      const res = spendCoins(hintCost);
-      if (!res.ok) {
-        statusEl.textContent = `⚠️ Need ${hintCost} Coins for Hint!`;
-        return;
-      }
-      progress = res.prog;
-    }
-    matchHintsUsed += 1;
-    incrementMissionProgress('use_hint', 1);
-    incrementAchievementStat('hintsUsed', 1);
-    updateHUD();
-    const best = chooseAIMove(gameState, { aiDepth: 2, blunderChance: 0 });
-    if (best) {
-      hintRingFrom.position.set((best.fromC - 3.5) * TILE_SIZE, 0.098, (best.fromR - 3.5) * TILE_SIZE);
-      hintRingTo.position.set((best.toC - 3.5) * TILE_SIZE, 0.098, (best.toR - 3.5) * TILE_SIZE);
-      hintRingFrom.visible = true;
-      hintRingTo.visible = true;
-      statusEl.textContent = hintCost > 0
-        ? `💡 Hint active (Blue Rings) — -${hintCost} Coins`
-        : '💡 Hint active (Blue Rings) — 1st Free!';
-    }
+const BLOCKING_MODAL_IDS = [
+  'cardsModal',
+  'dailyLoginModal',
+  'missionsModal',
+  'shopModal',
+  'profileModal',
+  'analysisModal',
+  'inspectProfileModal',
+  'lobbyStageModal',
+  'invitationsModal',
+  'addFriendModal',
+  'giftModal',
+  'searchPlayerModal'
+];
+let lobbyModalCheckTs = 0;
+let lobbyModalOpenCache = false;
+function isBlockingModalOpen() {
+  const now = performance.now();
+  if (now - lobbyModalCheckTs < 120) return lobbyModalOpenCache;
+  lobbyModalCheckTs = now;
+  lobbyModalOpenCache = BLOCKING_MODAL_IDS.some((id) => {
+    const el = document.getElementById(id);
+    return el && !el.classList.contains('hidden');
   });
+  return lobbyModalOpenCache;
+}
+function invalidateModalPauseCache() {
+  lobbyModalCheckTs = 0;
 }
 
-movesToggleBtn.addEventListener('click', () => {
-  if (!isPaused) {
-    isPaused = true;
-    warzoneAudio.setPaused(true);
-    setHudBtn(pauseBtn, 'play', 'Resume');
-    modalPauseBtn.textContent = '▶️ Resume Game';
-    updateHUD();
-  }
-  moveDrawer.classList.remove('hidden');
-});
-
-closeMovesBtn.addEventListener('click', () => {
-  moveDrawer.classList.add('hidden');
-  if (isPaused) {
-    isPaused = false;
-    warzoneAudio.setPaused(false);
-    setHudBtn(pauseBtn, 'pause', 'Pause');
-    modalPauseBtn.textContent = '⏸️ Pause Game';
-    updateHUD();
-    triggerAIIfNeeded();
-  }
-});
-
-function togglePause() {
-  isPaused = !isPaused;
-  warzoneAudio.setPaused(isPaused);
-  setHudBtn(pauseBtn, isPaused ? 'play' : 'pause', isPaused ? 'Resume' : 'Pause');
-  modalPauseBtn.textContent = isPaused ? '▶️ Resume Game' : '⏸️ Pause Game';
-  updateHUD();
-  if (!isPaused) triggerAIIfNeeded();
-}
-
-pauseBtn.addEventListener('click', () => { if (!isOnlineMatch) togglePause(); });
-modalPauseBtn.addEventListener('click', () => { if (!isOnlineMatch) togglePause(); });
-
-// In-match Graphics Quality quick toggle (synced with Lobby)
-const matchGfxRow = document.getElementById('matchGfxRow');
-function syncMatchGfxButtons() {
-  const q = loadGraphicsQuality();
-  matchGfxRow?.querySelectorAll('[data-match-gfx]').forEach((btn) => {
-    btn.classList.toggle('accent-btn', btn.getAttribute('data-match-gfx') === q);
-  });
-}
-syncMatchGfxButtons();
-matchGfxRow?.querySelectorAll('[data-match-gfx]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const q = saveGraphicsQuality(btn.getAttribute('data-match-gfx'));
-    const nextCfg = getGraphicsConfig(q);
-    renderer.setPixelRatio(nextCfg.pixelRatio);
-    renderer.shadowMap.enabled = nextCfg.shadows;
-    sunLight.castShadow = nextCfg.shadows;
-    if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
-    syncMatchGfxButtons();
-    statusEl.textContent = `⚙️ Graphics: ${nextCfg.label} (full AA/maps apply on reload)`;
-  });
-});
-
-settingsBtn.addEventListener('click', () => settingsModal.classList.remove('hidden'));
-closeSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
-saveSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
-
-pickWhiteBtn.addEventListener('click', () => {
-  if (playerSide === 'w') return;
-  playerSide = 'w';
-  pickWhiteBtn.classList.add('accent-btn');
-  pickBlackBtn.classList.remove('accent-btn');
-  settingsModal.classList.add('hidden');
-  startLevel(currentLevelCfg.level);
-});
-
-pickBlackBtn.addEventListener('click', () => {
-  if (playerSide === 'b') return;
-  playerSide = 'b';
-  pickBlackBtn.classList.add('accent-btn');
-  pickWhiteBtn.classList.remove('accent-btn');
-  settingsModal.classList.add('hidden');
-  startLevel(currentLevelCfg.level);
-});
-
-musicVolSlider.addEventListener('input', () => {
-  const pct = parseInt(musicVolSlider.value, 10);
-  musicVolVal.textContent = `${pct}%`;
-  musicEnabled = pct > 0;
-  warzoneAudio.setMusicEnabled(musicEnabled);
-  warzoneAudio.setMusicVolume(pct / 100);
-  saveAudioSettings({ musicEnabled, musicVolume: pct / 100 });
-});
-
-sfxVolSlider.addEventListener('input', () => {
-  const pct = parseInt(sfxVolSlider.value, 10);
-  sfxVolVal.textContent = `${pct}%`;
-  sfxEnabled = pct > 0;
-  warzoneAudio.setSfxEnabled(sfxEnabled);
-  warzoneAudio.setSfxVolume(pct / 100);
-  saveAudioSettings({ sfxEnabled, sfxVolume: pct / 100 });
-});
-retryLevelBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
-nextLevelBtn.addEventListener('click', () => startLevel(Math.min(MAX_LEVELS, currentLevelCfg.level + 1)));
-exitMatchBtn?.addEventListener('click', () => {
-  window.location.href = 'lobby.html';
-});
-
-function showMilestonePopup(milestone) {
-  if (!milestoneModal || !milestone) return;
-  if (milestoneTitleEl) {
-    milestoneTitleEl.textContent = milestone.isTenMilestone
-      ? `PLAYER LV.${milestone.level} MILESTONE!`
-      : `PLAYER LV.${milestone.level} UNLOCK!`;
-  }
-  if (milestoneSubEl) {
-    milestoneSubEl.textContent = milestone.centuryBonus > 0
-      ? `Bonus +${milestone.centuryBonus} included for reaching Player Level ${milestone.level}!`
-      : (milestone.isTenMilestone
-          ? `You reached Player Level ${milestone.level} — milestone rewards claimed!`
-          : `New Store content unlocked at Player Level ${milestone.level}!`);
-  }
-  const coinBox = document.getElementById('milestoneCoinBox');
-  if (coinBox) coinBox.classList.toggle('hidden', !milestone.coins);
-  if (milestoneCoinTextEl && milestone.coins > 0) {
-    milestoneCoinTextEl.textContent = `+${milestone.coins} Milestone Bonus Coins!`;
-  }
-
-  const firstBundle = Array.isArray(milestone.unlockedBundles) ? milestone.unlockedBundles[0] : null;
-  if (milestoneThemeBox && firstBundle) {
-    lastUnlockedStoreCat = firstBundle.id;
-    if (milestoneThemeIconEl) milestoneThemeIconEl.textContent = firstBundle.icon;
-    if (milestoneThemeTitleEl) milestoneThemeTitleEl.textContent = `${firstBundle.name} Unlocked!`;
-    milestoneThemeBox.classList.remove('hidden');
-  } else if (milestoneThemeBox) {
-    lastUnlockedStoreCat = 'tactical';
-    milestoneThemeBox.classList.add('hidden');
-  }
-
-  const firstKing = Array.isArray(milestone.unlockedKings) ? milestone.unlockedKings[0] : null;
-  if (milestoneKingBox && firstKing) {
-    if (milestoneKingIconEl) milestoneKingIconEl.textContent = firstKing.icon || '👑';
-    if (milestoneKingTitleEl) milestoneKingTitleEl.textContent = `${firstKing.name} Unlocked!`;
-    milestoneKingBox.classList.remove('hidden');
-  } else if (milestoneKingBox) {
-    milestoneKingBox.classList.add('hidden');
-  }
-
-  if (milestoneCardBox && milestone.bonusCard) {
-    if (milestoneCardIconEl) milestoneCardIconEl.textContent = milestone.bonusCard.icon || '🃏';
-    if (milestoneCardTitleEl) milestoneCardTitleEl.textContent = `Bonus Card: ${milestone.bonusCard.name}`;
-    milestoneCardBox.classList.remove('hidden');
-  } else if (milestoneCardBox) {
-    milestoneCardBox.classList.add('hidden');
-  }
-
-  if (milestoneStoreBtn) {
-    milestoneStoreBtn.textContent = firstBundle ? `🛒 Open ${firstBundle.icon} Store` : '🛒 Visit Store';
-  }
-  milestoneModal.classList.remove('hidden');
-}
-
-milestoneContinueBtn?.addEventListener('click', () => {
-  milestoneModal?.classList.add('hidden');
-});
-milestoneStoreBtn?.addEventListener('click', () => {
-  const cat = lastUnlockedStoreCat || 'tactical';
-  window.location.href = `lobby.html?openShop=${encodeURIComponent(cat)}`;
-});
-
-topViewBtn.addEventListener('click', () => {
-  isTopView = !isTopView;
-  desiredCamPos = null;
-  cameraShake = 0;
-  markSceneActive();
-  if (isTopView) {
-    camera.position.set(0, 12.8, 0.01);
-    controls.target.set(0, 0, 0);
-    controls.update();
-    setHudBtn(topViewBtn, 'cam3d', '3D View');
-    topViewBtn.classList.add('accent-btn');
-  } else {
-    setHudBtn(topViewBtn, 'top', 'Top');
-    topViewBtn.classList.remove('accent-btn');
-    controls.target.set(0, 0.2, 0);
-    aimCameraAtSide(gameMode === 'pvp' ? gameState.turn : playerSide);
-  }
-});
-
-function handleViewportResize() {
-  const w = container.clientWidth || window.innerWidth;
-  const h = container.clientHeight || window.innerHeight;
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-  renderer.setPixelRatio(getTargetPixelRatio());
-  renderer.setSize(w, h);
-  markSceneActive();
-}
-window.addEventListener('resize', handleViewportResize);
-window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 120));
-
-document.addEventListener('visibilitychange', () => {
-  warzoneAudio.setBackgrounded(document.hidden);
-  if (!document.hidden) {
-    clock.getDelta(); // reset delta so timers/anims don't jump after returning
-    markSceneActive();
-  }
-});
-
-// ==================== MAIN ANIMATION LOOP ====================
+let lobbyIdleAccumDt = 0;
 const clock = new THREE.Clock();
-let renderFrame = 0;
-let lastShownWhiteSec = -1;
-let lastShownBlackSec = -1;
-let idleAccumDt = 0;
-let cameraShakingPrev = false;
-const activeCombatSet = new Set();
-const _vA = new THREE.Vector3();
-const _vB = new THREE.Vector3();
-const _vC = new THREE.Vector3();
-const _vD = new THREE.Vector3();
-
-function animate() {
-  requestAnimationFrame(animate);
-  if (document.hidden) return;
-  renderFrame++;
+function animate3D() {
+  requestAnimationFrame(animate3D);
+  if (document.hidden || isBlockingModalOpen()) return;
   const rawDt = Math.min(0.05, clock.getDelta());
-  const dt = isPaused ? 0 : rawDt;
+  const isInteracting = (performance.now() - lastLobbyInteractAt) < 1200;
+  let dt = rawDt;
+  if (gfxCfg.idleThrottleMs > 0 && !isInteracting) {
+    lobbyIdleAccumDt += rawDt * 1000;
+    if (lobbyIdleAccumDt < gfxCfg.idleThrottleMs) return;
+    dt = Math.min(0.05, lobbyIdleAccumDt / 1000);
+    lobbyIdleAccumDt = 0;
+  } else {
+    lobbyIdleAccumDt = 0;
+  }
   const t = clock.elapsedTime;
-
-  if (!isPaused && !gameState.gameOver && dt > 0) {
-    if (gameState.turn === 'w') whiteSeconds += dt;
-    else blackSeconds += dt;
-    const wSec = Math.floor(whiteSeconds);
-    const bSec = Math.floor(blackSeconds);
-    if (wSec !== lastShownWhiteSec || bSec !== lastShownBlackSec) {
-      lastShownWhiteSec = wSec;
-      lastShownBlackSec = bSec;
-      updateTimersUI();
-    }
+  if (kingMixer) {
+    if (!gfxCfg.freezeIdleMixers) kingMixer.update(dt);
+  } else if (kingRoot && gfxCfg.quality !== 'low') {
+    kingRoot.scale.y = kingBaseScaleY * (1 + Math.sin(t * 2.2) * 0.012);
   }
-
-  const hasDynamicActivity =
-    activeWalkAnims.length > 0 ||
-    activeCombatAnims.length > 0 ||
-    activeDeathAnims.length > 0 ||
-    activeDebris.length > 0 ||
-    activeBloodPools.length > 0 ||
-    activeFlashes.length > 0 ||
-    activeSparks.length > 0 ||
-    gunFlashTimer > 0 ||
-    cameraShake > 0.002 ||
-    desiredCamPos !== null ||
-    (performance.now() - lastInteractionAt) < 1200;
-
-  // Adaptive idle frame pacing driven by selected Graphics Quality preset
-  if (gfxCfg.idleThrottleMs > 0 && !hasDynamicActivity) {
-    idleAccumDt += rawDt;
-    if (idleAccumDt < gfxCfg.idleThrottleMs / 1000) return;
-    idleAccumDt = 0;
-  } else {
-    idleAccumDt = 0;
+  if (kingRoot && kingFloats) {
+    kingRoot.position.y = kingBaseY + Math.sin(t * 2.1) * 0.07;
   }
-
-  if (desiredCamPos) {
-    camera.position.lerp(desiredCamPos, 0.08);
-    if (camera.position.distanceTo(desiredCamPos) < 0.08) {
-      camera.position.copy(desiredCamPos);
-      desiredCamPos = null;
+  partnerSlots.forEach((slot, i) => {
+    if (slot.mixer) {
+      if (!gfxCfg.freezeIdleMixers) slot.mixer.update(dt);
+    } else if (slot.root && gfxCfg.quality !== 'low') {
+      slot.root.scale.y = slot.baseScaleY * (1 + Math.sin(t * 2.2 + (i + 1) * 1.1) * 0.012);
     }
+    if (slot.root && slot.floats) {
+      slot.root.position.y = slot.baseY + Math.sin(t * 2.1 + (i + 1) * 1.3) * 0.07;
+    }
+    if (slot.pedestal.group.visible) {
+      slot.ring.scale.setScalar(1 + Math.sin(t * 3.0 + (i + 1) * 0.9) * 0.02);
+    }
+  });
+  podiumRing.scale.setScalar(1 + Math.sin(t * 3.0) * 0.02);
+  if (gfxCfg.quality !== 'low') {
+    heroPedestal.halo.material.opacity = 0.44 + Math.sin(t * 2.2) * 0.1;
   }
-
-  if (gfxCfg.extraLights) {
-    fireLightLeft.intensity = 3.2 + Math.sin(t * 9) * 0.6;
-    fireLightRight.intensity = 2.6 + Math.cos(t * 8) * 0.5;
-  }
-
-  activeCombatSet.clear();
-  for (let i = 0; i < activeCombatAnims.length; i++) {
-    const a = activeCombatAnims[i];
-    if (a.attacker) activeCombatSet.add(a.attacker);
-    if (a.victim) activeCombatSet.add(a.victim);
-  }
-
-  const pieceChildren = allPiecesGroup.children;
-  for (let idx = 0; idx < pieceChildren.length; idx++) {
-    const piece = pieceChildren[idx];
-    if (piece.userData.mixer) {
-      const isBusy = piece.userData.isWalking || piece.userData.isDying || (activeCombatSet.size > 0 && activeCombatSet.has(piece));
-      if (isBusy) {
-        const acc = piece.userData.idleDtAccum || 0;
-        piece.userData.idleDtAccum = 0;
-        piece.userData.mixer.update(dt + acc);
-      } else if (gfxCfg.freezeIdleMixers) {
-        if (!piece.userData.idleInited) {
-          piece.userData.idleInited = true;
-          piece.userData.mixer.update(0.016);
-        }
-      } else {
-        piece.userData.idleDtAccum = (piece.userData.idleDtAccum || 0) + dt;
-        if ((renderFrame + idx) % gfxCfg.mixerThrottleMod === 0) {
-          piece.userData.mixer.update(piece.userData.idleDtAccum);
-          piece.userData.idleDtAccum = 0;
-        }
-      }
-    } else if (!piece.userData.rig && !piece.userData.isDying && gfxCfg.quality !== 'low') {
-      const baseY = piece.userData.baseScaleY || 1;
-      piece.scale.y = baseY * (1 + Math.sin(t * 2.4 + idx * 0.7) * 0.012);
-    }
-    if (piece.userData.isDying) continue;
-    // Intentional smooth hover bob ONLY for floating/flying/swimming characters; legged pieces stay firmly grounded!
-    if (piece.userData.isFloater && piece.userData.modelRoot) {
-      const baseM = piece.userData.modelBaseY ?? 0.16;
-      piece.userData.modelRoot.position.y = baseM + Math.sin(t * 2.2 + idx * 0.9) * 0.055;
-    }
-    if (piece.userData.rig) {
-      piece.userData.rig.position.y = 0.08;
-    }
-    if (piece.userData.head) {
-      piece.userData.head.rotation.y = Math.sin(t * 0.8 + idx) * 0.1;
-    }
-  }
-
-  // Walking / Marching Animation (distance-scaled stride + clip-synced footsteps)
-  for (let i = activeWalkAnims.length - 1; i >= 0; i--) {
-    const w = activeWalkAnims[i];
-    w.elapsed += dt;
-    const p = Math.min(1, w.elapsed / w.duration);
-
-    const totalSteps = Math.max(2, Math.round(w.tiles * 2));
-    const walkAction = w.mesh.userData.walkAction;
-    if (walkAction) {
-      const clipDur = walkAction.getClip ? walkAction.getClip().duration || 1.0 : 1.0;
-      const phase = (walkAction.time % clipDur) / clipDur;
-      const prev = w.lastWalkPhase ?? 0;
-      const wrapped = phase < prev;
-      const hit1 = (!wrapped && prev < 0.15 && phase >= 0.15) || (wrapped && (prev < 0.15 || phase >= 0.15));
-      const hit2 = (!wrapped && prev < 0.65 && phase >= 0.65) || (wrapped && (prev < 0.65 || phase >= 0.65));
-      if ((hit1 || hit2) && p < 0.96) {
-        playSound('step');
-      }
-      w.lastWalkPhase = phase;
-    } else {
-      const stepIdx = Math.floor(p * totalSteps);
-      if (stepIdx > w.lastStepIdx && p < 0.96) {
-        w.lastStepIdx = stepIdx;
-        playSound('step');
-      }
-    }
-
-    const dx = w.targetPos.x - w.startPos.x;
-    const dz = w.targetPos.z - w.startPos.z;
-    if (Math.hypot(dx, dz) > 0.01) {
-      w.mesh.rotation.y = Math.atan2(dx, dz);
-    }
-
-    const eased = p < 0.5
-      ? 2 * p * p
-      : 1 - Math.pow(-2 * p + 2, 2) / 2;
-
-    w.mesh.position.lerpVectors(w.startPos, w.targetPos, eased);
-
-    const swing = Math.sin(p * Math.PI * totalSteps);
-    if (w.mesh.userData.isFloater) {
-      // Smooth hovering glide for flying / levitating / swimming characters
-      w.mesh.position.y = w.startPos.y + Math.sin(p * Math.PI) * 0.14;
-      w.mesh.rotation.x = Math.sin(p * Math.PI) * 0.16;
-      w.mesh.rotation.z = Math.sin(p * Math.PI * 2) * 0.06;
-    } else if (!walkAction) {
-      // Grounded stride for static legged pieces (no floating bounce!)
-      if (w.mesh.userData.leftLeg) w.mesh.userData.leftLeg.rotation.x = swing * 0.55;
-      if (w.mesh.userData.rightLeg) w.mesh.userData.rightLeg.rotation.x = -swing * 0.55;
-      if (w.mesh.userData.leftArm) w.mesh.userData.leftArm.rotation.x = -swing * 0.35;
-      if (w.mesh.userData.rightArm) w.mesh.userData.rightArm.rotation.x = swing * 0.35;
-      w.mesh.position.y = w.startPos.y + Math.abs(swing) * 0.032;
-      w.mesh.rotation.x = 0.04;
-      w.mesh.rotation.z = swing * 0.045;
-    } else {
-      // Firmly planted real walk animation — zero float!
-      w.mesh.position.y = w.startPos.y;
-    }
-
-    if (p >= 1) {
-      w.mesh.position.copy(w.targetPos);
-      w.mesh.rotation.set(0, w.mesh.userData.team === 'w' ? Math.PI : 0, 0);
-      w.mesh.userData.isWalking = false;
-      if (walkAction && w.mesh.userData.idleAction) {
-        walkAction.timeScale = 1.0;
-        walkAction.fadeOut(0.18);
-        w.mesh.userData.idleAction.reset().fadeIn(0.18).play();
-      }
-      if (w.mesh.userData.leftLeg) w.mesh.userData.leftLeg.rotation.x = 0;
-      if (w.mesh.userData.rightLeg) w.mesh.userData.rightLeg.rotation.x = 0;
-      if (w.mesh.userData.leftArm) w.mesh.userData.leftArm.rotation.x = 0;
-      if (w.mesh.userData.rightArm) w.mesh.userData.rightArm.rotation.x = 0;
-      if (w.onDone) w.onDone();
-      activeWalkAnims.splice(i, 1);
-    }
-  }
-
-  // Combat Elimination Animations
-  for (let i = activeCombatAnims.length - 1; i >= 0; i--) {
-    const a = activeCombatAnims[i];
-    a.elapsed += dt;
-    const e = a.elapsed;
-    const dx = a.targetPos.x - a.startPos.x;
-    const dz = a.targetPos.z - a.startPos.z;
-    a.attacker.rotation.y = Math.atan2(dx, dz);
-
-    if (a.kind === 'pistol' || a.kind === 'sniper' || a.kind === 'burst') {
-      const dirVec = _vA.subVectors(a.targetPos, a.startPos).normalize();
-      const fallbackMuzzle = _vB.set(
-        a.startPos.x + dirVec.x * 0.42,
-        a.startPos.y + 0.78,
-        a.startPos.z + dirVec.z * 0.42
-      );
-      const hitPoint = _vC.set(a.targetPos.x, a.targetPos.y + 0.62, a.targetPos.z);
-
-      const aimEnd = a.kind === 'sniper' ? 0.4 : 0.25;
-      const shootClip = a.attacker.userData.shootAction;
-      const rawClipDur = shootClip && shootClip.getClip ? shootClip.getClip().duration : 0.48;
-      const shotHold = shootClip ? Math.min(0.9, Math.max(0.46, rawClipDur)) : 0.34;
-
-      if (!a.shootStarted && shootClip && e >= Math.max(0, aimEnd - 0.04)) {
-        a.shootStarted = true;
-        if (a.attacker.userData.idleAction) a.attacker.userData.idleAction.fadeOut(0.06);
-        shootClip.setLoop(THREE.LoopOnce, 1);
-        shootClip.clampWhenFinished = true;
-        shootClip.reset().fadeIn(0.05).play();
-      }
-
-      if (e < aimEnd) {
-        const aimP = e / aimEnd;
-        if (!shootClip) {
-          a.attacker.rotation.x = aimP * 0.08;
-          if (a.attacker.userData.rightArm) {
-            a.attacker.userData.rightArm.rotation.x = (-Math.PI / 2) * aimP;
-          }
-        }
-        if (a.kind === 'sniper' && a.laserBeam) {
-          if (!a.laserPlayed) {
-            a.laserPlayed = true;
-            playSound('laser');
-          }
-          const muzzleOrigin = getMuzzleWorldPos(a.attacker, fallbackMuzzle);
-          a.laserBeam.visible = true;
-          const dist = muzzleOrigin.distanceTo(hitPoint);
-          a.laserBeam.scale.set(1, 1, dist);
-          a.laserBeam.position.lerpVectors(muzzleOrigin, hitPoint, 0.5);
-          a.laserBeam.lookAt(hitPoint);
-        }
-      } else if (a.kind === 'burst' && e < aimEnd + 0.85) {
-        const muzzleOrigin = getMuzzleWorldPos(a.attacker, fallbackMuzzle);
-        const burstIdx = Math.floor((e - aimEnd) / 0.085);
-        if (burstIdx >= a.burstCount && a.burstCount < 10) {
-          a.burstCount++;
-          playSound('ak47');
-          spawnMuzzleSpark(muzzleOrigin, hitPoint, false);
-          cameraShake = 0.065;
-          spawnSmokeAndDebris(a.targetPos, 3, false);
-          if (a.burstCount === 8) triggerDeathFall(a.victim);
-        }
-        const subP = ((e - aimEnd) % 0.085) / 0.085;
-        a.tracer.visible = true;
-        const spreadHit = _vD.set(
-          hitPoint.x + (Math.random() - 0.5) * 0.18,
-          hitPoint.y + (Math.random() - 0.5) * 0.15,
-          hitPoint.z + (Math.random() - 0.5) * 0.18
-        );
-        a.tracer.position.lerpVectors(muzzleOrigin, spreadHit, subP);
-        a.tracer.lookAt(spreadHit);
-        if (!shootClip) {
-          a.attacker.rotation.x = -Math.sin(subP * Math.PI) * 0.18;
-        }
-      } else if (a.kind !== 'burst' && e < aimEnd + shotHold) {
-        if (a.laserBeam) a.laserBeam.visible = false;
-        if (!a.fired) {
-          a.fired = true;
-          a.lastMuzzle = getMuzzleWorldPos(a.attacker, fallbackMuzzle);
-          playSound(a.kind);
-          spawnMuzzleSpark(a.lastMuzzle, hitPoint, a.kind === 'sniper');
-          cameraShake = a.kind === 'sniper' ? 0.11 : 0.06;
-          if (a.attacker.userData.muzzleFlash) a.attacker.userData.muzzleFlash.visible = true;
-          spawnSmokeAndDebris(a.targetPos, a.kind === 'sniper' ? 12 : 8, false);
-          triggerDeathFall(a.victim);
-        }
-        const muzzleOrigin = a.lastMuzzle || fallbackMuzzle;
-        const tp = (e - aimEnd) / shotHold;
-        if (tp >= 0.25 && a.attacker.userData.muzzleFlash) {
-          a.attacker.userData.muzzleFlash.visible = false;
-        }
-        const travelP = tp * 1.8;
-        if (travelP < 1) {
-          a.tracer.visible = true;
-          a.tracer.position.lerpVectors(muzzleOrigin, hitPoint, travelP);
-          a.tracer.lookAt(hitPoint);
-        } else {
-          a.tracer.visible = false;
-        }
-        if (!shootClip) {
-          a.attacker.rotation.x = -Math.sin(Math.min(1, tp * 1.4) * Math.PI) * (a.kind === 'sniper' ? 0.26 : 0.2);
-          if (a.attacker.userData.rightArm) {
-            a.attacker.userData.rightArm.rotation.x = -Math.PI / 2 + Math.sin(Math.min(1, tp * 1.4) * Math.PI) * 0.22;
-          }
-        }
-      } else {
-        a.attacker.rotation.x = 0;
-        if (a.attacker.userData.muzzleFlash) a.attacker.userData.muzzleFlash.visible = false;
-        if (a.attacker.userData.rightArm) a.attacker.userData.rightArm.rotation.x = 0;
-        disposeObject(a.laserBeam);
-        disposeObject(a.tracer);
-        disposeObject(a.barrelFlash);
-        queueWalk(a.attacker, a.targetPos, a.onComplete);
-        activeCombatAnims.splice(i, 1);
-      }
-    } else if (a.kind === 'melee-boxing') {
-      const walkClip = a.attacker.userData.walkAction;
-      const idleClip = a.attacker.userData.idleAction;
-      if (e < 0.38) {
-        if (!a.walkStarted && walkClip) {
-          a.walkStarted = true;
-          if (idleClip) idleClip.fadeOut(0.08);
-          walkClip.setLoop(THREE.LoopRepeat, Infinity);
-          walkClip.reset().fadeIn(0.08).play();
-        }
-        a.attacker.position.lerpVectors(a.startPos, a.closePos, e / 0.38);
-      } else if (e < 1.02) {
-        if (walkClip && !a.shootStarted) {
-          a.shootStarted = true;
-          walkClip.fadeOut(0.08);
-          if (idleClip) idleClip.reset().fadeIn(0.08).play();
-        }
-        const bp = (e - 0.38) / 0.64;
-        const punchWave = Math.sin(bp * Math.PI * 6);
-        a.attacker.rotation.x = Math.max(0, punchWave) * 0.28;
-        a.attacker.rotation.y = a.baseRotY + punchWave * 0.36;
-        const hitTimes = [0.48, 0.68, 0.88];
-        if (a.hits < hitTimes.length && e >= hitTimes[a.hits]) {
-          a.hits++;
-          playSound('pistol');
-          cameraShake = Math.max(cameraShake, 0.12);
-          spawnMuzzleSpark(new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.55, a.targetPos.z), a.targetPos, false);
-          if (a.hits === 3 && !a.struck) {
-            a.struck = true;
-            spawnSmokeAndDebris(a.targetPos, 10, false);
-            triggerDeathFall(a.victim);
-          }
-        }
-      } else {
-        a.attacker.rotation.x = 0;
-        a.attacker.rotation.y = a.baseRotY;
-        queueWalk(a.attacker, a.targetPos, a.onComplete);
-        activeCombatAnims.splice(i, 1);
-      }
-    } else if (a.kind === 'pirate-melee') {
-      const walkClip = a.attacker.userData.walkAction;
-      const shootClip = a.attacker.userData.shootAction;
-      const idleClip = a.attacker.userData.idleAction;
-      if (e < 0.42) {
-        if (!a.walkStarted && walkClip) {
-          a.walkStarted = true;
-          if (idleClip) idleClip.fadeOut(0.08);
-          walkClip.setLoop(THREE.LoopRepeat, Infinity);
-          walkClip.reset().fadeIn(0.08).play();
-        }
-        const p = e / 0.42;
-        a.attacker.position.lerpVectors(a.startPos, a.closePos, p);
-      } else if (e < 1.05) {
-        if (!a.shootStarted) {
-          a.shootStarted = true;
-          if (walkClip) walkClip.fadeOut(0.08);
-          if (shootClip) {
-            shootClip.setLoop(THREE.LoopOnce, 1);
-            shootClip.clampWhenFinished = true;
-            shootClip.reset().fadeIn(0.06).play();
-          }
-        }
-        if (e >= 0.65 && !a.struck) {
-          a.struck = true;
-          playSound(a.attackStyle === 'melee-bite' ? 'boom' : 'pistol');
-          spawnSmokeAndDebris(a.targetPos, 10, false);
-          triggerDeathFall(a.victim);
-        }
-      } else {
-        if (shootClip && idleClip) {
-          shootClip.fadeOut(0.15);
-          idleClip.reset().fadeIn(0.15).play();
-        }
-        queueWalk(a.attacker, a.targetPos, a.onComplete);
-        activeCombatAnims.splice(i, 1);
-      }
-    } else if (a.kind === 'bow-arrow') {
-      const shootClip = a.attacker.userData.shootAction;
-      if (e < 0.20) {
-        if (!a.shootStarted && shootClip) {
-          a.shootStarted = true;
-          if (a.attacker.userData.idleAction) a.attacker.userData.idleAction.fadeOut(0.08);
-          shootClip.setLoop(THREE.LoopOnce, 1);
-          shootClip.clampWhenFinished = true;
-          shootClip.reset().fadeIn(0.06).play();
-        }
-        a.attacker.rotation.x = -0.14 * (e / 0.20);
-      } else if (e < 0.54) {
-        const p = (e - 0.20) / 0.34;
-        a.attacker.rotation.x = 0.08 * (1 - p);
-        a.proj.visible = true;
-        const fromPos = new THREE.Vector3(a.startPos.x, a.startPos.y + 0.78, a.startPos.z);
-        const toPos = new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.55, a.targetPos.z);
-        a.proj.position.lerpVectors(fromPos, toPos, p);
-        a.proj.position.y += Math.sin(p * Math.PI) * 0.24;
-        a.proj.lookAt(toPos);
-      } else if (e < 0.80) {
-        a.attacker.rotation.x = 0;
-        a.proj.visible = false;
-        if (!a.struck) {
-          a.struck = true;
-          playSound('pistol');
-          spawnMuzzleSpark(new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.55, a.targetPos.z), a.targetPos, false);
-          spawnSmokeAndDebris(a.targetPos, 8, false);
-          triggerDeathFall(a.victim);
-        }
-      } else {
-        if (shootClip && a.attacker.userData.idleAction) {
-          shootClip.fadeOut(0.15);
-          a.attacker.userData.idleAction.reset().fadeIn(0.15).play();
-        }
-        disposeObject(a.proj);
-        queueWalk(a.attacker, a.targetPos, a.onComplete);
-        activeCombatAnims.splice(i, 1);
-      }
-    } else if (a.kind === 'magic-fire') {
-      if (e < 0.18) {
-        a.attacker.rotation.x = -0.18 * (e / 0.18);
-      } else if (e < 0.58) {
-        const p = (e - 0.18) / 0.40;
-        if (!a.castSparked) {
-          a.castSparked = true;
-          const castOrigin = new THREE.Vector3(a.startPos.x, a.startPos.y + 0.72, a.startPos.z);
-          spawnMuzzleSpark(castOrigin, a.targetPos, false);
-          playSound('launcher');
-        }
-        a.attacker.rotation.x = 0.12 * (1 - p);
-        a.proj.visible = true;
-        a.proj.position.lerpVectors(
-          new THREE.Vector3(a.startPos.x, a.startPos.y + 0.72, a.startPos.z),
-          new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.35, a.targetPos.z),
-          p
-        );
-        a.proj.position.y += Math.sin(p * Math.PI) * 0.32;
-        a.proj.scale.setScalar(1.0 + Math.sin(p * 18) * 0.15);
-      } else if (e < 0.90) {
-        const p = (e - 0.58) / 0.32;
-        a.attacker.rotation.x = 0;
-        a.proj.visible = false;
-        if (!a.exploded) {
-          a.exploded = true;
-          playSound('boom');
-          cameraShake = Math.max(cameraShake, 0.16);
-          spawnSmokeAndDebris(a.targetPos, 18, true);
-          triggerDeathFall(a.victim);
-        }
-        a.explosion.visible = true;
-        a.explosion.scale.setScalar(1 + p * 3.8);
-        a.explosion.material.opacity = 1 - p;
-      } else {
-        a.explosion.visible = false;
-        disposeObject(a.proj);
-        disposeObject(a.explosion);
-        queueWalk(a.attacker, a.targetPos, a.onComplete);
-        activeCombatAnims.splice(i, 1);
-      }
-    } else if (a.kind === 'throw-lute') {
-      const shootClip = a.attacker.userData.shootAction;
-      if (!a.shootStarted && shootClip) {
-        a.shootStarted = true;
-        if (a.attacker.userData.idleAction) a.attacker.userData.idleAction.fadeOut(0.08);
-        shootClip.setLoop(THREE.LoopOnce, 1);
-        shootClip.clampWhenFinished = true;
-        shootClip.reset().fadeIn(0.06).play();
-      }
-      if (e < 0.25) {
-        if (!shootClip) a.attacker.rotation.x = -0.2 * (e / 0.25);
-      } else if (e < 0.78) {
-        const p = (e - 0.25) / 0.53;
-        a.proj.visible = true;
-        a.proj.position.lerpVectors(
-          new THREE.Vector3(a.startPos.x, a.startPos.y + 0.9, a.startPos.z),
-          new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.3, a.targetPos.z),
-          p
-        );
-        a.proj.position.y += Math.sin(p * Math.PI) * 1.1;
-        a.proj.rotation.x += 0.38;
-        a.proj.rotation.y += 0.24;
-      } else if (e < 1.05) {
-        const p = (e - 0.78) / 0.27;
-        a.proj.visible = false;
-        if (!a.exploded) {
-          a.exploded = true;
-          playSound('boom');
-          spawnSmokeAndDebris(a.targetPos, 14, true);
-          triggerDeathFall(a.victim);
-        }
-        a.explosion.visible = true;
-        a.explosion.scale.setScalar(1 + p * 3.5);
-        a.explosion.material.opacity = 1 - p;
-      } else {
-        a.explosion.visible = false;
-        if (shootClip && a.attacker.userData.idleAction) {
-          shootClip.fadeOut(0.15);
-          a.attacker.userData.idleAction.reset().fadeIn(0.15).play();
-        }
-        disposeObject(a.proj);
-        disposeObject(a.explosion);
-        queueWalk(a.attacker, a.targetPos, a.onComplete);
-        activeCombatAnims.splice(i, 1);
-      }
-    } else if (a.kind === 'grenade') {
-      const shootClip = a.attacker.userData.shootAction;
-      if (!a.shootStarted && shootClip) {
-        a.shootStarted = true;
-        if (a.attacker.userData.idleAction) a.attacker.userData.idleAction.fadeOut(0.08);
-        shootClip.setLoop(THREE.LoopOnce, 1);
-        shootClip.clampWhenFinished = true;
-        shootClip.reset().fadeIn(0.06).play();
-      }
-      if (e < 0.3) {
-        const wp = e / 0.3;
-        if (!shootClip) a.attacker.rotation.x = -0.22 * wp;
-        if (a.attacker.userData.throwArm) a.attacker.userData.throwArm.rotation.x = 1.1 * wp;
-      } else if (e < 0.78) {
-        const p = (e - 0.3) / 0.48;
-        if (!shootClip) a.attacker.rotation.x = -0.22 + Math.min(1, p * 2.5) * 0.42;
-        if (a.attacker.userData.throwArm) a.attacker.userData.throwArm.rotation.x = 1.1 - 2.3 * Math.min(1, p * 2.5);
-        if (a.attacker.userData.handGrenade) a.attacker.userData.handGrenade.visible = false;
-        a.proj.visible = true;
-        a.proj.position.lerpVectors(
-          new THREE.Vector3(a.startPos.x, a.startPos.y + 0.9, a.startPos.z),
-          new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.2, a.targetPos.z),
-          p
-        );
-        a.proj.position.y += Math.sin(p * Math.PI) * 1.4;
-      } else if (e < 1.1) {
-        const p = (e - 0.78) / 0.32;
-        a.attacker.rotation.x = 0;
-        a.proj.visible = false;
-        if (!a.exploded) {
-          a.exploded = true;
-          playSound('boom');
-          cameraShake = 0.16;
-          spawnSmokeAndDebris(a.targetPos, 16, true);
-          triggerDeathFall(a.victim);
-        }
-        a.explosion.visible = true;
-        a.explosion.scale.setScalar(1 + p * 4);
-        a.explosion.material.opacity = 1 - p;
-        if (a.attacker.userData.throwArm) a.attacker.userData.throwArm.rotation.x = 0;
-      } else {
-        a.explosion.visible = false;
-        if (a.attacker.userData.handGrenade) a.attacker.userData.handGrenade.visible = true;
-        disposeObject(a.proj);
-        disposeObject(a.explosion);
-        // Smoothly crossfade out of Throw and walk into the target square like every other unit
-        queueWalk(a.attacker, a.targetPos, a.onComplete);
-        activeCombatAnims.splice(i, 1);
-      }
-    } else if (a.kind === 'missile') {
-      const shootClip = a.attacker.userData.shootAction;
-      if (e < 0.22) {
-        if (!shootClip) a.attacker.rotation.x = -0.08 * (e / 0.22);
-      } else if (e < 0.65) {
-        if (!a.launched) {
-          a.launched = true;
-          playSound('launcher');
-          if (shootClip) {
-            if (a.attacker.userData.idleAction) a.attacker.userData.idleAction.fadeOut(0.06);
-            shootClip.setLoop(THREE.LoopOnce, 1);
-            shootClip.clampWhenFinished = true;
-            shootClip.reset().fadeIn(0.05).play();
-          }
-        }
-        const p = (e - 0.22) / 0.43;
-        if (!shootClip) a.attacker.rotation.x = -Math.sin(Math.min(1, p * 2) * Math.PI) * 0.22;
-        a.proj.visible = true;
-        const sPos = new THREE.Vector3(a.startPos.x, a.startPos.y + 0.94, a.startPos.z);
-        const ePos = new THREE.Vector3(a.targetPos.x, a.targetPos.y + 0.4, a.targetPos.z);
-        a.proj.position.lerpVectors(sPos, ePos, p);
-        a.proj.lookAt(ePos);
-      } else if (e < 1.05) {
-        const p = (e - 0.65) / 0.4;
-        a.proj.visible = false;
-        if (!a.exploded) {
-          a.exploded = true;
-          playSound('boom');
-          cameraShake = 0.22;
-          spawnSmokeAndDebris(a.targetPos, 20, true);
-          triggerDeathFall(a.victim);
-        }
-        a.explosion.visible = true;
-        a.explosion.scale.setScalar(1 + p * 4.8);
-        a.explosion.material.opacity = 1 - p;
-      } else {
-        disposeObject(a.proj);
-        disposeObject(a.explosion);
-        queueWalk(a.attacker, a.targetPos, a.onComplete);
-        activeCombatAnims.splice(i, 1);
+  if (lobbyDecorAnimated.length > 0 && gfxCfg.quality !== 'low') {
+    for (let i = 0; i < lobbyDecorAnimated.length; i++) {
+      const a = lobbyDecorAnimated[i];
+      if (a.kind === 'float') {
+        a.obj.position.y = a.baseY + Math.sin(t * 1.9 + a.phase) * 0.14;
+        a.obj.rotation.y = t * 0.8 + a.phase;
+      } else if (a.kind === 'flame') {
+        const sc = 0.88 + Math.sin(t * 9.5 + a.phase) * 0.14;
+        a.obj.scale.set(1, sc, 1);
+        a.obj.position.y = a.baseY + (sc - 1) * 0.35;
+      } else if (a.kind === 'flag') {
+        a.obj.rotation.y = Math.sin(t * 2.4 + a.phase) * 0.14;
+      } else if (a.kind === 'pulse') {
+        a.obj.scale.setScalar(0.92 + Math.sin(t * 3.2 + a.phase) * 0.14);
       }
     }
   }
-
-  // Victim Death Fall Animation
-  for (let i = activeDeathAnims.length - 1; i >= 0; i--) {
-    const d = activeDeathAnims[i];
-    d.elapsed += dt;
-    if (!d.hasClip) {
-      const p = Math.min(1, d.elapsed / 0.55);
-      d.mesh.rotation.x = -p * (Math.PI / 2);
-      d.mesh.rotation.z = p * d.fallDir;
-      d.mesh.position.y = 0.08 - p * 0.04;
+  if (lobbyParticles.visible) {
+    const arr = particleGeo.attributes.position.array;
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      arr[i * 3 + 1] += dt * 0.32;
+      if (arr[i * 3 + 1] > 6.4) arr[i * 3 + 1] = -0.2;
     }
-    if (d.elapsed > d.removeAt) {
-      disposePieceInstance(d.mesh);
-      activeDeathAnims.splice(i, 1);
-      requestShadowUpdate();
-    }
+    particleGeo.attributes.position.needsUpdate = true;
   }
-
-  // Flying Debris
-  for (let i = activeDebris.length - 1; i >= 0; i--) {
-    const db = activeDebris[i];
-    db.life -= dt;
-    db.vel.y -= 9.8 * dt;
-    db.mesh.position.addScaledVector(db.vel, dt);
-    if (db.life <= 0) {
-      db.mesh.parent?.remove(db.mesh);
-      activeDebris.splice(i, 1);
-    }
-  }
-
-  // Blood Pools
-  for (let i = activeBloodPools.length - 1; i >= 0; i--) {
-    const bp = activeBloodPools[i];
-    bp.elapsed += dt;
-    const expandP = Math.min(1, bp.elapsed / 0.25);
-    bp.mesh.scale.setScalar(0.15 + expandP * 0.85);
-    if (bp.elapsed > 0.5) {
-      const fadeP = (bp.elapsed - 0.5) / (bp.maxLife - 0.5);
-      bp.mesh.material.opacity = Math.max(0, 0.85 * (1 - fadeP));
-    }
-    if (bp.elapsed >= bp.maxLife) {
-      disposeObject(bp.mesh);
-      activeBloodPools.splice(i, 1);
-    }
-  }
-
-  // Muzzle Flash Sprites
-  for (let i = activeFlashes.length - 1; i >= 0; i--) {
-    const f = activeFlashes[i];
-    f.life -= dt;
-    f.sprite.material.opacity = Math.max(0, f.life / f.maxLife);
-    if (f.life <= 0) {
-      scene.remove(f.sprite);
-      f.sprite.material.dispose();
-      activeFlashes.splice(i, 1);
-    }
-  }
-
-  // Flying Gun-Tip Sparks
-  for (let i = activeSparks.length - 1; i >= 0; i--) {
-    const s = activeSparks[i];
-    s.life -= dt;
-    const attr = s.points.geometry.attributes.position;
-    for (let p = 0; p < s.velocities.length; p++) {
-      const v = s.velocities[p];
-      v.y -= 6.5 * dt;
-      attr.array[p * 3] += v.x * dt;
-      attr.array[p * 3 + 1] += v.y * dt;
-      attr.array[p * 3 + 2] += v.z * dt;
-    }
-    attr.needsUpdate = true;
-    s.points.material.opacity = Math.max(0, s.life / s.maxLife);
-    if (s.life <= 0) {
-      scene.remove(s.points);
-      s.points.geometry.dispose();
-      s.points.material.dispose();
-      activeSparks.splice(i, 1);
-    }
-  }
-
-  // Shared Muzzle Flash Light Decay
-  if (gunFlashTimer > 0) {
-    gunFlashTimer -= dt;
-    gunFlashLight.intensity = gunFlashPeak * Math.max(0, gunFlashTimer / gunFlashDuration);
-    if (gunFlashTimer <= 0) gunFlashLight.intensity = 0;
-  }
-
-  // Pulse red Check ring & Golden King Aura
-  const hasGoldKing = (progress.equippedItems || []).includes('gold-king');
-  if (hasGoldKing) {
-    let foundKing = false;
-    for (let r = 0; r < 8 && !foundKing; r++) {
-      for (let c = 0; c < 8; c++) {
-        if (gameState.board[r][c] === playerSide + 'K') {
-          goldKingRing.position.set((c - 3.5) * TILE_SIZE, 0.093, (r - 3.5) * TILE_SIZE);
-          goldKingRing.rotation.z = t * 0.8;
-          goldKingRing.visible = true;
-          foundKing = true;
-          break;
-        }
-      }
-    }
-    if (!foundKing) goldKingRing.visible = false;
-  } else {
-    goldKingRing.visible = false;
-  }
-
-  if (checkRing.visible) {
-    const pulse = Math.sin(t * 7.5);
-    checkRing.scale.setScalar(1 + pulse * 0.09);
-    checkRingMat.opacity = 0.68 + 0.28 * (0.5 + 0.5 * pulse);
-  }
-
-  // Camera Shake on explosions/shots
-  const baseTargetY = isTopView ? 0 : 0.2;
-  if (cameraShake > 0.002) {
-    cameraShakingPrev = true;
-    controls.target.set(
-      (Math.random() - 0.5) * cameraShake,
-      baseTargetY + (Math.random() - 0.5) * cameraShake,
-      (Math.random() - 0.5) * cameraShake
-    );
-    cameraShake *= 0.86;
-  } else if (cameraShakingPrev) {
-    cameraShakingPrev = false;
-    controls.target.set(0, baseTargetY, 0);
-    cameraShake = 0;
-  }
-
-  if (activeWalkAnims.length > 0 || activeCombatAnims.length > 0 || activeDeathAnims.length > 0) {
-    requestShadowUpdate();
-  }
-
   controls.update();
   renderer.render(scene, camera);
 }
+animate3D();
 
-// Preload real .glb models (plus equipped skins or ?preview* flags)
-const previewSkinsList = urlParams.get('previewWiz') === '1'
-  ? ['board-wiz', 'wiz-pawn', 'wiz-knight', 'wiz-bishop', 'wiz-rook', 'wiz-queen', 'wiz-king']
-  : urlParams.get('previewBlocky') === '1'
-    ? ['board-blocky', 'blocky-pawn', 'blocky-knight', 'blocky-bishop', 'blocky-rook', 'blocky-queen', 'blocky-king']
-  : urlParams.get('previewCube') === '1'
-    ? ['board-cube', 'cube-pawn', 'cube-knight', 'cube-bishop', 'cube-rook', 'cube-queen', 'cube-king']
-  : urlParams.get('previewAdv') === '1'
-    ? ['board-adv', 'adv-pawn', 'adv-knight', 'adv-bishop', 'adv-rook', 'adv-queen', 'adv-king']
-  : urlParams.get('previewRpg') === '1'
-    ? ['board-rpg', 'rpg-pawn', 'rpg-knight', 'rpg-bishop', 'rpg-rook', 'rpg-queen', 'rpg-king']
-  : urlParams.get('previewSpace') === '1'
-    ? ['board-space', 'space-pawn', 'space-knight', 'space-bishop', 'space-rook', 'space-queen', 'space-king']
-    : urlParams.get('previewZombie') === '1'
-      ? ['board-zombie', 'zombie-pawn', 'zombie-knight', 'zombie-bishop', 'zombie-rook', 'zombie-queen', 'zombie-king']
-      : urlParams.get('previewPirate') === '1'
-        ? ['board-pirate', 'pirate-king', 'pirate-queen', 'pirate-rook', 'pirate-bishop', 'pirate-knight', 'pirate-pawn']
-        : urlParams.get('previewSkins') === '1'
-          ? ['board-tactical', 'skin-king-royal', 'skin-queen-suit', 'skin-rook-swat', 'skin-bishop-space', 'skin-knight-horse', 'skin-pawn-adventurer']
-          : [];
-const onlineTeamSkins = (isOnlineMatch && onlineMatchMeta)
-  ? {
-      w: Array.isArray(onlineMatchMeta.whiteMeta?.equippedItems) ? onlineMatchMeta.whiteMeta.equippedItems : [],
-      b: Array.isArray(onlineMatchMeta.blackMeta?.equippedItems) ? onlineMatchMeta.blackMeta.equippedItems : []
+let lastMobileLandscape = isMobileLandscape();
+function handleLobbyViewportChange() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const nowMobile = isMobileLandscape();
+  const preset = getLobbyCameraPreset();
+  camera.fov = preset.fov;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  controls.minDistance = preset.minDistance;
+  controls.maxDistance = preset.maxDistance;
+  if (nowMobile !== lastMobileLandscape) {
+    lastMobileLandscape = nowMobile;
+    camera.position.copy(preset.pos);
+    controls.target.copy(preset.target);
+    if (!nowMobile && typeof setFriendsDrawerOpen === 'function') {
+      setFriendsDrawerOpen(false);
     }
-  : null;
-const preloadEquipped = onlineTeamSkins
-  ? [...new Set([...onlineTeamSkins.w, ...onlineTeamSkins.b, ...boardEquippedForTheme, ...previewSkinsList])]
-  : [...new Set([...(progress.equippedItems || []), ...previewSkinsList])];
-preloadModels((loaded, total) => {
-  const pct = Math.round((loaded / total) * 100);
-  if (loadingText) loadingText.textContent = `Loading 3D Soldiers (${loaded} / ${total})`;
-  if (loadingBarFill) loadingBarFill.style.width = `${pct}%`;
-}, preloadEquipped, onlineTeamSkins).then(() => {
-  startLevel(progress.currentLevel);
-  if (isOnlineMatch && playerSide === 'b') {
-    const camY = isMobilePerf ? 6.5 : 8.6;
-    const camZ = isMobilePerf ? 7.8 : 10.2;
-    camera.position.set(0, camY, -camZ);
-    controls.update();
   }
-  requestShadowUpdate();
-  markSceneActive();
-  initMatchChatUI();
-  renderCardTray();
-  if (isOnlineMatch && onlineMatchId) {
-    listenOnlineMoves(onlineMatchId, (rm) => {
-      if (!rm || !rm.idx || rm.idx <= lastOnlineMoveIdx) return;
-      // Ignore our own move; accept opponent AND teammate moves in 2v2!
-      if (gameMode === 'squad') {
-        if ((rm.byEmail || '').toLowerCase() === localUserEmail && localUserEmail !== '') return;
-      } else if (rm.by === playerSide) {
+  gfxCfg = getGraphicsConfig(currentGfxQuality);
+  renderer.setPixelRatio(gfxCfg.pixelRatio);
+  renderer.setSize(w, h);
+}
+window.addEventListener('resize', handleLobbyViewportChange);
+window.addEventListener('orientationchange', () => setTimeout(handleLobbyViewportChange, 120));
+
+// ==================== 2. FREE-FIRE LOBBY HUD & MODALS ====================
+const DEFAULT_FRIENDS = [];
+
+const SHOP_ITEMS = [
+  // Iron Strike Spec-Ops (Tactical)
+  { id: 'board-tactical',       role: 'BOARD',  name: 'Iron Strike Arena',    img: 'assets/shop/tactical_board.png',  title: 'Iron Strike Arena (Board)',      desc: 'City skyline, fortified streets & urban warzone battlefield.', cost: 30000 },
+  { id: 'skin-pawn-adventurer', role: 'PAWN',   name: 'Trailblazer Recon',    img: 'assets/shop/pawn_adventurer.png', title: 'Trailblazer Recon (Pawn)',       desc: 'Tactical Pawn • Pistol • Idle, Walk, Shoot & Death anims.', cost: 4500 },
+  { id: 'skin-king-royal',      role: 'KING',   name: 'Aegis Sovereign',      img: 'assets/shop/king_royal.png',      title: 'Aegis Sovereign (King)',         desc: 'Armored King • Pistol • Free at Player Lv.10!', cost: 0, unlockLevel: 10 },
+  { id: 'skin-queen-suit',      role: 'QUEEN',  name: 'Viper Suit',           img: 'assets/shop/queen_suit.png',      title: 'Viper Suit (Queen)',             desc: 'Spec-Ops Queen • Rifle • Full tactical combat animations.', cost: 4500 },
+  { id: 'skin-rook-swat',       role: 'ROOK',   name: 'Bulwark SWAT',         img: 'assets/shop/rook_swat.png',       title: 'Bulwark SWAT (Rook)',            desc: 'Heavy Rook • Rocket Launcher • Armored breach unit.', cost: 4500 },
+  { id: 'skin-bishop-space',    role: 'BISHOP', name: 'Optic Nova',           img: 'assets/shop/bishop_space.png',    title: 'Optic Nova (Bishop)',            desc: 'Long-range Bishop • Sniper Rifle • Precision eliminations.', cost: 4500 },
+  { id: 'skin-knight-horse',    role: 'KNIGHT', name: 'Stallion Ghost',       img: 'assets/shop/knight_horse.png',    title: 'Stallion Ghost (Knight)',        desc: 'Strike Knight • SMG • Rapid flank & burst fire.', cost: 4500 },
+
+  // Blacktide Raiders (Pirate)
+  { id: 'board-pirate',      category: 'pirate', role: 'BOARD',  name: 'Blacktide Cove',     img: 'assets/shop/pirate_board.png',  title: 'Blacktide Cove (Board)',        desc: 'Galleon ships, palm shores, cannons & sunken gold chests.', cost: 55000 },
+  { id: 'pirate-king',       category: 'pirate', role: 'KING',   name: 'Captain Barbarossa', img: 'assets/shop/pirate_king.png',   title: 'Captain Barbarossa (King)',     desc: 'Corsair King • Hook Strike • Free at Player Lv.25!', cost: 0, unlockLevel: 25 },
+  { id: 'pirate-queen',      category: 'pirate', role: 'QUEEN',  name: 'Corsair Anne',       img: 'assets/shop/pirate_queen.png',  title: 'Corsair Anne (Queen)',          desc: 'Raider Queen • Cutlass sword slash combo.', cost: 8000 },
+  { id: 'pirate-rook',       category: 'pirate', role: 'ROOK',   name: 'Jaws Leviathan',     img: 'assets/shop/pirate_rook.png',   title: 'Jaws Leviathan (Rook)',         desc: 'Heavy Rook • Brutal shark bite & devour.', cost: 8000 },
+  { id: 'pirate-bishop',     category: 'pirate', role: 'BISHOP', name: 'Grim Bones',         img: 'assets/shop/pirate_bishop.png', title: 'Grim Bones (Bishop)',           desc: 'Cursed Bishop • Undead pirate blade lunge.', cost: 8000 },
+  { id: 'pirate-knight',     category: 'pirate', role: 'KNIGHT', name: 'Chord Henry',        img: 'assets/shop/pirate_knight.png', title: 'Chord Henry (Knight)',          desc: 'Brawler Knight • Hurls spinning war lute.', cost: 8000 },
+  { id: 'pirate-pawn',       category: 'pirate', role: 'PAWN',   name: 'Hollow Deckhand',    img: 'assets/shop/pirate_pawn.png',   title: 'Hollow Deckhand (Pawn)',        desc: 'Skeleton Pawn • Relentless cutlass rush.', cost: 8000 },
+
+  // Deadzone Outbreak (Zombie)
+  { id: 'board-zombie',      category: 'zombie', role: 'BOARD',  name: 'Deadzone Highway',   img: 'assets/shop/zombie_board.png',  title: 'Deadzone Highway (Board)',      desc: 'Wrecked trucks, cargo containers, water tower & barricades.', cost: 115000 },
+  { id: 'zombie-pawn',       category: 'zombie', role: 'PAWN',   name: 'Scrap Pug',          img: 'assets/shop/zombie_pawn.png',   title: 'Scrap Pug (Pawn)',              desc: 'Survivor Pawn • Fast jaw/collar lunge.', cost: 17000 },
+  { id: 'zombie-knight',     category: 'zombie', role: 'KNIGHT', name: 'Fang Shepherd',      img: 'assets/shop/zombie_knight.png', title: 'Fang Shepherd (Knight)',        desc: 'Hound Knight • Vaulting L-jump + spear slam.', cost: 17000 },
+  { id: 'zombie-bishop',     category: 'zombie', role: 'BISHOP', name: 'Reaper Sam',         img: 'assets/shop/zombie_bishop.png', title: 'Reaper Sam (Bishop)',           desc: 'Scout Bishop • Diagonal dash + blade slash.', cost: 17000 },
+  { id: 'zombie-rook',       category: 'zombie', role: 'ROOK',   name: 'Ripper Shaun',       img: 'assets/shop/zombie_rook.png',   title: 'Ripper Shaun (Rook)',           desc: 'Brute Rook • Saw-bat overhead cleave.', cost: 17000 },
+  { id: 'zombie-queen',      category: 'zombie', role: 'QUEEN',  name: 'Riff Lis',           img: 'assets/shop/zombie_queen.png',  title: 'Riff Lis (Queen)',              desc: 'Rocker Queen • Spin-up guitar shockwave slam.', cost: 17000 },
+  { id: 'zombie-king',       category: 'zombie', role: 'KING',   name: 'Warden Matt',        img: 'assets/shop/zombie_king.png',   title: 'Warden Matt (King)',            desc: 'Outbreak King • Heavy sidearm • Free at Player Lv.60!', cost: 0, unlockLevel: 60 },
+
+  // Starforge Orbital (Space)
+  { id: 'board-space',       category: 'space',  role: 'BOARD',  name: 'Starforge Outpost',  img: 'assets/shop/space_board.png',   title: 'Starforge Outpost (Board)',     desc: 'Starships, lunar rover, bio-dome & ringed planet skyline.', cost: 42000 },
+  { id: 'space-pawn',        category: 'space',  role: 'PAWN',   name: 'Spark Drone',        img: 'assets/shop/space_pawn.png',    title: 'Spark Drone (Pawn)',            desc: 'Orbital Pawn • Arc-nip low rush & shock-tap.', cost: 6000 },
+  { id: 'space-knight',      category: 'space',  role: 'KNIGHT', name: 'Orbit Finn',         img: 'assets/shop/space_knight.png',  title: 'Orbit Finn (Knight)',           desc: 'Astro Knight • Thruster leap + pulse shockwave.', cost: 6000 },
+  { id: 'space-bishop',      category: 'space',  role: 'BISHOP', name: 'Valkyrie Rae',       img: 'assets/shop/space_bishop.png',  title: 'Valkyrie Rae (Bishop)',         desc: 'Recon Bishop • Rail-lance precision beam.', cost: 6000 },
+  { id: 'space-rook',        category: 'space',  role: 'ROOK',   name: 'Astra Barbara',      img: 'assets/shop/space_queen.png',   title: 'Astra Barbara (Rook)',          desc: 'Command Rook • Nova burst energy volley.', cost: 6000 },
+  { id: 'space-queen',       category: 'space',  role: 'QUEEN',  name: 'Titan Flamingo',     img: 'assets/shop/space_rook.png',    title: 'Titan Flamingo (Queen)',        desc: 'Mech Queen • Armored charge & ground pound.', cost: 6000 },
+  { id: 'space-king',        category: 'space',  role: 'KING',   name: 'Hyperion Mech',      img: 'assets/shop/space_king.png',    title: 'Hyperion Mech (King)',          desc: 'Orbital King • Titan chassis • Free at Player Lv.15!', cost: 0, unlockLevel: 15 },
+
+  // Aetherguard Heroes (RPG)
+  { id: 'board-rpg',         category: 'rpg',    role: 'BOARD',  name: 'Aetherguard Keep',   img: 'assets/shop/rpg_board.png',     title: 'Aetherguard Keep (Board)',      desc: 'Castle barracks, archery range, temple & golden mine.', cost: 180000 },
+  { id: 'rpg-pawn',          category: 'rpg',    role: 'PAWN',   name: 'Shadow Rogue',       img: 'assets/shop/rpg_pawn.png',      title: 'Shadow Rogue (Pawn)',           desc: 'Stealth Pawn • Swift lunge & twin dagger stab.', cost: 26000 },
+  { id: 'rpg-knight',        category: 'rpg',    role: 'KNIGHT', name: 'Hawk Ranger',        img: 'assets/shop/rpg_knight.png',    title: 'Hawk Ranger (Knight)',          desc: 'Marksman Knight • Vaulting leap + bow snipe.', cost: 26000 },
+  { id: 'rpg-bishop',        category: 'rpg',    role: 'BISHOP', name: 'Sunburst Cleric',    img: 'assets/shop/rpg_bishop.png',    title: 'Sunburst Cleric (Bishop)',      desc: 'Mystic Bishop • Radiant staff shockwave.', cost: 26000 },
+  { id: 'rpg-rook',          category: 'rpg',    role: 'ROOK',   name: 'Greatsword Titan',   img: 'assets/shop/rpg_rook.png',      title: 'Greatsword Titan (Rook)',       desc: 'Vanguard Rook • Heavy overhead cleave.', cost: 26000 },
+  { id: 'rpg-queen',         category: 'rpg',    role: 'QUEEN',  name: 'Tempest Monk',       img: 'assets/shop/rpg_queen.png',     title: 'Tempest Monk (Queen)',          desc: 'Striker Queen • Spinning martial flurry.', cost: 26000 },
+  { id: 'rpg-king',          category: 'rpg',    role: 'KING',   name: 'Archon Sage',        img: 'assets/shop/rpg_king.png',      title: 'Archon Sage (King)',            desc: 'Arcane King • Free at Player Lv.100!', cost: 0, unlockLevel: 100 },
+
+  // Ironkeep Legends (Adventurers)
+  { id: 'board-adv',         category: 'adv',    role: 'BOARD',  name: 'Ironkeep Citadel',   img: 'assets/shop/adv_board.png',     title: 'Ironkeep Citadel (Board)',      desc: 'Stone arches, horse statues, campfires & loot chests.', cost: 145000 },
+  { id: 'adv-pawn',          category: 'adv',    role: 'PAWN',   name: 'Longbow Scout',      img: 'assets/shop/adv_pawn.png',      title: 'Longbow Scout (Pawn)',          desc: 'Archer Pawn • Quick-draw wooden bow shot.', cost: 21000 },
+  { id: 'adv-knight',        category: 'adv',    role: 'KNIGHT', name: 'Bolt Stalker',       img: 'assets/shop/adv_knight.png',    title: 'Bolt Stalker (Knight)',         desc: 'Crossbow Knight • Agile L-jump + bolt snap.', cost: 21000 },
+  { id: 'adv-bishop',        category: 'adv',    role: 'BISHOP', name: 'Sylvan Warden',      img: 'assets/shop/adv_bishop.png',    title: 'Sylvan Warden (Bishop)',        desc: 'Druid Bishop • Nature staff shockwave.', cost: 21000 },
+  { id: 'adv-rook',          category: 'adv',    role: 'ROOK',   name: 'Bastion Paladin',    img: 'assets/shop/adv_rook.png',      title: 'Bastion Paladin (Rook)',        desc: 'Shield Rook • Steel sword & tower bash.', cost: 21000 },
+  { id: 'adv-queen',         category: 'adv',    role: 'QUEEN',  name: 'Hex Enchantress',    img: 'assets/shop/adv_queen.png',     title: 'Hex Enchantress (Queen)',       desc: 'Spell Queen • Wand & grimoire arcane barrage.', cost: 21000 },
+  { id: 'adv-king',          category: 'adv',    role: 'KING',   name: 'Ironfang Warlord',   img: 'assets/shop/adv_king.png',      title: 'Ironfang Warlord (King)',       desc: 'Citadel King • Battle axe • Free at Player Lv.80!', cost: 0, unlockLevel: 80 },
+
+  // Prism Voxel Realm (Cube)
+  { id: 'board-cube',        category: 'cube',   role: 'BOARD',  name: 'Prism Voxel Valley', img: 'assets/shop/cube_board.png',    title: 'Prism Voxel Valley (Board)',    desc: 'Voxel groves, giant crystals, minecart & golden chest.', cost: 72000 },
+  { id: 'cube-pawn',         category: 'cube',   role: 'PAWN',   name: 'Crypt Miner',        img: 'assets/shop/cube_pawn.png',     title: 'Crypt Miner (Pawn)',            desc: 'Voxel Pawn • Diamond shovel quick rush.', cost: 10500 },
+  { id: 'cube-knight',       category: 'cube',   role: 'KNIGHT', name: 'Ember Imp',          img: 'assets/shop/cube_knight.png',   title: 'Ember Imp (Knight)',            desc: 'Demon Knight • Gold pickaxe leap slam.', cost: 10500 },
+  { id: 'cube-bishop',       category: 'cube',   role: 'BISHOP', name: 'Prism Weaver',       img: 'assets/shop/cube_bishop.png',   title: 'Prism Weaver (Bishop)',         desc: 'Crystal Bishop • Arcane prism diagonal blast.', cost: 10500 },
+  { id: 'cube-rook',         category: 'cube',   role: 'ROOK',   name: 'Frost Yeti',         img: 'assets/shop/cube_rook.png',     title: 'Frost Yeti (Rook)',             desc: 'Glacier Rook • Diamond axe frost cleave.', cost: 10500 },
+  { id: 'cube-queen',        category: 'cube',   role: 'QUEEN',  name: 'Voxel Blade',        img: 'assets/shop/cube_queen.png',    title: 'Voxel Blade (Queen)',           desc: 'Hero Queen • Diamond sword & key flurry.', cost: 10500 },
+  { id: 'cube-king',         category: 'cube',   role: 'KING',   name: 'Obsidian Troll',     img: 'assets/shop/cube_king.png',     title: 'Obsidian Troll (King)',         desc: 'Voxel King • Giant smash • Free at Player Lv.35!', cost: 0, unlockLevel: 35 },
+
+  // Brickforge Kingdom (Blocky)
+  { id: 'board-blocky',      category: 'blocky', role: 'BOARD',  name: 'Brickforge Fort',    img: 'assets/shop/blocky_board.png',  title: 'Brickforge Fort (Board)',       desc: 'Brick towers, gatehouse, bridge, well & practice targets.', cost: 92000 },
+  { id: 'blocky-pawn',       category: 'blocky', role: 'PAWN',   name: 'Block Vanguard',     img: 'assets/shop/blocky_pawn.png',   title: 'Block Vanguard (Pawn)',         desc: 'Brick Pawn • Quick dash + knockback punch.', cost: 13500 },
+  { id: 'blocky-knight',     category: 'blocky', role: 'KNIGHT', name: 'Pegleg Blade',       img: 'assets/shop/blocky_knight.png', title: 'Pegleg Blade (Knight)',         desc: 'Pirate Knight • L-jump + cutlass slash.', cost: 13500 },
+  { id: 'blocky-bishop',     category: 'blocky', role: 'BISHOP', name: 'Glyph Sage',         img: 'assets/shop/blocky_bishop.png', title: 'Glyph Sage (Bishop)',           desc: 'Mage Bishop • Diagonal dash + wand bolt.', cost: 13500 },
+  { id: 'blocky-rook',       category: 'blocky', role: 'ROOK',   name: 'Star Hopper',        img: 'assets/shop/blocky_king.png',   title: 'Star Hopper (Rook)',            desc: 'Astro Rook • Jetpack slam + shockwave.', cost: 13500 },
+  { id: 'blocky-queen',      category: 'blocky', role: 'QUEEN',  name: 'Crown Aurora',       img: 'assets/shop/blocky_queen.png',  title: 'Crown Aurora (Queen)',          desc: 'Royal Queen • Spin cast + sparkle volley.', cost: 13500 },
+  { id: 'blocky-king',       category: 'blocky', role: 'KING',   name: 'Valor Knight',       img: 'assets/shop/blocky_rook.png',   title: 'Valor Knight (King)',           desc: 'Citadel King • Armored sword • Free at Player Lv.45!', cost: 0, unlockLevel: 45 },
+
+  // Bloodmoon Arcane (Wizards)
+  { id: 'board-wiz',         category: 'wiz',    role: 'BOARD',  name: 'Bloodmoon Citadel',  img: 'assets/shop/wiz_board.png',     title: 'Bloodmoon Citadel (Board)',     desc: 'Gothic manors, clock towers, cemetery & glowing lanterns.', cost: 220000 },
+  { id: 'wiz-pawn',          category: 'wiz',    role: 'PAWN',   name: 'Thornbound Druid',   img: 'assets/shop/wiz_pawn.png',      title: 'Thornbound Druid (Pawn)',       desc: 'Nature Pawn • Swift vine root-snap strike.', cost: 32000 },
+  { id: 'wiz-knight',        category: 'wiz',    role: 'KNIGHT', name: 'Void Umbra',         img: 'assets/shop/wiz_king.png',      title: 'Void Umbra (Knight)',           desc: 'Shadow Knight • L-jump + void shockwave.', cost: 32000 },
+  { id: 'wiz-bishop',        category: 'wiz',    role: 'BISHOP', name: 'Tempest Zephyr',     img: 'assets/shop/wiz_bishop.png',    title: 'Tempest Zephyr (Bishop)',       desc: 'Air Bishop • Diagonal wind-gale beam.', cost: 32000 },
+  { id: 'wiz-rook',          category: 'wiz',    role: 'ROOK',   name: 'Solaris Sentinel',   img: 'assets/shop/wiz_rook.png',      title: 'Solaris Sentinel (Rook)',       desc: 'Light Rook • Solar pillar charge & slam.', cost: 32000 },
+  { id: 'wiz-queen',         category: 'wiz',    role: 'QUEEN',  name: 'Pyromancer Ignis',   img: 'assets/shop/wiz_knight.png',    title: 'Pyromancer Ignis (Queen)',      desc: 'Fire Queen • Spin cast + fireball volley.', cost: 32000 },
+  { id: 'wiz-king',          category: 'wiz',    role: 'KING',   name: 'Bloodmoon Archmage', img: 'assets/shop/wiz_queen.png',     title: 'Bloodmoon Archmage (King)',     desc: 'Supreme King • Arcane storm • Free at Player Lv.125!', cost: 0, unlockLevel: 125 }
+];
+
+let selectedShopItemId = 'skin-pawn-adventurer';
+const storePreview = new StorePreview3D(
+  document.getElementById('shopPreviewStage'),
+  document.getElementById('shopPreviewLoading')
+);
+const ROLE_ICONS = {
+  KING: '👑', QUEEN: '♛', ROOK: '♜', BISHOP: '♝', KNIGHT: '♞', PAWN: '♟', BOARD: '🗺️', COINS: '🪙'
+};
+
+let activeShopCategory = 'tactical';
+
+let selectedMode = 'ai';
+
+const lobbyAvatarImg = document.getElementById('lobbyAvatarImg');
+const lobbyPlayerName = document.getElementById('lobbyPlayerName');
+const lobbyLvlTag = document.getElementById('lobbyLvlTag');
+const lobbyRankSub = document.getElementById('lobbyRankSub');
+const lobbyCoinCount = document.getElementById('lobbyCoinCount');
+const kingNamePlate = document.getElementById('kingNamePlate');
+const recruitTicker = document.getElementById('recruitTicker');
+
+const modePillIcon = document.getElementById('modePillIcon');
+const modePillTitle = document.getElementById('modePillTitle');
+const modePillSub = document.getElementById('modePillSub');
+const deployPlayBtn = document.getElementById('deployPlayBtn');
+
+const modeModal = document.getElementById('modeModal');
+const onlineBox = document.getElementById('onlineBox');
+const onlineStatusMsg = document.getElementById('onlineStatusMsg');
+
+const profileModal = document.getElementById('profileModal');
+const shopModal = document.getElementById('shopModal');
+const addFriendModal = document.getElementById('addFriendModal');
+const invitationsModal = document.getElementById('invitationsModal');
+
+const DEFAULT_INVITES = {
+  incoming: [],
+  sent: []
+};
+let activeReqTab = 'friends';
+const liveMatchInvites = []; // { key, kind: 'online'|'squad'|'team', data }
+
+function isFriendInviteItem(item) {
+  if (!item) return false;
+  if (item.kind === 'friend') return true;
+  if (item.kind === 'match') return false;
+  return /friend|add/i.test(String(item.type || ''));
+}
+
+function upsertLiveMatchInvite(kind, data) {
+  if (!data || !data.id) return;
+  const key = `${kind}:${data.id}`;
+  const idx = liveMatchInvites.findIndex((x) => x.key === key);
+  const entry = { key, kind, data };
+  if (idx >= 0) liveMatchInvites[idx] = entry;
+  else liveMatchInvites.unshift(entry);
+  updateInviteBadge();
+  if (invitationsModal && !invitationsModal.classList.contains('hidden')) {
+    renderInvitationsModal();
+  }
+}
+
+function removeLiveMatchInvite(kind, id) {
+  const key = `${kind}:${id}`;
+  const idx = liveMatchInvites.findIndex((x) => x.key === key);
+  if (idx >= 0) liveMatchInvites.splice(idx, 1);
+  updateInviteBadge();
+  if (invitationsModal && !invitationsModal.classList.contains('hidden')) {
+    renderInvitationsModal();
+  }
+}
+
+function setReqTab(tab) {
+  activeReqTab = tab === 'matches' ? 'matches' : 'friends';
+  document.querySelectorAll('#reqSectionTabs [data-req-tab]').forEach((b) => {
+    b.classList.toggle('active', b.getAttribute('data-req-tab') === activeReqTab);
+  });
+  document.getElementById('reqTabFriends')?.classList.toggle('hidden', activeReqTab !== 'friends');
+  document.getElementById('reqTabMatches')?.classList.toggle('hidden', activeReqTab !== 'matches');
+}
+
+function loadInvites() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('soldierChessInvites_v1') || 'null');
+    if (raw && Array.isArray(raw.incoming) && Array.isArray(raw.sent)) return raw;
+  } catch (_) {}
+  return JSON.parse(JSON.stringify(DEFAULT_INVITES));
+}
+
+function saveInvites(inv) {
+  localStorage.setItem('soldierChessInvites_v1', JSON.stringify(inv));
+}
+
+function updateInviteBadge() {
+  const inv = loadInvites();
+  const totalIncoming = inv.incoming.length + liveMatchInvites.length;
+  const lbl = document.getElementById('inviteRailLabel');
+  if (lbl) lbl.textContent = totalIncoming ? `Req (${totalIncoming})` : 'Requests';
+}
+
+function renderInvitationsModal() {
+  const inv = loadInvites();
+  const inFriendItems = inv.incoming.filter(isFriendInviteItem);
+  const inMatchLocalItems = inv.incoming.filter((it) => !isFriendInviteItem(it));
+  const sentFriendItems = inv.sent.filter(isFriendInviteItem);
+  const sentMatchItems = inv.sent.filter((it) => !isFriendInviteItem(it));
+
+  const friendBtn = document.getElementById('reqTabBtnFriends');
+  const matchBtn = document.getElementById('reqTabBtnMatches');
+  const matchInCount = liveMatchInvites.length + inMatchLocalItems.length;
+  if (friendBtn) friendBtn.textContent = `🤝 Friend Requests (${inFriendItems.length})`;
+  if (matchBtn) matchBtn.textContent = `⚔️ Match Invitations (${matchInCount})`;
+  setReqTab(activeReqTab);
+
+  const inFriendEl = document.getElementById('incomingFriendReqList');
+  const sentFriendEl = document.getElementById('sentFriendReqList');
+  const inMatchEl = document.getElementById('incomingMatchInvList');
+  const sentMatchEl = document.getElementById('sentMatchInvList');
+
+  if (inFriendEl) {
+    inFriendEl.innerHTML = inFriendItems.length
+      ? inFriendItems.map((item) => `
+          <div class="history-item" style="align-items:center; gap:8px;">
+            <div>
+              <strong>${item.name}</strong> (${item.email})<br/>
+              <small style="color:#94a3b8;">${item.type || 'Friend Request'}</small>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="lobby-btn" data-accept-local="${item.id}">Accept</button>
+              <button class="close-btn" data-decline-local="${item.id}">✕</button>
+            </div>
+          </div>
+        `).join('')
+      : '<div class="history-item"><span>No incoming friend requests.</span></div>';
+  }
+
+  if (sentFriendEl) {
+    sentFriendEl.innerHTML = sentFriendItems.length
+      ? sentFriendItems.map((item) => `
+          <div class="history-item">
+            <span>🤝 ${item.email}</span>
+            <strong style="color:#fde047;">Pending</strong>
+          </div>
+        `).join('')
+      : '<div class="history-item"><span>No sent friend requests.</span></div>';
+  }
+
+  if (inMatchEl) {
+    const liveHtml = liveMatchInvites.map((entry) => {
+      const d = entry.data || {};
+      const label = entry.kind === 'online'
+        ? 'Online 1v1 Match'
+        : entry.kind === 'squad'
+          ? `${Number(d.teamSize) || 2}v${Number(d.teamSize) || 2} Squad Join`
+          : `${Number(d.teamSize) || 2}v${Number(d.teamSize) || 2} Adventure Challenge`;
+      const who = entry.kind === 'team' ? (d.fromSquadName || d.fromName || 'Squad') : (d.fromName || 'Player');
+      return `
+        <div class="history-item" style="align-items:center; gap:8px;">
+          <div>
+            <strong>${who}</strong><br/>
+            <small style="color:#93c5fd;">⚔️ ${label}</small>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="lobby-btn" data-accept-live="${entry.key}">Accept</button>
+            <button class="close-btn" data-decline-live="${entry.key}">✕</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+    const localHtml = inMatchLocalItems.map((item) => `
+      <div class="history-item" style="align-items:center; gap:8px;">
+        <div>
+          <strong>${item.name}</strong> (${item.email})<br/>
+          <small style="color:#94a3b8;">${item.type || 'Match Invitation'}</small>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="lobby-btn" data-accept-local="${item.id}">Accept</button>
+          <button class="close-btn" data-decline-local="${item.id}">✕</button>
+        </div>
+      </div>
+    `).join('');
+    inMatchEl.innerHTML = (liveHtml + localHtml) || '<div class="history-item"><span>No incoming match invitations.</span></div>';
+  }
+
+  if (sentMatchEl) {
+    sentMatchEl.innerHTML = sentMatchItems.length
+      ? sentMatchItems.map((item) => `
+          <div class="history-item">
+            <span>⚔️ ${item.email} <small style="color:#94a3b8;">(${item.type || 'Match Invite'})</small></span>
+            <strong style="color:#fde047;">Pending</strong>
+          </div>
+        `).join('')
+      : '<div class="history-item"><span>No sent match invitations yet.</span></div>';
+  }
+
+  invitationsModal?.querySelectorAll('[data-accept-local]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.getAttribute('data-accept-local'));
+      const data = loadInvites();
+      const target = data.incoming.find((x) => x.id === id);
+      data.incoming = data.incoming.filter((x) => x.id !== id);
+      saveInvites(data);
+      if (target && target.email) {
+        const friends = loadFriends();
+        const emailLower = String(target.email).trim().toLowerCase();
+        const existing = friends.find((f) => String(f.email || '').trim().toLowerCase() === emailLower);
+        if (existing) {
+          existing.mutual = true;
+        } else {
+          friends.unshift({
+            name: target.name || target.username || emailLower.split('@')[0],
+            username: target.username || '',
+            email: emailLower,
+            rank: target.rank || '🔰 Recruit',
+            online: Boolean(target.online),
+            mutual: true
+          });
+        }
+        localStorage.setItem('soldierChessFriends_v1', JSON.stringify(friends));
+        if (typeof renderFriends === 'function') renderFriends();
+      }
+      updateInviteBadge();
+      renderInvitationsModal();
+      recruitTicker.textContent = `✅ Accepted request from ${target ? target.name : 'Player'}!`;
+    });
+  });
+
+  invitationsModal?.querySelectorAll('[data-decline-local]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.getAttribute('data-decline-local'));
+      const data = loadInvites();
+      data.incoming = data.incoming.filter((x) => x.id !== id);
+      saveInvites(data);
+      updateInviteBadge();
+      renderInvitationsModal();
+    });
+  });
+
+  invitationsModal?.querySelectorAll('[data-accept-live]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const key = btn.getAttribute('data-accept-live');
+      const entry = liveMatchInvites.find((x) => x.key === key);
+      if (!entry) return;
+      const curU = getUser();
+      const d = entry.data;
+      removeLiveMatchInvite(entry.kind, d.id);
+      invitationsModal.classList.add('hidden');
+      if (entry.kind === 'online') {
+        await acceptCloudInvite(curU.email, d, getMyMatchMeta());
+        window.location.href = `game.html?mode=online&matchId=${encodeURIComponent(d.matchId)}&side=b`;
+      } else if (entry.kind === 'squad') {
+        const sz = Number(d.teamSize) || 2;
+        const sqId = await acceptSquadInvite(getMyMatchMeta(), d);
+        if (sqId) {
+          selectedMode = 'squad';
+          selectedSquadSize = sz;
+          localStorage.setItem('soldierChessSquadSize', String(sz));
+          bindSquadListener(sqId);
+          recruitTicker.textContent = `🤝 Joined ${d.fromName}'s ${sz}v${sz} Squad Lobby!`;
+        }
+      } else if (entry.kind === 'team') {
+        const sz = Number(d.teamSize) || 2;
+        const mySq = (sz > 1 && currentSquad?.id && !String(currentSquad.id).startsWith('sq_solo_'))
+          ? currentSquad
+          : { id: `sq_solo_${Date.now()}`, teamSize: sz, leader: getMyMatchMeta(), members: [getMyMatchMeta()] };
+        await acceptTeamInvite(curU.email, mySq, d);
+        window.location.href = `game.html?mode=squad&matchId=${encodeURIComponent(d.matchId)}&side=b&size=${sz}`;
+      }
+    });
+  });
+
+  invitationsModal?.querySelectorAll('[data-decline-live]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const key = btn.getAttribute('data-decline-live');
+      const entry = liveMatchInvites.find((x) => x.key === key);
+      if (!entry) return;
+      const curU = getUser();
+      const d = entry.data;
+      removeLiveMatchInvite(entry.kind, d.id);
+      if (entry.kind === 'online') await declineCloudInvite(curU.email, d.id);
+      else if (entry.kind === 'squad') await declineSquadInvite(curU.email, d.id);
+      else if (entry.kind === 'team') await declineTeamInvite(curU.email, d.id);
+    });
+  });
+}
+
+document.querySelectorAll('#reqSectionTabs [data-req-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => setReqTab(btn.getAttribute('data-req-tab')));
+});
+
+function recordSentInvite(email, kind = 'match', typeLabel = 'Match Invite') {
+  const data = loadInvites();
+  if (!data.sent.some((s) => s.email === email && (s.kind || 'match') === kind)) {
+    data.sent.unshift({ email, kind, type: typeLabel, at: new Date().toISOString() });
+    saveInvites(data);
+  }
+}
+
+function getUser() {
+  try {
+    const u = JSON.parse(localStorage.getItem('soldierChessUser') || 'null');
+    if (u && u.name) return u;
+  } catch (_) {}
+  return { name: 'Commander', email: 'guest@soldierchess.local', avatar: 'assets/app-icon.png' };
+}
+
+function saveUser(u) {
+  localStorage.setItem('soldierChessUser', JSON.stringify(u));
+}
+
+function loadFriends() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('soldierChessFriends_v1') || 'null');
+    if (Array.isArray(raw) && raw.length) return raw;
+  } catch (_) {}
+  return DEFAULT_FRIENDS;
+}
+
+let _globalToastTimer = null;
+function showGlobalToast(msg, isWarn = false, ms = 2500) {
+  const el = document.getElementById('globalActionToast');
+  if (!el || !msg) return;
+  el.textContent = msg;
+  el.classList.toggle('is-warn', Boolean(isWarn));
+  el.classList.remove('hidden');
+  clearTimeout(_globalToastTimer);
+  _globalToastTimer = setTimeout(() => el.classList.add('hidden'), ms);
+}
+
+let _rewardEquipCallback = null;
+function closeRewardUnlockModal() {
+  document.getElementById('rewardUnlockModal')?.classList.add('hidden');
+  _rewardEquipCallback = null;
+}
+function showRewardUnlockPopup({ typeLabel = 'UNLOCKED', title = 'New Reward!', sub = 'Ready to equip anytime.', img = '', icon = '🎁', equipLabel = '⚡ Equip', onEquip = null }) {
+  const modal = document.getElementById('rewardUnlockModal');
+  if (!modal) return;
+  const mediaEl = document.getElementById('rewardUnlockMedia');
+  const typeEl = document.getElementById('rewardUnlockType');
+  const titleEl = document.getElementById('rewardUnlockTitle');
+  const subEl = document.getElementById('rewardUnlockSub');
+  const equipBtn = document.getElementById('rewardUnlockEquipBtn');
+  if (mediaEl) {
+    mediaEl.innerHTML = img
+      ? `<img src="${img}" alt="${title}" />`
+      : `<span>${icon}</span>`;
+  }
+  if (typeEl) typeEl.textContent = typeLabel;
+  if (titleEl) titleEl.textContent = title;
+  if (subEl) subEl.textContent = sub;
+  _rewardEquipCallback = typeof onEquip === 'function' ? onEquip : null;
+  if (equipBtn) {
+    equipBtn.textContent = equipLabel;
+    equipBtn.classList.toggle('hidden', !_rewardEquipCallback);
+  }
+  const card = modal.querySelector('.reward-unlock-card');
+  if (card) {
+    card.style.animation = 'none';
+    void card.offsetWidth;
+    card.style.animation = '';
+  }
+  modal.classList.remove('hidden');
+}
+document.getElementById('rewardUnlockOkBtn')?.addEventListener('click', closeRewardUnlockModal);
+document.getElementById('rewardUnlockEquipBtn')?.addEventListener('click', () => {
+  const fn = _rewardEquipCallback;
+  closeRewardUnlockModal();
+  if (fn) fn();
+});
+
+let _cloudSyncTimer = null;
+let _lastCloudSyncPayload = null;
+function scheduleCloudSync(payload) {
+  _lastCloudSyncPayload = payload;
+  if (_cloudSyncTimer) return;
+  _cloudSyncTimer = setTimeout(() => {
+    _cloudSyncTimer = null;
+    if (_lastCloudSyncPayload) {
+      syncPlayerToCloud(_lastCloudSyncPayload);
+      _lastCloudSyncPayload = null;
+    }
+  }, 1400);
+}
+
+let _lastRenderedStageSig = '';
+function renderHUD() {
+  const user = getUser();
+  const prog = loadProgress();
+  const rp = getRankProgress(prog.rankPoints || 0);
+  const rank = rp.currentRank;
+  const pLvl = getPlayerLevelInfo(prog);
+
+  const avatarUrl = getEffectiveAvatarUrl(user);
+  lobbyAvatarImg.src = avatarUrl;
+  const tagSuffix = user.username ? ` (@${user.username})` : '';
+  lobbyPlayerName.textContent = `${user.name}${tagSuffix}`;
+  lobbyLvlTag.textContent = `Lv.${pLvl.level}`;
+  const achReadyCount = evaluateAchievements(prog).filter((a) => a.ready).length;
+  const lobbyAchBadge = document.getElementById('lobbyAchBadge');
+  if (lobbyAchBadge) {
+    lobbyAchBadge.textContent = String(achReadyCount);
+    lobbyAchBadge.classList.toggle('hidden', achReadyCount === 0);
+  }
+  lobbyRankSub.textContent = `${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • AI Stage ${prog.unlockedLevel || 1}`;
+  lobbyCoinCount.textContent = String(prog.coins ?? 0);
+
+  const xpFill = document.getElementById('lobbyXpFill');
+  const xpText = document.getElementById('lobbyXpText');
+  if (xpFill) xpFill.style.width = `${pLvl.progressPct}%`;
+  if (xpText) xpText.textContent = `${pLvl.xpIntoLevel}/${pLvl.xpForNext} XP`;
+
+  const equipped = prog.equippedItems || [];
+  const activeKing = getEquippedKingInfo(equipped);
+  kingNamePlate.textContent = activeKing.id !== 'default'
+    ? `👑 ${user.username ? '@' + user.username : user.name} • Lv.${pLvl.level} • ${activeKing.name}`
+    : `👑 ${user.username ? '@' + user.username : user.name} • Lv.${pLvl.level}`;
+  const profileBtn = document.getElementById('openProfileBtn');
+  if (profileBtn) {
+    profileBtn.style.boxShadow = equipped.includes('badge-elite')
+      ? '0 0 18px rgba(234, 179, 8, 0.75)'
+      : 'none';
+  }
+
+  // Only refresh 3D King & Stage when equipped items actually change (saves huge lag on coin claims!)
+  const stageSig = equipped.join('|');
+  if (stageSig !== _lastRenderedStageSig) {
+    _lastRenderedStageSig = stageSig;
+    if (typeof loadLobbyKingModel === 'function') loadLobbyKingModel();
+    if (typeof refreshLobbyStage === 'function') refreshLobbyStage();
+  }
+  updateModePill();
+  if (user.email && user.email !== 'guest@soldierchess.local') {
+    const wins = (prog.aiWins || 0) + (prog.onlineWins || 0) || prog.wins || 0;
+    scheduleCloudSync({
+      name: user.name,
+      email: user.email,
+      username: user.username || '',
+      avatar: avatarUrl,
+      rank: `${rank.badge} ${rank.title}`,
+      level: pLvl.level,
+      xp: pLvl.totalXP,
+      coins: prog.coins ?? 0,
+      wins,
+      matches: prog.totalMatches || wins,
+      equippedItems: equipped
+    });
+  }
+}
+
+const MODE_PILL_SVGS = {
+  ai: '<svg class="tac-ico tac-ico-lg" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="2"/><circle cx="9.5" cy="13.5" r="1.2"/><circle cx="14.5" cy="13.5" r="1.2"/><line x1="12" y1="4" x2="12" y2="8"/><circle cx="12" cy="3" r="1"/></svg>',
+  pvp: '<svg class="tac-ico tac-ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  squad: '<svg class="tac-ico tac-ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 6v6c0 5 3.4 9.7 8 10 4.6-.3 8-5 8-10V6l-8-4z"/><path d="m9 12 2 2 4-4"/></svg>',
+  online: '<svg class="tac-ico tac-ico-lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg>'
+};
+
+function updateModePill() {
+  const prog = loadProgress();
+  if (selectedMode === 'ai') {
+    modePillIcon.innerHTML = MODE_PILL_SVGS.ai;
+    modePillTitle.textContent = 'VS AI CAMPAIGN';
+    modePillSub.textContent = `Level ${prog.currentLevel} • +${getAiLevelCoinReward(prog.currentLevel)} Coins/Win`;
+  } else if (selectedMode === 'pvp') {
+    modePillIcon.innerHTML = MODE_PILL_SVGS.pvp;
+    modePillTitle.textContent = '2 PLAYERS (LOCAL)';
+    modePillSub.textContent = 'Pass & Play • +150 Coins/Match';
+  } else if (selectedMode === 'squad') {
+    modePillIcon.innerHTML = MODE_PILL_SVGS.squad;
+    modePillTitle.textContent = `ADVENTURE ${selectedSquadSize}v${selectedSquadSize}`;
+    const mems = getLocalSquadMembers(currentSquad);
+    modePillSub.textContent = selectedSquadSize === 1
+      ? 'Solo Adventure • +1600 Coins/Win'
+      : (mems.length > 1 ? `Team: ${mems.length}/${selectedSquadSize} Kings Ready` : `Invite ${selectedSquadSize - 1} Teammate(s) • +1600`);
+  } else {
+    modePillIcon.innerHTML = MODE_PILL_SVGS.online;
+    modePillTitle.textContent = 'ONLINE MATCH';
+    modePillSub.textContent = 'Random / Friend • +1200 Coins/Win';
+  }
+}
+
+function renderFriends() {
+  const friends = loadFriends();
+  const listEl = document.getElementById('friendsList');
+  const onlineCount = String(friends.filter((f) => f.online).length);
+  document.getElementById('friendsOnlineCount').textContent = onlineCount;
+  const toggleCountEl = document.getElementById('friendsToggleCount');
+  if (toggleCountEl) toggleCountEl.textContent = onlineCount;
+
+  listEl.innerHTML = friends.length
+    ? friends.map((f, idx) => `
+    <div class="f-item">
+      <div class="f-left" data-inspect-idx="${idx}" title="Tap to inspect profile">
+        <span class="f-dot ${f.online ? 'on' : ''}"></span>
+        <div>
+          <div class="f-name">${f.name}</div>
+          <div class="f-rank">${f.rank}</div>
+        </div>
+      </div>
+      <button class="f-inv-btn" data-email="${f.email}" title="Challenge">+</button>
+    </div>
+  `).join('')
+    : '<div class="f-item"><span class="f-rank" style="color:#94a3b8;">No friends yet. Tap + Add!</span></div>';
+
+  listEl.querySelectorAll('[data-inspect-idx]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const f = friends[Number(el.getAttribute('data-inspect-idx'))];
+      if (f) openInspectProfile(f);
+    });
+  });
+
+  listEl.querySelectorAll('.f-inv-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const email = btn.getAttribute('data-email');
+      recordSentInvite(email);
+      recruitTicker.textContent = `✉️ Invite sent to ${email}!`;
+      document.getElementById('quickEmailInput').value = email;
+    });
+  });
+}
+
+let activeProfileTab = 'overview';
+let activeAchFilter = 'all';
+
+function setProfileTab(tab) {
+  activeProfileTab = tab;
+  document.querySelectorAll('#profileTabs .prof-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-prof-tab') === tab);
+  });
+  document.getElementById('profTabOverview')?.classList.toggle('hidden', tab !== 'overview');
+  document.getElementById('profTabAvatars')?.classList.toggle('hidden', tab !== 'avatars');
+  document.getElementById('profTabBanners')?.classList.toggle('hidden', tab !== 'banners');
+  document.getElementById('profTabAchievements')?.classList.toggle('hidden', tab !== 'achievements');
+}
+
+function applyBannerClass(el, bannerId) {
+  if (!el) return;
+  const safeId = isBannerUnlocked(bannerId) ? bannerId : 'banner_olive';
+  PROFILE_BANNERS.forEach((b) => el.classList.remove(b.css));
+  el.classList.add(getBannerById(safeId).css);
+}
+
+function renderMoodAvatarsPicker() {
+  const grid = document.getElementById('moodAvatarGrid');
+  if (!grid) return;
+  const extras = loadProfileExtras();
+  const unlockedCount = MOOD_AVATARS.filter((a) => isAvatarUnlocked(a.id)).length;
+  const cntEl = document.getElementById('avatarUnlockedCount');
+  if (cntEl) cntEl.textContent = `${unlockedCount} / ${MOOD_AVATARS.length} Mood Stickers Unlocked`;
+
+  const photoBtn = document.getElementById('useOwnPhotoBtn');
+  if (photoBtn) {
+    photoBtn.textContent = extras.avatarMode === 'photo' ? '✅ Using My Photo' : '📷 Use My Photo';
+  }
+  const galleryBtn = document.getElementById('uploadGalleryPhotoBtn');
+  if (galleryBtn) {
+    galleryBtn.textContent = extras.avatarMode === 'custom' && extras.customPhotoDataUrl
+      ? '✅ Gallery Photo (Change)'
+      : '📁 Upload from Gallery';
+  }
+
+  grid.innerHTML = MOOD_AVATARS.map((a) => {
+    const unlocked = isAvatarUnlocked(a.id);
+    const active = extras.avatarMode === 'mood' && extras.selectedMoodId === a.id;
+    const srcAch = !unlocked ? getAchievementUnlockSource('avatar', a.id) : null;
+    const tm = TIER_META[a.tier] || TIER_META.easy;
+    return `
+      <button type="button" class="mood-card ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-mood-id="${a.id}" ${unlocked ? '' : 'disabled'}>
+        <img src="${a.dataUri}" alt="${a.name}" />
+        <strong>${active ? '✅ ' : (unlocked ? '' : '🔒 ')}${a.name}</strong>
+        <small style="color:${unlocked ? tm.color : '#94a3b8'};">${unlocked ? tm.label : (srcAch ? srcAch.title : 'Locked')}</small>
+      </button>
+    `;
+  }).join('');
+
+  grid.querySelectorAll('[data-mood-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-mood-id');
+      if (!isAvatarUnlocked(id)) return;
+      saveProfileExtras({ avatarMode: 'mood', selectedMoodId: id });
+      renderHUD();
+      openProfile();
+      recruitTicker.textContent = '🎭 Mood avatar updated!';
+    });
+  });
+}
+
+function renderBannersPicker() {
+  const grid = document.getElementById('bannerPickerGrid');
+  if (!grid) return;
+  const extras = loadProfileExtras();
+  const activeBannerId = isBannerUnlocked(extras.selectedBannerId) ? extras.selectedBannerId : 'banner_olive';
+  const achMap = new Map(evaluateAchievements().map((a) => [a.banner, a]).filter(([k]) => Boolean(k)));
+  const unlockedCount = PROFILE_BANNERS.filter((b) => isBannerUnlocked(b.id)).length;
+  const cntEl = document.getElementById('bannerUnlockedCount');
+  if (cntEl) cntEl.textContent = `${unlockedCount} / ${PROFILE_BANNERS.length} Banners Unlocked`;
+
+  grid.innerHTML = PROFILE_BANNERS.map((b) => {
+    const unlocked = isBannerUnlocked(b.id);
+    const active = activeBannerId === b.id;
+    const srcAch = !unlocked ? (achMap.get(b.id) || getAchievementUnlockSource('banner', b.id)) : null;
+    const tm = TIER_META[b.tier] || TIER_META.easy;
+    const statusText = unlocked
+      ? (active ? 'Equipped' : 'Tap to equip')
+      : (srcAch
+        ? (srcAch.ready
+          ? `Ready! Claim "${srcAch.title}" in Achievements`
+          : `${srcAch.desc} (${srcAch.current}/${srcAch.target})`)
+        : 'Achievement required');
+    const progHtml = !unlocked && srcAch
+      ? `<div class="banner-pick-progress"><i style="width:${srcAch.pct}%;background:${tm.color};"></i></div>`
+      : '';
+    return `
+      <button type="button" class="banner-pick-card ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-banner-id="${b.id}" ${unlocked ? '' : 'disabled'}>
+        <div class="banner-swatch ${b.css}"></div>
+        <div class="banner-pick-meta">
+          <strong>${active ? '✅ ' : (unlocked ? '' : '🔒 ')}${b.name}</strong>
+          <span style="color:${tm.color};border-color:${tm.border};background:${tm.bg};">${tm.label}</span>
+        </div>
+        ${progHtml}
+        <small>${statusText}</small>
+      </button>
+    `;
+  }).join('');
+
+  grid.querySelectorAll('[data-banner-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-banner-id');
+      if (!isBannerUnlocked(id)) return;
+      saveProfileExtras({ selectedBannerId: id });
+      renderHUD();
+      openProfile();
+      recruitTicker.textContent = `🚩 Equipped banner: ${getBannerById(id).name}!`;
+    });
+  });
+}
+
+function renderAchievementsTab() {
+  const prog = loadProgress();
+  const all = evaluateAchievements(prog);
+  const completedCount = all.filter((a) => a.completed).length;
+  const readyList = all.filter((a) => a.ready);
+
+  const compEl = document.getElementById('achCompletedText');
+  if (compEl) compEl.textContent = `${completedCount} / ${all.length} Completed`;
+  const rdyEl = document.getElementById('achReadyText');
+  if (rdyEl) rdyEl.textContent = readyList.length ? `${readyList.length} reward(s) ready to claim!` : 'Keep playing to unlock rewards & rare banners!';
+  const claimAllBtn = document.getElementById('claimAllAchBtn');
+  if (claimAllBtn) {
+    claimAllBtn.classList.toggle('hidden', readyList.length === 0);
+    claimAllBtn.textContent = `🎁 Claim All (${readyList.length})`;
+  }
+  const tabBadge = document.getElementById('profAchTabBadge');
+  if (tabBadge) {
+    tabBadge.textContent = String(readyList.length);
+    tabBadge.classList.toggle('hidden', readyList.length === 0);
+  }
+
+  document.querySelectorAll('#achFilterRow .ach-filter').forEach((b) => {
+    b.classList.toggle('active', b.getAttribute('data-ach-filter') === activeAchFilter);
+  });
+
+  const shown = all.filter((a) => {
+    if (activeAchFilter === 'all') return true;
+    if (activeAchFilter === 'ready') return a.ready;
+    return a.tier === activeAchFilter;
+  });
+
+  const listEl = document.getElementById('achList');
+  if (!listEl) return;
+  if (!shown.length) {
+    listEl.innerHTML = '<div class="ach-row"><span class="ach-desc" style="margin:0;">No achievements in this filter yet.</span></div>';
+    return;
+  }
+
+  listEl.innerHTML = shown.map((a) => {
+    const tm = TIER_META[a.tier] || TIER_META.easy;
+    const rewardBits = [`+${a.coins} 🪙`];
+    if (a.avatarDef) rewardBits.push(`${a.avatarDef.glyph} Avatar`);
+    if (a.bannerDef) rewardBits.push(`🚩 ${a.bannerDef.name}`);
+    const actionHtml = a.claimed
+      ? '<span style="font-size:0.7rem;color:#86efac;">✅ Claimed</span>'
+      : (a.ready
+          ? `<button type="button" class="lobby-btn" data-claim-ach="${a.id}" style="min-height:32px;padding:4px 10px;font-size:11px;">Claim</button>`
+          : `<span style="font-size:0.7rem;color:#94a3b8;">${a.current}/${a.target}</span>`);
+    return `
+      <div class="ach-row ${a.ready ? 'ready' : ''} ${a.claimed ? 'claimed' : ''}">
+        <div class="ach-ico">${a.icon}</div>
+        <div class="ach-body">
+          <div class="ach-title-line">
+            <strong>${a.title}</strong>
+            <span class="ach-tier-pill" style="color:${tm.color};border-color:${tm.border};background:${tm.bg};">${tm.label}</span>
+          </div>
+          <div class="ach-desc">${a.desc}</div>
+          <div class="ach-bar"><div class="ach-fill" style="width:${a.pct}%;"></div></div>
+          <div class="ach-meta">
+            <span>${a.current} / ${a.target} (${a.pct}%)</span>
+            <span class="ach-rewards">${rewardBits.join(' • ')}</span>
+          </div>
+        </div>
+        <div class="ach-action">${actionHtml}</div>
+      </div>
+    `;
+  }).join('');
+
+  listEl.querySelectorAll('[data-claim-ach]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-claim-ach');
+      const res = claimAchievement(id, addCoins);
+      if (res.ok) {
+        const extrasMsg = [
+          res.unlockedAvatar ? `${res.unlockedAvatar.glyph} ${res.unlockedAvatar.name} Avatar` : '',
+          res.unlockedBanner ? `🚩 ${res.unlockedBanner.name} Banner` : ''
+        ].filter(Boolean).join(' + ');
+        const msg = `🏆 ${res.achievement.title}: +${res.coins} Coins${extrasMsg ? ' + ' + extrasMsg : ''}!`;
+        openProfile();
+        recruitTicker.textContent = msg;
+        try { renderHUD(); } catch (_) {}
+        if (res.unlockedAvatar || res.unlockedBanner) {
+          const av = res.unlockedAvatar;
+          const bn = res.unlockedBanner;
+          const title = av && bn ? `${av.name} + ${bn.name}` : (av ? av.name : bn.name);
+          const typeLabel = av && bn ? 'AVATAR + BANNER' : (av ? 'AVATAR STICKER' : 'PROFILE BANNER');
+          showRewardUnlockPopup({
+            typeLabel,
+            title,
+            sub: `+${res.coins} Coins claimed! Equip now or anytime in Profile.`,
+            icon: av ? (av.glyph || '🎭') : '🚩',
+            equipLabel: '⚡ Equip Now',
+            onEquip: () => {
+              const patch = {};
+              if (av) { patch.avatarMode = 'mood'; patch.selectedMoodId = av.id; }
+              if (bn) { patch.selectedBannerId = bn.id; }
+              saveProfileExtras(patch);
+              openProfile();
+              showGlobalToast(`✅ Equipped ${title}!`);
+              try { renderHUD(); } catch (_) {}
+            }
+          });
+        } else {
+          showGlobalToast(msg);
+        }
+      }
+    });
+  });
+}
+
+function openProfile() {
+  const user = getUser();
+  const prog = loadProgress();
+  const rank = getRankForPoints(prog.rankPoints || 0);
+  const friends = loadFriends();
+  const extras = loadProfileExtras();
+
+  const avatarUrl = getEffectiveAvatarUrl(user);
+  document.getElementById('modalAvatarPreview').src = avatarUrl;
+  applyBannerClass(document.getElementById('profileBannerHead'), extras.selectedBannerId);
+  document.getElementById('modalPlayerName').textContent = user.name;
+  document.getElementById('modalPlayerEmail').textContent = user.username ? `@${user.username} • ID Verified` : (user.email || 'Set Username');
+  const pLvl = getPlayerLevelInfo(prog);
+  document.getElementById('modalRankStats').textContent = `Player Lv.${pLvl.level} • ${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • AI Stage ${prog.unlockedLevel}/${MAX_LEVELS} • Coins: ${prog.coins ?? 0}`;
+
+  const bioLine = document.getElementById('modalPlayerBio');
+  if (bioLine) {
+    bioLine.textContent = extras.bio ? `"${extras.bio}"` : '';
+    bioLine.classList.toggle('hidden', !extras.bio);
+  }
+  const bioInput = document.getElementById('profileBioInput');
+  if (bioInput) bioInput.value = extras.bio || '';
+
+  const total = prog.totalMatches || prog.wins || 0;
+  const totalWins = (prog.aiWins || 0) + (prog.onlineWins || 0) || prog.wins || 0;
+  const winRate = total > 0 ? Math.min(100, Math.round((totalWins / total) * 100)) : 0;
+  const statsGrid = document.getElementById('careerStatsGrid');
+  if (statsGrid) {
+    statsGrid.innerHTML = `
+      <div class="stat-box"><strong>${prog.rankPoints || 0}</strong><span>Rank RP</span></div>
+      <div class="stat-box"><strong>${prog.onlineWins || 0}</strong><span>Online Wins</span></div>
+      <div class="stat-box"><strong>${prog.squadWins || 0}</strong><span>Adv Wins</span></div>
+      <div class="stat-box"><strong>${prog.aiWins || prog.wins || 0}</strong><span>AI Wins</span></div>
+      <div class="stat-box"><strong>${prog.pvpMatches || 0}</strong><span>2P Matches</span></div>
+      <div class="stat-box"><strong>${prog.totalCaptures || 0}</strong><span>Captures</span></div>
+      <div class="stat-box"><strong>${total}</strong><span>Total Matches</span></div>
+      <div class="stat-box"><strong>${winRate}%</strong><span>Win Rate</span></div>
+    `;
+  }
+
+  const statusEl = document.getElementById('modalAccountStatus');
+  if (statusEl) {
+    const isGuest = !user.email || user.email === 'guest@soldierchess.local';
+    statusEl.textContent = isGuest
+      ? `🟡 GUEST • ${rank.title.toUpperCase()}`
+      : `🟢 ACTIVE • ${rank.title.toUpperCase()}`;
+  }
+
+  dedupeEquippedBySlot(prog);
+  const unlocked = prog.unlockedItems || [];
+  const equipped = prog.equippedItems || [];
+  const countBadge = document.getElementById('collectionCountBadge');
+  if (countBadge) {
+    countBadge.textContent = `${unlocked.length} / ${SHOP_ITEMS.length} Unlocked`;
+  }
+
+  const LOADOUT_SLOTS = [
+    { key: 'board',  label: '🗺️ Chessboard', defaultName: 'Default Warzone', match: (id) => id.startsWith('board-') },
+    { key: 'king',   label: '👑 King',       defaultName: 'Default Commander', match: (id) => id.endsWith('-king') || id === 'skin-king-royal' },
+    { key: 'queen',  label: '👸 Queen',      defaultName: 'Default Queen',    match: (id) => id.endsWith('-queen') || id === 'skin-queen-suit' },
+    { key: 'rook',   label: '🏰 Rook',       defaultName: 'Default Rook',     match: (id) => id.endsWith('-rook') || id === 'skin-rook-swat' },
+    { key: 'bishop', label: '🎯 Bishop',     defaultName: 'Default Bishop',   match: (id) => id.endsWith('-bishop') || id === 'skin-bishop-space' },
+    { key: 'knight', label: '🐴 Knight',     defaultName: 'Default Knight',   match: (id) => id.endsWith('-knight') || id === 'skin-knight-horse' },
+    { key: 'pawn',   label: '⚔️ Pawn',       defaultName: 'Default Soldier',  match: (id) => id.endsWith('-pawn') || id === 'skin-pawn-adventurer' }
+  ];
+
+  const loadoutGrid = document.getElementById('profileLoadoutGrid');
+  if (loadoutGrid) {
+    loadoutGrid.innerHTML = LOADOUT_SLOTS.map((slot) => {
+      const ownedInSlot = SHOP_ITEMS.filter((it) => slot.match(it.id) && unlocked.includes(it.id));
+      const activeItem = ownedInSlot.find((it) => equipped.includes(it.id)) || null;
+      const activeTitle = activeItem ? activeItem.title : slot.defaultName;
+      const thumbHtml = activeItem && activeItem.img
+        ? `<img src="${activeItem.img}" alt="${activeTitle}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;border:1px solid rgba(250,204,21,0.45);flex-shrink:0;" />`
+        : `<div style="width:36px;height:36px;border-radius:8px;background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;">${slot.label.split(' ')[0]}</div>`;
+
+      const optionsHtml = [
+        `<button type="button" data-slot="${slot.key}" data-choose="" style="font-size:11px;padding:4px 8px;border-radius:6px;cursor:pointer;border:1px solid ${!activeItem ? '#22c55e' : 'rgba(255,255,255,0.16)'};background:${!activeItem ? 'rgba(34,197,94,0.2)' : 'rgba(255,255,255,0.05)'};color:${!activeItem ? '#86efac' : '#cbd5e1'};font-weight:600;">Default</button>`,
+        ...ownedInSlot.map((it) => {
+          const isAct = activeItem && activeItem.id === it.id;
+          return `<button type="button" data-slot="${slot.key}" data-choose="${it.id}" style="font-size:11px;padding:4px 8px;border-radius:6px;cursor:pointer;border:1px solid ${isAct ? '#facc15' : 'rgba(255,255,255,0.16)'};background:${isAct ? 'rgba(250,204,21,0.22)' : 'rgba(255,255,255,0.05)'};color:${isAct ? '#fef08a' : '#e2e8f0'};font-weight:600;">${it.title}</button>`;
+        })
+      ].join('');
+
+      return `
+        <div style="background:rgba(15,23,42,0.75);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:10px;">
+          <div style="display:flex;align-items:center;gap:9px;margin-bottom:8px;">
+            ${thumbHtml}
+            <div style="min-width:0;">
+              <div style="font-size:11px;color:#94a3b8;font-weight:700;">${slot.label}</div>
+              <div style="font-size:12px;color:#f8fafc;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${activeTitle}</div>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            ${optionsHtml}
+          </div>
+          ${ownedInSlot.length === 0 ? '<div style="font-size:10px;color:#64748b;margin-top:5px;">Buy more skins in Store</div>' : ''}
+        </div>
+      `;
+    }).join('');
+
+    loadoutGrid.querySelectorAll('[data-choose]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const slotKey = btn.getAttribute('data-slot');
+        const chosenId = btn.getAttribute('data-choose');
+        const slotDef = LOADOUT_SLOTS.find((s) => s.key === slotKey);
+        if (!slotDef) return;
+        const curProg = loadProgress();
+        curProg.equippedItems = (curProg.equippedItems || []).filter((id) => !slotDef.match(id));
+        if (chosenId && (curProg.unlockedItems || []).includes(chosenId)) {
+          curProg.equippedItems.push(chosenId);
+        }
+        saveProgress(curProg);
+        renderHUD();
+        openProfile();
+      });
+    });
+  }
+
+  const hist = loadMatchHistory();
+  const histEl = document.getElementById('historyList');
+  histEl.innerHTML = hist.length
+    ? hist.map((h, idx) => {
+        const hasMoves = Array.isArray(h.moves) && h.moves.length > 0;
+        const btnHtml = hasMoves
+          ? `<button type="button" class="lobby-btn" data-analyze-idx="${idx}" style="padding:4px 9px;font-size:11px;margin-left:8px;">📊 Analyze &amp; Replay (${h.moves.length})</button>`
+          : '<span style="font-size:10px;color:#64748b;margin-left:8px;">No replay</span>';
+        return `
+          <div class="history-item">
+            <span>${(h.mode || 'ai').toUpperCase()} • ${h.detail || h.result}</span>
+            <div style="display:flex;align-items:center;">
+              <strong>+${h.coinsEarned || 0} Coins</strong>
+              ${btnHtml}
+            </div>
+          </div>
+        `;
+      }).join('')
+    : '<div class="history-item"><span>No matches yet. Tap START to play!</span></div>';
+
+  histEl.querySelectorAll('[data-analyze-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const entry = hist[Number(btn.getAttribute('data-analyze-idx'))];
+      if (entry) openMatchAnalysis(entry);
+    });
+  });
+
+  setProfileTab(activeProfileTab);
+  renderMoodAvatarsPicker();
+  renderBannersPicker();
+  renderAchievementsTab();
+
+  profileModal.classList.remove('hidden');
+}
+
+document.querySelectorAll('#profileTabs .prof-tab').forEach((btn) => {
+  btn.addEventListener('click', () => setProfileTab(btn.getAttribute('data-prof-tab') || 'overview'));
+});
+
+document.querySelectorAll('#achFilterRow .ach-filter').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activeAchFilter = btn.getAttribute('data-ach-filter') || 'all';
+    renderAchievementsTab();
+  });
+});
+
+document.getElementById('claimAllAchBtn')?.addEventListener('click', () => {
+  const res = claimAllReadyAchievements(addCoins);
+  if (res.count > 0) {
+    const msg = `🎁 Claimed ${res.count} achievement(s): +${res.coins} Coins${res.avatars.length ? ` + ${res.avatars.length} Avatar(s)` : ''}${res.banners.length ? ` + ${res.banners.length} Banner(s)` : ''}!`;
+    openProfile();
+    recruitTicker.textContent = msg;
+    try { renderHUD(); } catch (_) {}
+    const lastAv = res.avatars.length ? res.avatars[res.avatars.length - 1] : null;
+    const lastBn = res.banners.length ? res.banners[res.banners.length - 1] : null;
+    if (lastAv || lastBn) {
+      showRewardUnlockPopup({
+        typeLabel: `${res.count} ACHIEVEMENTS`,
+        title: `${res.avatars.length + res.banners.length} New Cosmetic(s)!`,
+        sub: `+${res.coins} Coins + ${res.avatars.length} Avatar(s) & ${res.banners.length} Banner(s). Equip latest now or anytime in Profile.`,
+        icon: lastAv ? (lastAv.glyph || '🎁') : '🚩',
+        equipLabel: '⚡ Equip Latest',
+        onEquip: () => {
+          const patch = {};
+          if (lastAv) { patch.avatarMode = 'mood'; patch.selectedMoodId = lastAv.id; }
+          if (lastBn) { patch.selectedBannerId = lastBn.id; }
+          saveProfileExtras(patch);
+          openProfile();
+          showGlobalToast('✅ Equipped latest rewards!');
+          try { renderHUD(); } catch (_) {}
+        }
+      });
+    } else {
+      showGlobalToast(msg);
+    }
+  }
+});
+
+document.getElementById('useOwnPhotoBtn')?.addEventListener('click', () => {
+  saveProfileExtras({ avatarMode: 'photo' });
+  renderHUD();
+  openProfile();
+  recruitTicker.textContent = '📷 Switched back to your profile photo!';
+});
+
+const galleryAvatarInput = document.getElementById('galleryAvatarInput');
+document.getElementById('uploadGalleryPhotoBtn')?.addEventListener('click', () => {
+  galleryAvatarInput?.click();
+});
+galleryAvatarInput?.addEventListener('change', (ev) => {
+  const file = ev.target.files && ev.target.files[0];
+  galleryAvatarInput.value = '';
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    recruitTicker.textContent = '⚠️ Please choose an image file (JPG/PNG/WebP).';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const size = 160;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+        saveProfileExtras({ avatarMode: 'custom', customPhotoDataUrl: dataUrl });
+        renderHUD();
+        openProfile();
+        recruitTicker.textContent = '🖼️ Gallery photo uploaded & set as your avatar!';
+      } catch (_) {
+        recruitTicker.textContent = '⚠️ Could not process that photo. Try another image.';
+      }
+    };
+    img.onerror = () => {
+      recruitTicker.textContent = '⚠️ Could not load that image. Try another photo.';
+    };
+    img.src = String(reader.result || '');
+  };
+  reader.onerror = () => {
+    recruitTicker.textContent = '⚠️ Could not read file from gallery.';
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('saveBioBtn')?.addEventListener('click', () => {
+  const inp = document.getElementById('profileBioInput');
+  const msg = document.getElementById('bioSaveMsg');
+  const next = saveProfileExtras({ bio: inp?.value || '' });
+  if (msg) msg.textContent = next.bio ? '✅ Bio saved!' : 'Bio cleared.';
+  renderHUD();
+  openProfile();
+});
+
+const PIECE_UNICODE = {
+  wK: '♔', wQ: '♕', wR: '♖', wB: '♗', wN: '♘', wP: '♙',
+  bK: '♚', bQ: '♛', bR: '♜', bB: '♝', bN: '♞', bP: '♟'
+};
+let replayTimerId = null;
+
+function stopReplayAutoPlay() {
+  if (replayTimerId) {
+    clearInterval(replayTimerId);
+    replayTimerId = null;
+  }
+  const playBtn = document.getElementById('replayPlayBtn');
+  if (playBtn) playBtn.textContent = '▶️ Play';
+}
+
+function openMatchAnalysis(entry) {
+  const modal = document.getElementById('analysisModal');
+  if (!modal) return;
+  stopReplayAutoPlay();
+
+  const { boards, analyzedMoves, summary } = analyzeGameMoves(entry.moves || []);
+  document.getElementById('analysisTitle').textContent = `📊 ${entry.detail || 'Match Analysis'} (${summary.total} Moves)`;
+
+  const acc = Math.max(0, Math.min(100, Number(summary.accuracyPct) || 0));
+  const accColor = acc >= 80 ? '#22c55e' : (acc >= 60 ? '#facc15' : (acc >= 40 ? '#fb923c' : '#ef4444'));
+  const accRating = acc >= 90 ? 'Elite Tactical' : (acc >= 75 ? 'Sharp Play' : (acc >= 55 ? 'Solid Game' : (acc >= 35 ? 'Needs Focus' : 'Rough Battle')));
+  const ringCirc = 2 * Math.PI * 24;
+  const ringOffset = ringCirc * (1 - acc / 100);
+
+  const cats = [
+    { key: 'Best',       icon: '✅', count: summary.best,       cls: 'cat-best' },
+    { key: 'Good',       icon: '👍', count: summary.good,       cls: 'cat-good' },
+    { key: 'Inaccuracy', icon: '⚠️', count: summary.inaccuracy, cls: 'cat-inacc' },
+    { key: 'Mistake',    icon: '❌', count: summary.mistake,    cls: 'cat-mistake' },
+    { key: 'Blunder',    icon: '💥', count: summary.blunder,    cls: 'cat-blunder' }
+  ];
+
+  const catIndexes = {};
+  cats.forEach((c) => {
+    catIndexes[c.key] = analyzedMoves.filter((m) => m.tag === c.key).map((m) => m.idx);
+  });
+
+  const summaryBar = document.getElementById('analysisSummaryBar');
+  const filterHint = document.getElementById('analysisFilterHint');
+  summaryBar.innerHTML = `
+    <div class="analysis-acc-card">
+      <svg class="analysis-acc-ring" viewBox="0 0 60 60" aria-hidden="true">
+        <circle class="acc-track" cx="30" cy="30" r="24" />
+        <circle class="acc-fill" cx="30" cy="30" r="24" style="stroke:${accColor};stroke-dasharray:${ringCirc.toFixed(2)};stroke-dashoffset:${ringOffset.toFixed(2)};" />
+      </svg>
+      <div class="analysis-acc-meta">
+        <strong style="color:${accColor};">${acc}%</strong>
+        <span>${accRating}</span>
+      </div>
+    </div>
+    <div class="analysis-cat-grid">
+      ${cats.map((c) => `
+        <button type="button" class="analysis-cat-pill ${c.cls}" data-cat-jump="${c.key}" ${c.count === 0 ? 'disabled' : ''} title="${c.count ? `Tap to jump to ${c.key} move (${c.count})` : `No ${c.key} moves`}">
+          <span class="cat-top">${c.icon} ${c.key}</span>
+          <strong class="cat-count">${c.count}</strong>
+          <small class="cat-cycle" data-cat-cycle="${c.key}"></small>
+        </button>
+      `).join('')}
+    </div>
+  `;
+
+  let stepIdx = 0;
+  let activeCatKey = null;
+  let activeCatPos = -1;
+  const boardEl = document.getElementById('replayBoardGrid');
+  const captionEl = document.getElementById('replayMoveCaption');
+  const movesEl = document.getElementById('analysisMovesList');
+  const stepCounterEl = document.getElementById('analysisStepCounter');
+  const progressFillEl = document.getElementById('analysisProgressFill');
+  const FILES_ARR = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+  function syncCatPills() {
+    summaryBar.querySelectorAll('[data-cat-jump]').forEach((btn) => {
+      const k = btn.getAttribute('data-cat-jump');
+      const isActive = k === activeCatKey;
+      btn.classList.toggle('is-active', isActive);
+      const cycEl = btn.querySelector(`[data-cat-cycle="${k}"]`);
+      if (cycEl) {
+        const list = catIndexes[k] || [];
+        cycEl.textContent = isActive && list.length ? `${activeCatPos + 1}/${list.length} ▸` : (list.length ? 'Tap ▸' : '');
+      }
+    });
+    if (filterHint) {
+      if (activeCatKey && (catIndexes[activeCatKey] || []).length) {
+        const list = catIndexes[activeCatKey];
+        const nextHint = list.length > 1 ? ' — tap again for next' : '';
+        filterHint.textContent = `Showing ${activeCatKey} ${activeCatPos + 1} of ${list.length} (Move #${stepIdx})${nextHint}`;
+        filterHint.classList.remove('hidden');
+      } else {
+        filterHint.classList.add('hidden');
+      }
+    }
+  }
+
+  function renderStep(idx, autoScroll = true) {
+    stepIdx = Math.max(0, Math.min(boards.length - 1, idx));
+    const b = boards[stepIdx];
+    const mv = stepIdx > 0 ? analyzedMoves[stepIdx - 1] : null;
+    const totalSteps = Math.max(1, boards.length - 1);
+
+    if (stepCounterEl) stepCounterEl.textContent = `${stepIdx} / ${boards.length - 1}`;
+    if (progressFillEl) progressFillEl.style.width = `${(stepIdx / totalSteps) * 100}%`;
+
+    let cells = '';
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const isLight = (r + c) % 2 === 0;
+        let bg = isLight ? '#d8d2c3' : '#4b5d44';
+        let boxShadow = 'none';
+        let outline = 'none';
+        if (mv && ((mv.fromR === r && mv.fromC === c) || (mv.toR === r && mv.toC === c))) {
+          bg = (mv.tag === 'Blunder' || mv.tag === 'Mistake')
+            ? '#b91c1c'
+            : (mv.tag === 'Inaccuracy' ? '#b45309' : (mv.tag === 'Good' ? '#0369a1' : '#ca8a04'));
+          boxShadow = 'inset 0 0 0 1px rgba(255,255,255,0.45)';
+        }
+        if (mv && (mv.tag === 'Blunder' || mv.tag === 'Mistake' || mv.tag === 'Inaccuracy') &&
+            ((mv.bestFromR === r && mv.bestFromC === c) || (mv.bestToR === r && mv.bestToC === c))) {
+          outline = '2.5px dashed #4ade80';
+        }
+        const p = b[r][c];
+        const sym = p ? (PIECE_UNICODE[p] || '') : '';
+        const color = p && p[0] === 'w' ? '#ffffff' : '#111827';
+        const shadow = p && p[0] === 'w' ? '0 1px 3px rgba(0,0,0,0.95)' : '0 1px 1px rgba(255,255,255,0.45)';
+        const rLbl = c === 0 ? `<span class="sq-coord-r">${8 - r}</span>` : '';
+        const fLbl = r === 7 ? `<span class="sq-coord-f">${FILES_ARR[c]}</span>` : '';
+        cells += `<div class="analysis-sq" style="background:${bg};box-shadow:${boxShadow};outline:${outline};outline-offset:-3px;color:${color};text-shadow:${shadow};">${rLbl}${fLbl}${sym}</div>`;
+      }
+    }
+    boardEl.innerHTML = cells;
+
+    if (!mv) {
+      captionEl.innerHTML = 'Start Position • Tap <strong>Play</strong> or any <strong>stat pill</strong> above to jump straight there!';
+    } else {
+      const side = mv.turn === 'w' ? 'White' : 'Black';
+      const tagCol = mv.tag === 'Best' ? '#4ade80' : (mv.tag === 'Good' ? '#38bdf8' : (mv.tag === 'Inaccuracy' ? '#fbbf24' : (mv.tag === 'Mistake' ? '#fb923c' : '#f87171')));
+      const bestHint = mv.tag !== 'Best' ? `<div class="cap-best-tip">✨ Better move: <strong>${mv.bestNotation}</strong></div>` : '';
+      captionEl.innerHTML = `<div>Move <strong>#${mv.idx}</strong> (${side}): <strong>${mv.notation}</strong> • <span style="color:${tagCol};font-weight:800;">${mv.icon} ${mv.tag}</span></div>${bestHint}`;
+    }
+
+    movesEl.querySelectorAll('[data-step-idx]').forEach((row) => {
+      const active = Number(row.getAttribute('data-step-idx')) === stepIdx;
+      row.classList.toggle('is-active', active);
+      if (active && autoScroll) {
+        row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    });
+    syncCatPills();
+  }
+
+  summaryBar.querySelectorAll('[data-cat-jump]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.getAttribute('data-cat-jump');
+      const list = catIndexes[key] || [];
+      if (!list.length) return;
+      stopReplayAutoPlay();
+      if (activeCatKey === key) {
+        activeCatPos = (activeCatPos + 1) % list.length;
+      } else {
+        activeCatKey = key;
+        activeCatPos = 0;
+      }
+      renderStep(list[activeCatPos], true);
+    });
+  });
+
+  const tagAccentMap = {
+    Best: '#22c55e',
+    Good: '#38bdf8',
+    Inaccuracy: '#f59e0b',
+    Mistake: '#f97316',
+    Blunder: '#ef4444'
+  };
+
+  movesEl.innerHTML = analyzedMoves.length
+    ? analyzedMoves.map((mv) => {
+        const tagColor = tagAccentMap[mv.tag] || '#94a3b8';
+        const bestTip = mv.tag !== 'Best' ? `<div class="mv-best-tip">Try: <strong>${mv.bestNotation}</strong></div>` : '';
+        return `
+          <button type="button" class="analysis-move-row" data-step-idx="${mv.idx}" style="--mv-accent:${tagColor};">
+            <div class="mv-top-line">
+              <span class="mv-label"><em>#${mv.idx}</em> ${mv.turn === 'w' ? '⬜' : '⬛'} <strong>${mv.notation}</strong></span>
+              <span class="mv-badge" style="color:${tagColor};border-color:${tagColor}55;background:${tagColor}1a;">${mv.icon} ${mv.tag}</span>
+            </div>
+            ${bestTip}
+          </button>
+        `;
+      }).join('')
+    : '<div style="color:#94a3b8;font-size:12px;padding:10px;">No moves recorded for this match.</div>';
+
+  movesEl.querySelectorAll('[data-step-idx]').forEach((row) => {
+    row.addEventListener('click', () => {
+      stopReplayAutoPlay();
+      activeCatKey = null;
+      activeCatPos = -1;
+      renderStep(Number(row.getAttribute('data-step-idx')), false);
+    });
+  });
+
+  document.getElementById('replayStartBtn').onclick = () => { stopReplayAutoPlay(); activeCatKey = null; renderStep(0); };
+  document.getElementById('replayPrevBtn').onclick = () => { stopReplayAutoPlay(); activeCatKey = null; renderStep(stepIdx - 1); };
+  document.getElementById('replayNextBtn').onclick = () => { stopReplayAutoPlay(); activeCatKey = null; renderStep(stepIdx + 1); };
+  document.getElementById('replayEndBtn').onclick = () => { stopReplayAutoPlay(); activeCatKey = null; renderStep(boards.length - 1); };
+  document.getElementById('replayPlayBtn').onclick = () => {
+    if (replayTimerId) {
+      stopReplayAutoPlay();
+      return;
+    }
+    activeCatKey = null;
+    if (stepIdx >= boards.length - 1) renderStep(0);
+    document.getElementById('replayPlayBtn').textContent = '⏸ Pause';
+    replayTimerId = setInterval(() => {
+      if (stepIdx >= boards.length - 1) {
+        stopReplayAutoPlay();
         return;
       }
-      lastOnlineMoveIdx = rm.idx;
-      executeMove({
-        fromR: rm.fromR,
-        fromC: rm.fromC,
-        toR: rm.toR,
-        toC: rm.toC,
-        promo: rm.promo || null
-      }, true);
+      renderStep(stepIdx + 1);
+    }, 800);
+  };
+
+  window._analysisKeyHandler = (e) => {
+    if (modal.classList.contains('hidden')) return;
+    if (e.key === 'ArrowRight') { stopReplayAutoPlay(); activeCatKey = null; renderStep(stepIdx + 1); }
+    else if (e.key === 'ArrowLeft') { stopReplayAutoPlay(); activeCatKey = null; renderStep(stepIdx - 1); }
+  };
+  document.removeEventListener('keydown', window._analysisKeyRef || (() => {}));
+  window._analysisKeyRef = window._analysisKeyHandler;
+  document.addEventListener('keydown', window._analysisKeyRef);
+
+  renderStep(0, false);
+  modal.classList.remove('hidden');
+}
+
+document.getElementById('closeAnalysisBtn')?.addEventListener('click', () => {
+  stopReplayAutoPlay();
+  document.getElementById('analysisModal')?.classList.add('hidden');
+});
+
+const COIN_PACKS = [
+  { sku: 'coins_25',    coins: 5000,   inr: 2,   badge: 'Starter' },
+  { sku: 'coins_100',   coins: 15000,  inr: 5,   badge: 'Value' },
+  { sku: 'coins_400',   coins: 40000,  inr: 10,  badge: '🔥 Popular' },
+  { sku: 'coins_1500',  coins: 100000, inr: 20,  badge: '⚡ Super Deal' },
+  { sku: 'coins_5000',  coins: 240000, inr: 40,  badge: '💎 Best Value' },
+  { sku: 'coins_10000', coins: 700000, inr: 100, badge: '👑 Mega Pack' }
+];
+
+function getSkinSlotMatcher(id) {
+  if (!id) return null;
+  if (id.startsWith('board-')) return (x) => x.startsWith('board-');
+  if (id.endsWith('-king') || id === 'skin-king-royal') return (x) => x.endsWith('-king') || x === 'skin-king-royal';
+  if (id.endsWith('-queen') || id === 'skin-queen-suit') return (x) => x.endsWith('-queen') || x === 'skin-queen-suit';
+  if (id.endsWith('-rook') || id === 'skin-rook-swat') return (x) => x.endsWith('-rook') || x === 'skin-rook-swat';
+  if (id.endsWith('-bishop') || id === 'skin-bishop-space') return (x) => x.endsWith('-bishop') || x === 'skin-bishop-space';
+  if (id.endsWith('-knight') || id === 'skin-knight-horse') return (x) => x.endsWith('-knight') || x === 'skin-knight-horse';
+  if (id.endsWith('-pawn') || id === 'skin-pawn-adventurer') return (x) => x.endsWith('-pawn') || x === 'skin-pawn-adventurer';
+  return null;
+}
+
+function dedupeEquippedBySlot(prog) {
+  const arr = Array.isArray(prog.equippedItems) ? prog.equippedItems : [];
+  const kept = [];
+  for (let i = arr.length - 1; i >= 0; i--) {
+    const id = arr[i];
+    const matcher = getSkinSlotMatcher(id);
+    if (!matcher || !kept.some((k) => matcher(k))) {
+      kept.push(id);
+    }
+  }
+  kept.reverse();
+  if (kept.length !== arr.length) {
+    prog.equippedItems = kept;
+    saveProgress(prog);
+  }
+  return prog;
+}
+
+function openShop() {
+  const prog = dedupeEquippedBySlot(syncLevelKingUnlocks(loadProgress()));
+  const coins = prog.coins ?? 0;
+  dedupeEquippedBySlot(prog);
+  const unlocked = prog.unlockedItems || [];
+  const equipped = prog.equippedItems || [];
+
+  // Show ALL bundle tabs, keeping locked themes visibly gated by Player Level
+  const pLevel = getPlayerLevelInfo(prog).level;
+  document.querySelectorAll('.shop-tab').forEach((tab) => {
+    const cat = tab.dataset.shopCat || 'tactical';
+    if (!tab.dataset.origLabel) tab.dataset.origLabel = tab.textContent.trim();
+    const isUnlockedTab = cat === 'coins' || isBundleUnlocked(cat, prog, SHOP_ITEMS);
+    tab.classList.remove('hidden');
+    tab.classList.toggle('locked-bundle', !isUnlockedTab);
+    if (!isUnlockedTab) {
+      const b = getThemeBundle(cat);
+      const reqLvl = b ? b.unlockLevel : 1;
+      const left = Math.max(0, reqLvl - pLevel);
+      const lockMsg = `Will be unlocked after Player Level ${reqLvl}`;
+      tab.textContent = `🔒 ${tab.dataset.origLabel} (Lv.${reqLvl})`;
+      tab.title = `${lockMsg} (${left} lvl left)`;
+      tab.dataset.lockMsg = `${lockMsg} (${left} lvl left)`;
+      tab.setAttribute('aria-disabled', 'true');
+    } else {
+      tab.textContent = tab.dataset.origLabel;
+      tab.removeAttribute('title');
+      tab.removeAttribute('data-lock-msg');
+      tab.removeAttribute('aria-disabled');
+    }
+  });
+  if (activeShopCategory !== 'coins' && !isBundleUnlocked(activeShopCategory, prog, SHOP_ITEMS)) {
+    activeShopCategory = 'tactical';
+  }
+
+  document.getElementById('shopCoinBalance').textContent = String(coins);
+  document.querySelectorAll('.shop-tab').forEach((tab) => {
+    tab.classList.toggle('active', tab.dataset.shopCat === activeShopCategory);
+  });
+
+  // Next locked theme teaser banner (shows progress toward next unlock WITHOUT exposing locked bundle items)
+  const teaserEl = document.getElementById('shopUnlockTeaser');
+  const nextInfo = getNextLockedBundle(prog, SHOP_ITEMS);
+  if (teaserEl) {
+    if (nextInfo) {
+      const nb = nextInfo.bundle;
+      teaserEl.innerHTML = `
+        <span>🔒 Next Store Theme: <strong>${nb.icon} ${nb.name}</strong> unlocks at <strong>Player Lv.${nb.unlockLevel}</strong> (${nextInfo.levelsRemaining} lvl left)</span>
+        <div class="teaser-progress"><div class="teaser-fill" style="width:${nextInfo.progressPct}%;"></div></div>
+      `;
+      teaserEl.classList.remove('hidden');
+    } else {
+      teaserEl.classList.add('hidden');
+    }
+  }
+
+  const bundleBannerEl = document.getElementById('shopBundleBanner');
+  const grid = document.getElementById('shopGrid');
+  const animBarEl = document.getElementById('shopAnimBar');
+  const roleEl = document.getElementById('shopStageRole');
+  const nameEl = document.getElementById('shopStageName');
+  const packEl = document.getElementById('shopStagePack');
+  const descEl = document.getElementById('shopStageDesc');
+  const actionsEl = document.getElementById('shopStageActions');
+
+  function syncAnimButtons(avail = { hasIdle: true, hasAttack: true, hasWalk: false }, active = 'idle') {
+    document.querySelectorAll('[data-shop-anim]').forEach((b) => {
+      const k = b.getAttribute('data-shop-anim');
+      b.classList.toggle('active', k === active);
+      if (k === 'idle' || k === 'attack') b.disabled = false;
+      else if (k === 'walk') b.disabled = !avail.hasWalk;
     });
-    if (gameMode === 'squad') {
-      listenCardPlays(onlineMatchId, (ev) => {
-        if ((ev.byEmail || '').toLowerCase() === localUserEmail && localUserEmail !== '') return;
-        applyCardEventLocal(ev);
+  }
+
+  function ensureExclusiveSlot(id) {
+    const slotMatch = getSkinSlotMatcher(id);
+    if (!slotMatch) return;
+    const p = loadProgress();
+    p.equippedItems = (p.equippedItems || []).filter((x) => x === id || !slotMatch(x));
+    saveProgress(p);
+  }
+
+  let shopToastTimer = null;
+  function showShopConfirmToast(msg) {
+    const tEl = document.getElementById('shopConfirmToast');
+    if (!tEl) return;
+    tEl.textContent = msg;
+    tEl.classList.remove('hidden');
+    clearTimeout(shopToastTimer);
+    shopToastTimer = setTimeout(() => tEl.classList.add('hidden'), 2400);
+  }
+
+  function safeRenderHUD() {
+    try {
+      renderHUD();
+    } catch (err) {
+      console.warn('renderHUD warning after store action:', err);
+    }
+  }
+
+  function renderSelectedCoinPack(pack) {
+    if (!pack) return;
+    if (roleEl) roleEl.textContent = '🪙 COINS';
+    if (nameEl) nameEl.textContent = `+${pack.coins.toLocaleString('en-IN')} Military Coins`;
+    if (packEl) packEl.textContent = `${pack.badge} • Instant Top-Up`;
+    if (descEl) descEl.textContent = 'Spend Military Coins on characters, boards, 360° lobby skies & decor.';
+    if (animBarEl) animBarEl.classList.add('hidden');
+    storePreview.showCoinPreview();
+    if (actionsEl) {
+      actionsEl.innerHTML = `<button type="button" class="ff-start-btn" id="stageBuyCoinsBtn">💳 Buy for ₹${pack.inr}</button>`;
+      document.getElementById('stageBuyCoinsBtn')?.addEventListener('click', async () => {
+        if (typeof window.purchasePlayBillingSku === 'function') {
+          const ok = await window.purchasePlayBillingSku(pack.sku);
+          if (!ok) return;
+        } else {
+          const ok = window.confirm(`Google Play Billing (Preview Mode)\n\nBuy +${pack.coins.toLocaleString('en-IN')} Coins for ₹${pack.inr}?`);
+          if (!ok) return;
+        }
+        const updatedProg = addCoins(pack.coins);
+        const balEl = document.getElementById('shopCoinBalance');
+        if (balEl) balEl.textContent = String(updatedProg?.coins ?? loadProgress().coins ?? 0);
+        safeRenderHUD();
+        showShopConfirmToast(`✅ +${pack.coins.toLocaleString('en-IN')} Coins Added!`);
+        recruitTicker.textContent = `🪙 Added +${pack.coins.toLocaleString('en-IN')} Coins (₹${pack.inr} pack)!`;
+      });
+    }
+    grid.querySelectorAll('[data-select-coin]').forEach((el) => {
+      el.classList.toggle('is-selected', el.getAttribute('data-select-coin') === pack.sku);
+    });
+  }
+
+  if (activeShopCategory === 'coins') {
+    if (bundleBannerEl) bundleBannerEl.classList.add('hidden');
+    const selectedPack = COIN_PACKS.find((p) => p.sku === selectedShopItemId) || COIN_PACKS[2] || COIN_PACKS[0];
+    selectedShopItemId = selectedPack.sku;
+    grid.innerHTML = COIN_PACKS.map((pack) => `
+      <button type="button" class="shop-ff-item ${pack.sku === selectedPack.sku ? 'is-selected' : ''}" data-select-coin="${pack.sku}">
+        <div class="shop-ff-media"><span class="shop-emoji-badge" style="font-size:2rem;">🪙</span><span class="shop-ff-role-tag">COINS</span></div>
+        <div class="shop-ff-name">+${pack.coins.toLocaleString('en-IN')}</div>
+        <div class="shop-ff-price">₹${pack.inr} • ${pack.badge}</div>
+      </button>
+    `).join('');
+    grid.querySelectorAll('[data-select-coin]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedShopItemId = btn.getAttribute('data-select-coin');
+        renderSelectedCoinPack(COIN_PACKS.find((p) => p.sku === selectedShopItemId));
+      });
+    });
+    shopModal.classList.remove('hidden');
+    invalidateModalPauseCache();
+    storePreview.start();
+    renderSelectedCoinPack(selectedPack);
+    return;
+  }
+
+  const filteredItems = SHOP_ITEMS.filter((item) => (item.category || 'tactical') === activeShopCategory);
+  const activeBundle = getThemeBundle(activeShopCategory);
+
+  function refreshBundleBanner() {
+    if (!bundleBannerEl) return;
+    const curProg = loadProgress();
+    const curCoins = curProg.coins ?? 0;
+    const curUnlocked = curProg.unlockedItems || [];
+    const remainingPaidItems = filteredItems.filter((item) => !item.unlockLevel && !isTempUnlockedItem(item.id) && !curUnlocked.includes(item.id));
+    const rawRemainingCost = remainingPaidItems.reduce((sum, it) => sum + getBundleItemCost(it), 0);
+    const discountedBundleCost = Math.max(0, Math.round(rawRemainingCost * (1 - BUNDLE_DISCOUNT_RATE)));
+
+    if (!TEMP_UNLOCK_ALL_FOR_TESTING && remainingPaidItems.length >= 2) {
+      const canBuyBundle = curCoins >= discountedBundleCost;
+      bundleBannerEl.innerHTML = `
+        <div class="bundle-info">
+          <strong>🎁 ${activeBundle.icon} ${activeBundle.name} Bundle <span class="bundle-save-tag">SAVE 10%</span></strong>
+          <small>${remainingPaidItems.length} items left • ${discountedBundleCost} Coins (was ${rawRemainingCost})</small>
+        </div>
+        <button type="button" class="lobby-btn bundle-buy-btn" id="buyBundleDealBtn" ${canBuyBundle ? '' : 'disabled style="opacity:0.55;"'}>
+          ${canBuyBundle ? `🪙 Buy Bundle (${discountedBundleCost})` : `🔒 Need ${discountedBundleCost} 🪙`}
+        </button>
+      `;
+      bundleBannerEl.classList.remove('hidden');
+      document.getElementById('buyBundleDealBtn')?.addEventListener('click', () => {
+        const freshProg = loadProgress();
+        const freshUnlocked = freshProg.unlockedItems || [];
+        const freshMissing = filteredItems.filter((it) => !it.unlockLevel && !freshUnlocked.includes(it.id));
+        const freshRaw = freshMissing.reduce((sum, it) => sum + getBundleItemCost(it), 0);
+        const freshCost = Math.max(0, Math.round(freshRaw * (1 - BUNDLE_DISCOUNT_RATE)));
+        const res = buyBundlePack(freshMissing.map((it) => it.id), freshCost, false);
+        if (!res.ok) {
+          showShopConfirmToast(`⚠️ Need ${freshCost} Coins for bundle.`);
+          return;
+        }
+        refreshShopCardStates();
+        refreshBundleBanner();
+        const curSel = filteredItems.find((it) => it.id === selectedShopItemId) || filteredItems[0];
+        if (curSel) renderSelectedStage(curSel, false);
+        safeRenderHUD();
+        recruitTicker.textContent = `🎁 Purchased the ${activeBundle.name} Bundle (10% saved)!`;
+        showRewardUnlockPopup({
+          typeLabel: 'BUNDLE UNLOCKED',
+          title: activeBundle.name,
+          sub: `${res.added.length} item(s) added to your Armory! Equip all now or individually anytime in Store.`,
+          icon: activeBundle.icon || '🎁',
+          equipLabel: '⚡ Equip All',
+          onEquip: () => {
+            const p = loadProgress();
+            res.added.forEach((id) => {
+              const slotMatch = getSkinSlotMatcher(id);
+              if (slotMatch) p.equippedItems = (p.equippedItems || []).filter((x) => !slotMatch(x));
+              if (!p.equippedItems.includes(id)) p.equippedItems.push(id);
+            });
+            saveProgress(p);
+            refreshShopCardStates();
+            if (curSel) renderSelectedStage(curSel, false);
+            showGlobalToast(`✅ Equipped ${activeBundle.name} Bundle!`);
+            safeRenderHUD();
+          }
+        });
+      });
+    } else {
+      bundleBannerEl.classList.add('hidden');
+    }
+  }
+  refreshBundleBanner();
+
+  let selectedItem = filteredItems.find((it) => it.id === selectedShopItemId);
+  if (!selectedItem) {
+    selectedItem = filteredItems.find((it) => SHOP_CHAR_MODELS[it.id]) || filteredItems[0];
+    if (selectedItem) selectedShopItemId = selectedItem.id;
+  }
+
+  function renderSelectedStage(item, forceReloadModel = true) {
+    if (!item) return;
+    const curProg = loadProgress();
+    const curCoins = curProg.coins ?? 0;
+    const curUnlocked = curProg.unlockedItems || [];
+    const curEquipped = curProg.equippedItems || [];
+    const itemCost = getBundleItemCost(item);
+    const isOwned = isTempUnlockedItem(item.id) || curUnlocked.includes(item.id);
+    const isEquipped = curEquipped.includes(item.id);
+    const role = item.role || (item.id.startsWith('board-') ? 'BOARD' : 'UNIT');
+    const roleIcon = ROLE_ICONS[role] || '🎖️';
+
+    if (roleEl) roleEl.textContent = `${roleIcon} ${role}`;
+    if (nameEl) nameEl.textContent = item.name || item.title;
+    if (packEl) packEl.textContent = `${activeBundle.icon} ${activeBundle.name}`;
+    if (descEl) descEl.textContent = item.desc || '';
+
+    const isBoard = item.id.startsWith('board-');
+    if (animBarEl) animBarEl.classList.toggle('hidden', isBoard);
+
+    if (forceReloadModel) {
+      if (isBoard) {
+        storePreview.showBoardPreview(item.id, '#facc15');
+      } else {
+        syncAnimButtons({ hasIdle: true, hasAttack: true, hasWalk: false }, 'idle');
+        storePreview.loadCharacter(item.id, (avail) => {
+          syncAnimButtons(avail, 'idle');
+        });
+      }
+    }
+
+    if (actionsEl) {
+      let primaryBtn = '';
+      if (isEquipped) {
+        primaryBtn = `<button type="button" class="lobby-btn" id="stagePrimaryBtn" style="background:rgba(34,197,94,0.22);border-color:#22c55e;color:#86efac;">✅ Equipped (Tap for Default)</button>`;
+      } else if (isOwned) {
+        primaryBtn = `<button type="button" class="ff-start-btn" id="stagePrimaryBtn">⚔️ Equip ${role}</button>`;
+      } else if (item.unlockLevel) {
+        const kDef = KING_LEVEL_UNLOCKS.find((k) => k.id === item.id);
+        const reqLvl = kDef ? kDef.level : item.unlockLevel;
+        primaryBtn = `<button type="button" class="lobby-btn" disabled style="opacity:0.7;">🔒 Free at Player Lv.${reqLvl}</button>`;
+      } else if (curCoins >= itemCost) {
+        primaryBtn = itemCost === 0
+          ? `<button type="button" class="ff-start-btn" id="stagePrimaryBtn">🎁 Claim Free</button>`
+          : `<button type="button" class="ff-start-btn" id="stagePrimaryBtn">🪙 Buy (${itemCost})</button>`;
+      } else {
+        primaryBtn = `<button type="button" class="lobby-btn" disabled style="opacity:0.6;">🔒 Need ${itemCost} 🪙</button>`;
+      }
+      actionsEl.innerHTML = primaryBtn;
+
+      document.getElementById('stagePrimaryBtn')?.addEventListener('click', () => {
+        // Re-read fresh progress every click so state is NEVER stale
+        const liveProg = loadProgress();
+        const liveOwned = isTempUnlockedItem(item.id) || (liveProg.unlockedItems || []).includes(item.id);
+        const liveCost = getBundleItemCost(item);
+        let toastMsg = '';
+
+        if (liveOwned) {
+          toggleEquipItem(item.id);
+          const nowEq = (loadProgress().equippedItems || []).includes(item.id);
+          if (nowEq) ensureExclusiveSlot(item.id);
+          if (item.id.startsWith('board-')) {
+            saveLobbyStagePrefs({ syncWithBoard: true, boardThemeId: nowEq ? item.id : 'default' });
+          }
+          toastMsg = nowEq ? `✅ Equipped ${item.name || item.title}!` : `Switched ${role} to Default`;
+        } else if (!item.unlockLevel) {
+          const res = buyStoreItem(item.id, liveCost, false);
+          if (!res.ok) {
+            showShopConfirmToast(`⚠️ Need ${liveCost} Coins.`);
+            refreshShopCardStates();
+            refreshBundleBanner();
+            renderSelectedStage(item, false);
+            return;
+          }
+          recruitTicker.textContent = `🛒 Purchased ${item.name || item.title} (${role})! Tap Equip anytime in Store.`;
+          refreshShopCardStates();
+          refreshBundleBanner();
+          renderSelectedStage(item, false);
+          safeRenderHUD();
+          showRewardUnlockPopup({
+            typeLabel: `${roleIcon} ${role}`,
+            title: item.name || item.title,
+            sub: `Purchased for ${liveCost} Coins! Tap Equip now or anytime from the Store.`,
+            img: item.img || '',
+            icon: roleIcon,
+            equipLabel: '⚡ Equip',
+            onEquip: () => {
+              const cur = loadProgress();
+              if (!(cur.equippedItems || []).includes(item.id)) {
+                toggleEquipItem(item.id);
+              }
+              ensureExclusiveSlot(item.id);
+              if (item.id.startsWith('board-')) {
+                saveLobbyStagePrefs({ syncWithBoard: true, boardThemeId: item.id });
+              }
+              refreshShopCardStates();
+              renderSelectedStage(item, false);
+              showGlobalToast(`✅ Equipped ${item.name || item.title}!`);
+              safeRenderHUD();
+              refreshLobbyStage();
+            }
+          });
+          return;
+        }
+
+        // Update ALL Store UI immediately BEFORE running any background Lobby/Cloud sync
+        refreshShopCardStates();
+        refreshBundleBanner();
+        renderSelectedStage(item, false);
+        if (toastMsg) showShopConfirmToast(toastMsg);
+        safeRenderHUD();
+        if (item.id.startsWith('board-')) refreshLobbyStage();
+      });
+    }
+
+    grid.querySelectorAll('[data-select-item]').forEach((el) => {
+      el.classList.toggle('is-selected', el.getAttribute('data-select-item') === item.id);
+    });
+  }
+
+  function refreshShopCardStates() {
+    const curProg = loadProgress();
+    const curUnlocked = curProg.unlockedItems || [];
+    const curEquipped = curProg.equippedItems || [];
+    document.getElementById('shopCoinBalance').textContent = String(curProg.coins ?? 0);
+    grid.querySelectorAll('[data-select-item]').forEach((cardEl) => {
+      const id = cardEl.getAttribute('data-select-item');
+      const it = filteredItems.find((x) => x.id === id);
+      if (!it) return;
+      const cost = getBundleItemCost(it);
+      const owned = isTempUnlockedItem(id) || curUnlocked.includes(id);
+      const eq = curEquipped.includes(id);
+      cardEl.classList.toggle('is-equipped', eq);
+      const dot = cardEl.querySelector('.shop-ff-state-dot');
+      if (dot) dot.textContent = eq ? '✅' : (owned ? '📦' : (it.unlockLevel ? '🔒' : ''));
+      const priceEl = cardEl.querySelector('.shop-ff-price');
+      if (priceEl) {
+        priceEl.classList.toggle('is-owned', owned);
+        priceEl.classList.toggle('is-locked', !owned && Boolean(it.unlockLevel));
+        if (eq) priceEl.textContent = 'Equipped';
+        else if (owned) priceEl.textContent = 'Owned';
+        else if (it.unlockLevel) priceEl.textContent = `Lv.${it.unlockLevel} Free`;
+        else priceEl.textContent = `🪙 ${cost}`;
+      }
+    });
+  }
+
+  grid.innerHTML = filteredItems.map((item) => {
+    const itemCost = getBundleItemCost(item);
+    const isOwned = isTempUnlockedItem(item.id) || unlocked.includes(item.id);
+    const isEquipped = equipped.includes(item.id);
+    const isSel = selectedItem && item.id === selectedItem.id;
+    const role = item.role || (item.id.startsWith('board-') ? 'BOARD' : 'UNIT');
+    const stateDot = isEquipped ? '✅' : (isOwned ? '📦' : (item.unlockLevel ? '🔒' : ''));
+    const priceCls = isOwned ? 'is-owned' : (item.unlockLevel ? 'is-locked' : '');
+    const priceTxt = isEquipped ? 'Equipped' : (isOwned ? 'Owned' : (item.unlockLevel ? `Lv.${item.unlockLevel} Free` : `🪙 ${itemCost}`));
+    const mediaHtml = item.img
+      ? `<img src="${item.img}" alt="${item.name || item.title}" loading="lazy" />`
+      : `<span class="shop-emoji-badge">${item.icon || '🎖️'}</span>`;
+    return `
+      <button type="button" class="shop-ff-item ${isSel ? 'is-selected' : ''} ${isEquipped ? 'is-equipped' : ''}" data-select-item="${item.id}">
+        <div class="shop-ff-media">
+          ${mediaHtml}
+          <span class="shop-ff-role-tag">${role}</span>
+          <span class="shop-ff-state-dot">${stateDot}</span>
+        </div>
+        <div class="shop-ff-name">${item.name || item.title}</div>
+        <div class="shop-ff-price ${priceCls}">${priceTxt}</div>
+      </button>
+    `;
+  }).join('');
+
+  grid.querySelectorAll('[data-select-item]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-select-item');
+      if (selectedShopItemId === id) return;
+      selectedShopItemId = id;
+      const item = filteredItems.find((x) => x.id === id);
+      renderSelectedStage(item, true);
+    });
+  });
+
+  shopModal.classList.remove('hidden');
+  invalidateModalPauseCache();
+  storePreview.start();
+  renderSelectedStage(selectedItem, true);
+}
+
+// Store Animation Controls (Idle / Attack / Walk / 360° Auto-Spin)
+document.querySelectorAll('[data-shop-anim]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const kind = btn.getAttribute('data-shop-anim') || 'idle';
+    storePreview.playAnim(kind);
+    document.querySelectorAll('[data-shop-anim]').forEach((b) => {
+      b.classList.toggle('active', b === btn);
+    });
+    if (kind === 'attack') {
+      setTimeout(() => {
+        if (storePreview.currentAnim === 'idle') {
+          document.querySelectorAll('[data-shop-anim]').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-shop-anim') === 'idle');
+          });
+        }
+      }, 900);
+    }
+  });
+});
+
+document.getElementById('shopSpinToggleBtn')?.addEventListener('click', (e) => {
+  const next = !storePreview.autoSpin;
+  storePreview.setAutoSpin(next);
+  e.currentTarget.classList.toggle('active', next);
+});
+
+window.addEventListener('resize', () => {
+  if (shopModal && !shopModal.classList.contains('hidden')) {
+    storePreview.resize();
+  }
+});
+
+document.getElementById('resetDefaultSkinsBtn')?.addEventListener('click', () => {
+  const p = loadProgress();
+  p.equippedItems = (p.equippedItems || []).filter((id) => !getSkinSlotMatcher(id));
+  saveProgress(p);
+  renderHUD();
+  openShop();
+  recruitTicker.textContent = '🪖 Switched back to Default Army & Warzone Board! Owned skins stay unlocked.';
+});
+
+document.getElementById('openProfileBtn').addEventListener('click', openProfile);
+document.getElementById('closeProfileBtn').addEventListener('click', () => {
+  profileModal.classList.add('hidden');
+  invalidateModalPauseCache();
+});
+
+document.getElementById('openShopBtn').addEventListener('click', openShop);
+document.getElementById('railShopBtn').addEventListener('click', openShop);
+document.getElementById('closeShopBtn').addEventListener('click', () => {
+  storePreview.stop();
+  shopModal.classList.add('hidden');
+  invalidateModalPauseCache();
+});
+function showLockedBundleNotice(cat, pulse = false) {
+  const prog = loadProgress();
+  const pLevel = getPlayerLevelInfo(prog).level;
+  const b = getThemeBundle(cat);
+  if (!b) return;
+  const left = Math.max(0, b.unlockLevel - pLevel);
+  const pct = Math.max(4, Math.min(100, Math.round((pLevel / Math.max(1, b.unlockLevel)) * 100)));
+  const msg = `🔒 ${b.icon} ${b.name} will be unlocked after Player Level ${b.unlockLevel} (You are Lv.${pLevel} • ${left} lvl left)`;
+  const teaserEl = document.getElementById('shopUnlockTeaser');
+  if (teaserEl) {
+    teaserEl.innerHTML = `
+      <span>${msg.replace(`Player Level ${b.unlockLevel}`, `<strong>Player Level ${b.unlockLevel}</strong>`)}</span>
+      <div class="teaser-progress"><div class="teaser-fill" style="width:${pct}%;"></div></div>
+    `;
+    teaserEl.classList.remove('hidden');
+    if (pulse) {
+      teaserEl.classList.remove('lock-flash');
+      void teaserEl.offsetWidth;
+      teaserEl.classList.add('lock-flash');
+    }
+  }
+  if (pulse && recruitTicker) recruitTicker.textContent = msg;
+}
+
+function restoreShopUnlockTeaser() {
+  const teaserEl = document.getElementById('shopUnlockTeaser');
+  if (!teaserEl) return;
+  const nextInfo = getNextLockedBundle(loadProgress(), SHOP_ITEMS);
+  if (nextInfo) {
+    const nb = nextInfo.bundle;
+    teaserEl.innerHTML = `
+      <span>🔒 Next Store Theme: <strong>${nb.icon} ${nb.name}</strong> unlocks at <strong>Player Lv.${nb.unlockLevel}</strong> (${nextInfo.levelsRemaining} lvl left)</span>
+      <div class="teaser-progress"><div class="teaser-fill" style="width:${nextInfo.progressPct}%;"></div></div>
+    `;
+    teaserEl.classList.remove('hidden', 'lock-flash');
+  } else {
+    teaserEl.classList.add('hidden');
+  }
+}
+
+document.querySelectorAll('.shop-tab').forEach((tab) => {
+  tab.addEventListener('mouseenter', () => {
+    const cat = tab.dataset.shopCat || 'tactical';
+    if (cat !== 'coins' && tab.classList.contains('locked-bundle')) {
+      showLockedBundleNotice(cat, false);
+    }
+  });
+  tab.addEventListener('mouseleave', () => {
+    if (tab.classList.contains('locked-bundle') && !tab.dataset.tappedLock) {
+      restoreShopUnlockTeaser();
+    }
+  });
+  tab.addEventListener('click', () => {
+    const cat = tab.dataset.shopCat || 'tactical';
+    if (cat !== 'coins' && !isBundleUnlocked(cat, loadProgress(), SHOP_ITEMS)) {
+      document.querySelectorAll('.shop-tab').forEach((t) => delete t.dataset.tappedLock);
+      tab.dataset.tappedLock = '1';
+      showLockedBundleNotice(cat, true);
+      return;
+    }
+    document.querySelectorAll('.shop-tab').forEach((t) => delete t.dataset.tappedLock);
+    activeShopCategory = cat;
+    selectedShopItemId = '';
+    openShop();
+  });
+});
+
+let launchFromStart = false;
+
+document.getElementById('openModeModalBtn').addEventListener('click', () => {
+  launchFromStart = false;
+  modeModal.classList.remove('hidden');
+});
+document.getElementById('closeModeModalBtn').addEventListener('click', () => {
+  launchFromStart = false;
+  modeModal.classList.add('hidden');
+});
+
+document.getElementById('railInviteBtn').addEventListener('click', () => {
+  launchFromStart = true;
+  selectedMode = 'online';
+  updateModePill();
+  onlineBox.classList.remove('hidden');
+  modeModal.classList.remove('hidden');
+});
+
+document.querySelectorAll('.mode-opt').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedMode = btn.dataset.mode;
+    document.querySelectorAll('.mode-opt').forEach((b) => b.classList.toggle('active', b === btn));
+    onlineBox.classList.toggle('hidden', selectedMode !== 'online');
+    const squadBoxEl = document.getElementById('squadBox');
+    if (squadBoxEl) squadBoxEl.classList.toggle('hidden', selectedMode !== 'squad');
+    updateModePill();
+    if (selectedMode !== 'online' && selectedMode !== 'squad') {
+      modeModal.classList.add('hidden');
+      if (launchFromStart) {
+        launchFromStart = false;
+        window.location.href = `game.html?mode=${selectedMode}`;
+      }
+    }
+  });
+});
+
+document.getElementById('railInvitationsBtn').addEventListener('click', () => {
+  renderInvitationsModal();
+  invitationsModal.classList.remove('hidden');
+});
+document.getElementById('closeInvitationsBtn').addEventListener('click', () => invitationsModal.classList.add('hidden'));
+
+async function runPlayerSearch(rawQuery, statusEl = recruitTicker) {
+  const query = (rawQuery || '').trim();
+  const qLower = query.toLowerCase();
+  if (!qLower || qLower.length < 2) {
+    statusEl.textContent = '⚠️ Enter an email or commander name to search.';
+    return false;
+  }
+
+  const me = getUser();
+  const cleanNoAt = qLower.replace(/^@+/, '');
+  if ((me.username || '').toLowerCase() === cleanNoAt || (me.email || '').toLowerCase() === qLower || (me.name || '').toLowerCase() === qLower) {
+    const p = loadProgress();
+    const myRank = getRankForPoints(p.rankPoints || 0);
+    openInspectProfile({
+      name: me.name,
+      email: me.email,
+      avatar: me.avatar,
+      rank: `${myRank.badge} ${myRank.title}`,
+      online: true,
+      level: p.unlockedLevel || 1,
+      wins: (p.aiWins || 0) + (p.onlineWins || 0) || p.wins || 0,
+      matches: p.totalMatches || p.wins || 0,
+      coins: p.coins ?? 0,
+      xp: p.rankPoints || 0,
+      equippedItems: p.equippedItems || []
+    });
+    return true;
+  }
+
+  statusEl.textContent = `🔍 Searching for ${query}...`;
+  const cloudPlayer = await resolvePlayerByIdentifier(query);
+  if (cloudPlayer) {
+    openInspectProfile(cloudPlayer);
+    return true;
+  }
+
+  const friends = loadFriends();
+  const found = friends.find(
+    (f) =>
+      (f.username || '').toLowerCase() === cleanNoAt ||
+      (f.email || '').toLowerCase() === qLower ||
+      (f.name || '').toLowerCase().includes(qLower)
+  );
+  if (found) {
+    openInspectProfile(found);
+    return true;
+  }
+
+  statusEl.textContent = `🔍 No player found for "${query}". Enter an exact 8-char @Username!`;
+  return false;
+}
+
+const searchPlayerModal = document.getElementById('searchPlayerModal');
+const searchModalInput = document.getElementById('searchModalInput');
+const searchModalMsg = document.getElementById('searchModalMsg');
+
+function openSearchPlayerModal() {
+  if (!searchPlayerModal) return;
+  if (searchModalMsg) searchModalMsg.textContent = '';
+  if (searchModalInput) searchModalInput.value = document.getElementById('quickEmailInput')?.value || '';
+  searchPlayerModal.classList.remove('hidden');
+}
+
+document.getElementById('closeSearchModalBtn')?.addEventListener('click', () => {
+  searchPlayerModal?.classList.add('hidden');
+});
+
+document.getElementById('searchModalGoBtn')?.addEventListener('click', async () => {
+  const ok = await runPlayerSearch(searchModalInput?.value || '', searchModalMsg || recruitTicker);
+  if (ok) searchPlayerModal?.classList.add('hidden');
+});
+
+document.getElementById('oskKeyboard')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('button.osk-key');
+  if (!btn || !searchModalInput) return;
+  const key = btn.getAttribute('data-key');
+  const action = btn.getAttribute('data-action');
+  if (key) {
+    searchModalInput.value += key;
+  } else if (action === 'backspace') {
+    searchModalInput.value = searchModalInput.value.slice(0, -1);
+  } else if (action === 'clear') {
+    searchModalInput.value = '';
+    if (searchModalMsg) searchModalMsg.textContent = '';
+  } else if (action === 'space') {
+    searchModalInput.value += ' ';
+  } else if (action === 'gmail') {
+    if (!searchModalInput.value.includes('@')) searchModalInput.value += '@gmail.com';
+  } else if (action === 'search') {
+    const ok = await runPlayerSearch(searchModalInput.value, searchModalMsg || recruitTicker);
+    if (ok) searchPlayerModal?.classList.add('hidden');
+  }
+});
+
+window.addEventListener('keydown', async (e) => {
+  if (!searchPlayerModal || searchPlayerModal.classList.contains('hidden')) return;
+  if (e.key === 'Escape') {
+    searchPlayerModal.classList.add('hidden');
+  } else if (e.key === 'Backspace') {
+    e.preventDefault();
+    searchModalInput.value = searchModalInput.value.slice(0, -1);
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    const ok = await runPlayerSearch(searchModalInput.value, searchModalMsg || recruitTicker);
+    if (ok) searchPlayerModal.classList.add('hidden');
+  } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    searchModalInput.value += e.key;
+  }
+});
+
+document.getElementById('quickInviteBtn').addEventListener('click', async () => {
+  const inputVal = document.getElementById('quickEmailInput')?.value.trim() || '';
+  if (isCoarsePointer || window.innerHeight <= 520 || !inputVal) {
+    openSearchPlayerModal();
+    return;
+  }
+  await runPlayerSearch(inputVal, recruitTicker);
+});
+
+let searchTimerId = null;
+let searchSecs = 0;
+let cancelQueueFn = null;
+
+async function startMatchmakingUI() {
+  const modal = document.getElementById('matchmakingModal');
+  const timerEl = document.getElementById('matchSearchTimer');
+  searchSecs = 0;
+  timerEl.textContent = '00:00';
+  modal.classList.remove('hidden');
+  clearInterval(searchTimerId);
+  searchTimerId = setInterval(() => {
+    searchSecs++;
+    const m = String(Math.floor(searchSecs / 60)).padStart(2, '0');
+    const s = String(searchSecs % 60).padStart(2, '0');
+    timerEl.textContent = `${m}:${s}`;
+  }, 1000);
+
+  if (cancelQueueFn) cancelQueueFn();
+  cancelQueueFn = await joinMatchmakingQueue(getUser(), getMyMatchMeta(), ({ matchId, side }) => {
+    clearInterval(searchTimerId);
+    modal.classList.add('hidden');
+    window.location.href = `game.html?mode=online&matchId=${encodeURIComponent(matchId)}&side=${side || 'w'}`;
+  });
+}
+
+document.getElementById('cancelMatchSearchBtn').addEventListener('click', () => {
+  clearInterval(searchTimerId);
+  if (cancelQueueFn) {
+    cancelQueueFn();
+    cancelQueueFn = null;
+  }
+  if (squadQueueCancel) {
+    squadQueueCancel();
+    squadQueueCancel = null;
+  }
+  document.getElementById('matchmakingModal').classList.add('hidden');
+});
+
+document.getElementById('randomMatchBtn').addEventListener('click', () => {
+  modeModal.classList.add('hidden');
+  startMatchmakingUI();
+});
+
+function showInviteToastIfAny() {
+  const inv = loadInvites();
+  const toast = document.getElementById('inviteToast');
+  if (!inv.incoming.length || !toast) return;
+  const first = inv.incoming[0];
+  document.getElementById('inviteToastText').textContent = `✉️ ${first.name} invited you! (${first.type})`;
+  toast.classList.remove('hidden');
+
+  document.getElementById('toastAcceptBtn').onclick = () => {
+    const data = loadInvites();
+    data.incoming = data.incoming.filter((x) => x.id !== first.id);
+    saveInvites(data);
+    updateInviteBadge();
+    toast.classList.add('hidden');
+    recruitTicker.textContent = `✅ Accepted invite from ${first.name}! (Part 4 online sync ready)`;
+  };
+  document.getElementById('toastDeclineBtn').onclick = () => {
+    toast.classList.add('hidden');
+  };
+}
+
+document.getElementById('modalSendInviteBtn').addEventListener('click', async () => {
+  const idInput = document.getElementById('modalEmailInput').value.trim();
+  if (!idInput) {
+    onlineStatusMsg.textContent = '⚠️ Please enter friend @Username (8 chars).';
+    onlineStatusMsg.classList.remove('hidden');
+    return;
+  }
+  onlineStatusMsg.textContent = `🔍 Looking up ${idInput}...`;
+  onlineStatusMsg.classList.remove('hidden');
+  const target = await resolvePlayerByIdentifier(idInput);
+  if (!target || !target.email) {
+    onlineStatusMsg.textContent = `⚠️ No player found for "${idInput}".`;
+    return;
+  }
+  const email = target.email;
+  const displayTag = target.username ? `@${target.username}` : target.name || idInput;
+  recordSentInvite(displayTag, 'match', 'Online 1v1');
+  onlineStatusMsg.textContent = `✉️ Invite sent to ${displayTag}! Waiting for them to accept...`;
+  const res = await sendCloudInvite(getUser(), email, getMyMatchMeta());
+  if (res && res.matchId) {
+    listenMatchReady(res.matchId, () => {
+      window.location.href = `game.html?mode=online&matchId=${encodeURIComponent(res.matchId)}&side=w`;
+    });
+  }
+});
+
+document.getElementById('toggleAddFriendBtn').addEventListener('click', () => addFriendModal.classList.remove('hidden'));
+document.getElementById('closeAddFriendBtn').addEventListener('click', () => addFriendModal.classList.add('hidden'));
+document.getElementById('addFriendBtn').addEventListener('click', async () => {
+  const raw = document.getElementById('addFriendEmail').value.trim();
+  if (!raw) return;
+  const target = await resolvePlayerByIdentifier(raw);
+  if (!target || !target.email) {
+    recruitTicker.textContent = `⚠️ Player "${raw}" not found. Check 8-char @Username!`;
+    return;
+  }
+  const friends = loadFriends();
+  friends.unshift({
+    name: target.name || target.username || raw,
+    username: target.username || '',
+    email: target.email,
+    rank: target.rank || '🔰 Recruit',
+    online: Boolean(target.online)
+  });
+  localStorage.setItem('soldierChessFriends_v1', JSON.stringify(friends));
+  document.getElementById('addFriendEmail').value = '';
+  addFriendModal.classList.add('hidden');
+  renderFriends();
+  recruitTicker.textContent = `✅ Added ${target.username ? '@' + target.username : target.name} to Friends!`;
+});
+
+deployPlayBtn.addEventListener('click', () => {
+  launchFromStart = true;
+  onlineBox.classList.toggle('hidden', selectedMode !== 'online');
+  const squadBoxEl = document.getElementById('squadBox');
+  if (squadBoxEl) squadBoxEl.classList.toggle('hidden', selectedMode !== 'squad');
+  modeModal.classList.remove('hidden');
+});
+
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  localStorage.removeItem('soldierChessUser');
+  window.location.href = 'index.html';
+});
+
+function tryLockLandscape() {
+  if (window.innerWidth <= 950 && screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock('landscape').catch(() => {});
+  }
+}
+window.addEventListener('pointerdown', tryLockLandscape);
+
+function updateDailyBadges() {
+  const daily = getDailyLoginStatus();
+  const missions = loadDailyMissions();
+  const quests = getCardQuestsStatus();
+  const cardState = loadCardState();
+  const totalOwnedCards = Object.values(cardState.inventory || {}).reduce((s, v) => s + (Number(v) || 0), 0);
+  const totalReadyCards = quests.reduce((s, q) => s + (q.readyCount || 0), 0);
+  const hasMissionClaim = missions.some((m) => m.completed && !m.claimed);
+  const hasQuestClaim = totalReadyCards > 0;
+  const dailyBtn = document.getElementById('railDailyBtn');
+  const missionBtn = document.getElementById('railMissionsBtn');
+  const cardsBtn = document.getElementById('railCardsBtn');
+  const cardsLbl = document.getElementById('cardsRailLabel');
+  if (dailyBtn) dailyBtn.classList.toggle('has-alert', daily.canClaim || hasQuestClaim || hasMissionClaim);
+  if (missionBtn) missionBtn.classList.toggle('has-alert', hasMissionClaim);
+  if (cardsBtn) cardsBtn.classList.toggle('has-alert', hasQuestClaim);
+  if (cardsLbl) {
+    cardsLbl.textContent = totalReadyCards > 0
+      ? `Cards (+${totalReadyCards})`
+      : (totalOwnedCards > 0 ? `Cards (${totalOwnedCards})` : 'Cards');
+  }
+}
+
+function openInspectProfile(friend) {
+  const modal = document.getElementById('inspectProfileModal');
+  if (!modal) return;
+  const lvl = friend.level || 1;
+  const wins = friend.wins || 0;
+  const matches = friend.matches || wins;
+  const winRate = matches > 0 ? Math.min(100, Math.round((wins / matches) * 100)) : 0;
+  const coins = friend.coins ?? 0;
+  const xp = friend.xp ?? 0;
+
+  document.getElementById('inspectAvatar').src = (!friend.avatar || friend.avatar === 'assets/general-king.jpg') ? 'assets/app-icon.png' : friend.avatar;
+  applyBannerClass(document.getElementById('inspectBannerHead'), friend.bannerId || 'banner_olive');
+  const inspectBioEl = document.getElementById('inspectBio');
+  if (inspectBioEl) {
+    inspectBioEl.textContent = friend.bio ? `"${friend.bio}"` : '';
+    inspectBioEl.classList.toggle('hidden', !friend.bio);
+  }
+  document.getElementById('inspectName').textContent = `${friend.name} ${friend.online ? '🟢' : '⚫'}`;
+  document.getElementById('inspectEmail').textContent = friend.username ? `@${friend.username}` : 'ID Hidden (No username set)';
+  document.getElementById('inspectRankStats').textContent = `Rank: ${friend.rank} • Level ${lvl} / ${MAX_LEVELS} • Coins: ${coins}`;
+
+  document.getElementById('inspectStatsGrid').innerHTML = `
+    <div class="stat-box"><strong>${matches}</strong><span>Matches</span></div>
+    <div class="stat-box"><strong>${wins}</strong><span>Wins</span></div>
+    <div class="stat-box"><strong>${winRate}%</strong><span>Win Rate</span></div>
+    <div class="stat-box"><strong>${lvl}</strong><span>Level</span></div>
+    <div class="stat-box"><strong>${coins}</strong><span>Coins</span></div>
+    <div class="stat-box"><strong>${xp}</strong><span>Score XP</span></div>
+  `;
+
+  const eq = Array.isArray(friend.equippedItems) ? friend.equippedItems : [];
+  const loadoutEl = document.getElementById('inspectLoadout');
+  if (eq.length) {
+    loadoutEl.innerHTML = eq.map((id) => {
+      const item = SHOP_ITEMS.find((s) => s.id === id);
+      return `<span class="loadout-chip">${item ? item.title : id}</span>`;
+    }).join('');
+  } else {
+    loadoutEl.innerHTML = '<span style="color:#94a3b8;font-size:0.78rem;">Default Tactical Gear</span>';
+  }
+
+  document.getElementById('inspectChallengeBtn').onclick = async () => {
+    recordSentInvite(friend.email, 'match', 'Online 1v1');
+    modal.classList.add('hidden');
+    recruitTicker.textContent = `✉️ Live challenge sent to ${friend.name} (${friend.email})!`;
+    const res = await sendCloudInvite(getUser(), friend.email, getMyMatchMeta());
+    if (res && res.matchId) {
+      listenMatchReady(res.matchId, () => {
+        window.location.href = `game.html?mode=online&matchId=${encodeURIComponent(res.matchId)}&side=w`;
+      });
+    }
+  };
+
+  const inspGiftBtn = document.getElementById('inspectGiftBtn');
+  if (inspGiftBtn) {
+    inspGiftBtn.onclick = () => {
+      modal.classList.add('hidden');
+      openGiftModal(friend.username ? `@${friend.username}` : (friend.email || ''));
+    };
+  }
+  const inspChatBtn = document.getElementById('inspectChatBtn');
+  if (inspChatBtn) {
+    inspChatBtn.onclick = () => {
+      modal.classList.add('hidden');
+      openLobbyChat('dm', friend.email || (friend.username ? `@${friend.username}` : ''), friend);
+    };
+  }
+
+  modal.classList.remove('hidden');
+}
+
+document.getElementById('closeInspectBtn').addEventListener('click', () => {
+  document.getElementById('inspectProfileModal').classList.add('hidden');
+});
+
+let activeRewardsTab = 'daily';
+
+function renderRewardsStatsRow() {
+  const row = document.getElementById('rewardsStatsRow');
+  if (!row) return;
+  const p = loadProgress();
+  row.innerHTML = `
+    <div class="rewards-stat-chip"><strong>${p.loginDays || 0}</strong>Login Days</div>
+    <div class="rewards-stat-chip"><strong>${p.bestAiWinStreak || p.aiWinStreak || 0}</strong>AI Streak</div>
+    <div class="rewards-stat-chip"><strong>${p.onlineWins || 0}</strong>Online Wins</div>
+    <div class="rewards-stat-chip"><strong>${p.squadWins || 0}</strong>Adv Wins</div>
+    <div class="rewards-stat-chip"><strong>${p.totalCaptures || 0}</strong>Captures</div>
+  `;
+}
+
+function renderCardQuestsList() {
+  const list = document.getElementById('cardQuestsList');
+  if (!list) return;
+  const quests = getCardQuestsStatus();
+  list.innerHTML = quests.map((q) => {
+    const pct = Math.min(100, Math.round((q.current / q.target) * 100));
+    const btnHtml = q.readyCount > 0
+      ? `<button class="lobby-btn" data-claim-quest="${q.id}" style="background:rgba(34,197,94,0.24);border-color:#22c55e;color:#86efac;font-size:11px;padding:5px 9px;">🎁 Claim +${q.readyCount}</button>`
+      : `<button class="lobby-btn" disabled style="opacity:0.6;font-size:11px;padding:5px 8px;">${q.current}/${q.target}</button>`;
+    return `
+      <div class="cq-row rarity-${q.def?.rarity || 'common'}">
+        <div class="cq-info">
+          <div class="cq-title">${q.def?.icon || '🃏'} ${q.def?.name || q.id} <span style="font-size:10px;color:#94a3b8;text-transform:uppercase;">(${q.def?.rarity || 'common'} • Repeatable)</span></div>
+          <div class="cq-label">Earn: ${q.label} • Claimed ×${q.claimedCount}</div>
+          <div class="cq-bar"><div class="cq-fill" style="width:${pct}%"></div></div>
+          <div class="cq-meta">${q.current} / ${q.target}${q.readyCount > 0 ? ` • ${q.readyCount} ready!` : ''}</div>
+        </div>
+        ${btnHtml}
+      </div>
+    `;
+  }).join('');
+
+  if (!list.dataset.boundQuestClick) {
+    list.dataset.boundQuestClick = '1';
+    list.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-claim-quest]');
+      if (!btn || btn.disabled) return;
+      btn.disabled = true;
+      const cid = btn.getAttribute('data-claim-quest');
+      const res = claimCardQuest(cid);
+      if (res.ok) {
+        const msg = `🃏 Claimed +${res.count} ${res.card.icon} ${res.card.name} Card${res.count > 1 ? 's' : ''}!`;
+        renderCardQuestsList();
+        renderCardsModal();
+        updateDailyBadges();
+        recruitTicker.textContent = msg;
+        showRewardUnlockPopup({
+          typeLabel: 'POWER CARD',
+          title: `${res.card.name} ×${res.count}`,
+          sub: `${res.card.desc || 'Adventure Power Card'} • Equip for Adventure now or anytime in Cards.`,
+          icon: res.card.icon || '🃏',
+          equipLabel: '⚡ Equip',
+          onEquip: () => {
+            const st = loadCardState();
+            if (!(st.loadout || []).includes(res.card.id)) toggleCardLoadout(res.card.id);
+            renderCardsModal();
+            showGlobalToast(`✅ Equipped ${res.card.name}!`);
+          }
+        });
+      } else {
+        renderCardQuestsList();
+      }
+    });
+  }
+}
+
+function renderRewardsMissionsInto(elId) {
+  const list = document.getElementById(elId);
+  if (!list) return;
+  const missions = loadDailyMissions();
+  list.innerHTML = missions.map((m) => {
+    const pct = Math.round((m.current / m.target) * 100);
+    let actionHtml = '';
+    if (m.claimed) {
+      actionHtml = `<button class="lobby-btn" disabled style="opacity:0.55;">✅ Claimed</button>`;
+    } else if (m.completed) {
+      actionHtml = `<button class="lobby-btn" data-claim-mission="${m.id}" style="background:rgba(34,197,94,0.24);border-color:#22c55e;color:#86efac;">Claim +${m.reward} 🪙</button>`;
+    } else {
+      actionHtml = `<button class="lobby-btn" disabled style="opacity:0.65;">+${m.reward} 🪙</button>`;
+    }
+    return `
+      <div class="mission-card">
+        <div class="mission-info">
+          <div class="mission-title">${m.icon} ${m.title}</div>
+          <div class="mission-bar"><div class="mission-fill" style="width:${pct}%"></div></div>
+          <div class="mission-meta">Progress: ${m.current} / ${m.target}</div>
+        </div>
+        ${actionHtml}
+      </div>
+    `;
+  }).join('');
+  list.querySelectorAll('[data-claim-mission]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      const id = btn.getAttribute('data-claim-mission');
+      const res = claimDailyMission(id);
+      if (res.ok) {
+        const msg = `🎯 Mission complete! +${res.reward} Military Coins added!`;
+        // Refresh modal UI FIRST for instant confirmation
+        renderMissionsModal();
+        renderRewardsMissionsInto('rewardsMissionsList');
+        updateDailyBadges();
+        showGlobalToast(msg);
+        recruitTicker.textContent = msg;
+        try { renderHUD(); } catch (_) {}
+      } else {
+        renderRewardsMissionsInto(elId);
+      }
+    });
+  });
+}
+
+function switchRewardsTab(tab) {
+  activeRewardsTab = (typeof tab === 'string' && (tab === 'daily' || tab === 'quests' || tab === 'missions')) ? tab : 'daily';
+  document.querySelectorAll('#rewardsTabs [data-rw-tab]').forEach((b) => {
+    b.classList.toggle('active', b.getAttribute('data-rw-tab') === activeRewardsTab);
+  });
+  document.getElementById('rewardsTabDaily')?.classList.toggle('hidden', activeRewardsTab !== 'daily');
+  document.getElementById('rewardsTabQuests')?.classList.toggle('hidden', activeRewardsTab !== 'quests');
+  document.getElementById('rewardsTabMissions')?.classList.toggle('hidden', activeRewardsTab !== 'missions');
+  if (activeRewardsTab === 'daily') renderRewardsStatsRow();
+  else if (activeRewardsTab === 'quests') renderCardQuestsList();
+  else renderRewardsMissionsInto('rewardsMissionsList');
+}
+
+document.querySelectorAll('#rewardsTabs [data-rw-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => switchRewardsTab(btn.getAttribute('data-rw-tab')));
+});
+
+function renderDailyLoginModal() {
+  const status = getDailyLoginStatus();
+  const sub = document.getElementById('dailyStreakSub');
+  const claimBtn = document.getElementById('claimDailyBtn');
+  if (!claimBtn) return;
+
+  if (sub) {
+    sub.textContent = status.canClaim
+      ? `Claim +${status.todayReward} Coins today! (Earn Power Cards infinitely via Cards button)`
+      : `Today's coins claimed! Check the Cards button next to Requests to earn & equip cards.`;
+  }
+
+  claimBtn.disabled = !status.canClaim;
+  claimBtn.textContent = status.canClaim
+    ? `🎁 Claim +${status.todayReward} Coins`
+    : '✅ Claimed Today';
+}
+
+function openDailyLoginModal(tab = 'daily') {
+  renderDailyLoginModal();
+  switchRewardsTab(typeof tab === 'string' ? tab : 'daily');
+  document.getElementById('dailyLoginModal').classList.remove('hidden');
+  invalidateModalPauseCache();
+}
+
+function renderMissionsModal() {
+  const missions = loadDailyMissions();
+  const list = document.getElementById('missionsList');
+  if (!list) return;
+
+  list.innerHTML = missions.map((m) => {
+    const pct = Math.round((m.current / m.target) * 100);
+    let actionHtml = '';
+    if (m.claimed) {
+      actionHtml = `<button class="lobby-btn" disabled style="opacity:0.55;">✅ Claimed</button>`;
+    } else if (m.completed) {
+      actionHtml = `<button class="lobby-btn" data-claim-mission="${m.id}" style="background:rgba(34,197,94,0.24);border-color:#22c55e;color:#86efac;">Claim +${m.reward} 🪙</button>`;
+    } else {
+      actionHtml = `<button class="lobby-btn" disabled style="opacity:0.65;">+${m.reward} 🪙</button>`;
+    }
+    return `
+      <div class="mission-card">
+        <div class="mission-info">
+          <div class="mission-title">${m.icon} ${m.title}</div>
+          <div class="mission-bar"><div class="mission-fill" style="width:${pct}%"></div></div>
+          <div class="mission-meta">Progress: ${m.current} / ${m.target}</div>
+        </div>
+        ${actionHtml}
+      </div>
+    `;
+  }).join('');
+
+  list.querySelectorAll('[data-claim-mission]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      const id = btn.getAttribute('data-claim-mission');
+      const res = claimDailyMission(id);
+      if (res.ok) {
+        const msg = `🎯 Mission complete! +${res.reward} Military Coins added!`;
+        renderMissionsModal();
+        renderRewardsMissionsInto('rewardsMissionsList');
+        updateDailyBadges();
+        showGlobalToast(msg);
+        recruitTicker.textContent = msg;
+        try { renderHUD(); } catch (_) {}
+      } else {
+        renderMissionsModal();
+      }
+    });
+  });
+}
+
+function openMissionsModal() {
+  renderMissionsModal();
+  document.getElementById('missionsModal').classList.remove('hidden');
+  invalidateModalPauseCache();
+}
+
+document.getElementById('railDailyBtn').addEventListener('click', () => openDailyLoginModal('daily'));
+document.getElementById('closeDailyBtn').addEventListener('click', () => {
+  document.getElementById('dailyLoginModal').classList.add('hidden');
+  invalidateModalPauseCache();
+});
+document.getElementById('claimDailyBtn').addEventListener('click', () => {
+  const claimBtn = document.getElementById('claimDailyBtn');
+  if (claimBtn) claimBtn.disabled = true;
+  const res = claimDailyLoginReward();
+  if (res.ok) {
+    const cardNote = res.bonusCard ? ` + ${res.bonusCard.icon} ${res.bonusCard.name} Card!` : '';
+    const msg = `🎁 Daily Reward Claimed: +${res.amount} Coins${cardNote}`;
+    // Update modal UI FIRST for instant confirmation
+    renderDailyLoginModal();
+    renderRewardsStatsRow();
+    updateDailyBadges();
+    showGlobalToast(msg);
+    recruitTicker.textContent = msg;
+    try { renderHUD(); } catch (_) {}
+  } else {
+    renderDailyLoginModal();
+  }
+});
+
+// ==================== POWER CARDS MODAL (ADVENTURE EQUIP + REPEATABLE EARNING) ====================
+const cardsModal = document.getElementById('cardsModal');
+function renderCardsModal() {
+  const state = loadCardState();
+  const inv = state.inventory || {};
+  const loadout = state.loadout || [];
+  const quests = getCardQuestsStatus();
+  const questById = Object.fromEntries(quests.map((q) => [q.id, q]));
+  const totalOwned = CARD_DEFS.reduce((s, c) => s + (TEMP_UNLOCK_ALL_FOR_TESTING ? Math.max(inv[c.id] || 0, 10) : (inv[c.id] || 0)), 0);
+  const totalReady = quests.reduce((s, q) => s + (q.readyCount || 0), 0);
+
+  const loadEl = document.getElementById('cardsLoadoutStatus');
+  const mileEl = document.getElementById('cardsMilestoneStatus');
+  const deckEl = document.getElementById('cardsLoadoutDeck');
+  const gridEl = document.getElementById('cardsGrid');
+  if (loadEl) loadEl.textContent = `🃏 Owned: ${totalOwned} • Poker Hand: ${loadout.length} / ${MAX_CARD_LOADOUT} Equipped`;
+  if (deckEl) {
+    const slots = [];
+    for (let i = 0; i < MAX_CARD_LOADOUT; i++) {
+      const cid = loadout[i];
+      const def = cid ? CARD_DEFS.find((x) => x.id === cid) : null;
+      const spread = i - (MAX_CARD_LOADOUT - 1) / 2;
+      const deg = (spread * 10).toFixed(1);
+      const lift = Math.round(Math.abs(spread) * 6);
+      if (def) {
+        const stars = def.rarity === 'epic' ? '★★★' : (def.rarity === 'rare' ? '★★' : '★');
+        slots.push(`
+          <div class="ld-card rarity-${def.rarity}" style="--ld-deg:${deg}deg;--ld-y:${lift}px;" title="${def.name}: ${def.desc}">
+            <span class="ld-top"><span>${def.tag || 'CARD'}</span><span>⏱${def.recoilSec || 20}s</span></span>
+            <span class="ld-ico">${def.icon}</span>
+            <span class="ld-name">${def.name}</span>
+            <span class="ld-stars">${stars}</span>
+          </div>
+        `);
+      } else {
+        slots.push(`
+          <div class="ld-card ld-empty" style="--ld-deg:${deg}deg;--ld-y:${lift}px;">
+            <span class="ld-ico" style="opacity:0.4;">＋</span>
+            <span class="ld-name">Slot ${i + 1}</span>
+          </div>
+        `);
+      }
+    }
+    deckEl.innerHTML = `<div class="ld-label">Your Equipped 3-Card Hand</div><div class="ld-fan">${slots.join('')}</div>`;
+  }
+  if (mileEl) {
+    mileEl.textContent = TEMP_UNLOCK_ALL_FOR_TESTING
+      ? '🧪 TEST MODE: All 10 cards unlocked (×10)!'
+      : (totalReady > 0
+        ? `🎁 ${totalReady} Card${totalReady > 1 ? 's' : ''} Ready to Claim!`
+        : '♻️ Repeatable Criteria — No Daily Limit!');
+  }
+  if (!gridEl) return;
+
+  gridEl.innerHTML = CARD_DEFS.map((c) => {
+    const count = TEMP_UNLOCK_ALL_FOR_TESTING ? Math.max(inv[c.id] || 0, 10) : (inv[c.id] || 0);
+    const isEq = loadout.includes(c.id);
+    const q = questById[c.id];
+    const pct = q ? Math.min(100, Math.round((q.current / q.target) * 100)) : 0;
+    const reqHtml = q ? `
+      <div class="tcard-quest">
+        <div class="tcard-quest-txt">♻️ ${q.label} <strong>(${q.current}/${q.target})</strong></div>
+        <div class="tcard-quest-bar"><i style="width:${pct}%;"></i></div>
+      </div>
+    ` : '';
+    const claimBtn = q && q.readyCount > 0
+      ? `<button type="button" class="lobby-btn tcard-claim-btn" data-card-claim="${c.id}">🎁 Claim +${q.readyCount}</button>`
+      : '';
+    const equipTxt = count <= 0 ? '🔒 Need Card' : (isEq ? '✅ Equipped' : '⚔️ Equip');
+    const stars = c.rarity === 'epic' ? '★★★' : (c.rarity === 'rare' ? '★★' : '★');
+    const durBadge = c.durationTurns ? `${c.durationTurns}T` : 'INST';
+    const recoilSec = c.recoilSec || 20;
+    return `
+      <div class="tcard-item poke-tcg-card rarity-${c.rarity} ${isEq ? 'equipped' : ''}" data-card-id="${c.id}">
+        ${isEq ? '<span class="tcg-eq-ribbon">EQUIPPED</span>' : ''}
+        <div class="tcg-top-bar">
+          <span class="tcg-title">${c.name}</span>
+          <span class="tcg-count">×${count}</span>
+        </div>
+        <div class="tcg-art-box">
+          <span class="tcg-recoil-pill">⏱ ${recoilSec}s</span>
+          <span class="tcg-dur-pill">${durBadge}</span>
+          <span class="tcg-art-glyph" aria-hidden="true">${c.icon}</span>
+          <span class="tcg-rarity-pill">${(c.tag || c.rarity).toUpperCase()} • ${stars}</span>
+        </div>
+        <div class="tcg-desc">${c.desc}</div>
+        ${reqHtml}
+        <div class="tcard-actions">
+          ${claimBtn}
+          <button type="button" class="lobby-btn tcg-equip-btn" data-card-toggle="${c.id}" ${count <= 0 ? 'disabled' : ''}>${equipTxt}</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (!gridEl.dataset.boundCardsActions) {
+    gridEl.dataset.boundCardsActions = '1';
+    gridEl.addEventListener('click', (e) => {
+      const claimEl = e.target.closest('[data-card-claim]');
+      if (claimEl) {
+        if (claimEl.disabled) return;
+        claimEl.disabled = true;
+        const res = claimCardQuest(claimEl.getAttribute('data-card-claim'));
+        if (res.ok) {
+          const msg = `🃏 Claimed +${res.count} ${res.card.icon} ${res.card.name} Card${res.count > 1 ? 's' : ''}!`;
+          renderCardsModal();
+          renderCardQuestsList();
+          recruitTicker.textContent = msg;
+          showRewardUnlockPopup({
+            typeLabel: 'POWER CARD',
+            title: `${res.card.name} ×${res.count}`,
+            sub: `${res.card.desc || 'Adventure Power Card'} • Equip for Adventure now or anytime in Cards.`,
+            icon: res.card.icon || '🃏',
+            equipLabel: '⚡ Equip',
+            onEquip: () => {
+              const st = loadCardState();
+              if (!(st.loadout || []).includes(res.card.id)) toggleCardLoadout(res.card.id);
+              renderCardsModal();
+              showGlobalToast(`✅ Equipped ${res.card.name}!`);
+            }
+          });
+        } else {
+          renderCardsModal();
+        }
+        return;
+      }
+      const toggleEl = e.target.closest('[data-card-toggle]');
+      if (!toggleEl || toggleEl.disabled) return;
+      const cid = toggleEl.getAttribute('data-card-toggle');
+      const prevLen = (loadCardState().loadout || []).length;
+      const nextState = toggleCardLoadout(cid);
+      const nowEq = nextState.loadout.includes(cid);
+      const def = getCardDef(cid);
+      renderCardsModal();
+      updateDailyBadges();
+      if (def) {
+        showGlobalToast(
+          nowEq
+            ? (prevLen >= MAX_CARD_LOADOUT
+                ? `🔄 Swapped into Hand: ${def.icon} ${def.name} (${nextState.loadout.length}/${MAX_CARD_LOADOUT})`
+                : `✅ Equipped ${def.icon} ${def.name} (${nextState.loadout.length}/${MAX_CARD_LOADOUT})`)
+            : `Removed ${def.icon} ${def.name} (${nextState.loadout.length}/${MAX_CARD_LOADOUT})`
+        );
+      }
+    });
+  }
+  updateDailyBadges();
+}
+
+document.getElementById('buyCardCrateBtn')?.addEventListener('click', () => {
+  const res = spendCoins(CARD_CRATE_COST);
+  if (!res.ok) {
+    showGlobalToast(`⚠️ Need ${CARD_CRATE_COST.toLocaleString()} Coins to open a Power Card Crate!`, true, 3000);
+    return;
+  }
+  const card = grantRandomCard('store-crate');
+  renderCardsModal();
+  renderHUD();
+  updateDailyBadges();
+  recruitTicker.textContent = `🎁 Opened Supply Crate (-${CARD_CRATE_COST.toLocaleString()} Coins) → ${card.icon} ${card.name}!`;
+  showRewardUnlockPopup({
+    typeLabel: 'SUPPLY CRATE',
+    title: `${card.name}`,
+    sub: `-${CARD_CRATE_COST.toLocaleString()} Coins • ${card.desc || 'Adventure Power Card'} • Ready to equip!`,
+    icon: card.icon || '🃏',
+    equipLabel: '⚡ Equip',
+    onEquip: () => {
+      const st = loadCardState();
+      if (!(st.loadout || []).includes(card.id)) toggleCardLoadout(card.id);
+      renderCardsModal();
+      showGlobalToast(`✅ Equipped ${card.name}!`);
+    }
+  });
+});
+
+function openCardsModal() {
+  renderCardsModal();
+  const crateBtn = document.getElementById('buyCardCrateBtn');
+  if (crateBtn) crateBtn.textContent = `🎁 Supply Crate (${CARD_CRATE_COST.toLocaleString()} 🪙)`;
+  cardsModal?.classList.remove('hidden');
+  invalidateModalPauseCache();
+}
+
+document.getElementById('railCardsBtn')?.addEventListener('click', openCardsModal);
+document.getElementById('openCardsFromSquadBtn')?.addEventListener('click', () => {
+  modeModal.classList.add('hidden');
+  openCardsModal();
+});
+document.getElementById('closeCardsBtn')?.addEventListener('click', () => {
+  cardsModal?.classList.add('hidden');
+  invalidateModalPauseCache();
+});
+
+// ==================== FLEXIBLE SQUAD MANAGEMENT (1v1 / 2v2 / 3v3, MAX 3 KINGS) ====================
+function getLocalSquadMembers(sq) {
+  if (!sq) return [];
+  if (Array.isArray(sq.members) && sq.members.length) return sq.members.filter(Boolean);
+  return [sq.leader, sq.partner].filter(Boolean);
+}
+
+function updateSquadUI() {
+  document.querySelectorAll('#squadSizeRow .squad-size-btn').forEach((b) => {
+    b.classList.toggle('active', Number(b.getAttribute('data-sq-size')) === selectedSquadSize);
+  });
+  const partnerRow = document.getElementById('partnerInviteRow');
+  const findBtn = document.getElementById('findSquadMatchBtn');
+  const statusEl = document.getElementById('squadPartnerStatus');
+  const leaveBtn = document.getElementById('leaveSquadBtn');
+  const mems = getLocalSquadMembers(currentSquad);
+  const myEmail = (getUser().email || '').toLowerCase();
+  const others = mems.filter((m) => (m.email || '').toLowerCase() !== myEmail);
+  const needPartners = Math.max(0, selectedSquadSize - 1);
+  const leadEmail = (currentSquad?.leader?.email || myEmail).toLowerCase();
+  const amLeader = !currentSquad?.id || leadEmail === myEmail;
+
+  if (findBtn) {
+    findBtn.textContent = amLeader
+      ? `🎲 Find Random ${selectedSquadSize}v${selectedSquadSize} Match`
+      : '⏳ Waiting for Team Lead...';
+    findBtn.disabled = !amLeader;
+  }
+  const sendTeamBtn = document.getElementById('sendTeamInviteBtn');
+  if (sendTeamBtn) sendTeamBtn.disabled = !amLeader;
+  if (partnerRow) {
+    partnerRow.classList.toggle('hidden', !amLeader || selectedSquadSize === 1 || others.length >= needPartners);
+  }
+  if (leaveBtn) leaveBtn.classList.toggle('hidden', !currentSquad?.id);
+
+  // Render Squad Members list with Team Lead badge & Shift Lead button
+  const listEl = document.getElementById('squadMembersList');
+  if (listEl) {
+    if (mems.length <= 1) {
+      listEl.innerHTML = '';
+    } else {
+      listEl.innerHTML = mems.map((m) => {
+        const mEmail = (m.email || '').toLowerCase();
+        const isLead = mEmail === leadEmail;
+        const isMe = mEmail === myEmail;
+        const tag = m.username ? `@${m.username}` : (m.name || 'Player');
+        const rightHtml = isLead
+          ? '<span class="sq-lead-badge">👑 Team Lead</span>'
+          : (amLeader && !isMe
+              ? `<button type="button" class="lobby-btn" data-shift-lead="${m.email}" style="padding:3px 7px;font-size:10px;">👑 Shift Lead</button>`
+              : '<span style="font-size:10px;color:#94a3b8;">Member</span>');
+        return `<div class="sq-member-row ${isLead ? 'is-lead' : ''}"><span>${isMe ? 'You • ' : ''}${tag}</span>${rightHtml}</div>`;
+      }).join('');
+      listEl.querySelectorAll('[data-shift-lead]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const targetEmail = btn.getAttribute('data-shift-lead');
+          if (!currentSquad?.id || !targetEmail) return;
+          const res = await transferSquadLeader(currentSquad.id, getUser().email, targetEmail);
+          if (res.ok) {
+            recruitTicker.textContent = `👑 Team Lead shifted to ${res.leader.username ? '@' + res.leader.username : res.leader.name}!`;
+          } else {
+            recruitTicker.textContent = `⚠️ ${res.error || 'Could not shift Team Lead.'}`;
+          }
+        });
       });
     }
   }
-  animate();
-  if (loadingOverlay) {
-    loadingOverlay.classList.add('fade-out');
-    setTimeout(() => loadingOverlay.remove(), 400);
+
+  if (statusEl) {
+    if (selectedSquadSize === 1) {
+      statusEl.textContent = '1 vs 1 Adventure — Solo match with Power Cards, Chat & Timer!';
+    } else if (others.length > 0) {
+      const names = others.map((o) => o.username ? '@' + o.username : o.name).join(' & ');
+      const roleNote = amLeader ? 'You are Team Lead' : `Team Lead: ${currentSquad?.leader?.username ? '@' + currentSquad.leader.username : (currentSquad?.leader?.name || 'Partner')}`;
+      statusEl.textContent = others.length >= needPartners
+        ? `✅ ${selectedSquadSize}v${selectedSquadSize} Ready (${mems.length}/${selectedSquadSize}) • ${roleNote}`
+        : `🤝 Team (${mems.length}/${selectedSquadSize}): ${names} • ${roleNote}`;
+    } else {
+      statusEl.textContent = `${selectedSquadSize} vs ${selectedSquadSize} — Invite ${needPartners} teammate${needPartners > 1 ? 's' : ''} (all Kings appear once joined!)`;
+    }
+  }
+  // Only show partner Kings/nameplates when real teammates have joined in Adventure mode!
+  updateLobbySquadKings(others.length > 0 ? others : []);
+  refreshLobbyStage();
+  updateModePill();
+}
+
+document.querySelectorAll('#squadSizeRow .squad-size-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedSquadSize = Math.max(1, Math.min(3, Number(btn.getAttribute('data-sq-size')) || 2));
+    localStorage.setItem('soldierChessSquadSize', String(selectedSquadSize));
+    updateSquadUI();
+  });
+});
+
+function bindSquadListener(squadId) {
+  if (squadUnsub) squadUnsub();
+  if (!squadId) return;
+  localStorage.setItem('soldierChessSquadId', squadId);
+  squadUnsub = listenSquad(squadId, (sq) => {
+    currentSquad = sq;
+    if (!sq) {
+      localStorage.removeItem('soldierChessSquadId');
+      updateSquadUI();
+      return;
+    }
+    if (sq.teamSize && sq.teamSize >= 2 && sq.teamSize <= 3) {
+      selectedSquadSize = Number(sq.teamSize);
+      localStorage.setItem('soldierChessSquadSize', String(selectedSquadSize));
+    }
+    updateSquadUI();
+
+    if (sq.activeMatchId && sq.activeSide) {
+      const mId = sq.activeMatchId;
+      const side = sq.activeSide;
+      const sz = Number(sq.activeTeamSize || sq.teamSize || selectedSquadSize);
+      localStorage.removeItem('soldierChessSquadId');
+      window.location.href = `game.html?mode=squad&matchId=${encodeURIComponent(mId)}&side=${side}&size=${sz}`;
+    }
+  });
+}
+
+document.getElementById('sendSquadInviteBtn')?.addEventListener('click', async () => {
+  if (selectedSquadSize < 2) return;
+  const emailEl = document.getElementById('squadPartnerEmailInput');
+  const raw = emailEl?.value.trim();
+  const msgEl = document.getElementById('squadStatusMsg');
+  if (!raw) {
+    if (msgEl) { msgEl.textContent = '⚠️ Enter your teammate @Username (8 chars).'; msgEl.classList.remove('hidden'); }
+    return;
+  }
+  const target = await resolvePlayerByIdentifier(raw);
+  if (!target || !target.email) {
+    if (msgEl) { msgEl.textContent = `⚠️ Player "${raw}" not found! Check 8-char @Username.`; msgEl.classList.remove('hidden'); }
+    return;
+  }
+  const email = target.email;
+  const displayTag = target.username ? `@${target.username}` : (target.name || raw);
+  const existingId = currentSquad?.id && !String(currentSquad.id).startsWith('sq_solo_') ? currentSquad.id : null;
+  const res = await sendSquadInvite(getMyMatchMeta(), email, selectedSquadSize, existingId);
+  if (res?.full) {
+    if (msgEl) { msgEl.textContent = `Team is already full (${selectedSquadSize}/${selectedSquadSize})!`; msgEl.classList.remove('hidden'); }
+    return;
+  }
+  if (res?.squadId) {
+    if (emailEl) emailEl.value = '';
+    bindSquadListener(res.squadId);
+    if (msgEl) {
+      msgEl.textContent = `✉️ ${selectedSquadSize}v${selectedSquadSize} Squad invite sent to ${displayTag}! Their King will join once accepted.`;
+      msgEl.classList.remove('hidden');
+    }
+    recruitTicker.textContent = `🤝 Squad invite sent to ${displayTag}!`;
   }
 });
+
+document.getElementById('leaveSquadBtn')?.addEventListener('click', async () => {
+  if (currentSquad?.id) {
+    await leaveSquad(currentSquad.id, getUser().email);
+    currentSquad = null;
+    localStorage.removeItem('soldierChessSquadId');
+    updateSquadUI();
+  }
+});
+
+document.getElementById('findSquadMatchBtn')?.addEventListener('click', async () => {
+  const mySq = (selectedSquadSize > 1 && currentSquad?.id && !String(currentSquad.id).startsWith('sq_solo_'))
+    ? currentSquad
+    : { id: `sq_solo_${Date.now()}`, teamSize: selectedSquadSize, leader: getMyMatchMeta(), members: [getMyMatchMeta()] };
+  modeModal.classList.add('hidden');
+  const modal = document.getElementById('matchmakingModal');
+  const timerEl = document.getElementById('matchSearchTimer');
+  searchSecs = 0;
+  timerEl.textContent = '00:00';
+  modal.classList.remove('hidden');
+  clearInterval(searchTimerId);
+  searchTimerId = setInterval(() => {
+    searchSecs++;
+    timerEl.textContent = `${String(Math.floor(searchSecs / 60)).padStart(2, '0')}:${String(searchSecs % 60).padStart(2, '0')}`;
+  }, 1000);
+  if (squadQueueCancel) squadQueueCancel();
+  squadQueueCancel = await joinSquadMatchmakingQueue(mySq, selectedSquadSize, ({ matchId, side }) => {
+    clearInterval(searchTimerId);
+    modal.classList.add('hidden');
+    window.location.href = `game.html?mode=squad&matchId=${encodeURIComponent(matchId)}&side=${side || 'w'}&size=${selectedSquadSize}`;
+  });
+});
+
+document.getElementById('sendTeamInviteBtn')?.addEventListener('click', async () => {
+  const rawEnemy = document.getElementById('teamEnemyEmailInput')?.value.trim();
+  const msgEl = document.getElementById('squadStatusMsg');
+  if (!rawEnemy) {
+    if (msgEl) { msgEl.textContent = '⚠️ Enter enemy leader @Username (8 chars).'; msgEl.classList.remove('hidden'); }
+    return;
+  }
+  const target = await resolvePlayerByIdentifier(rawEnemy);
+  if (!target || !target.email) {
+    if (msgEl) { msgEl.textContent = `⚠️ Player "${rawEnemy}" not found!`; msgEl.classList.remove('hidden'); }
+    return;
+  }
+  const enemyEmail = target.email;
+  const enemyTag = target.username ? `@${target.username}` : (target.name || rawEnemy);
+  const mySq = (selectedSquadSize > 1 && currentSquad?.id && !String(currentSquad.id).startsWith('sq_solo_'))
+    ? currentSquad
+    : { id: `sq_solo_${Date.now()}`, teamSize: selectedSquadSize, leader: getMyMatchMeta(), members: [getMyMatchMeta()] };
+  const res = await sendTeamInvite(mySq, enemyEmail, selectedSquadSize);
+  if (res?.matchId) {
+    if (msgEl) {
+      msgEl.textContent = `⚔️ ${selectedSquadSize}v${selectedSquadSize} Adventure Challenge sent to ${enemyTag}!`;
+      msgEl.classList.remove('hidden');
+    }
+    listenMatchReady(res.matchId, () => {
+      window.location.href = `game.html?mode=squad&matchId=${encodeURIComponent(res.matchId)}&side=w&size=${selectedSquadSize}`;
+    });
+  }
+});
+updateSquadUI();
+
+document.getElementById('railMissionsBtn').addEventListener('click', openMissionsModal);
+document.getElementById('closeMissionsBtn').addEventListener('click', () => {
+  document.getElementById('missionsModal').classList.add('hidden');
+});
+
+// Mobile landscape collapsible Friends drawer & keyboard-open HUD guard
+const friendsDrawer = document.getElementById('friendsDrawer');
+const toggleFriendsDrawerBtn = document.getElementById('toggleFriendsDrawerBtn');
+const closeFriendsDrawerBtn = document.getElementById('closeFriendsDrawerBtn');
+
+function setFriendsDrawerOpen(open) {
+  if (!friendsDrawer || !toggleFriendsDrawerBtn) return;
+  friendsDrawer.classList.toggle('open', open);
+  toggleFriendsDrawerBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+if (toggleFriendsDrawerBtn && friendsDrawer) {
+  toggleFriendsDrawerBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setFriendsDrawerOpen(!friendsDrawer.classList.contains('open'));
+  });
+}
+if (closeFriendsDrawerBtn) {
+  closeFriendsDrawerBtn.addEventListener('click', () => setFriendsDrawerOpen(false));
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!friendsDrawer || !friendsDrawer.classList.contains('open')) return;
+  if (friendsDrawer.contains(e.target) || (toggleFriendsDrawerBtn && toggleFriendsDrawerBtn.contains(e.target))) return;
+  setFriendsDrawerOpen(false);
+});
+
+const quickEmailInputEl = document.getElementById('quickEmailInput');
+if (quickEmailInputEl) {
+  quickEmailInputEl.addEventListener('focus', () => {
+    if (window.innerHeight <= 520 || isCoarsePointer) {
+      document.body.classList.add('lobby-keyboard-open');
+    }
+  });
+  quickEmailInputEl.addEventListener('blur', () => {
+    setTimeout(() => {
+      if (document.activeElement !== quickEmailInputEl) {
+        document.body.classList.remove('lobby-keyboard-open');
+      }
+    }, 120);
+  });
+  quickEmailInputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      document.getElementById('quickInviteBtn')?.click();
+      quickEmailInputEl.blur();
+    }
+  });
+}
+renderHUD();
+renderFriends();
+updateInviteBadge();
+updateDailyBadges();
+if (TEMP_UNLOCK_ALL_FOR_TESTING && recruitTicker) {
+  recruitTicker.textContent = '🧪 TEST MODE ON: All themes, skins, kings, banners, avatars, stage FX & cards temporarily unlocked!';
+}
+setTimeout(showInviteToastIfAny, 900);
+const curUser = getUser();
+if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
+  listenForInvites(curUser.email, (inv) => {
+    upsertLiveMatchInvite('online', inv);
+    const toast = document.getElementById('inviteToast');
+    if (!toast) return;
+    document.getElementById('inviteToastText').textContent = `✉️ ${inv.fromName} challenged you to an Online Match!`;
+    toast.classList.remove('hidden');
+    document.getElementById('toastAcceptBtn').onclick = async () => {
+      toast.classList.add('hidden');
+      removeLiveMatchInvite('online', inv.id);
+      await acceptCloudInvite(curUser.email, inv, getMyMatchMeta());
+      window.location.href = `game.html?mode=online&matchId=${encodeURIComponent(inv.matchId)}&side=b`;
+    };
+    document.getElementById('toastDeclineBtn').onclick = async () => {
+      toast.classList.add('hidden');
+      removeLiveMatchInvite('online', inv.id);
+      await declineCloudInvite(curUser.email, inv.id);
+    };
+  });
+
+  // Live Squad Invites (joins leader's lobby as 2nd or 3rd King!)
+  listenSquadInvites(curUser.email, (inv) => {
+    upsertLiveMatchInvite('squad', inv);
+    const toast = document.getElementById('inviteToast');
+    if (!toast) return;
+    const sz = Number(inv.teamSize) || 2;
+    document.getElementById('inviteToastText').textContent = `🤝 ${inv.fromName} invited you to their ${sz}v${sz} Adventure Squad!`;
+    toast.classList.remove('hidden');
+    document.getElementById('toastAcceptBtn').onclick = async () => {
+      toast.classList.add('hidden');
+      removeLiveMatchInvite('squad', inv.id);
+      const sqId = await acceptSquadInvite(getMyMatchMeta(), inv);
+      if (sqId) {
+        selectedMode = 'squad';
+        selectedSquadSize = sz;
+        localStorage.setItem('soldierChessSquadSize', String(sz));
+        bindSquadListener(sqId);
+        recruitTicker.textContent = `🤝 Joined ${inv.fromName}'s ${sz}v${sz} Squad Lobby!`;
+      }
+    };
+    document.getElementById('toastDeclineBtn').onclick = async () => {
+      toast.classList.add('hidden');
+      removeLiveMatchInvite('squad', inv.id);
+      await declineSquadInvite(curUser.email, inv.id);
+    };
+  });
+
+  // Live 1v1 / 2v2 / 3v3 Adventure Challenge Invites
+  listenTeamInvites(curUser.email, (inv) => {
+    upsertLiveMatchInvite('team', inv);
+    const toast = document.getElementById('inviteToast');
+    if (!toast) return;
+    const sz = Number(inv.teamSize) || 2;
+    document.getElementById('inviteToastText').textContent = `⚔️ "${inv.fromSquadName}" challenged you to ${sz}v${sz} Adventure!`;
+    toast.classList.remove('hidden');
+    document.getElementById('toastAcceptBtn').onclick = async () => {
+      toast.classList.add('hidden');
+      removeLiveMatchInvite('team', inv.id);
+      const mySq = (sz > 1 && currentSquad?.id && !String(currentSquad.id).startsWith('sq_solo_'))
+        ? currentSquad
+        : { id: `sq_solo_${Date.now()}`, teamSize: sz, leader: getMyMatchMeta(), members: [getMyMatchMeta()] };
+      await acceptTeamInvite(curUser.email, mySq, inv);
+      window.location.href = `game.html?mode=squad&matchId=${encodeURIComponent(inv.matchId)}&side=b&size=${sz}`;
+    };
+    document.getElementById('toastDeclineBtn').onclick = async () => {
+      toast.classList.add('hidden');
+      removeLiveMatchInvite('team', inv.id);
+      await declineTeamInvite(curUser.email, inv.id);
+    };
+  });
+
+  const savedSqId = localStorage.getItem('soldierChessSquadId');
+  if (savedSqId) bindSquadListener(savedSqId);
+
+  // Live Incoming Coins / Card Gifts
+  listenCloudGifts(curUser.email, (gift) => {
+    const toast = document.getElementById('inviteToast');
+    if (!toast) return;
+    let label = '';
+    if (gift.type === 'coins') {
+      label = `🎁 ${gift.fromName} sent you +${gift.amount} Coins!`;
+    } else {
+      const def = getCardDef(gift.cardId);
+      const qty = Math.max(1, Math.floor(Number(gift.count) || 1));
+      label = `🎁 ${gift.fromName} sent you +${qty} ${def ? def.icon + ' ' + def.name : 'Power Card'}${qty > 1 ? 's' : ''}!`;
+    }
+    document.getElementById('inviteToastText').textContent = label;
+    const acceptBtn = document.getElementById('toastAcceptBtn');
+    const prevTxt = acceptBtn.textContent;
+    acceptBtn.textContent = 'Claim';
+    toast.classList.remove('hidden');
+    acceptBtn.onclick = async () => {
+      toast.classList.add('hidden');
+      acceptBtn.textContent = prevTxt;
+      const claimed = await claimCloudGift(curUser.email, gift.id);
+      if (!claimed) return;
+      if (claimed.type === 'coins') {
+        addCoins(claimed.amount || 0);
+        renderHUD();
+        recruitTicker.textContent = `🪙 Claimed +${claimed.amount} Coins from ${claimed.fromName}!`;
+      } else if (claimed.type === 'card' && claimed.cardId) {
+        const qty = Math.max(1, Math.floor(Number(claimed.count) || 1));
+        const res = addCardToInventory(claimed.cardId, qty);
+        if (res.ok) {
+          renderCardsModal();
+          updateDailyBadges();
+          recruitTicker.textContent = `🃏 Claimed +${qty} ${res.card.icon} ${res.card.name} Card${qty > 1 ? 's' : ''} from ${claimed.fromName}!`;
+        }
+      }
+    };
+    document.getElementById('toastDeclineBtn').onclick = () => {
+      toast.classList.add('hidden');
+      acceptBtn.textContent = prevTxt;
+    };
+  });
+}
+
+// ==================== SEND COINS & POWER CARDS GIFT MODAL ====================
+let giftMode = 'coins';
+const giftModal = document.getElementById('giftModal');
+
+function syncGiftCardQtyLimits() {
+  const sel = document.getElementById('giftCardSelect');
+  const qtyEl = document.getElementById('giftCardQtyInput');
+  const maxEl = document.getElementById('giftCardOwnedMax');
+  const inv = loadCardState().inventory || {};
+  const cardId = sel?.value || '';
+  const owned = cardId ? Math.max(0, Number(inv[cardId]) || 0) : 0;
+  if (maxEl) maxEl.textContent = String(owned);
+  if (qtyEl) {
+    qtyEl.min = owned > 0 ? '1' : '0';
+    qtyEl.max = String(Math.max(1, owned));
+    const cur = Math.floor(Number(qtyEl.value) || 1);
+    qtyEl.value = owned > 0 ? String(Math.max(1, Math.min(owned, cur))) : '0';
+    qtyEl.disabled = owned <= 0;
+  }
+}
+
+function refreshGiftModal() {
+  const prog = loadProgress();
+  const cEl = document.getElementById('giftMyCoins');
+  if (cEl) cEl.textContent = String(prog.coins ?? 0);
+  const sel = document.getElementById('giftCardSelect');
+  if (sel) {
+    const prevVal = sel.value;
+    const inv = loadCardState().inventory || {};
+    const owned = CARD_DEFS.filter((c) => (inv[c.id] || 0) > 0);
+    sel.innerHTML = owned.length
+      ? owned.map((c) => `<option value="${c.id}">${c.icon} ${c.name} (Owned: ×${inv[c.id]})</option>`).join('')
+      : '<option value="">No cards owned to send</option>';
+    if (prevVal && owned.some((c) => c.id === prevVal)) sel.value = prevVal;
+  }
+  syncGiftCardQtyLimits();
+  document.getElementById('giftTabCoins')?.classList.toggle('active', giftMode === 'coins');
+  document.getElementById('giftTabCard')?.classList.toggle('active', giftMode === 'card');
+  document.getElementById('giftCoinsPanel')?.classList.toggle('hidden', giftMode !== 'coins');
+  document.getElementById('giftCardPanel')?.classList.toggle('hidden', giftMode !== 'card');
+}
+
+function openGiftModal(prefillEmail = '') {
+  const toEl = document.getElementById('giftToEmailInput');
+  const msgEl = document.getElementById('giftStatusMsg');
+  if (toEl && prefillEmail) toEl.value = prefillEmail;
+  if (msgEl) msgEl.classList.add('hidden');
+  refreshGiftModal();
+  giftModal?.classList.remove('hidden');
+}
+
+document.getElementById('openGiftBtn')?.addEventListener('click', () => openGiftModal());
+document.getElementById('closeGiftBtn')?.addEventListener('click', () => giftModal?.classList.add('hidden'));
+document.getElementById('giftTabCoins')?.addEventListener('click', () => { giftMode = 'coins'; refreshGiftModal(); });
+document.getElementById('giftTabCard')?.addEventListener('click', () => { giftMode = 'card'; refreshGiftModal(); });
+document.querySelectorAll('[data-gift-amt]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const amtEl = document.getElementById('giftCoinAmountInput');
+    if (amtEl) amtEl.value = btn.getAttribute('data-gift-amt');
+  });
+});
+document.getElementById('giftCardSelect')?.addEventListener('change', syncGiftCardQtyLimits);
+document.querySelectorAll('[data-gift-card-qty]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const sel = document.getElementById('giftCardSelect');
+    const qtyEl = document.getElementById('giftCardQtyInput');
+    const inv = loadCardState().inventory || {};
+    const owned = sel?.value ? Math.max(0, Number(inv[sel.value]) || 0) : 0;
+    if (!qtyEl || owned <= 0) return;
+    const val = btn.getAttribute('data-gift-card-qty');
+    const next = val === 'all' ? owned : Math.min(owned, Math.max(1, Number(val) || 1));
+    qtyEl.value = String(next);
+  });
+});
+document.getElementById('giftCardQtyDec')?.addEventListener('click', () => {
+  const qtyEl = document.getElementById('giftCardQtyInput');
+  if (!qtyEl || qtyEl.disabled) return;
+  qtyEl.value = String(Math.max(1, (Math.floor(Number(qtyEl.value) || 1) - 1)));
+});
+document.getElementById('giftCardQtyInc')?.addEventListener('click', () => {
+  const sel = document.getElementById('giftCardSelect');
+  const qtyEl = document.getElementById('giftCardQtyInput');
+  const inv = loadCardState().inventory || {};
+  const owned = sel?.value ? Math.max(0, Number(inv[sel.value]) || 0) : 0;
+  if (!qtyEl || owned <= 0) return;
+  qtyEl.value = String(Math.min(owned, (Math.floor(Number(qtyEl.value) || 1) + 1)));
+});
+
+document.getElementById('sendGiftConfirmBtn')?.addEventListener('click', async () => {
+  const rawTo = document.getElementById('giftToEmailInput')?.value.trim();
+  const msgEl = document.getElementById('giftStatusMsg');
+  const me = getUser();
+  const showMsg = (txt) => {
+    if (msgEl) { msgEl.textContent = txt; msgEl.classList.remove('hidden'); }
+  };
+  if (!rawTo) return showMsg('⚠️ Enter friend @Username (8 chars).');
+  const target = await resolvePlayerByIdentifier(rawTo);
+  if (!target || !target.email) return showMsg(`⚠️ Player "${rawTo}" not found! Check 8-char @Username.`);
+  const toEmail = target.email.toLowerCase();
+  const toTag = target.username ? `@${target.username}` : (target.name || rawTo);
+  if (toEmail === (me.email || '').toLowerCase()) return showMsg('⚠️ Cannot send gift to your own account.');
+
+  if (giftMode === 'coins') {
+    const amount = Math.floor(Number(document.getElementById('giftCoinAmountInput')?.value) || 0);
+    if (amount < 1) return showMsg('⚠️ Enter at least 1 coin.');
+    const curCoins = loadProgress().coins ?? 0;
+    if (curCoins < amount) return showMsg(`⚠️ Not enough coins! You have ${curCoins}.`);
+    const sent = await sendCloudGift(me, toEmail, { type: 'coins', amount });
+    if (!sent) return showMsg('⚠️ Could not send gift right now. Check connection.');
+    spendCoins(amount);
+    renderHUD();
+    refreshGiftModal();
+    showMsg(`✅ Sent +${amount} Coins to ${toTag}!`);
+    recruitTicker.textContent = `🎁 Gifted +${amount} Coins to ${toTag}!`;
+  } else {
+    const cardId = document.getElementById('giftCardSelect')?.value;
+    if (!cardId) return showMsg('⚠️ You have no Power Cards to send.');
+    const def = getCardDef(cardId);
+    const inv = loadCardState().inventory || {};
+    const ownedCount = Math.max(0, Number(inv[cardId]) || 0);
+    if (ownedCount <= 0) return showMsg('⚠️ Card not in inventory.');
+    const qty = Math.floor(Number(document.getElementById('giftCardQtyInput')?.value) || 0);
+    if (qty < 1) return showMsg('⚠️ Enter at least 1 card to send.');
+    if (qty > ownedCount) return showMsg(`⚠️ You only own ×${ownedCount} of this card.`);
+    const sent = await sendCloudGift(me, toEmail, { type: 'card', cardId, count: qty });
+    if (!sent) return showMsg('⚠️ Could not send card right now. Check connection.');
+    consumeCard(cardId, qty);
+    refreshGiftModal();
+    renderCardsModal();
+    updateDailyBadges();
+    const label = `${qty}× ${def ? def.icon + ' ' + def.name : cardId}`;
+    showMsg(`✅ Sent ${label} to ${toTag}!`);
+    recruitTicker.textContent = `🃏 Gifted ${label} to ${toTag}!`;
+  }
+});
+
+// ==================== LIVE LOBBY CHAT (GLOBAL / SQUAD / MUTUAL FRIEND DM) ====================
+let lobbyChatTab = 'global';
+let lobbyChatDmTarget = '';
+let lobbyChatDmPeer = null; // { name, email, username, rank, online, avatar }
+let lobbyChatUnsub = null;
+let lobbyChatUnread = 0;
+let lobbyChatLastSender = '';
+let lobbyChatLastBucket = 0;
+const chatPeerCache = new Map(); // emailLower -> { ts, data }
+
+function escChatText(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function getChatInitials(name) {
+  const parts = String(name || 'C').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return String(parts[0] || 'C').slice(0, 2).toUpperCase();
+}
+
+function formatChatTime(ts) {
+  const d = ts ? new Date(ts) : new Date();
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function getActiveLobbyRoomId() {
+  if (lobbyChatTab === 'squad') {
+    return currentSquad?.id ? `squad_${currentSquad.id}` : null;
+  }
+  if (lobbyChatTab === 'dm') {
+    const myEmail = (getUser().email || '').toLowerCase();
+    const target = String(lobbyChatDmTarget || '').trim().toLowerCase();
+    return (myEmail && target.includes('@') && !target.startsWith('@')) ? `dm_${getDmRoomId(myEmail, target)}` : null;
+  }
+  return 'global';
+}
+
+function getMutualDmFriends() {
+  const myEmail = (getUser().email || '').trim().toLowerCase();
+  const byEmail = new Map();
+  const inv = loadInvites();
+  const sentEmails = new Set((inv.sent || []).map((s) => String(s.email || '').trim().toLowerCase()).filter(Boolean));
+  const addEntry = (raw, sourceTag = 'mutual') => {
+    if (!raw || !raw.email) return;
+    const email = String(raw.email).trim().toLowerCase();
+    if (!email || email === myEmail || !email.includes('@')) return;
+    const cached = chatPeerCache.get(email)?.data || null;
+    const prev = byEmail.get(email);
+    const isMutual = Boolean(raw.mutual || sentEmails.has(email) || sourceTag === 'mutual' || prev?.isMutual);
+    byEmail.set(email, {
+      email,
+      name: cached?.name || raw.name || prev?.name || email.split('@')[0],
+      username: cached?.username || raw.username || prev?.username || '',
+      rank: cached?.rank || raw.rank || prev?.rank || '🔰 Recruit',
+      avatar: cached?.avatar || raw.avatar || prev?.avatar || '',
+      online: Boolean(cached?.online ?? raw.online ?? prev?.online),
+      isMutual,
+      inSquad: Boolean(sourceTag === 'squad' || prev?.inSquad)
+    });
+  };
+  loadFriends().forEach((f) => addEntry(f, 'mutual'));
+  if (currentSquad?.id) {
+    getLocalSquadMembers(currentSquad).forEach((m) => addEntry(m, 'squad'));
+  }
+  return Array.from(byEmail.values()).sort((a, b) => {
+    if (a.online !== b.online) return a.online ? -1 : 1;
+    if (a.inSquad !== b.inSquad) return a.inSquad ? -1 : 1;
+    return String(a.name).localeCompare(String(b.name));
+  });
+}
+
+function enrichChatFriendsFromCloud(list) {
+  const now = Date.now();
+  list.slice(0, 12).forEach((f) => {
+    const cached = chatPeerCache.get(f.email);
+    if (cached && now - cached.ts < 60000) return;
+    chatPeerCache.set(f.email, { ts: now, data: cached?.data || null });
+    fetchPlayerByEmail(f.email).then((prof) => {
+      if (!prof) return;
+      chatPeerCache.set(f.email, { ts: Date.now(), data: prof });
+      if (lobbyChatTab === 'dm' && !lobbyChatDmTarget) {
+        const filterVal = document.getElementById('lobbyChatDmEmail')?.value || '';
+        renderDmFriendsPicker(filterVal);
+      } else if (lobbyChatTab === 'dm' && lobbyChatDmTarget === f.email) {
+        lobbyChatDmPeer = { ...f, ...prof, email: f.email };
+        updateLobbyChatChrome();
+      }
+    }).catch(() => {});
+  });
+}
+
+function selectDmFriend(friend) {
+  if (!friend || !friend.email) return;
+  lobbyChatTab = 'dm';
+  lobbyChatDmTarget = String(friend.email).trim().toLowerCase();
+  lobbyChatDmPeer = {
+    email: lobbyChatDmTarget,
+    name: friend.name || friend.username || lobbyChatDmTarget.split('@')[0],
+    username: friend.username || '',
+    rank: friend.rank || '🔰 Recruit',
+    online: Boolean(friend.online),
+    avatar: friend.avatar || ''
+  };
+  subscribeLobbyChatRoom();
+  document.getElementById('lobbyChatInput')?.focus();
+}
+
+function renderDmFriendsPicker(filterText = '') {
+  const listEl = document.getElementById('lobbyChatDmFriendsList');
+  const countEl = document.getElementById('lobbyChatDmCount');
+  if (!listEl) return;
+  const all = getMutualDmFriends();
+  const q = String(filterText || '').trim().toLowerCase().replace(/^@+/, '');
+  const filtered = q
+    ? all.filter((f) =>
+        String(f.name || '').toLowerCase().includes(q) ||
+        String(f.username || '').toLowerCase().includes(q) ||
+        String(f.email || '').toLowerCase().includes(q))
+    : all;
+  if (countEl) countEl.textContent = String(all.length);
+
+  if (!filtered.length) {
+    listEl.innerHTML = all.length === 0
+      ? `<div class="lchat-dm-empty">
+           <div>No mutual friends yet.<br/>Add a friend or type an 8-char <strong>@Username</strong> above to start chatting!</div>
+           <button type="button" class="lchat-dm-empty-btn" id="lchatAddFriendQuickBtn">+ Add Friend</button>
+         </div>`
+      : `<div class="lchat-dm-empty"><div>No friend matches "${escChatText(filterText)}".<br/>Tap <strong>Open</strong> above to message by @Username.</div></div>`;
+    document.getElementById('lchatAddFriendQuickBtn')?.addEventListener('click', () => {
+      addFriendModal?.classList.remove('hidden');
+    });
+    return;
+  }
+
+  listEl.innerHTML = filtered.map((f) => {
+    const isAct = f.email === lobbyChatDmTarget;
+    const tag = f.inSquad
+      ? '<span class="lchat-mutual-tag is-squad">Squad</span>'
+      : '<span class="lchat-mutual-tag">Mutual</span>';
+    const avInner = f.avatar && f.avatar !== 'assets/app-icon.png'
+      ? `<img src="${escChatText(f.avatar)}" alt="${escChatText(f.name)}" />`
+      : escChatText(getChatInitials(f.name));
+    const sub = f.username ? `@${f.username} • ${f.rank}` : f.rank;
+    return `
+      <button type="button" class="lchat-friend-row ${isAct ? 'is-active' : ''}" data-dm-email="${escChatText(f.email)}">
+        <div class="lchat-fr-av-wrap">
+          <div class="lchat-fr-av">${avInner}</div>
+          <span class="lchat-fr-dot ${f.online ? 'on' : ''}"></span>
+        </div>
+        <div class="lchat-fr-meta">
+          <div class="lchat-fr-name-line">
+            <strong>${escChatText(f.name)}</strong>
+            ${tag}
+          </div>
+          <div class="lchat-fr-sub">${escChatText(sub)}</div>
+        </div>
+        <span class="lchat-fr-go">Chat</span>
+      </button>
+    `;
+  }).join('');
+
+  listEl.querySelectorAll('[data-dm-email]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const em = btn.getAttribute('data-dm-email');
+      const hit = all.find((x) => x.email === em);
+      if (hit) selectDmFriend(hit);
+    });
+  });
+
+  if (!q) enrichChatFriendsFromCloud(all);
+}
+
+function updateLobbyChatChrome() {
+  const titleEl = document.getElementById('lobbyChatHeadTitle');
+  const subEl = document.getElementById('lobbyChatHeadSub');
+  const dmPicker = document.getElementById('lobbyChatDmPicker');
+  const dmHeader = document.getElementById('lobbyChatDmHeader');
+  const msgEl = document.getElementById('lobbyChatMessages');
+  const quickEl = document.getElementById('lobbyChatQuickRow');
+  const compEl = document.getElementById('lobbyChatComposer');
+  const sendBtn = document.getElementById('lobbyChatSendBtn');
+  const inpEl = document.getElementById('lobbyChatInput');
+
+  const isDm = lobbyChatTab === 'dm';
+  const hasDmPeer = isDm && Boolean(lobbyChatDmTarget && lobbyChatDmTarget.includes('@') && !lobbyChatDmTarget.startsWith('@'));
+  const showPicker = isDm && !hasDmPeer;
+
+  if (dmPicker) dmPicker.classList.toggle('hidden', !showPicker);
+  if (dmHeader) dmHeader.classList.toggle('hidden', !hasDmPeer);
+  if (msgEl) msgEl.classList.toggle('hidden', showPicker);
+  if (quickEl) quickEl.classList.toggle('hidden', showPicker);
+  if (compEl) compEl.classList.toggle('hidden', showPicker);
+
+  if (titleEl && subEl) {
+    if (lobbyChatTab === 'global') {
+      titleEl.textContent = 'Comms Channel';
+      subEl.textContent = 'Global Lobby';
+    } else if (lobbyChatTab === 'squad') {
+      titleEl.textContent = 'Squad Comms';
+      subEl.textContent = currentSquad?.id ? `${getLocalSquadMembers(currentSquad).length} Ready` : 'No Squad';
+    } else {
+      titleEl.textContent = 'Direct Messages';
+      subEl.textContent = hasDmPeer ? 'Private 1-on-1' : 'Mutual Friends';
+    }
+  }
+
+  if (hasDmPeer) {
+    const peer = lobbyChatDmPeer || getMutualDmFriends().find((f) => f.email === lobbyChatDmTarget) || {
+      name: lobbyChatDmTarget.split('@')[0],
+      email: lobbyChatDmTarget,
+      rank: 'Commander',
+      online: false
+    };
+    const pAv = document.getElementById('lobbyChatPeerAvatar');
+    const pDot = document.getElementById('lobbyChatPeerDot');
+    const pName = document.getElementById('lobbyChatPeerName');
+    const pSub = document.getElementById('lobbyChatPeerSub');
+    if (pAv) {
+      pAv.innerHTML = peer.avatar && peer.avatar !== 'assets/app-icon.png'
+        ? `<img src="${escChatText(peer.avatar)}" alt="${escChatText(peer.name)}" />`
+        : escChatText(getChatInitials(peer.name));
+    }
+    if (pDot) pDot.classList.toggle('on', Boolean(peer.online));
+    if (pName) pName.textContent = peer.name || 'Commander';
+    if (pSub) pSub.textContent = peer.username ? `@${peer.username} • ${peer.rank || 'Commander'}` : (peer.rank || 'Private Chat');
+    if (inpEl) inpEl.placeholder = `Message ${peer.name || 'friend'}...`;
+  } else if (inpEl) {
+    inpEl.placeholder = lobbyChatTab === 'squad' ? 'Message squad...' : 'Message global lobby...';
+  }
+
+  const roomId = getActiveLobbyRoomId();
+  if (sendBtn) sendBtn.disabled = !roomId || !(inpEl?.value || '').trim();
+}
+
+function subscribeLobbyChatRoom() {
+  if (lobbyChatUnsub) {
+    lobbyChatUnsub();
+    lobbyChatUnsub = null;
+  }
+  lobbyChatLastSender = '';
+  lobbyChatLastBucket = 0;
+
+  document.querySelectorAll('#lobbyChatTabs .lchat-tab').forEach((b) => {
+    b.classList.toggle('active', b.getAttribute('data-lch') === lobbyChatTab);
+  });
+
+  updateLobbyChatChrome();
+
+  const msgEl = document.getElementById('lobbyChatMessages');
+  if (msgEl) msgEl.innerHTML = '';
+
+  if (lobbyChatTab === 'dm' && !getActiveLobbyRoomId()) {
+    renderDmFriendsPicker(document.getElementById('lobbyChatDmEmail')?.value || '');
+    return;
+  }
+
+  const roomId = getActiveLobbyRoomId();
+  if (!roomId) {
+    if (msgEl) {
+      msgEl.innerHTML = `<div class="lchat-system-msg">Join or invite a Squad teammate first to unlock Squad Comms!</div>`;
+    }
+    return;
+  }
+
+  const myEmail = (getUser().email || '').toLowerCase();
+  const drawer = document.getElementById('lobbyChatDrawer');
+  const unreadEl = document.getElementById('lobbyChatUnread');
+  let count = 0;
+  lobbyChatUnsub = listenLobbyChat(roomId, (m) => {
+    if (!msgEl) return;
+    count++;
+    const senderKey = (m.senderEmail || m.senderName || '').toLowerCase();
+    const isMine = (m.senderEmail || '').toLowerCase() === myEmail && myEmail !== '';
+    const bucket = Math.floor((Number(m.ts) || Date.now()) / 120000);
+    const isGrouped = senderKey === lobbyChatLastSender && bucket === lobbyChatLastBucket;
+    lobbyChatLastSender = senderKey;
+    lobbyChatLastBucket = bucket;
+
+    const row = document.createElement('div');
+    row.className = `lchat-bubble-row ${isMine ? 'mine' : ''} ${isGrouped ? 'is-grouped' : ''}`;
+
+    const av = document.createElement('div');
+    av.className = 'lchat-b-av';
+    av.textContent = getChatInitials(m.senderName || 'C');
+
+    const col = document.createElement('div');
+    col.className = 'lchat-bubble-col';
+
+    const timeStr = formatChatTime(m.ts);
+    if (!isGrouped) {
+      const meta = document.createElement('div');
+      meta.className = 'lchat-b-meta';
+      const strong = document.createElement('strong');
+      strong.textContent = isMine ? 'You' : (m.senderName || 'Commander');
+      meta.appendChild(strong);
+      if (timeStr) {
+        const tm = document.createElement('span');
+        tm.textContent = timeStr;
+        meta.appendChild(tm);
+      }
+      col.appendChild(meta);
+    }
+
+    const bubble = document.createElement('div');
+    bubble.className = 'lchat-bubble';
+    bubble.textContent = m.text || '';
+    if (isGrouped && timeStr) {
+      const tIn = document.createElement('span');
+      tIn.className = 'lchat-b-time-inline';
+      tIn.textContent = timeStr;
+      bubble.appendChild(tIn);
+    }
+    col.appendChild(bubble);
+
+    row.appendChild(av);
+    row.appendChild(col);
+    msgEl.appendChild(row);
+    while (msgEl.children.length > 50) msgEl.removeChild(msgEl.firstChild);
+    msgEl.scrollTop = msgEl.scrollHeight;
+    if (count > 0 && drawer?.classList.contains('hidden') && !isMine) {
+      lobbyChatUnread++;
+      if (unreadEl) { unreadEl.textContent = String(lobbyChatUnread); unreadEl.classList.remove('hidden'); }
+    }
+  });
+}
+
+async function openLobbyChat(tab = null, dmEmail = '', peerMeta = null) {
+  const drawer = document.getElementById('lobbyChatDrawer');
+  const unreadEl = document.getElementById('lobbyChatUnread');
+  if (tab) lobbyChatTab = tab;
+  if (dmEmail) {
+    const raw = String(dmEmail).trim();
+    if (raw.startsWith('@') || !raw.includes('@')) {
+      const resolved = await resolvePlayerByIdentifier(raw);
+      if (resolved && resolved.email) {
+        lobbyChatDmTarget = resolved.email.toLowerCase();
+        lobbyChatDmPeer = { ...peerMeta, ...resolved, email: lobbyChatDmTarget };
+      } else {
+        lobbyChatDmTarget = '';
+        lobbyChatDmPeer = null;
+      }
+    } else {
+      lobbyChatDmTarget = raw.toLowerCase();
+      lobbyChatDmPeer = peerMeta ? { ...peerMeta, email: lobbyChatDmTarget } : (getMutualDmFriends().find((f) => f.email === lobbyChatDmTarget) || null);
+    }
+  }
+  if (drawer) drawer.classList.remove('hidden');
+  lobbyChatUnread = 0;
+  if (unreadEl) { unreadEl.classList.add('hidden'); unreadEl.textContent = '0'; }
+  subscribeLobbyChatRoom();
+}
+
+document.getElementById('lobbyChatToggleBtn')?.addEventListener('click', () => {
+  const drawer = document.getElementById('lobbyChatDrawer');
+  if (drawer?.classList.contains('hidden')) openLobbyChat();
+  else drawer?.classList.add('hidden');
+});
+document.getElementById('closeLobbyChatBtn')?.addEventListener('click', () => {
+  document.getElementById('lobbyChatDrawer')?.classList.add('hidden');
+});
+document.querySelectorAll('#lobbyChatTabs .lchat-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    lobbyChatTab = btn.getAttribute('data-lch');
+    subscribeLobbyChatRoom();
+  });
+});
+document.getElementById('lobbyChatDmBackBtn')?.addEventListener('click', () => {
+  lobbyChatDmTarget = '';
+  lobbyChatDmPeer = null;
+  subscribeLobbyChatRoom();
+});
+document.getElementById('lobbyChatDmEmail')?.addEventListener('input', (e) => {
+  if (lobbyChatTab === 'dm' && !lobbyChatDmTarget) {
+    renderDmFriendsPicker(e.target.value || '');
+  }
+});
+document.getElementById('lobbyChatDmGoBtn')?.addEventListener('click', async () => {
+  const raw = (document.getElementById('lobbyChatDmEmail')?.value || '').trim();
+  if (!raw) return;
+  const hitLocal = getMutualDmFriends().find((f) =>
+    f.email === raw.toLowerCase() ||
+    (f.username && f.username.toLowerCase() === raw.replace(/^@+/, '').toLowerCase()) ||
+    String(f.name || '').toLowerCase() === raw.toLowerCase()
+  );
+  if (hitLocal) {
+    selectDmFriend(hitLocal);
+    return;
+  }
+  const target = await resolvePlayerByIdentifier(raw);
+  if (!target || !target.email) {
+    const listEl = document.getElementById('lobbyChatDmFriendsList');
+    if (listEl) listEl.innerHTML = `<div class="lchat-dm-empty">⚠️ Player "${escChatText(raw)}" not found. Check their 8-char @Username.</div>`;
+    return;
+  }
+  selectDmFriend(target);
+});
+
+const sendLobbyChatMsg = (text) => {
+  const clean = (text || '').trim();
+  const roomId = getActiveLobbyRoomId();
+  if (!clean || !roomId) return;
+  const me = getUser();
+  pushLobbyChat(roomId, {
+    text: clean,
+    senderName: me.name || 'Commander',
+    senderEmail: me.email || ''
+  }).catch(() => {});
+};
+const chatInpEl = document.getElementById('lobbyChatInput');
+const chatCounterEl = document.getElementById('lobbyChatCharCount');
+const syncChatComposer = () => {
+  const len = (chatInpEl?.value || '').length;
+  if (chatCounterEl) chatCounterEl.textContent = `${len}/120`;
+  const sendBtn = document.getElementById('lobbyChatSendBtn');
+  if (sendBtn) sendBtn.disabled = !getActiveLobbyRoomId() || !len;
+};
+chatInpEl?.addEventListener('input', syncChatComposer);
+document.getElementById('lobbyChatSendBtn')?.addEventListener('click', () => {
+  sendLobbyChatMsg(chatInpEl?.value || '');
+  if (chatInpEl) chatInpEl.value = '';
+  syncChatComposer();
+});
+chatInpEl?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    sendLobbyChatMsg(e.target.value);
+    e.target.value = '';
+    syncChatComposer();
+  }
+});
+document.getElementById('lobbyChatQuickRow')?.querySelectorAll('[data-lq]').forEach((btn) => {
+  btn.addEventListener('click', () => sendLobbyChatMsg(btn.getAttribute('data-lq')));
+});
+if (curUser.email && curUser.email !== 'guest@soldierchess.local') {
+  subscribeLobbyChatRoom();
+}
+
+// ==================== UNIQUE 8-CHAR USERNAME SETUP FLOW ====================
+const usernameSetupModal = document.getElementById('usernameSetupModal');
+const usernameClaimInput = document.getElementById('usernameClaimInput');
+const usernameAvailMsg = document.getElementById('usernameAvailMsg');
+const claimUsernameBtn = document.getElementById('claimUsernameBtn');
+let usernameCheckTimer = null;
+
+if (usernameClaimInput && usernameAvailMsg) {
+  usernameClaimInput.addEventListener('input', () => {
+    const val = usernameClaimInput.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
+    if (usernameClaimInput.value !== val) usernameClaimInput.value = val;
+    clearTimeout(usernameCheckTimer);
+    const v = validateUsername(val);
+    if (!v.ok) {
+      usernameAvailMsg.style.color = '#fbbf24';
+      usernameAvailMsg.textContent = `${val.length}/8 • ${v.error}`;
+      return;
+    }
+    usernameAvailMsg.style.color = '#94a3b8';
+    usernameAvailMsg.textContent = 'Checking availability...';
+    usernameCheckTimer = setTimeout(async () => {
+      const check = await isUsernameAvailable(val);
+      if (check.ok && check.available) {
+        usernameAvailMsg.style.color = '#4ade80';
+        usernameAvailMsg.textContent = `🟢 @${val} is available!`;
+      } else {
+        usernameAvailMsg.style.color = '#f87171';
+        usernameAvailMsg.textContent = `🔴 ${check.error || 'Already taken!'}`;
+      }
+    }, 300);
+  });
+}
+
+claimUsernameBtn?.addEventListener('click', async () => {
+  const val = (usernameClaimInput?.value || '').trim();
+  const me = getUser();
+  const v = validateUsername(val);
+  if (!v.ok) {
+    if (usernameAvailMsg) {
+      usernameAvailMsg.style.color = '#f87171';
+      usernameAvailMsg.textContent = v.error;
+    }
+    return;
+  }
+  claimUsernameBtn.disabled = true;
+  claimUsernameBtn.textContent = 'Claiming...';
+  const res = await claimUniqueUsername(me, val);
+  claimUsernameBtn.disabled = false;
+  claimUsernameBtn.textContent = '✅ Claim Username';
+  if (!res.ok) {
+    if (usernameAvailMsg) {
+      usernameAvailMsg.style.color = '#f87171';
+      usernameAvailMsg.textContent = `🔴 ${res.error}`;
+    }
+    return;
+  }
+  me.username = res.username;
+  localStorage.setItem('soldierChessUser', JSON.stringify(me));
+  usernameSetupModal?.classList.add('hidden');
+  renderHUD();
+  recruitTicker.textContent = `🆔 Username @${res.username} claimed! Share it with friends to play & gift.`;
+});
+
+if (curUser.email && curUser.email !== 'guest@soldierchess.local' && !curUser.username && usernameSetupModal) {
+  usernameSetupModal.classList.remove('hidden');
+}
+try {
+  const loginMsg = localStorage.getItem('soldierChessLoginToast');
+  if (loginMsg) {
+    localStorage.removeItem('soldierChessLoginToast');
+    recruitTicker.textContent = `🎁 ${loginMsg}`;
+  }
+} catch (_) {}
+if (window.location.search.indexOf('analyzeLatest=1') !== -1) {
+  const hist = loadMatchHistory();
+  if (hist.length && Array.isArray(hist[0].moves) && hist[0].moves.length > 0) {
+    setTimeout(() => openMatchAnalysis(hist[0]), 600);
+  }
+} else if (window.location.search.indexOf('openShop=') !== -1) {
+  const params = new URLSearchParams(window.location.search);
+  const reqCat = params.get('openShop');
+  if (reqCat && THEME_BUNDLES.some((b) => b.id === reqCat)) {
+    activeShopCategory = reqCat;
+  }
+  setTimeout(openShop, 400);
+} else if (getDailyLoginStatus().canClaim) {
+  setTimeout(openDailyLoginModal, 1450);
+}
+
+// ==================== LOBBY SETTINGS (GRAPHICS QUALITY + SOUND & MUSIC) ====================
+const openLobbySettingsBtn = document.getElementById('openLobbySettingsBtn');
+const lobbySettingsModal = document.getElementById('lobbySettingsModal');
+const closeLobbySettingsBtn = document.getElementById('closeLobbySettingsBtn');
+const saveLobbySettingsBtn = document.getElementById('saveLobbySettingsBtn');
+const resetGfxAutoBtn = document.getElementById('resetGfxAutoBtn');
+const gfxQualityGrid = document.getElementById('gfxQualityGrid');
+const gfxAutoHint = document.getElementById('gfxAutoHint');
+const gfxStatusNote = document.getElementById('gfxStatusNote');
+const lobbyMusicToggleBtn = document.getElementById('lobbyMusicToggleBtn');
+const lobbyMusicVolSlider = document.getElementById('lobbyMusicVolSlider');
+const lobbyMusicVolVal = document.getElementById('lobbyMusicVolVal');
+const lobbySfxToggleBtn = document.getElementById('lobbySfxToggleBtn');
+const lobbySfxVolSlider = document.getElementById('lobbySfxVolSlider');
+const lobbySfxVolVal = document.getElementById('lobbySfxVolVal');
+
+let audioSettings = loadAudioSettings();
+
+function renderAudioSettingsUI() {
+  const mPct = audioSettings.musicEnabled ? Math.round(audioSettings.musicVolume * 100) : 0;
+  const sPct = audioSettings.sfxEnabled ? Math.round(audioSettings.sfxVolume * 100) : 0;
+  if (lobbyMusicVolSlider) lobbyMusicVolSlider.value = String(mPct);
+  if (lobbyMusicVolVal) lobbyMusicVolVal.textContent = audioSettings.musicEnabled ? `${mPct}%` : 'Muted';
+  if (lobbyMusicToggleBtn) {
+    lobbyMusicToggleBtn.textContent = audioSettings.musicEnabled ? '🎵' : '🔇';
+    lobbyMusicToggleBtn.classList.toggle('muted', !audioSettings.musicEnabled);
+  }
+  if (lobbySfxVolSlider) lobbySfxVolSlider.value = String(sPct);
+  if (lobbySfxVolVal) lobbySfxVolVal.textContent = audioSettings.sfxEnabled ? `${sPct}%` : 'Muted';
+  if (lobbySfxToggleBtn) {
+    lobbySfxToggleBtn.textContent = audioSettings.sfxEnabled ? '🔫' : '🔇';
+    lobbySfxToggleBtn.classList.toggle('muted', !audioSettings.sfxEnabled);
+  }
+}
+
+function renderGfxSettingsUI() {
+  const rec = getDefaultGraphicsQuality();
+  const recName = rec === 'low' ? 'Smooth (Low)' : (rec === 'high' ? 'Ultra (High)' : 'Balanced (Medium)');
+  if (gfxAutoHint) gfxAutoHint.textContent = `Recommended for your device: ${recName}`;
+  gfxQualityGrid?.querySelectorAll('[data-gfx-opt]').forEach((btn) => {
+    const isSel = btn.getAttribute('data-gfx-opt') === currentGfxQuality;
+    btn.classList.toggle('active', isSel);
+    btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+  });
+}
+
+function openLobbySettingsModal() {
+  audioSettings = loadAudioSettings();
+  renderGfxSettingsUI();
+  renderAudioSettingsUI();
+  if (gfxStatusNote) {
+    gfxStatusNote.textContent = `Graphics: ${gfxCfg.label} • Full AA/texture changes apply when entering a match.`;
+  }
+  lobbySettingsModal?.classList.remove('hidden');
+}
+
+openLobbySettingsBtn?.addEventListener('click', openLobbySettingsModal);
+closeLobbySettingsBtn?.addEventListener('click', () => lobbySettingsModal?.classList.add('hidden'));
+saveLobbySettingsBtn?.addEventListener('click', () => lobbySettingsModal?.classList.add('hidden'));
+
+gfxQualityGrid?.querySelectorAll('[data-gfx-opt]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const opt = btn.getAttribute('data-gfx-opt');
+    applyLobbyGraphicsQuality(opt);
+    renderGfxSettingsUI();
+    if (gfxStatusNote) {
+      gfxStatusNote.textContent = `✅ Saved: ${gfxCfg.label} • Applied to Lobby now & next match!`;
+    }
+    if (recruitTicker) {
+      recruitTicker.textContent = `⚙️ Graphics Quality set to ${gfxCfg.label}!`;
+    }
+  });
+});
+
+lobbyMusicVolSlider?.addEventListener('input', () => {
+  const pct = parseInt(lobbyMusicVolSlider.value, 10) || 0;
+  audioSettings = saveAudioSettings({ musicVolume: pct / 100, musicEnabled: pct > 0 });
+  renderAudioSettingsUI();
+  if (gfxStatusNote) gfxStatusNote.textContent = `🎵 Music set to ${pct}% (synced with matches).`;
+});
+
+lobbyMusicToggleBtn?.addEventListener('click', () => {
+  const nextEnabled = !audioSettings.musicEnabled;
+  const vol = nextEnabled && audioSettings.musicVolume <= 0 ? 0.15 : audioSettings.musicVolume;
+  audioSettings = saveAudioSettings({ musicEnabled: nextEnabled, musicVolume: vol });
+  renderAudioSettingsUI();
+  if (gfxStatusNote) gfxStatusNote.textContent = nextEnabled ? `🎵 Music ON (${Math.round(vol * 100)}%)` : '🔇 Music Muted';
+});
+
+lobbySfxVolSlider?.addEventListener('input', () => {
+  const pct = parseInt(lobbySfxVolSlider.value, 10) || 0;
+  audioSettings = saveAudioSettings({ sfxVolume: pct / 100, sfxEnabled: pct > 0 });
+  renderAudioSettingsUI();
+  if (gfxStatusNote) gfxStatusNote.textContent = `🔊 Weapon & SFX set to ${pct}% (synced with matches).`;
+});
+
+lobbySfxToggleBtn?.addEventListener('click', () => {
+  const nextEnabled = !audioSettings.sfxEnabled;
+  const vol = nextEnabled && audioSettings.sfxVolume <= 0 ? 1.0 : audioSettings.sfxVolume;
+  audioSettings = saveAudioSettings({ sfxEnabled: nextEnabled, sfxVolume: vol });
+  renderAudioSettingsUI();
+  if (gfxStatusNote) gfxStatusNote.textContent = nextEnabled ? `🔊 Weapon & SFX ON (${Math.round(vol * 100)}%)` : '🔇 Weapon & SFX Muted';
+});
+
+resetGfxAutoBtn?.addEventListener('click', () => {
+  const rec = getDefaultGraphicsQuality();
+  applyLobbyGraphicsQuality(rec);
+  renderGfxSettingsUI();
+  if (gfxStatusNote) {
+    gfxStatusNote.textContent = `↺ Auto-selected: ${gfxCfg.label} for this device.`;
+  }
+});
+
+// ==================== LOBBY STAGE CUSTOMIZER & SQUAD LEADER SHOWCASE ====================
+function applyLobbyStage({ boardThemeId, skyId, decorId, ringId, particles, isLeaderOverride = false, leaderName = '' }) {
+  const theme = getLobbyBoardTheme(boardThemeId);
+  const hasRealWorldProps = Boolean(LOBBY_THEME_WORLD_PROPS[theme.id]);
+
+  // Swap board tiles & themed ground textures cleanly (default restores original camo + sand + soil PBR)
+  if (theme.id === 'default') {
+    lightTileMat.map = defaultLightTileMap;
+    lightTileMat.color.set('#ffffff');
+    darkTileMat.map = defaultDarkTileMap;
+    darkTileMat.color.set('#ffffff');
+    ground.material.map = soilDiff;
+    ground.material.normalMap = soilNor;
+    ground.material.color.set(theme.ground);
+    ground.material.roughness = 0.94;
+    ground.material.metalness = 0.0;
+  } else {
+    lightTileMat.map = null;
+    lightTileMat.color.set(theme.light);
+    darkTileMat.map = null;
+    darkTileMat.color.set(theme.dark);
+    const gMeta = THEME_GROUND_META[theme.id];
+    const gTex = gMeta ? getThemeGroundTexture(theme.id) : null;
+    if (gTex && gMeta) {
+      ground.material.map = gTex;
+      ground.material.normalMap = null;
+      ground.material.color.set('#ffffff');
+      ground.material.roughness = gMeta.roughness;
+      ground.material.metalness = gMeta.metalness;
+    } else {
+      ground.material.map = null;
+      ground.material.normalMap = null;
+      ground.material.color.set(theme.ground);
+    }
+  }
+  lightTileMat.needsUpdate = true;
+  darkTileMat.needsUpdate = true;
+  ground.material.needsUpdate = true;
+
+  // Swap themed perimeter 3D ground dressing (craters, ocean shore, ooze, runes, hedges, etc.)
+  if (!lobbyThemePropsRoot.userData._groundDressingCache) {
+    lobbyThemePropsRoot.userData._groundDressingCache = new Map();
+  }
+  const gdCache = lobbyThemePropsRoot.userData._groundDressingCache;
+  if (lobbyThemePropsRoot.userData._activeGroundDressing) {
+    lobbyThemePropsRoot.userData._activeGroundDressing.visible = false;
+    lobbyThemePropsRoot.userData._activeGroundDressing = null;
+  }
+  if (theme.id !== 'default' && THEME_GROUND_META[theme.id]) {
+    let gdGrp = gdCache.get(theme.id);
+    if (!gdGrp) {
+      gdGrp = buildThemeGroundDressing(theme.id, {
+        groundY: -0.65,
+        isLowGfx: gfxCfg.quality === 'low'
+      });
+      gdCache.set(theme.id, gdGrp);
+      scene.add(gdGrp);
+    }
+    gdGrp.visible = true;
+    lobbyThemePropsRoot.userData._activeGroundDressing = gdGrp;
+  }
+
+  // Swap real 3D battlefield world props around the Lobby chessboard!
+  ensureLobbyThemeWorldProps(theme.id);
+
+  // Slab, fog & lighting
+  slabMat.color.set(theme.slab);
+  scene.fog.color.set(theme.fog);
+  scene.fog.density = theme.fogDensity;
+  lobbyHemiLight.color.set(theme.hemiSky);
+  lobbyHemiLight.groundColor.set(theme.hemiGround);
+  keyLight.color.set(theme.keyLight);
+  rimLight.color.set(theme.rimLight);
+  goldLight.color.set(theme.goldLight);
+
+  // 360 Skybox (auto matches board theme)
+  const resolvedSkyId = (!skyId || skyId === 'auto') ? (theme.defaultSky || 'default') : skyId;
+  const skyOpt = getLobbySkyOption(resolvedSkyId);
+  if (skyOpt && skyOpt.url) setLobbySkyTexture(skyOpt.url);
+
+  // 4-Corner Decor Props (hide generic auto props when real 3D theme world buildings/ships are shown)
+  const isManualDecor = decorId && decorId !== 'auto';
+  if (hasRealWorldProps && !isManualDecor) {
+    lobbyDecorGroup.visible = false;
+  } else {
+    lobbyDecorGroup.visible = true;
+    const resolvedDecorId = isManualDecor ? decorId : (theme.defaultDecor || 'trees');
+    buildLobbyDecor(resolvedDecorId, theme.rimLight || '#f59e0b');
+  }
+
+  // Podium Ring FX (sync outer ring with chosen Lobby Ring or equipped King theme!)
+  const resolvedRingId = (!ringId || ringId === 'auto') ? (theme.defaultRing || 'classic') : ringId;
+  const ringOpt = getLobbyRingOption(resolvedRingId);
+  const eq = loadProgress().equippedItems || [];
+  const kingInfo = getEquippedKingInfo(eq);
+  if (ringOpt && ringOpt.color) {
+    podiumRing.material.color.set(ringOpt.color);
+    if (ringId && ringId !== 'auto') {
+      setPedestalAccent(heroPedestal, ringOpt.color);
+    } else {
+      setPedestalAccent(heroPedestal, kingInfo.accent || ringOpt.color);
+    }
+  } else {
+    const fallbackColor = eq.includes('gold-king') ? '#fde047' : (kingInfo.accent || '#eab308');
+    podiumRing.material.color.set(fallbackColor);
+    setPedestalAccent(heroPedestal, fallbackColor);
+  }
+
+  // Ambient Particles (automatically gated by Low graphics mode)
+  particleMat.color.set(theme.particleColor || '#fde68a');
+  lobbyParticlesWanted = particles !== false;
+  updateLobbyParticlesVisibility();
+
+  // Team Leader lobby badge
+  const stageBadge = document.getElementById('lobbyStageBadge');
+  if (stageBadge) {
+    if (isLeaderOverride && leaderName) {
+      stageBadge.textContent = `👑 ${leaderName}'s Lobby: ${theme.icon} ${theme.name}`;
+      stageBadge.classList.remove('hidden');
+    } else {
+      stageBadge.classList.add('hidden');
+    }
+  }
+  requestLobbyShadowUpdate();
+}
+
+function maybeRefreshLeaderCloudProfile(leaderEmail) {
+  if (!leaderEmail) return;
+  const key = leaderEmail.toLowerCase();
+  const cached = leaderProfileCache.get(key);
+  if (cached && (Date.now() - cached.ts) < 60000) return;
+  leaderProfileCache.set(key, { ts: Date.now(), equippedItems: cached?.equippedItems || null });
+  fetchPlayerByEmail(leaderEmail).then((prof) => {
+    if (!prof) return;
+    leaderProfileCache.set(key, {
+      ts: Date.now(),
+      equippedItems: Array.isArray(prof.equippedItems) ? prof.equippedItems : []
+    });
+    const curLead = (currentSquad?.leader?.email || '').toLowerCase();
+    if (curLead === key) refreshLobbyStage();
+  }).catch(() => {});
+}
+
+function refreshLobbyStage() {
+  const prog = loadProgress();
+  const pLvl = getPlayerLevelInfo(prog).level;
+  const prefs = loadLobbyStagePrefs();
+
+  // 2) Active Squad where ANOTHER player is Team Lead -> show Leader's lobby background!
+  const myEmail = (getUser().email || '').toLowerCase();
+  const lead = currentSquad?.id ? currentSquad.leader : null;
+  const leadEmail = (lead?.email || '').toLowerCase();
+  if (lead && leadEmail && leadEmail !== myEmail) {
+    maybeRefreshLeaderCloudProfile(leadEmail);
+    const cached = leaderProfileCache.get(leadEmail);
+    const leadEquipped = (cached && Array.isArray(cached.equippedItems) && cached.equippedItems.length)
+      ? cached.equippedItems
+      : (Array.isArray(lead.equippedItems) ? lead.equippedItems : []);
+    const leadBoardId = getEquippedBoardId(leadEquipped);
+    const leadTheme = getLobbyBoardTheme(leadBoardId);
+    const leadName = lead.username ? `@${lead.username}` : (lead.name || 'Team Lead');
+    applyLobbyStage({
+      boardThemeId: leadTheme.id,
+      skyId: leadTheme.defaultSky,
+      decorId: leadTheme.defaultDecor,
+      ringId: leadTheme.defaultRing,
+      particles: prefs.particles,
+      isLeaderOverride: true,
+      leaderName: leadName
+    });
+    return;
+  }
+
+  // 3) Solo or Team Lead -> apply player's own Lobby Stage customization
+  const boardThemeId = prefs.syncWithBoard
+    ? getEquippedBoardId(prog.equippedItems || [])
+    : (LOBBY_BOARD_THEMES[prefs.boardThemeId] ? prefs.boardThemeId : 'default');
+  const skyOpt = getLobbySkyOption(prefs.skyId);
+  const safeSky = isLobbyExtraUnlocked(skyOpt, prefs, pLvl) ? skyOpt.id : 'auto';
+  const decorOpt = LOBBY_DECOR_OPTIONS.find((d) => d.id === prefs.decorId) || LOBBY_DECOR_OPTIONS[0];
+  const safeDecor = isLobbyExtraUnlocked(decorOpt, prefs, pLvl) ? decorOpt.id : 'auto';
+  const ringOpt = getLobbyRingOption(prefs.ringId);
+  const safeRing = isLobbyExtraUnlocked(ringOpt, prefs, pLvl) ? ringOpt.id : 'auto';
+
+  applyLobbyStage({
+    boardThemeId,
+    skyId: safeSky,
+    decorId: safeDecor,
+    ringId: safeRing,
+    particles: prefs.particles,
+    isLeaderOverride: false
+  });
+}
+
+function renderLobbyStageModal() {
+  const modal = document.getElementById('lobbyStageModal');
+  const content = document.getElementById('stageTabContent');
+  const syncChk = document.getElementById('stageSyncWithBoardChk');
+  const partChk = document.getElementById('stageParticlesChk');
+  const leadNote = document.getElementById('stageLeaderNote');
+  if (!modal || !content) return;
+
+  const prog = loadProgress();
+  const ownedBoards = TEMP_UNLOCK_ALL_FOR_TESTING
+    ? new Set(Object.keys(LOBBY_BOARD_THEMES))
+    : new Set(['default', ...TEMP_UNLOCK_ITEMS, ...(prog.unlockedItems || []).filter((id) => id.startsWith('board-'))]);
+  const pLvl = getPlayerLevelInfo(prog).level;
+  const coins = prog.coins ?? 0;
+  const prefs = loadLobbyStagePrefs();
+
+  if (syncChk) syncChk.checked = prefs.syncWithBoard;
+  if (partChk) partChk.checked = prefs.particles;
+  if (leadNote) {
+    const inSq = Boolean(currentSquad?.id && getLocalSquadMembers(currentSquad).length > 1);
+    leadNote.classList.toggle('hidden', !inSq);
+  }
+
+  document.querySelectorAll('.stage-tab').forEach((t) => {
+    t.classList.toggle('active', t.getAttribute('data-stage-tab') === activeStageTab);
+  });
+
+  const activeBoardId = prefs.syncWithBoard
+    ? getEquippedBoardId(prog.equippedItems || [])
+    : (prefs.boardThemeId || 'default');
+
+  if (activeStageTab === 'boards') {
+    content.innerHTML = BOARD_THEME_ORDER.map((id) => {
+      const th = getLobbyBoardTheme(id);
+      const isOwned = ownedBoards.has(id);
+      const isActive = activeBoardId === id;
+      const bgStyle = `background:linear-gradient(135deg, ${th.light} 0%, ${th.light} 48%, ${th.dark} 52%, ${th.dark} 100%);`;
+      let btn = '';
+      if (isActive) {
+        btn = '<button type="button" class="lobby-btn" disabled style="border-color:#22c55e;color:#86efac;">✅ Active</button>';
+      } else if (isOwned) {
+        btn = `<button type="button" class="lobby-btn" data-stage-board="${id}">Use in Lobby</button>`;
+      } else {
+        btn = `<button type="button" class="lobby-btn" data-stage-buyboard="${id}" style="border-color:#38bdf8;color:#bae6fd;">🛒 Get in Store</button>`;
+      }
+      return `
+        <div class="stage-card ${isActive ? 'active' : ''}">
+          <div class="stage-card-swatch" style="${bgStyle}">${th.icon}</div>
+          <div class="stage-card-title">${th.name}</div>
+          <div class="stage-card-sub">${isOwned ? 'Unlocked' : 'Buy from Store'}</div>
+          ${btn}
+        </div>
+      `;
+    }).join('');
+    content.querySelectorAll('[data-stage-board]').forEach((b) => {
+      b.addEventListener('click', () => {
+        saveLobbyStagePrefs({ syncWithBoard: false, boardThemeId: b.getAttribute('data-stage-board') });
+        refreshLobbyStage();
+        renderLobbyStageModal();
+      });
+    });
+    content.querySelectorAll('[data-stage-buyboard]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const bid = b.getAttribute('data-stage-buyboard');
+        const cat = bid.replace('board-', '');
+        modal.classList.add('hidden');
+        activeShopCategory = cat || 'tactical';
+        openShop();
+      });
+    });
+  } else if (activeStageTab === 'sky') {
+    content.innerHTML = LOBBY_SKY_OPTIONS.map((sk) => {
+      const unlocked = isLobbyExtraUnlocked(sk, prefs, pLvl);
+      const isActive = prefs.skyId === sk.id;
+      const swatchStyle = sk.preview
+        ? `background-image:url('${sk.preview}');`
+        : 'background:linear-gradient(135deg,#0f172a,#334155);';
+      let btn = '';
+      if (isActive) {
+        btn = '<button type="button" class="lobby-btn" disabled style="border-color:#22c55e;color:#86efac;">✅ Active</button>';
+      } else if (unlocked) {
+        btn = `<button type="button" class="lobby-btn" data-stage-sky="${sk.id}">Equip 360° Sky</button>`;
+      } else {
+        btn = `<button type="button" class="lobby-btn" data-stage-unlock="${sk.id}" data-stage-cost="${sk.cost}" ${coins >= sk.cost ? '' : 'disabled style="opacity:0.55;"'}>${coins >= sk.cost ? `🪙 Unlock (${sk.cost})` : `🔒 Lv.${sk.freeLevel} / ${sk.cost}🪙`}</button>`;
+      }
+      return `
+        <div class="stage-card ${isActive ? 'active' : ''}">
+          <div class="stage-card-swatch" style="${swatchStyle}">${sk.preview ? '' : sk.icon}</div>
+          <div class="stage-card-title">${sk.icon} ${sk.name}</div>
+          <div class="stage-card-sub">${unlocked ? 'Unlocked' : `Free at Lv.${sk.freeLevel}`}</div>
+          ${btn}
+        </div>
+      `;
+    }).join('');
+    content.querySelectorAll('[data-stage-sky]').forEach((b) => {
+      b.addEventListener('click', () => {
+        saveLobbyStagePrefs({ skyId: b.getAttribute('data-stage-sky') });
+        refreshLobbyStage();
+        renderLobbyStageModal();
+      });
+    });
+  } else if (activeStageTab === 'decor') {
+    content.innerHTML = LOBBY_DECOR_OPTIONS.map((d) => {
+      const unlocked = isLobbyExtraUnlocked(d, prefs, pLvl);
+      const isActive = prefs.decorId === d.id;
+      let btn = '';
+      if (isActive) {
+        btn = '<button type="button" class="lobby-btn" disabled style="border-color:#22c55e;color:#86efac;">✅ Active</button>';
+      } else if (unlocked) {
+        btn = `<button type="button" class="lobby-btn" data-stage-decor="${d.id}">Equip Decor</button>`;
+      } else {
+        btn = `<button type="button" class="lobby-btn" data-stage-unlock="${d.id}" data-stage-cost="${d.cost}" ${coins >= d.cost ? '' : 'disabled style="opacity:0.55;"'}>${coins >= d.cost ? `🪙 Unlock (${d.cost})` : `🔒 Lv.${d.freeLevel} / ${d.cost}🪙`}</button>`;
+      }
+      return `
+        <div class="stage-card ${isActive ? 'active' : ''}">
+          <div class="stage-card-swatch" style="background:linear-gradient(135deg,#1e293b,#0f172a);">${d.icon}</div>
+          <div class="stage-card-title">${d.name}</div>
+          <div class="stage-card-sub">${unlocked ? '4-Corner Props' : `Free at Lv.${d.freeLevel}`}</div>
+          ${btn}
+        </div>
+      `;
+    }).join('');
+    content.querySelectorAll('[data-stage-decor]').forEach((b) => {
+      b.addEventListener('click', () => {
+        saveLobbyStagePrefs({ decorId: b.getAttribute('data-stage-decor') });
+        refreshLobbyStage();
+        renderLobbyStageModal();
+      });
+    });
+  } else {
+    content.innerHTML = LOBBY_RING_OPTIONS.map((r) => {
+      const unlocked = isLobbyExtraUnlocked(r, prefs, pLvl);
+      const isActive = prefs.ringId === r.id;
+      const ringCol = r.color || '#eab308';
+      let btn = '';
+      if (isActive) {
+        btn = '<button type="button" class="lobby-btn" disabled style="border-color:#22c55e;color:#86efac;">✅ Active</button>';
+      } else if (unlocked) {
+        btn = `<button type="button" class="lobby-btn" data-stage-ring="${r.id}">Equip Ring</button>`;
+      } else {
+        btn = `<button type="button" class="lobby-btn" data-stage-unlock="${r.id}" data-stage-cost="${r.cost}" ${coins >= r.cost ? '' : 'disabled style="opacity:0.55;"'}>${coins >= r.cost ? `🪙 Unlock (${r.cost})` : `🔒 Lv.${r.freeLevel} / ${r.cost}🪙`}</button>`;
+      }
+      return `
+        <div class="stage-card ${isActive ? 'active' : ''}">
+          <div class="stage-card-swatch" style="background:radial-gradient(circle, ${ringCol}33 0%, #0f172a 72%);box-shadow:inset 0 0 18px ${ringCol}55;">${r.icon}</div>
+          <div class="stage-card-title">${r.name}</div>
+          <div class="stage-card-sub">${unlocked ? 'Podium FX' : `Free at Lv.${r.freeLevel}`}</div>
+          ${btn}
+        </div>
+      `;
+    }).join('');
+    content.querySelectorAll('[data-stage-ring]').forEach((b) => {
+      b.addEventListener('click', () => {
+        saveLobbyStagePrefs({ ringId: b.getAttribute('data-stage-ring') });
+        refreshLobbyStage();
+        renderLobbyStageModal();
+      });
+    });
+  }
+
+  content.querySelectorAll('[data-stage-unlock]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const id = b.getAttribute('data-stage-unlock');
+      const cost = Number(b.getAttribute('data-stage-cost')) || 0;
+      const res = spendCoins(cost);
+      if (!res.ok) return;
+      const cur = loadLobbyStagePrefs();
+      const nextPatch = { ownedExtras: [...cur.ownedExtras, id] };
+      saveLobbyStagePrefs(nextPatch);
+      const tabAtBuy = activeStageTab;
+      const meta = tabAtBuy === 'sky'
+        ? LOBBY_SKY_OPTIONS.find((x) => x.id === id)
+        : tabAtBuy === 'decor'
+          ? LOBBY_DECOR_OPTIONS.find((x) => x.id === id)
+          : LOBBY_RING_OPTIONS.find((x) => x.id === id);
+      renderLobbyStageModal();
+      try { renderHUD(); } catch (_) {}
+      const typeLabel = tabAtBuy === 'sky' ? '360° SKY' : (tabAtBuy === 'decor' ? 'DECOR PROPS' : 'RING FX');
+      showRewardUnlockPopup({
+        typeLabel,
+        title: meta ? meta.name : id,
+        sub: `Unlocked! Equip now or anytime under Stage → ${typeLabel}.`,
+        img: meta?.preview || '',
+        icon: meta?.icon || '🏠',
+        equipLabel: '⚡ Equip',
+        onEquip: () => {
+          const p = {};
+          if (tabAtBuy === 'sky') p.skyId = id;
+          else if (tabAtBuy === 'decor') p.decorId = id;
+          else if (tabAtBuy === 'ring') p.ringId = id;
+          saveLobbyStagePrefs(p);
+          refreshLobbyStage();
+          renderLobbyStageModal();
+          showGlobalToast(`✅ Equipped ${meta ? meta.name : id}!`);
+        }
+      });
+    });
+  });
+
+  modal.classList.remove('hidden');
+}
+
+document.getElementById('railStageBtn')?.addEventListener('click', () => {
+  renderLobbyStageModal();
+});
+document.getElementById('closeLobbyStageBtn')?.addEventListener('click', () => {
+  document.getElementById('lobbyStageModal')?.classList.add('hidden');
+});
+document.querySelectorAll('.stage-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    activeStageTab = tab.getAttribute('data-stage-tab') || 'boards';
+    renderLobbyStageModal();
+  });
+});
+document.getElementById('stageSyncWithBoardChk')?.addEventListener('change', (e) => {
+  saveLobbyStagePrefs({ syncWithBoard: Boolean(e.target.checked) });
+  refreshLobbyStage();
+  renderLobbyStageModal();
+});
+document.getElementById('stageParticlesChk')?.addEventListener('change', (e) => {
+  saveLobbyStagePrefs({ particles: Boolean(e.target.checked) });
+  refreshLobbyStage();
+});
+
+refreshLobbyStage();
