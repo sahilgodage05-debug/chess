@@ -751,3 +751,494 @@ export function buildThemeGroundDressing(themeId, { groundY = -0.82, isLowGfx = 
 
   return grp;
 }
+
+// ==================== BESPOKE THEMED CHESSBOARDS & ARENA FRAMES ====================
+export const THEME_ARENA_META = {
+  'board-tactical': {
+    name: 'Iron Strike Plaza',
+    lightBase: '#cfd8e3', lightAccent: '#b4c2d1',
+    darkBase: '#3f4c5d',  darkAccent: '#2f3a48',
+    lightRough: 0.78, darkRough: 0.68, metalness: 0.14,
+    slabColor: '#5c6675', slabRough: 0.80, slabMetal: 0.12,
+    rimColor: '#252e3a', trimColor: '#38bdf8', trimEmissive: 0.45,
+    coordColor: '#e2e8f0', coordBg: 'rgba(20, 28, 38, 0.72)',
+    tilePattern: 'tactical', ornament: 'bollard', accentColor: '#38bdf8'
+  },
+  'board-space': {
+    name: 'Starforge Orbital Deck',
+    lightBase: '#d4e2f0', lightAccent: '#aec4dc',
+    darkBase: '#1f3354',  darkAccent: '#13223b',
+    lightRough: 0.45, darkRough: 0.36, metalness: 0.42,
+    slabColor: '#1e293b', slabRough: 0.38, slabMetal: 0.55,
+    rimColor: '#0f172a', trimColor: '#38bdf8', trimEmissive: 0.95,
+    coordColor: '#7dd3fc', coordBg: 'rgba(8, 15, 32, 0.78)',
+    tilePattern: 'space', ornament: 'pylon', accentColor: '#22d3ee'
+  },
+  'board-pirate': {
+    name: 'Buccaneer Galleon Deck',
+    lightBase: '#dec293', lightAccent: '#c4a26d',
+    darkBase: '#6d4123',  darkAccent: '#4f2c15',
+    lightRough: 0.82, darkRough: 0.78, metalness: 0.06,
+    slabColor: '#57351e', slabRough: 0.88, slabMetal: 0.05,
+    rimColor: '#b58d3d', trimColor: '#f59e0b', trimEmissive: 0.30,
+    coordColor: '#fef3c7', coordBg: 'rgba(54, 30, 14, 0.76)',
+    tilePattern: 'planks', ornament: 'lantern', accentColor: '#fbbf24'
+  },
+  'board-zombie': {
+    name: 'Quarantine Outbreak Pad',
+    lightBase: '#bdb9a6', lightAccent: '#9e9985',
+    darkBase: '#3b3e36',  darkAccent: '#2b2d27',
+    lightRough: 0.92, darkRough: 0.88, metalness: 0.06,
+    slabColor: '#40423b', slabRough: 0.92, slabMetal: 0.06,
+    rimColor: '#ca8a04', trimColor: '#eab308', trimEmissive: 0.25,
+    coordColor: '#fef08a', coordBg: 'rgba(28, 30, 24, 0.82)',
+    tilePattern: 'hazard', ornament: 'beacon', accentColor: '#f59e0b'
+  },
+  'board-cube': {
+    name: 'Voxel Realm Tabletop',
+    lightBase: '#e0d9b6', lightAccent: '#c7be95',
+    darkBase: '#42733c',  darkAccent: '#30572c',
+    lightRough: 0.86, darkRough: 0.84, metalness: 0.02,
+    slabColor: '#7a5436', slabRough: 0.90, slabMetal: 0.02,
+    rimColor: '#5c3c24', trimColor: '#84cc16', trimEmissive: 0.20,
+    coordColor: '#fef9c3', coordBg: 'rgba(52, 34, 20, 0.76)',
+    tilePattern: 'voxel', ornament: 'torch', accentColor: '#fb923c'
+  },
+  'board-blocky': {
+    name: 'Kingdom Bastion Courtyard',
+    lightBase: '#e3d6ba', lightAccent: '#cbbca0',
+    darkBase: '#4e5f70',  darkAccent: '#3a4856',
+    lightRough: 0.84, darkRough: 0.80, metalness: 0.06,
+    slabColor: '#6b7280', slabRough: 0.88, slabMetal: 0.05,
+    rimColor: '#374151', trimColor: '#e5e7eb', trimEmissive: 0.12,
+    coordColor: '#f8fafc', coordBg: 'rgba(31, 41, 55, 0.76)',
+    tilePattern: 'castle', ornament: 'merlon', accentColor: '#ef4444'
+  },
+  'board-adv': {
+    name: 'Dungeon Relic Sanctum',
+    lightBase: '#ded0b6', lightAccent: '#c4b08c',
+    darkBase: '#3d343d',  darkAccent: '#2b242b',
+    lightRough: 0.56, darkRough: 0.52, metalness: 0.18,
+    slabColor: '#453b35', slabRough: 0.72, slabMetal: 0.18,
+    rimColor: '#b4832c', trimColor: '#f59e0b', trimEmissive: 0.42,
+    coordColor: '#fde68a', coordBg: 'rgba(36, 26, 24, 0.80)',
+    tilePattern: 'relic', ornament: 'brazier', accentColor: '#f97316'
+  },
+  'board-rpg': {
+    name: 'Emerald Citadel Court',
+    lightBase: '#d8d2b4', lightAccent: '#bfb793',
+    darkBase: '#36543d',  darkAccent: '#253c2a',
+    lightRough: 0.82, darkRough: 0.78, metalness: 0.06,
+    slabColor: '#544634', slabRough: 0.88, slabMetal: 0.06,
+    rimColor: '#8c6d3f', trimColor: '#4ade80', trimEmissive: 0.25,
+    coordColor: '#ecfccb', coordBg: 'rgba(26, 44, 28, 0.78)',
+    tilePattern: 'moss', ornament: 'rpgLantern', accentColor: '#4ade80'
+  },
+  'board-wiz': {
+    name: 'Arcane Spire Altar',
+    lightBase: '#cdc3e3', lightAccent: '#aea0cc',
+    darkBase: '#2a2045',  darkAccent: '#1b1330',
+    lightRough: 0.44, darkRough: 0.34, metalness: 0.32,
+    slabColor: '#1f1833', slabRough: 0.46, slabMetal: 0.32,
+    rimColor: '#6d28d9', trimColor: '#c084fc', trimEmissive: 0.88,
+    coordColor: '#e9d5ff', coordBg: 'rgba(22, 12, 40, 0.82)',
+    tilePattern: 'arcane', ornament: 'crystal', accentColor: '#d946ef'
+  }
+};
+
+function makeTileCanvasTex(pattern, isLight, baseHex, accentHex) {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const rng = mulberry32((isLight ? 101 : 211) + pattern.length * 37 + pattern.charCodeAt(0) * 13);
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, size, size);
+
+  if (pattern === 'tactical') {
+    // Subtle concrete/slate grain + crisp bevel border
+    for (let i = 0; i < 420; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.07)';
+      ctx.fillRect(rng() * size, rng() * size, 3 + rng() * 5, 3 + rng() * 5);
+    }
+    if (!isLight) {
+      ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+      ctx.lineWidth = 10;
+      for (let x = -size; x < size * 2; x += 48) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + size, size); ctx.stroke();
+      }
+    }
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, size - 10, size - 10);
+    ctx.strokeStyle = 'rgba(56,189,248,0.22)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(18, 18, size - 36, size - 36);
+  } else if (pattern === 'space') {
+    // Chamfered hull panel seams + corner rivets + subtle cyan micro-dots
+    const g = ctx.createLinearGradient(0, 0, size, size);
+    g.addColorStop(0, isLight ? 'rgba(255,255,255,0.18)' : 'rgba(56,189,248,0.12)');
+    g.addColorStop(1, 'rgba(0,0,0,0.10)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, size - 16, size - 16);
+    ctx.strokeStyle = isLight ? 'rgba(100,116,139,0.28)' : 'rgba(56,189,248,0.34)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, 24, size - 48, size - 48);
+    ctx.fillStyle = isLight ? '#64748b' : '#38bdf8';
+    [[32, 32], [size - 32, 32], [32, size - 32], [size - 32, size - 32]].forEach(([rx, ry]) => {
+      ctx.beginPath(); ctx.arc(rx, ry, 5, 0, Math.PI * 2); ctx.fill();
+    });
+    if (!isLight) {
+      ctx.fillStyle = 'rgba(56,189,248,0.12)';
+      for (let gx = 48; gx < size - 40; gx += 32) {
+        for (let gy = 48; gy < size - 40; gy += 32) {
+          ctx.fillRect(gx - 2, gy - 2, 4, 4);
+        }
+      }
+    }
+  } else if (pattern === 'planks') {
+    // Ship deck planks with wood grain & iron nails
+    const rows = 4;
+    const rh = size / rows;
+    for (let r = 0; r < rows; r++) {
+      ctx.fillStyle = (r % 2 === 0) ? baseHex : accentHex;
+      ctx.globalAlpha = r % 2 === 0 ? 1 : 0.48;
+      ctx.fillRect(0, r * rh, size, rh);
+      ctx.globalAlpha = 1;
+      for (let s = 0; s < 14; s++) {
+        ctx.strokeStyle = isLight ? 'rgba(120,76,36,0.12)' : 'rgba(255,220,175,0.08)';
+        ctx.lineWidth = 2;
+        const yy = r * rh + 4 + rng() * (rh - 8);
+        ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(size, yy + (rng() - 0.5) * 4); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(28,16,8,0.55)';
+      ctx.fillRect(0, r * rh, size, 4);
+      // Iron nail dots
+      ctx.fillStyle = 'rgba(30,24,20,0.65)';
+      [[18, r * rh + 14], [18, (r + 1) * rh - 14], [size - 18, r * rh + 14], [size - 18, (r + 1) * rh - 14]].forEach(([nx, ny]) => {
+        ctx.beginPath(); ctx.arc(nx, ny, 3.2, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+    ctx.strokeStyle = 'rgba(40,22,10,0.45)';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, size - 6, size - 6);
+  } else if (pattern === 'hazard') {
+    // Cracked concrete / weathered quarantine asphalt
+    for (let i = 0; i < 600; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,240,0.06)' : 'rgba(15,15,12,0.09)';
+      ctx.fillRect(rng() * size, rng() * size, 2 + rng() * 6, 2 + rng() * 6);
+    }
+    ctx.strokeStyle = isLight ? 'rgba(55,55,48,0.28)' : 'rgba(0,0,0,0.38)';
+    ctx.lineWidth = 2.5;
+    for (let k = 0; k < 3; k++) {
+      let x = rng() * size, y = rng() * size;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      for (let s = 0; s < 4; s++) { x += (rng() - 0.5) * 60; y += (rng() - 0.5) * 60; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, size - 10, size - 10);
+    if (!isLight) {
+      ctx.strokeStyle = 'rgba(234,179,8,0.20)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(20, 20, size - 40, size - 40);
+    }
+  } else if (pattern === 'voxel') {
+    // Crisp 8x8 pixel-art voxel surface
+    const step = size / 8;
+    for (let gx = 0; gx < 8; gx++) {
+      for (let gy = 0; gy < 8; gy++) {
+        const edge = gx === 0 || gy === 0 || gx === 7 || gy === 7;
+        ctx.fillStyle = edge ? accentHex : (rng() > 0.55 ? accentHex : baseHex);
+        ctx.globalAlpha = edge ? 0.85 : (0.18 + rng() * 0.25);
+        ctx.fillRect(gx * step, gy * step, step, step);
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, size - 16, size - 16);
+  } else if (pattern === 'castle' || pattern === 'moss') {
+    // Hand-carved courtyard flagstone blocks
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 14;
+    ctx.strokeRect(7, 7, size - 14, size - 14);
+    for (let i = 0; i < 320; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.07)';
+      ctx.fillRect(rng() * size, rng() * size, 4 + rng() * 7, 4 + rng() * 7);
+    }
+    if (pattern === 'moss' && !isLight) {
+      ctx.fillStyle = 'rgba(74,222,128,0.18)';
+      for (let m = 0; m < 14; m++) {
+        ctx.beginPath(); ctx.arc(20 + rng() * (size - 40), 20 + rng() * (size - 40), 4 + rng() * 10, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, 24, size - 48, size - 48);
+  } else if (pattern === 'relic') {
+    // Marble veins + gilded bronze inlay frame
+    ctx.strokeStyle = isLight ? 'rgba(140,120,90,0.18)' : 'rgba(217,180,108,0.14)';
+    ctx.lineWidth = 3;
+    for (let v = 0; v < 4; v++) {
+      ctx.beginPath(); ctx.moveTo(0, rng() * size);
+      ctx.bezierCurveTo(size * 0.35, rng() * size, size * 0.65, rng() * size, size, rng() * size);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(6, 6, size - 12, size - 12);
+    ctx.strokeStyle = 'rgba(245,158,11,0.45)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(20, 20, size - 40, size - 40);
+    ctx.fillStyle = 'rgba(245,158,11,0.45)';
+    [[20, 20], [size - 20, 20], [20, size - 20], [size - 20, size - 20]].forEach(([cx, cy]) => {
+      ctx.fillRect(cx - 5, cy - 5, 10, 10);
+    });
+  } else if (pattern === 'arcane') {
+    // Moonstone / obsidian rune tile with glowing geometric diamond
+    const g = ctx.createRadialGradient(size / 2, size / 2, 12, size / 2, size / 2, size * 0.7);
+    g.addColorStop(0, isLight ? 'rgba(255,255,255,0.20)' : 'rgba(168,85,247,0.22)');
+    g.addColorStop(1, 'rgba(0,0,0,0.18)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, size - 10, size - 10);
+    ctx.strokeStyle = isLight ? 'rgba(109,40,217,0.26)' : 'rgba(192,132,252,0.42)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(22, 22, size - 44, size - 44);
+    if (!isLight) {
+      ctx.beginPath();
+      ctx.moveTo(size / 2, 46); ctx.lineTo(size - 46, size / 2);
+      ctx.lineTo(size / 2, size - 46); ctx.lineTo(46, size / 2);
+      ctx.closePath(); ctx.stroke();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 2;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function makeCoordStripTex(labels, textColor, bgColor, reverse = false) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 48;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = textColor;
+  ctx.font = 'bold 26px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const list = reverse ? [...labels].reverse() : labels;
+  const step = c.width / list.length;
+  for (let i = 0; i < list.length; i++) {
+    ctx.fillText(list[i], step * (i + 0.5), c.height / 2 + 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function buildThemedArenaFrame(themeId, {
+  boardSpan = 8.4,
+  slabMat,
+  rimMat,
+  lightTileMat,
+  darkTileMats,
+  isLowGfx = false
+} = {}) {
+  const meta = THEME_ARENA_META[themeId];
+  if (!meta) return { group: new THREE.Group(), animatedNodes: [] };
+
+  const grp = new THREE.Group();
+  grp.userData.isArenaFrame = true;
+  const animatedNodes = [];
+
+  // 1. Swap 64 tile materials using just 2 shared procedural CanvasTextures (~300 KB total!)
+  const lightTex = makeTileCanvasTex(meta.tilePattern, true, meta.lightBase, meta.lightAccent);
+  const darkTex = makeTileCanvasTex(meta.tilePattern, false, meta.darkBase, meta.darkAccent);
+  if (lightTileMat) {
+    lightTileMat.map = lightTex;
+    lightTileMat.normalMap = null;
+    lightTileMat.roughnessMap = null;
+    lightTileMat.color.set('#ffffff');
+    lightTileMat.roughness = meta.lightRough;
+    lightTileMat.metalness = meta.metalness * 0.6;
+    lightTileMat.needsUpdate = true;
+  }
+  if (Array.isArray(darkTileMats)) {
+    darkTileMats.forEach((m) => {
+      m.map = darkTex;
+      m.normalMap = null;
+      m.roughnessMap = null;
+      m.color.set('#ffffff');
+      m.roughness = meta.darkRough;
+      m.metalness = meta.metalness;
+      m.needsUpdate = true;
+    });
+  }
+
+  // 2. Swap slab plinth & bevel rim materials
+  if (slabMat) {
+    slabMat.map = null;
+    slabMat.normalMap = null;
+    slabMat.color.set(meta.slabColor);
+    slabMat.roughness = meta.slabRough;
+    slabMat.metalness = meta.slabMetal;
+    slabMat.needsUpdate = true;
+  }
+  if (rimMat) {
+    rimMat.color.set(meta.rimColor);
+    rimMat.roughness = meta.slabRough * 0.85;
+    rimMat.metalness = Math.min(0.85, meta.slabMetal + 0.15);
+    rimMat.needsUpdate = true;
+  }
+
+  // 3. Sleek glowing/metallic accent trim border around the 8x8 playing grid
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: meta.trimColor,
+    emissive: meta.trimColor,
+    emissiveIntensity: meta.trimEmissive,
+    roughness: 0.35,
+    metalness: 0.5
+  });
+  const half = boardSpan / 2 + 0.14;
+  const trimThick = 0.08;
+  const trimLen = boardSpan + 0.36;
+  const horizGeo = new THREE.BoxGeometry(trimLen, 0.055, trimThick);
+  const vertGeo = new THREE.BoxGeometry(trimThick, 0.055, trimLen);
+  [[0, -half, horizGeo], [0, half, horizGeo], [-half, 0, vertGeo], [half, 0, vertGeo]].forEach(([x, z, geo]) => {
+    const bar = new THREE.Mesh(geo, trimMat);
+    bar.position.set(x, 0.052, z);
+    bar.castShadow = false;
+    bar.receiveShadow = false;
+    grp.add(bar);
+  });
+
+  // 4. Crisp algebraic coordinate strips (a-h / 1-8) along the outer slab apron
+  if (!isLowGfx) {
+    const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+    const filesTex = makeCoordStripTex(files, meta.coordColor, meta.coordBg, false);
+    const filesRevTex = makeCoordStripTex(files, meta.coordColor, meta.coordBg, true);
+    const ranksTex = makeCoordStripTex(ranks, meta.coordColor, meta.coordBg, false);
+    const ranksRevTex = makeCoordStripTex(ranks, meta.coordColor, meta.coordBg, true);
+    const stripOff = boardSpan / 2 + 0.44;
+    const stripW = boardSpan;
+    const stripH = 0.34;
+    const stripDefs = [
+      { tex: filesTex,    x: 0, z:  stripOff, rz: 0 },
+      { tex: filesRevTex, x: 0, z: -stripOff, rz: Math.PI },
+      { tex: ranksTex,    x: -stripOff, z: 0, rz: Math.PI / 2 },
+      { tex: ranksRevTex, x:  stripOff, z: 0, rz: -Math.PI / 2 }
+    ];
+    const stripGeo = new THREE.PlaneGeometry(stripW, stripH);
+    stripDefs.forEach((sd) => {
+      const mat = new THREE.MeshBasicMaterial({ map: sd.tex, transparent: true, opacity: 0.92, depthWrite: false });
+      const plane = new THREE.Mesh(stripGeo, mat);
+      plane.rotation.x = -Math.PI / 2;
+      plane.rotation.z = sd.rz;
+      plane.position.set(sd.x, -0.008, sd.z);
+      grp.add(plane);
+    });
+  }
+
+  // 5. Four theme-authentic corner ornaments replacing default military sandbags/barrels/radar!
+  const cornerDist = boardSpan / 2 + 0.48;
+  const corners = [
+    [-cornerDist, -cornerDist],
+    [ cornerDist, -cornerDist],
+    [-cornerDist,  cornerDist],
+    [ cornerDist,  cornerDist]
+  ];
+  const baseMat = new THREE.MeshStandardMaterial({ color: meta.rimColor, roughness: 0.55, metalness: 0.35 });
+  const glowMat = new THREE.MeshBasicMaterial({ color: meta.accentColor });
+  const darkMetal = new THREE.MeshStandardMaterial({ color: '#1f2937', roughness: 0.45, metalness: 0.7 });
+
+  corners.forEach(([cx, cz], idx) => {
+    const post = new THREE.Group();
+    post.position.set(cx, 0, cz);
+
+    if (meta.ornament === 'crystal') {
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 0.26, 6), baseMat);
+      plinth.position.y = 0.13;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), new THREE.MeshStandardMaterial({
+        color: '#c084fc', emissive: meta.accentColor, emissiveIntensity: 0.95, roughness: 0.2, metalness: 0.2
+      }));
+      gem.position.y = 0.72;
+      gem.scale.set(0.85, 1.35, 0.85);
+      post.add(plinth, gem);
+      animatedNodes.push({ obj: gem, type: 'float', baseY: 0.72, phase: idx * 1.4 });
+    } else if (meta.ornament === 'pylon') {
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.22, 6), darkMetal);
+      plinth.position.y = 0.11;
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.56, 0.12), baseMat);
+      shaft.position.y = 0.46;
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.14, 12), glowMat);
+      core.position.y = 0.68;
+      post.add(plinth, shaft, core);
+      animatedNodes.push({ obj: core, type: 'pulse', baseY: 0.68, phase: idx * 1.1 });
+    } else if (meta.ornament === 'lantern' || meta.ornament === 'rpgLantern') {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.09, 0.72, 8), baseMat);
+      pole.position.y = 0.36;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.16, 6), darkMetal);
+      cap.position.y = 0.84;
+      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.14), glowMat);
+      bulb.position.y = 0.68;
+      post.add(pole, bulb, cap);
+    } else if (meta.ornament === 'brazier') {
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.14, 0.26, 8), baseMat);
+      bowl.position.y = 0.13;
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 6), glowMat);
+      flame.position.y = 0.38;
+      post.add(bowl, flame);
+      animatedNodes.push({ obj: flame, type: 'flicker', baseY: 0.38, phase: idx * 1.7 });
+    } else if (meta.ornament === 'torch') {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.56, 0.26), baseMat);
+      pillar.position.y = 0.28;
+      const ember = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), glowMat);
+      ember.position.y = 0.66;
+      post.add(pillar, ember);
+      animatedNodes.push({ obj: ember, type: 'flicker', baseY: 0.66, phase: idx * 1.3 });
+    } else if (meta.ornament === 'merlon') {
+      const block = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.42, 0.38), baseMat);
+      block.position.y = 0.21;
+      const top = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.12, 0.44), darkMetal);
+      top.position.y = 0.46;
+      const finial = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.28, 4), new THREE.MeshStandardMaterial({ color: meta.accentColor, roughness: 0.5 }));
+      finial.position.y = 0.66;
+      post.add(block, top, finial);
+    } else if (meta.ornament === 'beacon') {
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.44, 8), darkMetal);
+      body.position.y = 0.22;
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.10, 8), new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.6 }));
+      stripe.position.y = 0.26;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), glowMat);
+      cap.position.y = 0.48;
+      post.add(body, stripe, cap);
+      animatedNodes.push({ obj: cap, type: 'pulse', baseY: 0.48, phase: idx * 1.5 });
+    } else {
+      // Tactical steel bollard
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.44, 10), darkMetal);
+      body.position.y = 0.22;
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.06, 10), glowMat);
+      band.position.y = 0.36;
+      post.add(body, band);
+    }
+
+    grp.add(post);
+  });
+
+  return { group: grp, animatedNodes };
+}

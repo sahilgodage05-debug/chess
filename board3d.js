@@ -48,7 +48,7 @@ import {
   listenCardPlays
 } from './firebaseClient.js?v=11';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=6';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing, buildThemedArenaFrame } from './themeGrounds.js?v=7';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -578,6 +578,9 @@ const barrelMat = new THREE.MeshStandardMaterial({ color: '#465434', roughness: 
 const metalMat = new THREE.MeshStandardMaterial({ color: '#3b3f44', roughness: 0.5, metalness: 0.7 });
 const woodMat = new THREE.MeshStandardMaterial({ color: '#4a3525', roughness: 0.9 });
 
+const defaultCornerPropsGroup = new THREE.Group();
+slabGroup.add(defaultCornerPropsGroup);
+
 function addSandbagStack(x, z, rotY, rows = 3) {
   const g = new THREE.Group();
   const bagGeo = new THREE.CapsuleGeometry(0.14, 0.34, 4, 8);
@@ -595,7 +598,7 @@ function addSandbagStack(x, z, rotY, rows = 3) {
   }
   g.position.set(x, 0.02, z);
   g.rotation.y = rotY;
-  slabGroup.add(g);
+  defaultCornerPropsGroup.add(g);
 }
 
 const edge = BOARD_SPAN / 2 + 0.42;
@@ -611,7 +614,7 @@ addSandbagStack(edge - 0.55, edge, 0, 2);
   barrel.position.set(bx, 0.22, bz);
   barrel.castShadow = true;
   barrel.receiveShadow = true;
-  slabGroup.add(barrel);
+  defaultCornerPropsGroup.add(barrel);
 });
 
 const tower = new THREE.Group();
@@ -624,7 +627,7 @@ dish.position.set(0, 1.35, 0.05);
 dish.rotation.x = -0.5;
 tower.add(dish);
 tower.position.set(edge - 0.1, 0, -edge + 0.1);
-slabGroup.add(tower);
+defaultCornerPropsGroup.add(tower);
 
 // Valley Ground & 360° Mountains (Pahad)
 const groundSoilDiff = loadPolyHavenTexture('./assets/pbr/soil_diff.jpg', true, 16, 16);
@@ -1391,7 +1394,21 @@ else addBattlefieldTanks();
 
 // Apply unique procedural 512x512 ground texture & 3D perimeter dressing AFTER theme prop setup
 // so none of the add*BattlefieldProps() calls overwrite groundMesh.material.map back to null!
+let arenaAnimatedNodes = [];
 if (activeBoardThemeId !== 'default' && THEME_GROUND_META[activeBoardThemeId]) {
+  // Replace default military sandbags/barrels/radar dish with bespoke themed arena!
+  defaultCornerPropsGroup.visible = false;
+  const arena = buildThemedArenaFrame(activeBoardThemeId, {
+    boardSpan: BOARD_SPAN,
+    slabMat,
+    rimMat: rimMesh.material,
+    lightTileMat,
+    darkTileMats,
+    isLowGfx: gfxCfg.quality === 'low'
+  });
+  slabGroup.add(arena.group);
+  arenaAnimatedNodes = arena.animatedNodes || [];
+
   const gMeta = THEME_GROUND_META[activeBoardThemeId];
   const gTex = getThemeGroundTexture(activeBoardThemeId);
   if (gTex) {
@@ -4181,6 +4198,22 @@ function animate() {
   if (gfxCfg.extraLights && (hasDynamicActivity || renderFrame % 4 === 0)) {
     fireLightLeft.intensity = 3.2 + Math.sin(t * 9) * 0.6;
     fireLightRight.intensity = 2.6 + Math.cos(t * 8) * 0.5;
+  }
+
+  if (arenaAnimatedNodes.length > 0 && gfxCfg.quality !== 'low' && (hasDynamicActivity || renderFrame % 2 === 0)) {
+    for (let i = 0; i < arenaAnimatedNodes.length; i++) {
+      const n = arenaAnimatedNodes[i];
+      if (n.type === 'float') {
+        n.obj.position.y = n.baseY + Math.sin(t * 2.1 + n.phase) * 0.08;
+        n.obj.rotation.y += dt * 0.9;
+      } else if (n.type === 'flicker') {
+        const s = 0.92 + Math.sin(t * 10 + n.phase) * 0.14;
+        n.obj.scale.set(s, 0.9 + Math.cos(t * 12 + n.phase) * 0.16, s);
+      } else if (n.type === 'pulse') {
+        const p = 0.88 + Math.sin(t * 3.2 + n.phase) * 0.14;
+        n.obj.scale.set(p, 1, p);
+      }
+    }
   }
 
   activeCombatSet.clear();
