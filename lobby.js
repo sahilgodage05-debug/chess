@@ -124,8 +124,9 @@ import {
   isUsernameAvailable,
   claimUniqueUsername,
   resolvePlayerByIdentifier,
-  deletePlayerFromCloud
-} from './firebaseClient.js?v=14';
+  deletePlayerFromCloud,
+  CHAT_TTL_MS
+} from './firebaseClient.js?v=15';
 
 function getMyMatchMeta() {
   const u = getUser();
@@ -180,6 +181,8 @@ applyGraphicsDomFlag(currentGfxQuality);
 const renderer = new THREE.WebGLRenderer({ antialias: gfxCfg.antialias, powerPreference: 'default' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(gfxCfg.pixelRatio);
+renderer.setClearColor('#162133', 1);
+scene.background = new THREE.Color('#162133');
 renderer.shadowMap.enabled = gfxCfg.shadows;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -249,17 +252,24 @@ function setLobbySkyTexture(url) {
   skyTexLoader.load(url, (tex) => {
     tex.mapping = THREE.EquirectangularReflectionMapping;
     tex.colorSpace = THREE.SRGBColorSpace;
-    let env = null;
-    if (lobbyPmrem) {
-      env = lobbyPmrem.fromEquirectangular(tex).texture;
-    }
-    lobbySkyCache.set(url, { tex, env });
+    lobbySkyCache.set(url, { tex, env: null });
     if (currentSkyUrl === url) {
       scene.background = tex;
-      if (env && lobbyPmrem) {
-        scene.environment = env;
-        scene.environmentIntensity = 0.9;
-      }
+      markLobbyActive();
+    }
+    // Defer expensive PMREM equirectangular conversion off the critical paint frame
+    if (lobbyPmrem && !gfxCfg.isMobile) {
+      setTimeout(() => {
+        try {
+          const env = lobbyPmrem.fromEquirectangular(tex).texture;
+          lobbySkyCache.set(url, { tex, env });
+          if (currentSkyUrl === url) {
+            scene.environment = env;
+            scene.environmentIntensity = 0.9;
+            markLobbyActive();
+          }
+        } catch (_) {}
+      }, 120);
     }
   });
 }
@@ -620,7 +630,9 @@ function ensureLobbyThemeWorldProps(themeId) {
     group.add(islandMesh);
   }
 
-  const maxProps = isMobileDevice ? Math.min(8, spec.props.length) : spec.props.length;
+  const maxProps = gfxCfg.quality === 'low'
+    ? Math.min(5, spec.props.length)
+    : (isMobileDevice ? Math.min(8, spec.props.length) : spec.props.length);
   spec.props.slice(0, maxProps).forEach((cfg) => {
     if (!lobbyPropGltfCache.has(cfg.file)) {
       lobbyPropGltfCache.set(cfg.file, new Promise((resolve, reject) => {
@@ -1380,18 +1392,19 @@ function hideLobbyLoadingOverlay() {
   if (bar) bar.style.width = '100%';
   if (txt) txt.textContent = 'Command Lobby Ready!';
   const elapsed = Date.now() - lobbyLoadStart;
-  const delay = Math.max(0, 1100 - elapsed);
+  const delay = Math.max(0, 320 - elapsed);
   setTimeout(() => {
     ov.style.opacity = '0';
     if (typeof tryLockLandscape === 'function') tryLockLandscape();
-    setTimeout(() => ov.remove(), 480);
+    setTimeout(() => ov.remove(), 420);
   }, delay);
 }
 setTimeout(() => {
   const bar = document.getElementById('lobbyLoadingBar');
   if (bar && bar.style.width !== '100%') bar.style.width = '78%';
 }, 250);
-setTimeout(hideLobbyLoadingOverlay, 6000);
+// Safety unlock so slow networks still show the lit 3D stage + board instead of a stuck screen
+setTimeout(hideLobbyLoadingOverlay, 4500);
 
 let selectedSquadSize = Math.max(1, Math.min(3, Number(localStorage.getItem('soldierChessSquadSize') || 2)));
 let kingBasePosX = 0;
@@ -1628,7 +1641,12 @@ const BLOCKING_MODAL_IDS = [
   'invitationsModal',
   'addFriendModal',
   'giftModal',
-  'searchPlayerModal'
+  'searchPlayerModal',
+  'lobbySettingsModal',
+  'modeModal',
+  'rewardUnlockModal',
+  'matchmakingModal',
+  'usernameSetupModal'
 ];
 let lobbyModalCheckTs = 0;
 let lobbyModalOpenCache = false;
@@ -1723,7 +1741,18 @@ function animate3D() {
   }
   renderer.render(scene, camera);
 }
+// Warm up the first lit frame immediately so the canvas is never pure black while GLBs stream in
+try {
+  requestLobbyShadowUpdate();
+  renderer.render(scene, camera);
+} catch (_) {}
 animate3D();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    clock.getDelta();
+    markLobbyActive();
+  }
+});
 
 let lastMobileLandscape = isMobileLandscape();
 function handleLobbyViewportChange() {
@@ -2156,14 +2185,24 @@ function loadFriends() {
 }
 
 let _globalToastTimer = null;
+function hideGlobalToast() {
+  clearTimeout(_globalToastTimer);
+  document.getElementById('globalActionToast')?.classList.add('hidden');
+}
 function showGlobalToast(msg, isWarn = false, ms = 2500) {
   const el = document.getElementById('globalActionToast');
   if (!el || !msg) return;
-  el.textContent = msg;
+  let txtEl = el.querySelector('.gat-text');
+  if (!txtEl) {
+    el.innerHTML = '<span class="gat-text"></span><button type="button" class="popup-corner-close gat-close-btn" id="closeGlobalToastBtn" aria-label="Close notification">✕</button>';
+    txtEl = el.querySelector('.gat-text');
+    el.querySelector('#closeGlobalToastBtn')?.addEventListener('click', hideGlobalToast);
+  }
+  txtEl.textContent = msg;
   el.classList.toggle('is-warn', Boolean(isWarn));
   el.classList.remove('hidden');
   clearTimeout(_globalToastTimer);
-  _globalToastTimer = setTimeout(() => el.classList.add('hidden'), ms);
+  _globalToastTimer = setTimeout(hideGlobalToast, ms);
 }
 
 let _rewardEquipCallback = null;
@@ -2201,6 +2240,11 @@ function showRewardUnlockPopup({ typeLabel = 'UNLOCKED', title = 'New Reward!', 
   modal.classList.remove('hidden');
 }
 document.getElementById('rewardUnlockOkBtn')?.addEventListener('click', closeRewardUnlockModal);
+document.getElementById('closeRewardUnlockBtn')?.addEventListener('click', closeRewardUnlockModal);
+document.getElementById('closeMatchmakingBtn')?.addEventListener('click', () => {
+  document.getElementById('cancelMatchSearchBtn')?.click();
+});
+document.getElementById('closeGlobalToastBtn')?.addEventListener('click', hideGlobalToast);
 document.getElementById('rewardUnlockEquipBtn')?.addEventListener('click', () => {
   const fn = _rewardEquipCallback;
   closeRewardUnlockModal();
@@ -5278,10 +5322,10 @@ function updateLobbyChatChrome() {
   if (titleEl && subEl) {
     if (lobbyChatTab === 'global') {
       titleEl.textContent = 'Comms Channel';
-      subEl.textContent = 'Global Lobby';
+      subEl.textContent = 'Global • Auto-clears 6h';
     } else if (lobbyChatTab === 'squad') {
       titleEl.textContent = 'Squad Comms';
-      subEl.textContent = currentSquad?.id ? `${getLocalSquadMembers(currentSquad).length} Ready` : 'No Squad';
+      subEl.textContent = currentSquad?.id ? `${getLocalSquadMembers(currentSquad).length} Ready • 6h` : 'No Squad • 6h';
     } else {
       titleEl.textContent = 'Direct Messages';
       subEl.textContent = hasDmPeer ? 'Private 1-on-1' : 'Mutual Friends';
@@ -5362,6 +5406,7 @@ function subscribeLobbyChatRoom() {
 
     const row = document.createElement('div');
     row.className = `lchat-bubble-row ${isMine ? 'mine' : ''} ${isGrouped ? 'is-grouped' : ''}`;
+    row.dataset.ts = String(Number(m.ts) || Date.now());
 
     const av = document.createElement('div');
     av.className = 'lchat-b-av';
@@ -5407,6 +5452,18 @@ function subscribeLobbyChatRoom() {
     }
   });
 }
+
+// Sweep any expired (>6h) global/squad chat bubbles out of the DOM if left open
+setInterval(() => {
+  if (lobbyChatTab !== 'global' && lobbyChatTab !== 'squad') return;
+  const msgEl = document.getElementById('lobbyChatMessages');
+  if (!msgEl) return;
+  const cutoff = Date.now() - CHAT_TTL_MS;
+  msgEl.querySelectorAll('.lchat-bubble-row[data-ts]').forEach((row) => {
+    const ts = Number(row.dataset.ts || 0);
+    if (ts > 0 && ts <= cutoff) row.remove();
+  });
+}, 60000);
 
 async function openLobbyChat(tab = null, dmEmail = '', peerMeta = null) {
   const drawer = document.getElementById('lobbyChatDrawer');

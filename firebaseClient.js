@@ -425,6 +425,38 @@ export async function claimTurnLock(matchId, moveIdx, byEmail) {
   }
 }
 
+// ==================== SHARED CHAT TTL (6 HOURS FOR GLOBAL & TEAM/SQUAD) ====================
+export const CHAT_TTL_MS = 6 * 60 * 60 * 1000;
+function isChatMessageExpired(ts, now = Date.now()) {
+  const n = Number(ts);
+  if (!Number.isFinite(n) || n <= 0) return false;
+  return (now - n) >= CHAT_TTL_MS;
+}
+function shouldAutoExpireLobbyRoom(roomId) {
+  const r = String(roomId || '');
+  return r === 'global' || r.startsWith('squad_');
+}
+export async function pruneExpiredLobbyChat(roomId) {
+  if (!shouldAutoExpireLobbyRoom(roomId)) return 0;
+  try {
+    await ensureFirebaseAuth();
+    const snap = await get(ref(db, `lobbyChat/${roomId}`));
+    if (!snap.exists()) return 0;
+    const now = Date.now();
+    const deletions = [];
+    snap.forEach((child) => {
+      const val = child.val();
+      if (val && isChatMessageExpired(val.ts, now)) {
+        deletions.push(remove(ref(db, `lobbyChat/${roomId}/${child.key}`)).catch(() => {}));
+      }
+    });
+    if (deletions.length > 0) await Promise.all(deletions);
+    return deletions.length;
+  } catch (_) {
+    return 0;
+  }
+}
+
 // ==================== LIVE IN-MATCH CHAT (1v1 + 2v2 TEAM/ALL) ====================
 export async function pushMatchChat(matchId, msg) {
   if (!matchId || !msg?.text) return;
@@ -447,7 +479,12 @@ export function listenMatchChat(matchId, onMsg) {
   return attachAuthedListener(() =>
     onChildAdded(query(ref(db, `matches/${matchId}/chat`), limitToLast(50)), (snap) => {
       const val = snap.val();
-      if (val) onMsg({ ...val, id: snap.key });
+      if (!val) return;
+      if (isChatMessageExpired(val.ts)) {
+        remove(snap.ref).catch(() => {});
+        return;
+      }
+      onMsg({ ...val, id: snap.key });
     })
   );
 }
@@ -860,15 +897,27 @@ export async function pushLobbyChat(roomId, msg) {
       senderEmail: String(msg.senderEmail || '').trim().toLowerCase(),
       ts: Date.now()
     });
+    if (shouldAutoExpireLobbyRoom(roomId)) {
+      pruneExpiredLobbyChat(roomId).catch(() => {});
+    }
   } catch (_) {}
 }
 
 export function listenLobbyChat(roomId, onMsg) {
   if (!roomId) return () => {};
+  const autoExpire = shouldAutoExpireLobbyRoom(roomId);
+  if (autoExpire) {
+    pruneExpiredLobbyChat(roomId).catch(() => {});
+  }
   return attachAuthedListener(() =>
     onChildAdded(query(ref(db, `lobbyChat/${roomId}`), limitToLast(40)), (snap) => {
       const val = snap.val();
-      if (val) onMsg({ ...val, id: snap.key });
+      if (!val) return;
+      if (autoExpire && isChatMessageExpired(val.ts)) {
+        remove(snap.ref).catch(() => {});
+        return;
+      }
+      onMsg({ ...val, id: snap.key });
     })
   );
 }

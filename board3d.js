@@ -46,7 +46,7 @@ import {
   listenMatchChat,
   pushCardPlay,
   listenCardPlays
-} from './firebaseClient.js?v=14';
+} from './firebaseClient.js?v=15';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
 import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing, buildThemedArenaFrame, THEME_FX_META, buildAmbientArenaParticles, applyUiTheme } from './themeGrounds.js?v=9';
 import {
@@ -244,6 +244,8 @@ const renderer = new THREE.WebGLRenderer({
 });
 renderer.setSize(width, height);
 renderer.setPixelRatio(gfxCfg.pixelRatio);
+renderer.setClearColor('#162133', 1);
+scene.background = new THREE.Color('#162133');
 renderer.shadowMap.enabled = gfxCfg.shadows;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -298,15 +300,20 @@ function markSceneActive() {
 }
 
 // Pre-filtered PMREM Sky Environment for crisp metallic/visor PBR reflections (Ultra quality on desktop)
-if (gfxCfg.pmrem) {
+if (gfxCfg.pmrem && !gfxCfg.isMobile) {
   const pmremGen = new THREE.PMREMGenerator(renderer);
   pmremGen.compileEquirectangularShader();
   new THREE.TextureLoader().load('./assets/pbr/sunset_sky.jpg', (skyTex) => {
     skyTex.mapping = THREE.EquirectangularReflectionMapping;
     skyTex.colorSpace = THREE.SRGBColorSpace;
-    scene.environment = pmremGen.fromEquirectangular(skyTex).texture;
-    scene.environmentIntensity = 0.85;
-    pmremGen.dispose();
+    setTimeout(() => {
+      try {
+        scene.environment = pmremGen.fromEquirectangular(skyTex).texture;
+        scene.environmentIntensity = 0.85;
+        markSceneActive();
+      } catch (_) {}
+      pmremGen.dispose();
+    }, 120);
   });
 }
 
@@ -3282,6 +3289,10 @@ function initMatchChatUI() {
     }
   });
   document.getElementById('closeChatBtn')?.addEventListener('click', () => drawer.classList.add('hidden'));
+  document.getElementById('closeChatReactionBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.getElementById('chatReactionPop')?.classList.add('hidden');
+  });
   document.getElementById('chatReactionPop')?.addEventListener('click', () => {
     drawer.classList.remove('hidden');
     chatUnreadCount = 0;
@@ -4821,6 +4832,12 @@ function showMilestonePopup(milestone) {
 milestoneContinueBtn?.addEventListener('click', () => {
   milestoneModal?.classList.add('hidden');
 });
+document.getElementById('closeMilestoneBtn')?.addEventListener('click', () => {
+  milestoneModal?.classList.add('hidden');
+});
+document.getElementById('closeResultModalBtn')?.addEventListener('click', () => {
+  resultModal?.classList.add('hidden');
+});
 milestoneStoreBtn?.addEventListener('click', () => {
   const cat = lastUnlockedStoreCat || 'tactical';
   window.location.href = `lobby.html?openShop=${encodeURIComponent(cat)}`;
@@ -5718,6 +5735,11 @@ const onlineTeamSkins = (isOnlineMatch && onlineMatchMeta)
       b: Array.isArray(onlineMatchMeta.blackMeta?.equippedItems) ? onlineMatchMeta.blackMeta.equippedItems : []
     }
   : null;
+// Warm up GPU context immediately with a lit non-black frame while 3D units stream in
+try {
+  requestShadowUpdate();
+  renderer.render(scene, camera);
+} catch (_) {}
 const preloadEquipped = onlineTeamSkins
   ? [...new Set([...onlineTeamSkins.w, ...onlineTeamSkins.b, ...boardEquippedForTheme, ...previewSkinsList])]
   : [...new Set([...(progress.equippedItems || []), ...previewSkinsList])];

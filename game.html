@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=58" />
+  <link rel="stylesheet" href="style.css?v=59" />
   <script type="importmap">
     {
       "imports": {
@@ -181,6 +181,7 @@
   <!-- Animated Corner Pop-Up for In-Match Emojis & Tactical Stickers -->
   <div id="chatReactionPop" class="chat-reaction-pop hidden" aria-live="polite">
     <span class="crp-burst" aria-hidden="true"></span>
+    <button type="button" id="closeChatReactionBtn" class="crp-close-btn" aria-label="Close popup">✕</button>
     <div class="crp-body">
       <div class="crp-media" id="crpMedia">🔥</div>
       <div class="crp-meta">
@@ -226,7 +227,8 @@
 
   <!-- Victory / Defeat Modal -->
   <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true">
-    <div class="modal-card">
+    <div class="modal-card popup-has-corner-close">
+      <button type="button" class="hud-btn popup-corner-close" id="closeResultModalBtn" aria-label="Close">✕</button>
       <div class="modal-icon" id="resultIcon">🏆</div>
       <h2 id="resultTitle">Mission Complete!</h2>
       <p class="modal-sub" id="resultDesc">Checkmate! Level 2 unlocked.</p>
@@ -329,7 +331,8 @@
 
   <!-- Every-10-Levels Milestone Reward & Theme Unlock Popup -->
   <div class="modal-backdrop hidden" id="milestoneModal" role="dialog" aria-modal="true">
-    <div class="modal-card milestone-card">
+    <div class="modal-card milestone-card popup-has-corner-close">
+      <button type="button" class="hud-btn popup-corner-close" id="closeMilestoneBtn" aria-label="Close">✕</button>
       <div class="milestone-badge">🏆</div>
       <h2 id="milestoneTitle">LEVEL 10 MILESTONE!</h2>
       <p class="modal-sub" id="milestoneSub">Outstanding command! Milestone bonus unlocked:</p>
@@ -365,6 +368,6 @@
     </div>
   </div>
 
-  <script type="module" src="board3d.js?v=194"></script>
+  <script type="module" src="board3d.js?v=195"></script>
 </body>
 </html>
