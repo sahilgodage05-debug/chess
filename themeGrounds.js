@@ -18,7 +18,7 @@ function mulberry32(seed) {
 }
 
 export const THEME_GROUND_META = {
-  'board-tactical': { repeat: 12, roughness: 0.92, metalness: 0.08, fogTint: '#2b3440', fogDensity: 0.015 },
+  'board-tactical': { repeat: 12, roughness: 0.90, metalness: 0.05, fogTint: '#8096ac', fogDensity: 0.011 },
   'board-space':    { repeat: 10, roughness: 0.95, metalness: 0.06, fogTint: '#050a18', fogDensity: 0.011 },
   'board-pirate':   { repeat: 12, roughness: 0.34, metalness: 0.18, fogTint: '#0e7490' },
   'board-cube':     { repeat: 10, roughness: 0.88, metalness: 0.02, fogTint: '#3f7b3a' },
@@ -56,53 +56,47 @@ export function getThemeGroundTexture(themeId) {
   const rnd = mulberry32(themeId.split('').reduce((acc, ch) => acc * 31 + ch.charCodeAt(0), 17));
 
   if (themeId === 'board-tactical') {
-    // Mature weathered urban asphalt: fine aggregate, tar cracks, crosswalk bars, drains & grime
-    ctx.fillStyle = '#2d333c';
+    // Crisp daylight urban asphalt & concrete sidewalk grid (bright, realistic, never pitch-black)
+    ctx.fillStyle = '#48505c';
     ctx.fillRect(0, 0, S, S);
-    for (let i = 0; i < 6500; i++) {
-      const v = 34 + Math.floor(rnd() * 34);
-      ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+    for (let i = 0; i < 6000; i++) {
+      const v = 60 + Math.floor(rnd() * 34);
+      ctx.fillStyle = `rgb(${v},${v + 3},${v + 7})`;
       const sz = 1 + rnd() * 2.2;
       ctx.fillRect(rnd() * S, rnd() * S, sz, sz);
     }
-    // Concrete sidewalk border panels along tile seams
-    ctx.fillStyle = 'rgba(72, 79, 90, 0.24)';
-    ctx.fillRect(0, 0, S, 26); ctx.fillRect(0, S - 26, S, 26);
-    ctx.strokeStyle = 'rgba(15, 19, 25, 0.62)';
+    // Clean concrete sidewalk borders along each city block tile
+    ctx.fillStyle = 'rgba(130, 140, 152, 0.36)';
+    ctx.fillRect(0, 0, S, 36); ctx.fillRect(0, S - 36, S, 36);
+    ctx.fillRect(0, 0, 36, S); ctx.fillRect(S - 36, 0, 36, S);
+    ctx.strokeStyle = 'rgba(40, 48, 58, 0.45)';
     ctx.lineWidth = 3;
     ctx.strokeRect(0, 0, S, S);
-    ctx.beginPath(); ctx.moveTo(S / 2, 0); ctx.lineTo(S / 2, S); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, S / 2); ctx.lineTo(S, S / 2); ctx.stroke();
-    // Subtle worn asphalt lane dashes (desaturated military ochre, never bright cartoon yellow)
-    ctx.fillStyle = 'rgba(186, 154, 78, 0.34)';
-    for (let y = 26; y < S; y += 84) ctx.fillRect(S / 2 - 3, y, 6, 34);
-    // Faint crosswalk stripes near edge
-    ctx.fillStyle = 'rgba(180, 186, 196, 0.16)';
-    for (let x = 44; x < S - 44; x += 36) ctx.fillRect(x, 34, 18, 22);
-    // Oil stains & damp road wear patches
-    for (let i = 0; i < 12; i++) {
-      const ox = rnd() * S, oy = rnd() * S, rx = 18 + rnd() * 42, ry = 12 + rnd() * 28;
+    ctx.strokeRect(36, 36, S - 72, S - 72);
+    // Subtle road center dashes (weathered ochre)
+    ctx.fillStyle = 'rgba(218, 186, 98, 0.42)';
+    for (let y = 52; y < S - 52; y += 84) ctx.fillRect(S / 2 - 3, y, 6, 36);
+    // Clean crosswalk bars on avenue edges
+    ctx.fillStyle = 'rgba(220, 226, 234, 0.28)';
+    for (let x = 58; x < S - 58; x += 34) {
+      ctx.fillRect(x, 42, 16, 24);
+      ctx.fillRect(x, S - 66, 16, 24);
+    }
+    // Subtle damp road variation & hairline cracks
+    for (let i = 0; i < 8; i++) {
+      const ox = rnd() * S, oy = rnd() * S, rx = 20 + rnd() * 38, ry = 14 + rnd() * 26;
       const g = ctx.createRadialGradient(ox, oy, 2, ox, oy, rx);
-      g.addColorStop(0, `rgba(12, 16, 22, ${0.22 + rnd() * 0.18})`);
-      g.addColorStop(1, 'rgba(12, 16, 22, 0)');
+      g.addColorStop(0, `rgba(28, 34, 44, ${0.14 + rnd() * 0.12})`);
+      g.addColorStop(1, 'rgba(28, 34, 44, 0)');
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.ellipse(ox, oy, rx, ry, rnd() * 3, 0, Math.PI * 2); ctx.fill();
     }
-    // Storm drain grate
-    ctx.fillStyle = '#181c23';
-    ctx.fillRect(36, S / 2 - 14, 24, 28);
-    ctx.strokeStyle = 'rgba(100, 110, 125, 0.45)';
-    ctx.lineWidth = 2;
-    for (let gy = S / 2 - 10; gy <= S / 2 + 10; gy += 5) {
-      ctx.beginPath(); ctx.moveTo(39, gy); ctx.lineTo(57, gy); ctx.stroke();
-    }
-    // Tar-sealed hairline cracks
-    ctx.strokeStyle = 'rgba(12, 15, 20, 0.72)';
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 18; i++) {
+    ctx.strokeStyle = 'rgba(28, 34, 42, 0.45)';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 10; i++) {
       let x = rnd() * S, y = rnd() * S;
       ctx.beginPath(); ctx.moveTo(x, y);
-      for (let s = 0; s < 6; s++) { x += (rnd() - 0.5) * 46; y += (rnd() - 0.5) * 46; ctx.lineTo(x, y); }
+      for (let s = 0; s < 5; s++) { x += (rnd() - 0.5) * 44; y += (rnd() - 0.5) * 44; ctx.lineTo(x, y); }
       ctx.stroke();
     }
   } else if (themeId === 'board-space') {
@@ -393,122 +387,115 @@ export function buildThemeGroundDressing(themeId, { groundY = -0.82, isLowGfx = 
   };
 
   if (themeId === 'board-tactical') {
-    // Mature Urban Forward Operating Base: beveled concrete plaza, tactical barriers,
-    // L-arm sodium streetlamps, sandbag rubble grounding & misty horizon skyline (all InstancedMesh!)
-    const concreteDark = new THREE.MeshStandardMaterial({ color: '#3b424d', roughness: 0.92, metalness: 0.05 });
-    const concreteLight = new THREE.MeshStandardMaterial({ color: '#58606c', roughness: 0.90 });
-    const steelMat = new THREE.MeshStandardMaterial({ color: '#1f2630', metalness: 0.68, roughness: 0.42 });
-    const ochreMat = new THREE.MeshBasicMaterial({ color: '#b5923e', transparent: true, opacity: 0.72 });
-    const lampGlowMat = new THREE.MeshBasicMaterial({ color: '#f5d487' });
+    // Clean, realistic daylight city plaza: concrete apron, curb, tactical barriers,
+    // side-avenue streetlamps (clear sightline!), tidy planter hedges — NO black monolith boxes!
+    const concreteDark = new THREE.MeshStandardMaterial({ color: '#5b6472', roughness: 0.88, metalness: 0.04 });
+    const concreteLight = new THREE.MeshStandardMaterial({ color: '#86909e', roughness: 0.86 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: '#333d4b', metalness: 0.55, roughness: 0.46 });
+    const ochreMat = new THREE.MeshBasicMaterial({ color: '#d4b254', transparent: true, opacity: 0.82 });
+    const lampGlowMat = new THREE.MeshBasicMaterial({ color: '#fff3c4' });
+    const sidewalkMat = new THREE.MeshStandardMaterial({ color: '#788290', roughness: 0.90 });
 
-    // Raised concrete apron + outer sidewalk curb framing the board
-    const apron = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.09, 11.6), concreteDark);
-    apron.position.y = groundY + 0.045;
+    // Raised concrete plaza apron + outer sidewalk ring
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.10, 11.8), concreteDark);
+    apron.position.y = groundY + 0.05;
     grp.add(apron);
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.05, 12.8), concreteLight);
-    curb.position.y = groundY + 0.025;
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.055, 13.6), concreteLight);
+    curb.position.y = groundY + 0.027;
     grp.add(curb);
 
-    // Subtle weathered tactical dashed edge markers (instanced, muted military ochre)
+    // Extended city block sidewalk pads beneath the Ring 1 & Ring 2 avenues
+    const roadCrossMat = new THREE.MeshStandardMaterial({ color: '#3e4652', roughness: 0.92 });
+    const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 92), roadCrossMat);
+    roadNS.rotation.x = -Math.PI / 2;
+    roadNS.position.set(0, groundY + 0.012, 0);
+    grp.add(roadNS);
+    const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(92, 5.6), roadCrossMat);
+    roadEW.rotation.x = -Math.PI / 2;
+    roadEW.position.set(0, groundY + 0.014, 0);
+    grp.add(roadEW);
+    // Clean sidewalk corners flanking the 4-avenue intersection
+    [[-13, -13], [13, -13], [-13, 13], [13, 13]].forEach(([sx, sz]) => {
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.04, 15.5), sidewalkMat);
+      pad.position.set(sx, groundY + 0.02, sz);
+      grp.add(pad);
+    });
+
+    // Clean avenue center dashes leading into the city horizon (instanced)
     const dashPlacements = [];
     for (let i = -3; i <= 3; i++) {
       const p = i * 1.65;
-      dashPlacements.push({ x: p, y: groundY + 0.094, z: 6.18 });
-      dashPlacements.push({ x: p, y: groundY + 0.094, z: -6.18 });
-      dashPlacements.push({ x: 6.18, y: groundY + 0.094, z: p, ry: Math.PI / 2 });
-      dashPlacements.push({ x: -6.18, y: groundY + 0.094, z: p, ry: Math.PI / 2 });
+      dashPlacements.push({ x: p, y: groundY + 0.06, z: 6.42 });
+      dashPlacements.push({ x: p, y: groundY + 0.06, z: -6.42 });
+      dashPlacements.push({ x: 6.42, y: groundY + 0.06, z: p, ry: Math.PI / 2 });
+      dashPlacements.push({ x: -6.42, y: groundY + 0.06, z: p, ry: Math.PI / 2 });
     }
-    addInstanced(new THREE.BoxGeometry(0.85, 0.012, 0.11), ochreMat, dashPlacements);
+    for (let d = 9.5; d <= 36; d += 3.2) {
+      dashPlacements.push({ x: 0, y: groundY + 0.02, z: -d, ry: Math.PI / 2 });
+      dashPlacements.push({ x: 0, y: groundY + 0.02, z: d, ry: Math.PI / 2 });
+      dashPlacements.push({ x: -d, y: groundY + 0.02, z: 0 });
+      dashPlacements.push({ x: d, y: groundY + 0.02, z: 0 });
+    }
+    addInstanced(new THREE.BoxGeometry(1.1, 0.01, 0.12), ochreMat, dashPlacements);
 
-    // 16 Fortified concrete Jersey barriers around the 4 checkpoints
+    // 12 Low tidy perimeter concrete barriers (kept out of direct center camera sightline)
     const barrierPlacements = [
-      // South & North flanking the avenue
-      { x: -4.2, y: groundY + 0.24, z:  6.95, ry: 0.04 }, { x: -2.4, y: groundY + 0.24, z:  6.98, ry: -0.03 },
-      { x:  2.4, y: groundY + 0.24, z:  6.98, ry: 0.02 }, { x:  4.2, y: groundY + 0.24, z:  6.95, ry: -0.05 },
-      { x: -4.2, y: groundY + 0.24, z: -6.95, ry: -0.03 }, { x: -2.4, y: groundY + 0.24, z: -6.98, ry: 0.04 },
-      { x:  2.4, y: groundY + 0.24, z: -6.98, ry: -0.02 }, { x:  4.2, y: groundY + 0.24, z: -6.95, ry: 0.03 },
-      // West & East flanks
-      { x: -6.95, y: groundY + 0.24, z: -4.1, ry: Math.PI / 2 + 0.05 }, { x: -6.98, y: groundY + 0.24, z: -2.2, ry: Math.PI / 2 },
-      { x: -6.98, y: groundY + 0.24, z:  2.2, ry: Math.PI / 2 - 0.03 }, { x: -6.95, y: groundY + 0.24, z:  4.1, ry: Math.PI / 2 },
-      { x:  6.95, y: groundY + 0.24, z: -4.1, ry: Math.PI / 2 }, { x:  6.98, y: groundY + 0.24, z: -2.2, ry: Math.PI / 2 + 0.04 },
-      { x:  6.98, y: groundY + 0.24, z:  2.2, ry: Math.PI / 2 }, { x:  6.95, y: groundY + 0.24, z:  4.1, ry: Math.PI / 2 - 0.04 }
+      { x: -4.4, y: groundY + 0.22, z:  6.95, ry: 0.0 }, { x:  4.4, y: groundY + 0.22, z:  6.95, ry: 0.0 },
+      { x: -4.4, y: groundY + 0.22, z: -6.95, ry: 0.0 }, { x:  4.4, y: groundY + 0.22, z: -6.95, ry: 0.0 },
+      { x: -6.95, y: groundY + 0.22, z: -4.3, ry: Math.PI / 2 }, { x: -6.95, y: groundY + 0.22, z: -2.4, ry: Math.PI / 2 },
+      { x: -6.95, y: groundY + 0.22, z:  2.4, ry: Math.PI / 2 }, { x: -6.95, y: groundY + 0.22, z:  4.3, ry: Math.PI / 2 },
+      { x:  6.95, y: groundY + 0.22, z: -4.3, ry: Math.PI / 2 }, { x:  6.95, y: groundY + 0.22, z: -2.4, ry: Math.PI / 2 },
+      { x:  6.95, y: groundY + 0.22, z:  2.4, ry: Math.PI / 2 }, { x:  6.95, y: groundY + 0.22, z:  4.3, ry: Math.PI / 2 }
     ];
-    addInstanced(new THREE.BoxGeometry(1.52, 0.48, 0.30), concreteLight, barrierPlacements);
-    addInstanced(new THREE.BoxGeometry(1.56, 0.14, 0.46), concreteDark, barrierPlacements.map((p) => ({ ...p, y: groundY + 0.07 })));
+    addInstanced(new THREE.BoxGeometry(1.48, 0.44, 0.28), concreteLight, barrierPlacements);
+    addInstanced(new THREE.BoxGeometry(1.52, 0.12, 0.42), concreteDark, barrierPlacements.map((p) => ({ ...p, y: groundY + 0.06 })));
 
-    // 12 Steel corner bollards
+    // 12 Steel corner bollards framing the plaza entrance
     const bollardPts = [
       [-6.1, 6.1], [-5.2, 6.1], [5.2, 6.1], [6.1, 6.1],
       [-6.1, -6.1], [-5.2, -6.1], [5.2, -6.1], [6.1, -6.1],
       [-6.1, -5.2], [-6.1, 5.2], [6.1, -5.2], [6.1, 5.2]
-    ].map(([x, z]) => ({ x, y: groundY + 0.34, z }));
-    addInstanced(new THREE.CylinderGeometry(0.08, 0.09, 0.62, 8), steelMat, bollardPts);
-    addInstanced(new THREE.CylinderGeometry(0.084, 0.084, 0.08, 8), ochreMat, bollardPts.map((p) => ({ ...p, y: groundY + 0.56 })));
+    ].map(([x, z]) => ({ x, y: groundY + 0.30, z }));
+    addInstanced(new THREE.CylinderGeometry(0.075, 0.085, 0.56, 8), steelMat, bollardPts);
+    addInstanced(new THREE.CylinderGeometry(0.08, 0.08, 0.07, 8), ochreMat, bollardPts.map((p) => ({ ...p, y: groundY + 0.50 })));
 
-    // 8 Industrial L-arm streetlamps (dark pole + angled overhang + recessed fixture housing + sodium lens)
+    // 8 Side-avenue & rear-plaza L-arm streetlamps (ZERO poles blocking the +Z front camera!)
     const lampCoords = [
-      [-7.7, -7.7,  Math.PI * 0.25], [ 7.7, -7.7, -Math.PI * 0.25],
-      [-7.7,  7.7,  Math.PI * 0.75], [ 7.7,  7.7, -Math.PI * 0.75],
-      [-8.2,  0.0,  Math.PI * 0.5],  [ 8.2,  0.0, -Math.PI * 0.5],
-      [ 0.0, -8.2,  0.0],            [ 0.0,  8.2,  Math.PI]
+      [-8.4, -7.8,  Math.PI * 0.25], [ 8.4, -7.8, -Math.PI * 0.25],
+      [-8.8, -2.6,  Math.PI * 0.5],  [ 8.8, -2.6, -Math.PI * 0.5],
+      [-8.8,  2.6,  Math.PI * 0.5],  [ 8.8,  2.6, -Math.PI * 0.5],
+      [-8.2, -16.5, Math.PI * 0.5],  [ 8.2, -16.5, -Math.PI * 0.5]
     ];
-    addInstanced(new THREE.CylinderGeometry(0.055, 0.085, 3.3, 6), steelMat,
-      lampCoords.map(([x, z]) => ({ x, y: groundY + 1.65, z })));
-    addInstanced(new THREE.BoxGeometry(0.11, 0.08, 0.92), steelMat,
-      lampCoords.map(([x, z, ry]) => ({ x: x + Math.sin(ry) * 0.42, y: groundY + 3.26, z: z + Math.cos(ry) * 0.42, ry })));
-    addInstanced(new THREE.BoxGeometry(0.24, 0.07, 0.42), steelMat,
-      lampCoords.map(([x, z, ry]) => ({ x: x + Math.sin(ry) * 0.80, y: groundY + 3.24, z: z + Math.cos(ry) * 0.80, ry })));
-    addInstanced(new THREE.BoxGeometry(0.18, 0.03, 0.30), lampGlowMat,
-      lampCoords.map(([x, z, ry]) => ({ x: x + Math.sin(ry) * 0.80, y: groundY + 3.19, z: z + Math.cos(ry) * 0.80, ry })));
+    addInstanced(new THREE.CylinderGeometry(0.05, 0.08, 3.1, 6), steelMat,
+      lampCoords.map(([x, z]) => ({ x, y: groundY + 1.55, z })));
+    addInstanced(new THREE.BoxGeometry(0.10, 0.07, 0.85), steelMat,
+      lampCoords.map(([x, z, ry]) => ({ x: x + Math.sin(ry) * 0.38, y: groundY + 3.06, z: z + Math.cos(ry) * 0.38, ry })));
+    addInstanced(new THREE.BoxGeometry(0.22, 0.07, 0.38), steelMat,
+      lampCoords.map(([x, z, ry]) => ({ x: x + Math.sin(ry) * 0.74, y: groundY + 3.04, z: z + Math.cos(ry) * 0.74, ry })));
+    addInstanced(new THREE.BoxGeometry(0.16, 0.03, 0.28), lampGlowMat,
+      lampCoords.map(([x, z, ry]) => ({ x: x + Math.sin(ry) * 0.74, y: groundY + 2.99, z: z + Math.cos(ry) * 0.74, ry })));
 
-    // Instanced concrete rubble & debris slabs grounding buildings & barriers (eliminates floating clean-box look)
-    const rubblePts = [];
-    for (let i = 0; i < countOf(36); i++) {
-      const ang = rnd() * Math.PI * 2;
-      const r = 7.4 + rnd() * 7.5;
-      const sc = 0.25 + rnd() * 0.55;
-      rubblePts.push({
-        x: Math.cos(ang) * r,
-        y: groundY + sc * 0.14,
-        z: Math.sin(ang) * r,
-        rx: rnd() * 0.5, ry: rnd() * Math.PI, rz: rnd() * 0.5,
-        sx: sc * (0.9 + rnd() * 0.7), sy: sc * (0.35 + rnd() * 0.4), sz: sc * (0.8 + rnd() * 0.6)
-      });
-    }
-    addInstanced(new THREE.DodecahedronGeometry(0.5, 0), concreteLight, rubblePts);
-
-    // Instanced desaturated olive urban foliage clusters
-    const foliageMat = new THREE.MeshStandardMaterial({ color: '#334631', roughness: 0.94, flatShading: true });
-    const bushPts = [];
-    for (let i = 0; i < countOf(16); i++) {
-      const ang = (i / countOf(16)) * Math.PI * 2 + 0.18;
-      const r = 8.4 + rnd() * 5.2;
-      bushPts.push({
-        x: Math.cos(ang) * r, y: groundY + 0.24, z: Math.sin(ang) * r,
-        ry: rnd() * Math.PI,
-        sx: 0.75 + rnd() * 0.55, sy: 0.5 + rnd() * 0.35, sz: 0.75 + rnd() * 0.55
-      });
-    }
-    addInstanced(new THREE.DodecahedronGeometry(0.52, 0), foliageMat, bushPts);
-
-    // Distant silhouette skyline towers faded into atmospheric fog (huge depth, 1 draw call!)
-    const skyTowerMat = new THREE.MeshStandardMaterial({ color: '#1b222c', roughness: 0.9, metalness: 0.2 });
-    const winStripMat = new THREE.MeshBasicMaterial({ color: '#8ba4bf', transparent: true, opacity: 0.24 });
-    const towerPts = [];
-    const winPts = [];
-    for (let i = 0; i < countOf(18); i++) {
-      const ang = (i / countOf(18)) * Math.PI * 2 + (rnd() - 0.5) * 0.14;
-      const r = 24 + rnd() * 14;
-      const w = 3.2 + rnd() * 3.8;
-      const h = 9 + rnd() * 16;
-      const d = 3.0 + rnd() * 3.5;
-      const tx = Math.cos(ang) * r, tz = Math.sin(ang) * r;
-      towerPts.push({ x: tx, y: groundY + h / 2 - 0.2, z: tz, ry: ang, sx: w, sy: h, sz: d });
-      winPts.push({ x: Math.cos(ang) * (r - d * 0.52), y: groundY + h * 0.65, z: Math.sin(ang) * (r - d * 0.52), ry: ang, sx: w * 0.62, sy: 0.22, sz: 0.08 });
-      winPts.push({ x: Math.cos(ang) * (r - d * 0.52), y: groundY + h * 0.42, z: Math.sin(ang) * (r - d * 0.52), ry: ang, sx: w * 0.45, sy: 0.18, sz: 0.08 });
-    }
-    addInstanced(new THREE.BoxGeometry(1, 1, 1), skyTowerMat, towerPts);
-    addInstanced(new THREE.BoxGeometry(1, 1, 1), winStripMat, winPts);
+    // Crisp city park trees & manicured hedges lining avenues (instanced trunks + faceted foliage!)
+    const trunkMat = new THREE.MeshStandardMaterial({ color: '#5c4632', roughness: 0.94 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: '#466a3d', roughness: 0.88, flatShading: true });
+    const hedgePts = [];
+    const treePts = [];
+    const treeCoords = [
+      [-8.2, -5.2], [8.2, -5.2], [-8.2, 5.2], [8.2, 5.2],
+      [-5.6, -9.2], [5.6, -9.2], [-16.2, -4.8], [16.2, -4.8],
+      [-16.2, 4.8], [16.2, 4.8], [-4.8, -16.2], [4.8, -16.2],
+      [-4.8, 16.2], [4.8, 16.2], [-18.5, -14.5], [18.5, -14.5]
+    ];
+    treeCoords.slice(0, countOf(16)).forEach(([tx, tz]) => {
+      treePts.push({ x: tx, y: groundY + 0.85, z: tz, s: 0.9 + rnd() * 0.35 });
+      hedgePts.push({ x: tx + (rnd() - 0.5) * 0.4, y: groundY + 0.22, z: tz + (rnd() - 0.5) * 0.4, sx: 1.0, sy: 0.48, sz: 1.0 });
+    });
+    addInstanced(new THREE.CylinderGeometry(0.10, 0.16, 1.5, 6), trunkMat, treePts);
+    addInstanced(new THREE.DodecahedronGeometry(0.82, 0), leafMat,
+      treePts.map((p) => ({ x: p.x, y: groundY + 1.95 * p.s, z: p.z, ry: rnd() * Math.PI, sx: p.s * 0.95, sy: p.s * 1.1, sz: p.s * 0.95 })));
+    addInstanced(new THREE.BoxGeometry(1.1, 0.46, 1.1), concreteLight,
+      treePts.map((p) => ({ x: p.x, y: groundY + 0.20, z: p.z })));
+    addInstanced(new THREE.DodecahedronGeometry(0.44, 0), leafMat, hedgePts);
   } else if (themeId === 'board-space') {
     // Mature Deep-Space Lunar Colony: brushed-titanium octagonal launch apron, pressurized
     // corridor tubes, sculpted comms pylons, clustered basalt crags & distant crater ridge!

@@ -48,7 +48,7 @@ import {
   listenCardPlays
 } from './firebaseClient.js?v=11';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=4';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=5';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -718,8 +718,8 @@ const isTacticalBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpace
 const isAnyThemedBoardMode = isPirateBoardMode || isZombieBoardMode || isSpaceBoardMode ||
   isRpgBoardMode || isCubeBoardMode || isAdvBoardMode || isBlockyBoardMode || isWizBoardMode || isTacticalBoardMode;
 
-if (isSpaceBoardMode || isPirateBoardMode) {
-  // Open deep-space / tropical ocean horizon with NO overlapping default mountains
+if (isSpaceBoardMode || isPirateBoardMode || isTacticalBoardMode) {
+  // Open deep-space / tropical ocean / full 360° city horizon with NO overlapping default snow mountains
 } else if (isAnyThemedBoardMode) {
   // Distant horizon mountains so themed buildings, ships, towers & ground props never clip or overlap
   addMountainRing(26, 28, 36, 5.5, 11.0, 5.5, 9.5);
@@ -1210,37 +1210,98 @@ function addWizBattlefieldProps() {
 }
 
 function addTacticalBattlefieldProps() {
-  scene.background = new THREE.Color('#232b36');
-  scene.fog = new THREE.FogExp2('#2b3440', 0.015);
+  // Bright overcast daylight city sky + soft aerial perspective haze (zero dark black silhouettes!)
+  scene.background = new THREE.Color('#869cb3');
+  scene.fog = new THREE.FogExp2('#8096ac', 0.0115);
   groundMesh.material.map = null;
   groundMesh.material.normalMap = null;
-  groundMesh.material.color.set('#2d333c');
-  groundMesh.material.roughness = 0.92;
+  groundMesh.material.color.set('#48505c');
+  groundMesh.material.roughness = 0.90;
   groundMesh.material.needsUpdate = true;
 
+  // Swap board slab from muddy brown soil to sleek architectural concrete plaza base
+  slabMat.map = concreteDiff || null;
+  slabMat.normalMap = concreteNor || null;
+  slabMat.color.set('#7a8492');
+  slabMat.roughness = 0.86;
+  slabMat.metalness = 0.06;
+  slabMat.needsUpdate = true;
+  rimMesh.material.color.set('#313844');
+
+  // Hide muddy default sandbags on the modern urban plaza? Keep clean corner concrete rim
   const tLoader = sharedPropLoader;
-  // Architectural 4-avenue urban skyline framing the arena (all cached/cloned!)
-  const props = [
-    // North Skyline Wall (high-rise backdrop)
-    { file: './models/tactical/b1_large.glb', x:   0.0, y: -0.82, z: -12.8, ry:  0.00, s: 0.82 },
-    { file: './models/tactical/b2_small.glb', x:  -6.8, y: -0.82, z: -12.0, ry:  0.00, s: 0.82 },
-    { file: './models/tactical/b3_small.glb', x:   6.8, y: -0.82, z: -12.0, ry:  0.00, s: 0.82 },
-    { file: './models/tactical/b1_small.glb', x: -12.6, y: -0.82, z: -11.4, ry:  0.35, s: 0.82 },
-    { file: './models/tactical/b3_big.glb',   x:  12.6, y: -0.82, z: -11.2, ry: -0.35, s: 0.82 },
-    // West Avenue Block
-    { file: './models/tactical/b2_large.glb', x: -12.2, y: -0.82, z:  -3.6, ry:  1.57, s: 0.78 },
-    { file: './models/tactical/b4.glb',       x: -11.8, y: -0.82, z:   5.2, ry:  1.57, s: 0.80 },
-    { file: './models/tactical/house1.glb',   x: -11.4, y: -0.82, z:  11.0, ry:  0.65, s: 0.90 },
-    // East Avenue Block
-    { file: './models/tactical/b3_big.glb',   x:  12.2, y: -0.82, z:   3.2, ry: -1.57, s: 0.78 },
-    { file: './models/tactical/b1_small.glb', x:  11.8, y: -0.82, z:  -5.4, ry: -1.57, s: 0.78 },
-    { file: './models/tactical/house2.glb',   x:  11.4, y: -0.82, z:  11.0, ry: -0.65, s: 0.90 },
-    // South Flank Houses (low height so camera sightline stays wide open!)
-    { file: './models/tactical/house2.glb',   x:  -6.4, y: -0.82, z:  12.2, ry:  0.08, s: 0.86 },
-    { file: './models/tactical/house1.glb',   x:   6.4, y: -0.82, z:  12.2, ry: -0.08, s: 0.86 },
-    { file: './models/tactical/b2_small.glb', x: -16.8, y: -0.82, z:  -8.4, ry:  0.20, s: 0.92 },
-    { file: './models/tactical/b4.glb',       x:  16.8, y: -0.82, z:  -8.4, ry: -0.20, s: 0.92 }
+  const tacFiles = [
+    './models/tactical/b1_large.glb',
+    './models/tactical/b2_large.glb',
+    './models/tactical/b3_big.glb',
+    './models/tactical/b1_small.glb',
+    './models/tactical/b2_small.glb',
+    './models/tactical/b3_small.glb',
+    './models/tactical/b4.glb',
+    './models/tactical/house1.glb',
+    './models/tactical/house2.glb'
   ];
+
+  // Ring 1 — tight 4-avenue city frontage around the chessboard plaza
+  const props = [
+    // North frontage (facing player across the board)
+    { file: tacFiles[0], x:  -5.4, y: -0.82, z: -13.2, ry:  0.00, s: 0.82 },
+    { file: tacFiles[5], x:   0.0, y: -0.82, z: -13.4, ry:  0.00, s: 0.84 },
+    { file: tacFiles[2], x:   5.8, y: -0.82, z: -13.0, ry:  0.00, s: 0.82 },
+    { file: tacFiles[7], x: -11.6, y: -0.82, z: -12.6, ry:  0.00, s: 0.92 },
+    { file: tacFiles[8], x:  11.6, y: -0.82, z: -12.6, ry:  0.00, s: 0.92 },
+    // West avenue
+    { file: tacFiles[1], x: -12.8, y: -0.82, z:  -5.6, ry:  1.57, s: 0.82 },
+    { file: tacFiles[6], x: -12.6, y: -0.82, z:   5.4, ry:  1.57, s: 0.82 },
+    // East avenue
+    { file: tacFiles[3], x:  12.6, y: -0.82, z:  -5.4, ry: -1.57, s: 0.82 },
+    { file: tacFiles[4], x:  12.8, y: -0.82, z:   5.6, ry: -1.57, s: 0.84 },
+    // South corners (wide open center so +Z camera stays completely clear!)
+    { file: tacFiles[8], x: -11.4, y: -0.82, z:  12.6, ry:  Math.PI, s: 0.88 },
+    { file: tacFiles[7], x:  11.4, y: -0.82, z:  12.6, ry:  Math.PI, s: 0.88 }
+  ];
+
+  // Ring 2 — dense mid-city blocks filling EVERY sightline gap across 360° (all cloned from cached 9 GLBs!)
+  const ring2Count = gfxCfg.quality === 'low' ? 14 : 20;
+  for (let i = 0; i < ring2Count; i++) {
+    const ang = (i / ring2Count) * Math.PI * 2 + 0.12;
+    const tx = Math.cos(ang) * 21.5;
+    const tz = Math.sin(ang) * 21.5;
+    // Keep narrow main avenues clear along X=0 and Z=0
+    if (Math.abs(tx) < 3.4 || Math.abs(tz) < 3.4) continue;
+    const f = tacFiles[(i * 5 + 2) % tacFiles.length];
+    const isTall = f.includes('large') || f.includes('big');
+    props.push({
+      file: f,
+      x: tx,
+      y: -0.82,
+      z: tz,
+      ry: Math.atan2(-tx, -tz),
+      s: isTall ? 0.96 : 0.92
+    });
+  }
+
+  // Ring 3 — outer city skyline stretching seamlessly to the horizon fog (desktop/balanced+ only)
+  if (gfxCfg.quality !== 'low') {
+    const ring3Count = 24;
+    for (let i = 0; i < ring3Count; i++) {
+      const ang = (i / ring3Count) * Math.PI * 2 + 0.06;
+      const r = 30.5 + ((i % 3) * 3.0);
+      const tx = Math.cos(ang) * r;
+      const tz = Math.sin(ang) * r;
+      if (Math.abs(tx) < 3.6 || Math.abs(tz) < 3.6) continue;
+      const f = tacFiles[(i * 3 + 1) % tacFiles.length];
+      props.push({
+        file: f,
+        x: tx,
+        y: -0.82,
+        z: tz,
+        ry: Math.atan2(-tx, -tz),
+        s: f.includes('large') || f.includes('big') ? 1.15 : 1.04
+      });
+    }
+  }
+
   placeCachedGLBProps(tLoader, props, { groundAlign: true });
 }
 
@@ -1393,11 +1454,11 @@ function applyBattlefieldTheme() {
     hemiLight.intensity = gfxCfg.extraLights ? 0.78 : 1.05;
     if (scene.fog) scene.fog.color.set('#050a18');
   } else if (activeBoardThemeId === 'board-tactical' && !nightOps) {
-    sunLight.color.set('#eef2f6');
-    sunLight.intensity = 2.25;
-    hemiLight.color.set('#94a3b8');
-    hemiLight.intensity = gfxCfg.extraLights ? 0.85 : 1.12;
-    if (scene.fog) scene.fog.color.set('#2b3440');
+    sunLight.color.set('#fff7ea');
+    sunLight.intensity = 2.45;
+    hemiLight.color.set('#d8e8f8');
+    hemiLight.intensity = gfxCfg.extraLights ? 1.25 : 1.45;
+    if (scene.fog) scene.fog.color.set('#8096ac');
   } else {
     sunLight.color.set(nightOps ? '#93c5fd' : '#ffe4b5');
     sunLight.intensity = nightOps ? 1.05 : 2.6;
