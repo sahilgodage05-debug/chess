@@ -5594,6 +5594,21 @@ function refreshLobbyStage() {
   const pLvl = getPlayerLevelInfo(prog).level;
   const prefs = loadLobbyStagePrefs();
 
+  // 1) Optional read-only URL preview (?previewLobby=board-pirate etc.) — never saves or unlocks anything!
+  const previewLobbyParam = new URLSearchParams(window.location.search).get('previewLobby');
+  if (previewLobbyParam && (previewLobbyParam === 'default' || LOBBY_BOARD_THEMES[previewLobbyParam])) {
+    const pTheme = getLobbyBoardTheme(previewLobbyParam);
+    applyLobbyStage({
+      boardThemeId: pTheme.id,
+      skyId: pTheme.defaultSky || 'auto',
+      decorId: pTheme.defaultDecor || 'auto',
+      ringId: pTheme.defaultRing || 'auto',
+      particles: prefs.particles,
+      isLeaderOverride: false
+    });
+    return;
+  }
+
   // 2) Active Squad where ANOTHER player is Team Lead -> show Leader's lobby background!
   const myEmail = (getUser().email || '').toLowerCase();
   const lead = currentSquad?.id ? currentSquad.leader : null;
