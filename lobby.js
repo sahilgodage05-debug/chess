@@ -3246,8 +3246,11 @@ function openShop() {
           if (!ok) return;
           purchaseToken = typeof billingRes === 'object' ? (billingRes.purchaseToken || billingRes.token || '') : '';
         } else {
-          const ok = window.confirm(`Google Play Billing (Preview Mode)\n\nBuy +${pack.coins.toLocaleString('en-IN')} Coins for ₹${pack.inr}?`);
-          if (!ok) return;
+          showShopConfirmToast('🔒 Coin packs available soon in the Android app!');
+          if (recruitTicker) {
+            recruitTicker.textContent = `ℹ️ ₹${pack.inr} coin pack coming soon in Android App — earn free coins from Matches, Puzzles & Daily Rewards!`;
+          }
+          return;
         }
         const ledger = recordVerifiedPurchase(pack.sku, purchaseToken, pack.coins);
         if (ledger.duplicate) {
