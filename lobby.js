@@ -262,6 +262,8 @@ const keyLight = new THREE.DirectionalLight('#fff5e4', gfxCfg.extraLights ? 1.85
 keyLight.position.set(2.2, 4.2, 4.8);
 keyLight.castShadow = gfxCfg.shadows;
 keyLight.shadow.mapSize.set(gfxCfg.shadowMapSize, gfxCfg.shadowMapSize);
+keyLight.shadow.bias = -0.0015;
+keyLight.shadow.normalBias = 0.04;
 scene.add(keyLight);
 
 const lobbyExtraLightsGroup = new THREE.Group();
@@ -402,26 +404,21 @@ const LOBBY_THEME_WORLD_PROPS = {
   },
   'board-space': {
     props: [
-      { file: './models/space/ship_frog.glb', x:  -6.2, y:  0.42, z:  -7.8, ry:  0.58, s: 0.78 },
-      { file: './models/space/ship_bee.glb',  x:   6.4, y:  0.58, z:  -7.6, ry: -2.42, s: 0.80 },
-      { file: './models/space/rover.glb',     x:  -5.6, y: -0.65, z:  -4.6, ry:  0.72, s: 0.76 },
-      { file: './models/space/rover.glb',     x:   5.8, y: -0.65, z:  -4.6, ry: -2.42, s: 0.76 },
-      { file: './models/space/dome.glb',      x:  -6.4, y: -0.65, z: -12.2, ry:  0.35, s: 0.64 },
-      { file: './models/space/dome.glb',      x:   6.4, y: -0.65, z: -12.2, ry: -0.35, s: 0.64 },
-      { file: './models/space/dome.glb',      x:   0.0, y: -0.65, z: -15.4, ry:  0.00, s: 0.72 },
-      { file: './models/space/dome.glb',      x: -11.2, y: -0.65, z:  -8.4, ry: -0.80, s: 0.50 },
-      { file: './models/space/dome.glb',      x:  11.2, y: -0.65, z:  -8.4, ry:  0.80, s: 0.50 },
-      { file: './models/space/solar.glb',     x:  -3.6, y: -0.65, z: -11.4, ry:  0.18, s: 0.96 },
-      { file: './models/space/solar.glb',     x:   0.0, y: -0.65, z: -11.8, ry:  0.18, s: 0.96 },
-      { file: './models/space/solar.glb',     x:   3.6, y: -0.65, z: -11.4, ry:  0.18, s: 0.96 },
-      { file: './models/space/solar.glb',     x:  -8.6, y: -0.65, z:  -4.8, ry:  0.55, s: 0.88 },
-      { file: './models/space/solar.glb',     x:   8.6, y: -0.65, z:  -4.8, ry: -0.55, s: 0.88 },
-      { file: './models/space/rock.glb',      x: -10.8, y: -0.65, z:  -2.2, ry:  0.4,  s: 1.15 },
-      { file: './models/space/rock.glb',      x:  10.8, y: -0.65, z:  -2.2, ry:  1.9,  s: 1.15 },
-      { file: './models/space/rock.glb',      x:  -2.8, y: -0.65, z: -14.8, ry:  1.1,  s: 1.25 },
-      { file: './models/space/rock.glb',      x:   2.8, y: -0.65, z: -14.8, ry:  2.4,  s: 1.25 },
-      { file: './models/space/planet1.glb',   x: -16.0, y:  8.6,  z: -21.5, ry:  0.30, s: 2.25 },
-      { file: './models/space/planet2.glb',   x:  18.0, y: 10.0,  z: -23.5, ry:  1.10, s: 1.95 }
+      { file: './models/space/ship_frog.glb', x:  -9.2, y:  0.35, z:  -3.0, ry:  0.52, s: 0.80 },
+      { file: './models/space/ship_bee.glb',  x:   9.4, y:  0.58, z:  -1.2, ry: -2.45, s: 0.82 },
+      { file: './models/space/rover.glb',     x:  -7.8, y: -0.65, z:   3.6, ry:  0.82, s: 0.78 },
+      { file: './models/space/rover.glb',     x:   7.8, y: -0.65, z:  -4.4, ry: -2.35, s: 0.76 },
+      { file: './models/space/dome.glb',      x:  -5.6, y: -0.65, z: -11.2, ry:  0.35, s: 0.60 },
+      { file: './models/space/dome.glb',      x:   5.2, y: -0.65, z: -10.4, ry: -0.35, s: 0.62 },
+      { file: './models/space/dome.glb',      x:   9.6, y: -0.65, z:  -8.8, ry:  0.40, s: 0.48 },
+      { file: './models/space/dome.glb',      x: -10.4, y: -0.65, z:  -8.8, ry: -0.80, s: 0.46 },
+      { file: './models/space/solar.glb',     x:  -3.6, y: -0.65, z: -13.6, ry:  0.22, s: 0.92 },
+      { file: './models/space/solar.glb',     x:   0.0, y: -0.65, z: -14.2, ry:  0.22, s: 0.92 },
+      { file: './models/space/solar.glb',     x:   3.6, y: -0.65, z: -13.6, ry:  0.22, s: 0.92 },
+      { file: './models/space/rock.glb',      x: -13.2, y: -0.65, z:   1.4, ry:  0.4,  s: 1.10 },
+      { file: './models/space/rock.glb',      x:  13.2, y: -0.65, z:   1.4, ry:  1.9,  s: 1.10 },
+      { file: './models/space/planet1.glb',   x: -17.0, y:  9.2,  z: -22.5, ry:  0.30, s: 2.15 },
+      { file: './models/space/planet2.glb',   x:  19.5, y: 10.8,  z: -24.5, ry:  1.10, s: 1.85 }
     ]
   },
   'board-zombie': {
@@ -1256,14 +1253,13 @@ function fitAndGroundLobbyKing(gltf, kingInfo, posX) {
       mixer = new THREE.AnimationMixer(model);
       mixer.clipAction(idle).play();
       mixer.update(0.016);
-    } else {
+    } else if (kingInfo?.id !== 'cube-king') {
       const calm = clips.find((c) => /(^|\|)walk(\.\d+)?$/i.test(c.name || ''));
       if (calm) {
         const poseMixer = new THREE.AnimationMixer(model);
         const a = poseMixer.clipAction(calm);
         a.play();
         poseMixer.update(0.0);
-        // Do NOT return poseMixer so it stays calmly frozen upright with gentle breathing scale!
       }
     }
   }
@@ -1307,10 +1303,12 @@ function fitAndGroundLobbyKing(gltf, kingInfo, posX) {
   const baseY = (floats ? (KING_PEDESTAL_TOP_Y + 0.16) : (KING_PEDESTAL_TOP_Y - 0.006)) - fitBox.min.y;
   model.position.set(-center.x + posX, baseY, -center.z);
 
+  const disableSelfShadow = isMobileDevice || kingInfo?.id === 'cube-king';
   model.traverse((c) => {
     if (c.isMesh) {
-      c.castShadow = !isMobileDevice;
-      c.receiveShadow = !isMobileDevice;
+      c.castShadow = !disableSelfShadow;
+      c.receiveShadow = !disableSelfShadow;
+      c.frustumCulled = false;
       if (c.material) {
         c.material.envMapIntensity = isMobileDevice ? 0.28 : 0.82;
         if (c.material.map) {
@@ -1407,6 +1405,46 @@ function loadLobbyKingModel(forceFallback = false) {
       kingBaseY = fitted.baseY;
       kingFloats = fitted.floats;
       requestLobbyShadowUpdate();
+      // Safety guard: ensure no stray non-King mesh can ever block or box-in the hero at (0, y, 0)!
+      const purgeStrayOriginBlockers = () => {
+        const tmpBox = new THREE.Box3();
+        const tmpCenter = new THREE.Vector3();
+        const tmpSize = new THREE.Vector3();
+        const found = [];
+        const isInsideAllowed = (o) => {
+          let p = o;
+          while (p) {
+            if (p === kingPivot || p === heroPedestal.group || p === ground || p === lobbyParticles) return true;
+            if (lobbyThemePropsRoot.userData._ambientPts && p === lobbyThemePropsRoot.userData._ambientPts.points) return true;
+            if (partnerSlots.some((s) => s.pedestal?.group === p || s.root === p)) return true;
+            p = p.parent;
+          }
+          return false;
+        };
+        scene.traverse((o) => {
+          if (!o.isMesh || !o.visible || isInsideAllowed(o)) return;
+          tmpBox.setFromObject(o);
+          if (!isFinite(tmpBox.min.y)) return;
+          tmpBox.getCenter(tmpCenter);
+          tmpBox.getSize(tmpSize);
+          // Skip flat floor/board tiles (low height)
+          if (tmpSize.y < 0.22) return;
+          if (Math.abs(tmpCenter.x) < 0.75 && Math.abs(tmpCenter.z) < 0.75 && tmpBox.max.y > 0.25 && tmpBox.min.y < 1.8) {
+            found.push({ name: o.name || '(unnamed)', cx: +tmpCenter.x.toFixed(2), cy: +tmpCenter.y.toFixed(2), cz: +tmpCenter.z.toFixed(2), sy: +tmpSize.y.toFixed(2) });
+            o.visible = false;
+          }
+        });
+        if (found.length > 0) console.warn('[LOBBY_ORIGIN_FIX] Hid stray mesh(es) blocking hero:', found);
+        window.__lobbyHeroDebug = {
+          kingId: kingInfo.id,
+          kingUrl: targetUrl,
+          kingPivotChildren: kingPivot.children.length,
+          hidStray: found
+        };
+      };
+      purgeStrayOriginBlockers();
+      setTimeout(purgeStrayOriginBlockers, 1200);
+      setTimeout(purgeStrayOriginBlockers, 3000);
       hideLobbyLoadingOverlay();
     },
     undefined,
