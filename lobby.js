@@ -10,7 +10,7 @@ import {
   loadAudioSettings,
   saveAudioSettings
 } from './graphicsSettings.js?v=5';
-import { warzoneAudio } from './audioEngine.js?v=28';
+import { warzoneAudio } from './audioEngine.js?v=29';
 import {
   createCamoTexture,
   createSandTexture,
@@ -1742,10 +1742,9 @@ function animate3D() {
   }
   renderer.render(scene, camera);
 }
-// Warm up the first lit frame immediately so the canvas is never pure black while GLBs stream in
+// Instant non-black clear (0.1ms) instead of blocking shader compile before GLBs start loading
 try {
-  requestLobbyShadowUpdate();
-  renderer.render(scene, camera);
+  renderer.clear(true, true, true);
 } catch (_) {}
 animate3D();
 document.addEventListener('visibilitychange', () => {
@@ -5757,8 +5756,9 @@ function syncLobbyAudioEngine() {
 }
 syncLobbyAudioEngine();
 function unlockLobbyAudio() {
-  warzoneAudio.init();
-  if (audioSettings.musicEnabled) warzoneAudio.startAmbienceAndMusic();
+  // Skip combat weapon MP3 preloads in the Lobby so the 3D King & arena load much faster!
+  warzoneAudio.init({ preloadCombatSfx: false });
+  if (audioSettings.musicEnabled) warzoneAudio.startAmbienceAndMusic({ preloadCombatSfx: false });
 }
 window.addEventListener('pointerdown', unlockLobbyAudio, { passive: true });
 window.addEventListener('keydown', unlockLobbyAudio, { passive: true });
@@ -5849,7 +5849,7 @@ lobbyMusicVolSlider?.addEventListener('input', () => {
   const pct = parseInt(lobbyMusicVolSlider.value, 10) || 0;
   audioSettings = saveAudioSettings({ musicVolume: pct / 100, musicEnabled: pct > 0 });
   syncLobbyAudioEngine();
-  if (audioSettings.musicEnabled) warzoneAudio.startAmbienceAndMusic();
+  if (audioSettings.musicEnabled) warzoneAudio.startAmbienceAndMusic({ preloadCombatSfx: false });
   renderAudioSettingsUI();
   if (gfxStatusNote) gfxStatusNote.textContent = `🎵 Music set to ${pct}% (synced with matches).`;
 });
@@ -5859,7 +5859,7 @@ lobbyMusicToggleBtn?.addEventListener('click', () => {
   const vol = nextEnabled && audioSettings.musicVolume <= 0 ? 0.35 : audioSettings.musicVolume;
   audioSettings = saveAudioSettings({ musicEnabled: nextEnabled, musicVolume: vol });
   syncLobbyAudioEngine();
-  if (nextEnabled) warzoneAudio.startAmbienceAndMusic();
+  if (nextEnabled) warzoneAudio.startAmbienceAndMusic({ preloadCombatSfx: false });
   renderAudioSettingsUI();
   if (gfxStatusNote) gfxStatusNote.textContent = nextEnabled ? `🎵 Music ON (${Math.round(vol * 100)}%)` : '🔇 Music Muted';
 });

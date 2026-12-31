@@ -48,29 +48,27 @@ class WarzoneAudioEngine {
     } catch (_) {}
   }
 
-  _startStaggeredSfxPreload() {
+  _startStaggeredSfxPreload(baseDelayMs = 1200) {
     if (this.sfxQueueStarted) return;
     this.sfxQueueStarted = true;
     const queue = [
-      ['pistol', './audio/pistol.mp3', 0],
-      ['ak47', './audio/ak47.mp3', 280],
-      ['sniper', './audio/sniper.mp3', 600],
-      ['boom', './audio/boom.mp3', 920]
+      ['pistol', './audio/pistol.mp3', baseDelayMs],
+      ['ak47', './audio/ak47.mp3', baseDelayMs + 350],
+      ['sniper', './audio/sniper.mp3', baseDelayMs + 750],
+      ['boom', './audio/boom.mp3', baseDelayMs + 1150]
     ];
     for (const [name, url, delay] of queue) {
-      if (delay === 0) {
-        this._loadSfxBuffer(name, url);
-      } else {
-        this.sfxStaggerTimers.push(setTimeout(() => this._loadSfxBuffer(name, url), delay));
-      }
+      this.sfxStaggerTimers.push(setTimeout(() => this._loadSfxBuffer(name, url), delay));
     }
   }
 
-  init() {
+  init(opts = {}) {
+    const preloadCombatSfx = opts.preloadCombatSfx !== false;
     if (this.ctx) {
       if (this.ctx.state === 'suspended' && !this.appBackgrounded) {
         this.ctx.resume().catch(() => {});
       }
+      if (preloadCombatSfx && !this.sfxQueueStarted) this._startStaggeredSfxPreload(1200);
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -93,12 +91,12 @@ class WarzoneAudioEngine {
       data[i] = Math.random() * 2 - 1;
     }
 
-    // Stagger MP3 fetch+decode so the first tap doesn't stall mobile CPUs
-    this._startStaggeredSfxPreload();
+    // Only preload combat weapon MP3s inside matches, deferred so 3D models get full bandwidth first!
+    if (preloadCombatSfx) this._startStaggeredSfxPreload(1200);
   }
 
-  startAmbienceAndMusic() {
-    this.init();
+  startAmbienceAndMusic(opts = {}) {
+    this.init(opts);
     if (!this.ctx) return;
 
     // Retry unlocking/resuming if user interacted before audio finished unlocking
@@ -147,7 +145,7 @@ class WarzoneAudioEngine {
     }
     const audio = new Audio('./audio/bgm.mp3');
     audio.loop = true;
-    audio.preload = 'auto';
+    audio.preload = 'none';
     audio.volume = Math.min(1, this.musicVolume * 1.15);
     this.bgmAudio = audio;
     audio.addEventListener('error', () => {

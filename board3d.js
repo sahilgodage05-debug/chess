@@ -90,7 +90,7 @@ import {
   loadPuzzleProgress,
   DAILY_PUZZLES
 } from './dailyPuzzles.js?v=3';
-import { warzoneAudio } from './audioEngine.js?v=28';
+import { warzoneAudio } from './audioEngine.js?v=29';
 
 const TILE_SIZE = 1.05;
 const BOARD_SPAN = TILE_SIZE * 8;
@@ -5742,10 +5742,9 @@ const onlineTeamSkins = (isOnlineMatch && onlineMatchMeta)
       b: Array.isArray(onlineMatchMeta.blackMeta?.equippedItems) ? onlineMatchMeta.blackMeta.equippedItems : []
     }
   : null;
-// Warm up GPU context immediately with a lit non-black frame while 3D units stream in
+// Instant non-black clear (0.1ms) so GLB downloads start immediately with zero shader-compile stall
 try {
-  requestShadowUpdate();
-  renderer.render(scene, camera);
+  renderer.clear(true, true, true);
 } catch (_) {}
 const preloadEquipped = onlineTeamSkins
   ? [...new Set([...onlineTeamSkins.w, ...onlineTeamSkins.b, ...boardEquippedForTheme, ...previewSkinsList])]
