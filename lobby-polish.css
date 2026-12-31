@@ -3284,21 +3284,37 @@ html[data-ui-theme] .ff-mini-btn:hover {
     bottom: auto !important;
     transform: none !important;
     display: grid !important;
-    grid-template-columns: repeat(2, minmax(46px, 50px)) !important;
-    gap: 3px !important;
-    max-height: calc(100dvh - 130px) !important;
+    grid-template-columns: repeat(2, minmax(56px, 64px)) !important;
+    gap: 5px !important;
+    max-height: calc(100dvh - 142px) !important;
     overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
     scrollbar-width: none !important;
   }
   .ff-left-rail::-webkit-scrollbar { display: none; }
   .ff-left-rail .rail-btn {
     width: 100% !important;
-    min-height: 30px !important;
-    height: 32px !important;
-    padding: 2px 2px !important;
-    gap: 1px !important;
-    font-size: 0.52rem !important;
+    height: auto !important;
+    min-height: 46px !important;
+    padding: 5px 4px !important;
+    gap: 2px !important;
+    font-size: 0.58rem !important;
+    line-height: 1.1 !important;
     border-radius: 10px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .ff-left-rail .rail-btn svg {
+    width: 18px !important;
+    height: 18px !important;
+    flex-shrink: 0 !important;
+  }
+  .ff-left-rail .rail-btn span {
+    line-height: 1.1 !important;
+    white-space: nowrap !important;
+    font-size: 0.56rem !important;
   }
 }
 @media (max-width: 700px) and (orientation: portrait) {

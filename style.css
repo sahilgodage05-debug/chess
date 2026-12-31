@@ -536,7 +536,10 @@ body {
   background: rgba(8, 12, 16, 0.8);
   display: grid;
   place-items: center;
-  padding: 16px;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   z-index: 50;
 }
 
@@ -547,6 +550,13 @@ body {
 .modal-card {
   width: 100%;
   max-width: 380px;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   background: #182028;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 18px;
@@ -1013,7 +1023,11 @@ body {
 /* Modal Card & Gradual Staggered Win / Lose / Draw Banner Animations */
 #resultModal:not(.hidden) .modal-card {
   animation: resultCardPop 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   position: relative;
 }
 #resultModal.res-victory .modal-card {
@@ -1136,6 +1150,57 @@ body {
   .first-blood-sticker img { width: 136px; height: 136px; }
   .result-fx-wrap { width: 148px; height: 138px; }
   .result-sticker-img { width: 128px; height: 128px; }
+}
+
+@media (max-height: 540px) {
+  #resultModal .modal-card {
+    max-width: min(460px, 92vw);
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 12px 16px 14px;
+  }
+  #resultModal .result-fx-wrap {
+    width: 92px;
+    height: 86px;
+    margin: 0 auto 2px;
+  }
+  #resultModal .result-sticker-img {
+    width: 82px;
+    height: 82px;
+  }
+  #resultModal .modal-icon {
+    font-size: 32px;
+    margin-bottom: 2px;
+  }
+  #resultModal:not(.hidden) #resultTitle {
+    font-size: 1.08rem;
+    padding: 2px 24px;
+    margin-top: 2px;
+    margin-bottom: 4px;
+  }
+  #resultModal .modal-sub {
+    font-size: 0.74rem;
+    margin-bottom: 6px;
+  }
+  #resultModal .coin-reward-box,
+  #resultModal .rank-unlock-box {
+    padding: 6px 10px;
+    margin: 6px auto;
+    font-size: 0.76rem;
+  }
+  #resultModal .coin-reward-box img {
+    width: 22px;
+    height: 22px;
+  }
+  #resultModal .modal-btn-row {
+    gap: 7px;
+    margin-top: 10px;
+  }
+  #resultModal .modal-btn-row .hud-btn {
+    padding: 7px 10px;
+    font-size: 0.78rem;
+    min-height: 36px;
+  }
 }
 
 
