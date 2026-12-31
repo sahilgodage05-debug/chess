@@ -85,7 +85,7 @@ import {
 } from './lobbyThemes.js?v=8';
 import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=9';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing, THEME_ARENA_META, buildAmbientArenaParticles } from './themeGrounds.js?v=8';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing, buildThemedArenaFrame, buildAmbientArenaParticles } from './themeGrounds.js?v=8';
 import { analyzeGameMoves } from './chessEngine.js?v=22';
 import {
   syncPlayerToCloud,
@@ -402,77 +402,92 @@ const LOBBY_THEME_WORLD_PROPS = {
   },
   'board-space': {
     props: [
-      { file: './models/space/ship_frog.glb', x:  -9.2, y:  0.35, z:  -3.0, ry:  0.52, s: 0.80 },
-      { file: './models/space/ship_bee.glb',  x:   9.4, y:  0.58, z:  -1.2, ry: -2.45, s: 0.82 },
-      { file: './models/space/rover.glb',     x:  -7.8, y: -0.65, z:   3.6, ry:  0.82, s: 0.78 },
-      { file: './models/space/rover.glb',     x:   7.8, y: -0.65, z:  -4.4, ry: -2.35, s: 0.76 },
-      { file: './models/space/dome.glb',      x:  -5.6, y: -0.65, z: -11.2, ry:  0.35, s: 0.60 },
-      { file: './models/space/dome.glb',      x:   5.2, y: -0.65, z: -10.4, ry: -0.35, s: 0.62 },
-      { file: './models/space/dome.glb',      x:   9.6, y: -0.65, z:  -8.8, ry:  0.40, s: 0.48 },
-      { file: './models/space/dome.glb',      x: -10.4, y: -0.65, z:  -8.8, ry: -0.80, s: 0.46 },
-      { file: './models/space/solar.glb',     x:  -3.6, y: -0.65, z: -13.6, ry:  0.22, s: 0.92 },
-      { file: './models/space/solar.glb',     x:   0.0, y: -0.65, z: -14.2, ry:  0.22, s: 0.92 },
-      { file: './models/space/solar.glb',     x:   3.6, y: -0.65, z: -13.6, ry:  0.22, s: 0.92 },
-      { file: './models/space/rock.glb',      x: -13.2, y: -0.65, z:   1.4, ry:  0.4,  s: 1.10 },
-      { file: './models/space/rock.glb',      x:  13.2, y: -0.65, z:   1.4, ry:  1.9,  s: 1.10 },
-      { file: './models/space/planet1.glb',   x: -17.0, y:  9.2,  z: -22.5, ry:  0.30, s: 2.15 },
-      { file: './models/space/planet2.glb',   x:  19.5, y: 10.8,  z: -24.5, ry:  1.10, s: 1.85 }
+      { file: './models/space/ship_frog.glb', x:  -6.2, y:  0.42, z:  -7.8, ry:  0.58, s: 0.78 },
+      { file: './models/space/ship_bee.glb',  x:   6.4, y:  0.58, z:  -7.6, ry: -2.42, s: 0.80 },
+      { file: './models/space/rover.glb',     x:  -5.6, y: -0.65, z:  -4.6, ry:  0.72, s: 0.76 },
+      { file: './models/space/rover.glb',     x:   5.8, y: -0.65, z:  -4.6, ry: -2.42, s: 0.76 },
+      { file: './models/space/dome.glb',      x:  -6.4, y: -0.65, z: -12.2, ry:  0.35, s: 0.64 },
+      { file: './models/space/dome.glb',      x:   6.4, y: -0.65, z: -12.2, ry: -0.35, s: 0.64 },
+      { file: './models/space/dome.glb',      x:   0.0, y: -0.65, z: -15.4, ry:  0.00, s: 0.72 },
+      { file: './models/space/dome.glb',      x: -11.2, y: -0.65, z:  -8.4, ry: -0.80, s: 0.50 },
+      { file: './models/space/dome.glb',      x:  11.2, y: -0.65, z:  -8.4, ry:  0.80, s: 0.50 },
+      { file: './models/space/solar.glb',     x:  -3.6, y: -0.65, z: -11.4, ry:  0.18, s: 0.96 },
+      { file: './models/space/solar.glb',     x:   0.0, y: -0.65, z: -11.8, ry:  0.18, s: 0.96 },
+      { file: './models/space/solar.glb',     x:   3.6, y: -0.65, z: -11.4, ry:  0.18, s: 0.96 },
+      { file: './models/space/solar.glb',     x:  -8.6, y: -0.65, z:  -4.8, ry:  0.55, s: 0.88 },
+      { file: './models/space/solar.glb',     x:   8.6, y: -0.65, z:  -4.8, ry: -0.55, s: 0.88 },
+      { file: './models/space/rock.glb',      x: -10.8, y: -0.65, z:  -2.2, ry:  0.4,  s: 1.15 },
+      { file: './models/space/rock.glb',      x:  10.8, y: -0.65, z:  -2.2, ry:  1.9,  s: 1.15 },
+      { file: './models/space/rock.glb',      x:  -2.8, y: -0.65, z: -14.8, ry:  1.1,  s: 1.25 },
+      { file: './models/space/rock.glb',      x:   2.8, y: -0.65, z: -14.8, ry:  2.4,  s: 1.25 },
+      { file: './models/space/planet1.glb',   x: -16.0, y:  8.6,  z: -21.5, ry:  0.30, s: 2.25 },
+      { file: './models/space/planet2.glb',   x:  18.0, y: 10.0,  z: -23.5, ry:  1.10, s: 1.95 }
     ]
   },
   'board-zombie': {
     props: [
-      { file: './models/zombie/pickup.glb',      x:  -7.8, y: -0.61, z:  -2.4, ry:  0.55, s: 0.82 },
-      { file: './models/zombie/truck.glb',       x:   8.2, y: -0.61, z:  -3.2, ry: -2.55, s: 0.78 },
-      { file: './models/zombie/container.glb',   x: -10.8, y: -0.65, z:  -8.6, ry:  0.35, s: 0.88 },
-      { file: './models/zombie/container.glb',   x:  10.8, y: -0.65, z:  -8.6, ry: -0.35, s: 0.88 },
-      { file: './models/zombie/container.glb',   x:   0.0, y: -0.65, z: -14.8, ry:  0.00, s: 0.92 },
-      { file: './models/zombie/watertower.glb',  x:  -7.4, y: -0.65, z: -13.4, ry:  0.4,  s: 0.82 },
-      { file: './models/zombie/watertower.glb',  x:   8.4, y: -0.65, z: -13.6, ry: -0.4,  s: 0.80 },
-      { file: './models/zombie/barrier.glb',     x:  -5.4, y: -0.65, z:  -6.8, ry:  0.32, s: 0.95 },
-      { file: './models/zombie/barrier.glb',     x:   5.4, y: -0.65, z:  -6.8, ry: -0.32, s: 0.95 },
-      { file: './models/zombie/streetlight.glb', x:  -7.2, y: -0.65, z:   2.4, ry:  0.75, s: 0.88 },
-      { file: './models/zombie/streetlight.glb', x:   7.2, y: -0.65, z:   2.4, ry: -2.35, s: 0.88 },
-      { file: './models/zombie/barrel.glb',      x:  -5.6, y: -0.65, z:  -4.6, ry:  0.2,  s: 0.95 },
-      { file: './models/zombie/barrel.glb',      x:   5.6, y: -0.65, z:  -4.6, ry:  1.1,  s: 0.95 }
+      { file: './models/zombie/container.glb',   x:  -5.6, y: -0.65, z:  -9.6, ry:  0.42, s: 0.88 },
+      { file: './models/zombie/container.glb',   x:   5.6, y: -0.65, z:  -9.6, ry: -0.42, s: 0.88 },
+      { file: './models/zombie/container.glb',   x:   0.0, y: -0.65, z: -13.8, ry:  0.00, s: 0.90 },
+      { file: './models/zombie/pickup.glb',      x:  -4.8, y: -0.61, z:  -5.4, ry:  0.65, s: 0.86 },
+      { file: './models/zombie/truck.glb',       x:   5.2, y: -0.61, z:  -5.8, ry: -2.45, s: 0.82 },
+      { file: './models/zombie/watertower.glb',  x:  -8.2, y: -0.65, z: -12.6, ry:  0.4,  s: 0.92 },
+      { file: './models/zombie/watertower.glb',  x:   8.2, y: -0.65, z: -12.6, ry: -0.4,  s: 0.92 },
+      { file: './models/zombie/barrier.glb',     x:  -3.6, y: -0.65, z:  -6.6, ry:  0.22, s: 1.00 },
+      { file: './models/zombie/barrier.glb',     x:   3.6, y: -0.65, z:  -6.6, ry: -0.22, s: 1.00 },
+      { file: './models/zombie/barrier.glb',     x:  -2.2, y: -0.65, z:  -9.2, ry:  0.08, s: 0.96 },
+      { file: './models/zombie/barrier.glb',     x:   2.2, y: -0.65, z:  -9.2, ry: -0.08, s: 0.96 },
+      { file: './models/zombie/streetlight.glb', x:  -5.2, y: -0.65, z:  -3.2, ry:  0.75, s: 0.92 },
+      { file: './models/zombie/streetlight.glb', x:   5.2, y: -0.65, z:  -3.2, ry: -2.35, s: 0.92 },
+      { file: './models/zombie/streetlight.glb', x:  -8.4, y: -0.65, z:  -7.8, ry:  0.55, s: 0.92 },
+      { file: './models/zombie/streetlight.glb', x:   8.4, y: -0.65, z:  -7.8, ry: -2.15, s: 0.92 },
+      { file: './models/zombie/barrel.glb',      x:  -3.2, y: -0.65, z:  -4.8, ry:  0.2,  s: 0.98 },
+      { file: './models/zombie/barrel.glb',      x:   3.2, y: -0.65, z:  -4.8, ry:  1.1,  s: 0.98 },
+      { file: './models/zombie/barrel.glb',      x:  -4.0, y: -0.65, z:  -5.2, ry:  0.8,  s: 0.94 },
+      { file: './models/zombie/barrel.glb',      x:   4.0, y: -0.65, z:  -5.2, ry:  2.0,  s: 0.94 }
     ]
   },
   'board-cube': {
     props: [
-      { file: './models/cube/tree1.glb',    x:  -8.4, y: -0.65, z:  -5.4, ry:  0.40, s: 1.65 },
-      { file: './models/cube/tree2.glb',    x:   8.4, y: -0.65, z:  -5.4, ry: -1.80, s: 1.65 },
-      { file: './models/cube/tree1.glb',    x: -11.8, y: -0.65, z: -11.2, ry:  0.25, s: 2.00 },
-      { file: './models/cube/tree2.glb',    x:  11.8, y: -0.65, z: -11.2, ry: -0.35, s: 2.00 },
-      { file: './models/cube/tree1.glb',    x:  -5.6, y: -0.65, z: -13.4, ry:  1.45, s: 1.90 },
-      { file: './models/cube/tree2.glb',    x:   5.6, y: -0.65, z: -13.4, ry: -1.25, s: 1.90 },
+      { file: './models/cube/tree1.glb',    x:  -8.4, y: -0.65, z:  -5.8, ry:  0.40, s: 1.65 },
+      { file: './models/cube/tree2.glb',    x:   8.4, y: -0.65, z:  -5.8, ry: -1.80, s: 1.65 },
+      { file: './models/cube/tree1.glb',    x: -11.8, y: -0.65, z: -11.6, ry:  0.25, s: 2.00 },
+      { file: './models/cube/tree2.glb',    x:  11.8, y: -0.65, z: -11.6, ry: -0.35, s: 2.00 },
+      { file: './models/cube/tree1.glb',    x:  -5.8, y: -0.65, z: -13.6, ry:  1.45, s: 1.85 },
+      { file: './models/cube/tree2.glb',    x:   5.8, y: -0.65, z: -13.6, ry: -1.25, s: 1.85 },
       { file: './models/cube/deadtree.glb', x: -13.4, y: -0.65, z:  -2.2, ry:  0.30, s: 1.55 },
-      { file: './models/cube/crystal.glb',  x:   0.0, y: -0.65, z: -12.6, ry:  0.40, s: 1.85 },
-      { file: './models/cube/crystal.glb',  x:  -6.4, y: -0.65, z:  -3.2, ry: -0.80, s: 1.40 },
-      { file: './models/cube/crystal.glb',  x:   6.4, y: -0.65, z:  -3.2, ry:  0.50, s: 1.40 },
+      // Moved crystal cleanly off x=0 so no purple crystal pokes behind Obsidian Troll's head!
+      { file: './models/cube/crystal.glb',  x:  -4.6, y: -0.65, z: -10.8, ry:  0.40, s: 1.65 },
+      { file: './models/cube/crystal.glb',  x:   4.6, y: -0.65, z: -10.8, ry: -0.40, s: 1.65 },
+      { file: './models/cube/crystal.glb',  x:  -6.8, y: -0.65, z:  -3.6, ry: -0.80, s: 1.40 },
+      { file: './models/cube/crystal.glb',  x:   6.8, y: -0.65, z:  -3.6, ry:  0.50, s: 1.40 },
       { file: './models/cube/rock1.glb',    x:  -9.6, y: -0.65, z:   2.2, ry:  0.90, s: 1.55 },
       { file: './models/cube/rock2.glb',    x:   9.6, y: -0.65, z:   2.2, ry:  0.20, s: 1.55 },
-      { file: './models/cube/cart.glb',     x:   7.0, y: -0.65, z:  -8.4, ry: -0.60, s: 1.32 },
-      { file: './models/cube/chest.glb',    x:  -5.8, y: -0.65, z:  -7.2, ry:  0.50, s: 1.25 },
-      { file: './models/cube/sheep.glb',    x:   5.6, y: -0.65, z:  -6.8, ry: -2.10, s: 1.15 }
+      { file: './models/cube/cart.glb',     x:   6.8, y: -0.65, z:  -8.4, ry: -0.60, s: 1.32 },
+      { file: './models/cube/chest.glb',    x:  -5.6, y: -0.65, z:  -7.2, ry:  0.50, s: 1.25 },
+      { file: './models/cube/sheep.glb',    x:   5.2, y: -0.65, z:  -6.8, ry: -2.10, s: 1.15 }
     ]
   },
   'board-blocky': {
     groundAlign: true,
     props: [
-      { file: './models/blocky/wall_gate.glb',     x:   0.0, y: -0.65, z: -12.4, ry:  0.00, s: 2.35 },
-      { file: './models/blocky/pointy_tower.glb',  x:  -9.4, y: -0.65, z:  -9.4, ry:  0.40, s: 1.60 },
-      { file: './models/blocky/pointy_tower.glb',  x:   9.4, y: -0.65, z:  -9.4, ry: -0.40, s: 1.60 },
-      { file: './models/blocky/large_tower.glb',   x: -12.8, y: -0.65, z:  -3.2, ry:  0.80, s: 1.55 },
-      { file: './models/blocky/square_tower.glb',  x:  12.8, y: -0.65, z:  -3.2, ry: -1.20, s: 1.55 },
-      { file: './models/blocky/simple_tower.glb',  x:  -5.8, y: -0.65, z: -11.4, ry:  0.20, s: 1.50 },
-      { file: './models/blocky/small_tower.glb',   x:   5.8, y: -0.65, z: -11.4, ry: -0.20, s: 1.50 },
-      { file: './models/blocky/tall_wall.glb',     x: -11.6, y: -0.65, z:  -8.4, ry:  1.10, s: 2.15 },
-      { file: './models/blocky/wall_bricks.glb',   x:  11.6, y: -0.65, z:  -8.4, ry: -1.10, s: 2.15 },
-      { file: './models/blocky/watch_tower.glb',   x: -13.6, y: -0.65, z: -13.4, ry:  0.60, s: 1.65 },
-      { file: './models/blocky/watch_tower.glb',   x:  13.6, y: -0.65, z: -13.4, ry: -0.60, s: 1.65 },
-      { file: './models/blocky/banner.glb',        x:  -6.4, y: -0.65, z:  -3.8, ry:  1.25, s: 2.35 },
-      { file: './models/blocky/banner.glb',        x:   6.4, y: -0.65, z:  -3.8, ry: -1.25, s: 2.35 },
-      { file: './models/blocky/well.glb',          x:  -7.2, y: -0.65, z:  -6.4, ry:  0.50, s: 2.15 },
-      { file: './models/blocky/target.glb',        x:   7.2, y: -0.65, z:  -6.4, ry: -1.20, s: 1.80 }
+      { file: './models/blocky/wall_gate.glb',     x:   0.0, y: -0.65, z: -14.2, ry:  0.00, s: 2.35 },
+      { file: './models/blocky/pointy_tower.glb',  x:  -5.8, y: -0.65, z: -12.4, ry:  0.35, s: 1.65 },
+      { file: './models/blocky/pointy_tower.glb',  x:   5.8, y: -0.65, z: -12.4, ry: -0.35, s: 1.65 },
+      { file: './models/blocky/large_tower.glb',   x:  -9.4, y: -0.65, z:  -9.2, ry:  0.65, s: 1.65 },
+      { file: './models/blocky/square_tower.glb',  x:   9.4, y: -0.65, z:  -9.2, ry: -0.65, s: 1.65 },
+      { file: './models/blocky/simple_tower.glb',  x:  -4.2, y: -0.65, z:  -9.6, ry:  0.20, s: 1.48 },
+      { file: './models/blocky/small_tower.glb',   x:   4.2, y: -0.65, z:  -9.6, ry: -0.20, s: 1.48 },
+      { file: './models/blocky/tall_wall.glb',     x:  -7.8, y: -0.65, z: -11.4, ry:  0.75, s: 2.05 },
+      { file: './models/blocky/wall_bricks.glb',   x:   7.8, y: -0.65, z: -11.4, ry: -0.75, s: 2.05 },
+      { file: './models/blocky/watch_tower.glb',   x: -11.8, y: -0.65, z:  -5.6, ry:  0.80, s: 1.65 },
+      { file: './models/blocky/watch_tower.glb',   x:  11.8, y: -0.65, z:  -5.6, ry: -0.80, s: 1.65 },
+      { file: './models/blocky/banner.glb',        x:  -3.6, y: -0.65, z:  -5.8, ry:  0.80, s: 2.35 },
+      { file: './models/blocky/banner.glb',        x:   3.6, y: -0.65, z:  -5.8, ry: -0.80, s: 2.35 },
+      { file: './models/blocky/well.glb',          x:  -5.4, y: -0.65, z:  -6.4, ry:  0.50, s: 2.25 },
+      { file: './models/blocky/target.glb',        x:   5.4, y: -0.65, z:  -6.4, ry: -0.80, s: 1.95 },
+      { file: './models/blocky/dummy.glb',         x:  -6.6, y: -0.65, z:  -4.8, ry:  0.65, s: 1.75 },
+      { file: './models/blocky/dummy.glb',         x:   6.6, y: -0.65, z:  -4.8, ry: -0.65, s: 1.75 }
     ]
   },
   'board-adv': {
@@ -499,19 +514,22 @@ const LOBBY_THEME_WORLD_PROPS = {
   },
   'board-rpg': {
     props: [
-      { file: './models/rpg/temple.glb',   x:   0.0, y: -0.65, z: -13.4, ry:  0.00, s: 4.50 },
-      { file: './models/rpg/barracks.glb', x: -11.4, y: -0.65, z:  -4.2, ry:  0.48, s: 4.50 },
-      { file: './models/rpg/archery.glb',  x:  11.4, y: -0.65, z:  -4.2, ry: -0.48, s: 4.50 },
-      { file: './models/rpg/mine.glb',     x: -12.8, y: -0.65, z: -11.6, ry:  0.80, s: 4.40 },
-      { file: './models/rpg/barracks.glb', x:  12.8, y: -0.65, z: -11.6, ry: -0.80, s: 4.40 },
-      { file: './models/rpg/tower.glb',    x:  -7.2, y: -0.65, z:  -9.6, ry:  0.55, s: 5.00 },
-      { file: './models/rpg/tower.glb',    x:   7.2, y: -0.65, z:  -9.6, ry: -0.55, s: 5.00 },
-      { file: './models/rpg/pines.glb',    x:  -5.6, y: -0.65, z: -14.8, ry:  0.20, s: 5.80 },
-      { file: './models/rpg/trees.glb',    x:   5.6, y: -0.65, z: -14.8, ry:  1.40, s: 5.80 },
-      { file: './models/rpg/pines.glb',    x: -15.6, y: -0.65, z:  -6.2, ry:  0.90, s: 6.00 },
-      { file: './models/rpg/trees.glb',    x:  15.6, y: -0.65, z:  -6.2, ry: -1.10, s: 6.00 },
-      { file: './models/rpg/gold.glb',     x:  -6.6, y: -0.65, z:  -5.4, ry:  0.40, s: 3.30 },
-      { file: './models/rpg/gold.glb',     x:   6.6, y: -0.65, z:  -5.4, ry: -0.40, s: 3.30 }
+      // Pushed temple cleanly back & separated pine/tree groves to far left/right (ZERO overlapping trees!)
+      { file: './models/rpg/temple.glb',   x:   0.0, y: -0.65, z: -16.8, ry:  0.00, s: 3.65 },
+      { file: './models/rpg/tower.glb',    x:  -6.4, y: -0.65, z: -12.6, ry:  0.35, s: 4.90 },
+      { file: './models/rpg/tower.glb',    x:   6.4, y: -0.65, z: -12.6, ry: -0.35, s: 4.90 },
+      { file: './models/rpg/barracks.glb', x:  -9.6, y: -0.65, z:  -7.4, ry:  0.52, s: 4.20 },
+      { file: './models/rpg/archery.glb',  x:   9.6, y: -0.65, z:  -7.4, ry: -0.52, s: 4.20 },
+      { file: './models/rpg/mine.glb',     x: -14.8, y: -0.65, z: -12.8, ry:  0.80, s: 4.20 },
+      { file: './models/rpg/barracks.glb', x:  14.8, y: -0.65, z: -12.8, ry: -0.80, s: 4.20 },
+      { file: './models/rpg/pines.glb',    x: -13.6, y: -0.65, z:  -8.2, ry:  0.30, s: 5.00 },
+      { file: './models/rpg/trees.glb',    x:  13.6, y: -0.65, z:  -8.2, ry:  1.40, s: 5.00 },
+      { file: './models/rpg/pines.glb',    x: -12.2, y: -0.65, z: -16.8, ry:  0.90, s: 5.40 },
+      { file: './models/rpg/trees.glb',    x:  12.2, y: -0.65, z: -16.8, ry: -1.10, s: 5.40 },
+      { file: './models/rpg/gold.glb',     x:  -5.4, y: -0.65, z:  -5.8, ry:  0.40, s: 3.10 },
+      { file: './models/rpg/gold.glb',     x:   5.4, y: -0.65, z:  -5.8, ry: -0.40, s: 3.10 },
+      { file: './models/rpg/barrel.glb',   x:  -4.4, y: -0.65, z:  -5.0, ry:  0.20, s: 2.80 },
+      { file: './models/rpg/barrel.glb',   x:   4.4, y: -0.65, z:  -5.0, ry:  1.10, s: 2.80 }
     ]
   },
   'board-wiz': {
@@ -1032,9 +1050,9 @@ const DEFAULT_LOBBY_KING = {
 
 const LOBBY_KING_SKINS = {
   'skin-king-royal': { id: 'skin-king-royal', name: 'Aegis Sovereign',    url: './models/skins/king_royal.glb',  accent: '#38bdf8', floats: false, height: 1.66, maxSpan: 1.08 },
-  'pirate-king':     { id: 'pirate-king',     name: 'Captain Barbarossa', url: './models/skins/pirate_king.glb', accent: '#f59e0b', floats: false, height: 1.64, maxSpan: 1.08 },
+  'pirate-king':     { id: 'pirate-king',     name: 'Captain Barbarossa', url: './models/skins/pirate_king.glb', accent: '#f59e0b', floats: false, height: 1.82, maxSpan: 1.22 },
   'zombie-king':     { id: 'zombie-king',     name: 'Warden Matt',        url: './models/skins/zombie_king.glb', accent: '#4ade80', floats: false, height: 1.65, maxSpan: 1.08 },
-  'space-king':      { id: 'space-king',      name: 'Hyperion Mech',      url: './models/skins/space_king.glb',  accent: '#22d3ee', floats: false, height: 1.68, maxSpan: 1.24 },
+  'space-king':      { id: 'space-king',      name: 'Hyperion Mech',      url: './models/skins/space_king.glb',  accent: '#22d3ee', floats: false, height: 1.86, maxSpan: 1.44 },
   'rpg-king':        { id: 'rpg-king',        name: 'Archon Sage',        url: './models/skins/rpg_king.glb',    accent: '#c084fc', floats: false, height: 1.64, maxSpan: 1.10 },
   'adv-king':        { id: 'adv-king',        name: 'Ironfang Warlord',   url: './models/skins/adv_king.glb',    accent: '#fb923c', floats: false, height: 1.66, maxSpan: 1.12 },
   'cube-king':       { id: 'cube-king',       name: 'Obsidian Troll',     url: './models/skins/cube_king.glb',   accent: '#84cc16', floats: false, height: 1.56, maxSpan: 1.58 },
@@ -1366,15 +1384,16 @@ function loadLobbyKingModel(forceFallback = false) {
     targetUrl,
     (gltf) => {
       if (myToken !== kingLoadToken) return; // Stale async load — ignore!
-      if (kingRoot) {
-        if (kingMixer) {
-          kingMixer.stopAllAction();
-          kingMixer.uncacheRoot(kingRoot);
-          kingMixer = null;
-        }
-        kingPivot.remove(kingRoot);
-        kingRoot = null;
+      // Always wipe ALL previous children from kingPivot so zero stale/overlapping models can ever linger!
+      if (kingMixer) {
+        kingMixer.stopAllAction();
+        if (kingRoot) kingMixer.uncacheRoot(kingRoot);
+        kingMixer = null;
       }
+      while (kingPivot.children.length > 0) {
+        kingPivot.remove(kingPivot.children[0]);
+      }
+      kingRoot = null;
       // Center at local X=0 inside kingPivot so the King spins dead-center with zero wobble!
       const fitted = fitAndGroundLobbyKing(gltf, kingInfo, 0);
       kingPivot.position.set(kingBasePosX, 0, 0);
@@ -5630,111 +5649,57 @@ function applyLobbyStage({ boardThemeId, skyId, decorId, ringId, particles, isLe
     lobbyThemePropsRoot.userData._activeGroundDressing = gdGrp;
   }
 
-  // ==================== DEDICATED SCULPTED HERO STAGE (NOT an 8x8 chessboard!) ====================
-  // Hide the raw flat 8x8 chessboard grid & replace with a sleek circular multi-tier AAA hero dais
-  boardGroup.visible = false;
-  if (!lobbyThemePropsRoot.userData._heroStage) {
-    const stageGrp = new THREE.Group();
-
-    // Procedural concentric radial brushed stone/metal stage floor texture (zero checkerboard!)
-    const sc = document.createElement('canvas');
-    sc.width = sc.height = 512;
-    const sctx = sc.getContext('2d');
-    const sg = sctx.createRadialGradient(256, 256, 18, 256, 256, 256);
-    sg.addColorStop(0.0, 'rgba(255,255,255,0.28)');
-    sg.addColorStop(0.45, 'rgba(180,192,210,0.16)');
-    sg.addColorStop(0.75, 'rgba(60,72,92,0.18)');
-    sg.addColorStop(1.0, 'rgba(15,23,42,0.45)');
-    sctx.fillStyle = '#334155';
-    sctx.fillRect(0, 0, 512, 512);
-    sctx.fillStyle = sg;
-    sctx.fillRect(0, 0, 512, 512);
-    sctx.strokeStyle = 'rgba(255,255,255,0.18)';
-    sctx.lineWidth = 3;
-    [92, 152, 206, 240].forEach((rr) => {
-      sctx.beginPath(); sctx.arc(256, 256, rr, 0, Math.PI * 2); sctx.stroke();
-    });
-    for (let a = 0; a < 12; a++) {
-      const ang = (a / 12) * Math.PI * 2;
-      sctx.strokeStyle = 'rgba(255,255,255,0.08)';
-      sctx.lineWidth = 2;
-      sctx.beginPath();
-      sctx.moveTo(256 + Math.cos(ang) * 92, 256 + Math.sin(ang) * 92);
-      sctx.lineTo(256 + Math.cos(ang) * 240, 256 + Math.sin(ang) * 240);
-      sctx.stroke();
-    }
-    const stageTex = new THREE.CanvasTexture(sc);
-    if ('colorSpace' in stageTex) stageTex.colorSpace = THREE.SRGBColorSpace;
-
-    const outerMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.72, metalness: 0.35 });
-    const innerMat = new THREE.MeshStandardMaterial({ map: stageTex, color: '#cbd5e1', roughness: 0.56, metalness: 0.30 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: '#eab308', emissive: '#eab308', emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.6 });
-    const pillarMat = new THREE.MeshStandardMaterial({ color: '#273244', roughness: 0.62, metalness: 0.42 });
-    const capMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
-
-    const outerStep = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.5, 0.24, 48), outerMat);
-    outerStep.position.y = -0.30;
-    outerStep.receiveShadow = true;
-    stageGrp.add(outerStep);
-
-    const midStep = new THREE.Mesh(new THREE.CylinderGeometry(3.25, 3.55, 0.22, 48), outerMat);
-    midStep.position.y = -0.10;
-    midStep.receiveShadow = true;
-    stageGrp.add(midStep);
-
-    const topPlate = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.75, 0.08, 48), innerMat);
-    topPlate.position.y = BOARD_TILE_TOP_Y - 0.04;
-    topPlate.receiveShadow = true;
-    stageGrp.add(topPlate);
-
-    const outerGlowRing = new THREE.Mesh(new THREE.RingGeometry(2.58, 2.72, 64), trimMat);
-    outerGlowRing.rotation.x = -Math.PI / 2;
-    outerGlowRing.position.y = BOARD_TILE_TOP_Y + 0.003;
-    stageGrp.add(outerGlowRing);
-
-    const lowerGlowRing = new THREE.Mesh(new THREE.RingGeometry(3.32, 3.42, 64), trimMat);
-    lowerGlowRing.rotation.x = -Math.PI / 2;
-    lowerGlowRing.position.y = 0.014;
-    stageGrp.add(lowerGlowRing);
-
-    // 4 sculpted symmetrical angled hero framing monoliths behind the King!
-    [
-      [-3.15, -2.35, 1.55],
-      [ 3.15, -2.35, 1.55],
-      [-4.65, -0.55, 1.05],
-      [ 4.65, -0.55, 1.05]
-    ].forEach(([px, pz, ph]) => {
-      const col = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.22, 6), outerMat);
-      base.position.y = 0.11;
-      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.30, ph, 0.30), pillarMat);
-      shaft.position.y = 0.22 + ph / 2;
-      shaft.rotation.y = Math.PI / 4;
-      const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), capMat);
-      cap.position.y = 0.22 + ph + 0.20;
-      col.add(base, shaft, cap);
-      col.position.set(px, -0.18, pz);
-      col.lookAt(0, 0, 0);
-      stageGrp.add(col);
-    });
-
-    scene.add(stageGrp);
-    lobbyThemePropsRoot.userData._heroStage = { stageGrp, outerMat, innerMat, trimMat, pillarMat, capMat };
+  // ==================== THEMED CHESSBOARD FLOOR RIGHT UNDER THE HERO PEDESTAL ====================
+  // Show the sleek matching themed chessboard floor directly beneath every King (as requested!)
+  boardGroup.visible = true;
+  if (lobbyThemePropsRoot.userData._heroStage?.stageGrp) {
+    lobbyThemePropsRoot.userData._heroStage.stageGrp.visible = false;
   }
-
-  // Tint the sculpted hero stage to match the active theme palette!
-  const hs = lobbyThemePropsRoot.userData._heroStage;
-  const aMeta = THEME_ARENA_META[theme.id];
-  hs.outerMat.color.set(aMeta ? aMeta.slabColor : '#2c261f');
-  hs.outerMat.roughness = aMeta ? aMeta.slabRough : 0.78;
-  hs.outerMat.metalness = aMeta ? aMeta.slabMetal : 0.25;
-  hs.innerMat.color.set(aMeta ? aMeta.lightBase : '#cbd5e1');
-  hs.pillarMat.color.set(aMeta ? aMeta.rimColor : '#3b3329');
-  const accentHex = aMeta ? aMeta.accentColor : '#facc15';
-  hs.trimMat.color.set(accentHex);
-  hs.trimMat.emissive.set(accentHex);
-  hs.trimMat.emissiveIntensity = aMeta ? Math.max(0.38, aMeta.trimEmissive) : 0.45;
-  hs.capMat.color.set(accentHex);
+  if (!lobbyThemePropsRoot.userData._arenaFrameCache) {
+    lobbyThemePropsRoot.userData._arenaFrameCache = new Map();
+  }
+  const afCache = lobbyThemePropsRoot.userData._arenaFrameCache;
+  if (lobbyThemePropsRoot.userData._activeArenaFrame) {
+    lobbyThemePropsRoot.userData._activeArenaFrame.visible = false;
+    lobbyThemePropsRoot.userData._activeArenaFrame = null;
+  }
+  if (theme.id !== 'default') {
+    let afEntry = afCache.get(theme.id);
+    if (!afEntry) {
+      const af = buildThemedArenaFrame(theme.id, {
+        boardSpan: BOARD_SPAN,
+        slabMat,
+        rimMat: null,
+        lightTileMat,
+        darkTileMats: [darkTileMat],
+        isLowGfx: gfxCfg.quality === 'low'
+      });
+      afEntry = {
+        group: af.group,
+        lightMap: lightTileMat.map,
+        darkMap: darkTileMat.map,
+        lightRough: lightTileMat.roughness,
+        darkRough: darkTileMat.roughness,
+        lightMetal: lightTileMat.metalness,
+        darkMetal: darkTileMat.metalness
+      };
+      afCache.set(theme.id, afEntry);
+      boardGroup.add(afEntry.group);
+    } else {
+      lightTileMat.map = afEntry.lightMap;
+      lightTileMat.color.set('#ffffff');
+      lightTileMat.roughness = afEntry.lightRough;
+      lightTileMat.metalness = afEntry.lightMetal;
+      lightTileMat.needsUpdate = true;
+      darkTileMat.map = afEntry.darkMap;
+      darkTileMat.color.set('#ffffff');
+      darkTileMat.roughness = afEntry.darkRough;
+      darkTileMat.metalness = afEntry.darkMetal;
+      darkTileMat.needsUpdate = true;
+    }
+    afEntry.group.visible = true;
+    lobbyThemePropsRoot.userData._activeArenaFrame = afEntry.group;
+  }
 
   // Single-draw-call ambient particles in Lobby (0 overhead on Low graphics!)
   if (lobbyThemePropsRoot.userData._ambientPts) {

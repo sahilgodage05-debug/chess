@@ -126,16 +126,16 @@ body::before {
   outline: none;
 }
 
-/* Right rail (Invite, Requests & Cards) — dynamically kept above Mode + START bar at all desktop heights */
+/* Right rail (Invite, Requests & Cards) — stacked cleanly below FRIENDS panel with ZERO overlap! */
 .ff-right-rail {
   position: fixed;
   right: max(18px, env(safe-area-inset-right));
-  top: calc(86px + min(400px, max(120px, calc(100dvh - 332px))) + 10px);
+  top: calc(86px + min(340px, max(120px, calc(100dvh - 380px))) + 10px);
   width: 248px;
   display: flex;
   flex-direction: row;
   gap: 6px;
-  z-index: 8;
+  z-index: 15;
 }
 .ff-right-rail .rail-btn {
   flex: 1;
@@ -159,7 +159,7 @@ body::before {
   top: 86px;
   right: max(18px, env(safe-area-inset-right));
   width: 248px;
-  max-height: min(400px, max(120px, calc(100dvh - 332px)));
+  max-height: min(340px, max(120px, calc(100dvh - 380px)));
   padding: 13px;
   gap: 10px;
   border: 1px solid rgba(255,255,255,.16);
@@ -187,8 +187,8 @@ body::before {
 .add-friend-mini { min-height: 35px; border-radius: 9px; border-color: rgba(244,181,27,.45); font-size: .76rem; transition: background .18s ease; }
 .add-friend-mini:hover { background: rgba(244,181,27,.12); }
 
-/* Center player nameplate */
-.ff-center-tag { bottom: calc(108px + env(safe-area-inset-bottom)); }
+/* Center player nameplate — lifted cleanly above bottom-left Tip ticker */
+.ff-center-tag { bottom: calc(116px + env(safe-area-inset-bottom)); }
 .king-plate {
   padding: 7px 15px;
   border: 1px solid rgba(255,218,85,.58);
@@ -204,7 +204,7 @@ body::before {
 .ff-bottom-left {
   left: max(18px, env(safe-area-inset-left));
   bottom: max(18px, env(safe-area-inset-bottom));
-  width: min(440px, 34vw);
+  width: min(350px, 31vw);
   gap: 8px;
 }
 .recruit-ticker {
@@ -1370,21 +1370,22 @@ html[data-gfx="low"] .tcard-item.poke-tcg-card::before { display: none; }
   .ff-mini-btn { min-height: 36px; padding: 6px 9px; font-size: .72rem; }
   .ff-left-rail { left: max(8px,env(safe-area-inset-left)); top: calc(max(8px,env(safe-area-inset-top)) + 66px); transform: none; gap: 6px; }
   .ff-right-rail {
-    top: calc(max(8px,env(safe-area-inset-top)) + 44px);
+    top: calc(max(8px,env(safe-area-inset-top)) + 44px + min(195px, 38dvh) + 8px);
     right: max(8px,env(safe-area-inset-right));
-    width: auto;
+    width: min(230px,43vw);
     flex-direction: row;
     gap: 5px;
     z-index: 12;
   }
   .ff-right-rail .rail-btn {
-    flex: 0 0 auto;
-    width: 56px;
-    min-height: 44px;
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    min-height: 40px;
     padding: 4px 3px;
     flex-direction: column;
     gap: 2px;
-    font-size: 0.96rem;
+    font-size: 0.90rem;
   }
   .rail-btn { width: 53px; min-height: 48px; padding: 5px 3px; font-size: 1.05rem; border-radius: 10px; }
   .rail-btn span { font-size: .59rem; }
@@ -1392,12 +1393,12 @@ html[data-gfx="low"] .tcard-item.poke-tcg-card::before { display: none; }
     top: calc(max(8px,env(safe-area-inset-top)) + 44px);
     right: max(8px,env(safe-area-inset-right));
     width: min(230px,43vw);
-    max-height: calc(100dvh - 165px - env(safe-area-inset-bottom));
+    max-height: min(195px, 38dvh);
     padding: 9px;
     z-index: 30;
   }
-  .friends-strip-list { max-height: calc(100dvh - 255px - env(safe-area-inset-bottom)); }
-  .ff-bottom-left { left: max(8px,env(safe-area-inset-left)); bottom: max(8px,env(safe-area-inset-bottom)); width: min(320px,46vw); gap: 5px; }
+  .friends-strip-list { max-height: 105px; }
+  .ff-bottom-left { left: max(8px,env(safe-area-inset-left)); bottom: max(8px,env(safe-area-inset-bottom)); width: min(290px,38vw); gap: 5px; }
   .recruit-ticker { padding: 6px 8px; font-size: .63rem; }
   .quick-invite-bar { gap: 4px; flex-wrap: nowrap; }
   .quick-invite-bar input { min-height: 37px; padding: 6px 8px; font-size: .75rem; }
@@ -1408,7 +1409,7 @@ html[data-gfx="low"] .tcard-item.poke-tcg-card::before { display: none; }
   .mode-pill-text strong { font-size: .67rem; }
   .mode-pill-text span { font-size: .58rem; }
   .ff-start-btn { min-height: 49px; padding: 7px 10px; font-size: 1.05rem; }
-  .ff-center-tag { bottom: max(66px,calc(68px + env(safe-area-inset-bottom))); }
+  .ff-center-tag { bottom: max(106px,calc(108px + env(safe-area-inset-bottom))); }
   .king-plate { padding: 5px 9px; font-size: .67rem; }
 }
 
