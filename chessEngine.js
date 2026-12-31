@@ -370,10 +370,11 @@ export function chooseAIMove(s, levelConfig) {
   if (moves.length === 0) return null;
 
   if (levelConfig.blunderChance > 0 && Math.random() < levelConfig.blunderChance) {
-    return moves[Math.floor(Math.random() * Math.min(moves.length, 5))];
+    return moves[Math.floor(Math.random() * Math.min(moves.length, 3))];
   }
 
-  const deadline = performance.now() + 120;
+  const budgetMs = levelConfig.aiDepth >= 4 ? 260 : (levelConfig.aiDepth >= 3 ? 200 : 120);
+  const deadline = performance.now() + budgetMs;
   let alpha = -Infinity;
   let beta = Infinity;
   let bestScore = isMaxWhite ? -Infinity : Infinity;

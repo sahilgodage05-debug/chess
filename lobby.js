@@ -52,7 +52,7 @@ import {
   TEMP_UNLOCK_ALL_FOR_TESTING,
   TEMP_UNLOCK_ITEMS,
   isTempUnlockedItem
-} from './progression.js?v=53';
+} from './progression.js?v=54';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -68,7 +68,7 @@ import {
   evaluateAchievements,
   claimAchievement,
   claimAllReadyAchievements
-} from './achievements.js?v=13';
+} from './achievements.js?v=14';
 import {
   LOBBY_BOARD_THEMES,
   BOARD_THEME_ORDER,
@@ -82,11 +82,11 @@ import {
   loadLobbyStagePrefs,
   saveLobbyStagePrefs,
   isLobbyExtraUnlocked
-} from './lobbyThemes.js?v=7';
-import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=7';
+} from './lobbyThemes.js?v=8';
+import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=8';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
 import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=5';
-import { analyzeGameMoves } from './chessEngine.js?v=21';
+import { analyzeGameMoves } from './chessEngine.js?v=22';
 import {
   syncPlayerToCloud,
   fetchPlayerByEmail,

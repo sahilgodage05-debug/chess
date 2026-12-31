@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=52" />
+  <link rel="stylesheet" href="style.css?v=53" />
   <script type="importmap">
     {
       "imports": {
@@ -78,7 +78,8 @@
       </div>
     </div>
 
-    <div class="hud-actions">
+    <button id="hudSidebarToggleBtn" class="hud-sidebar-toggle" type="button" title="Hide / Show Controls Sidebar" aria-expanded="true">»</button>
+    <div class="hud-actions" id="hudActionsRail">
       <button id="modeToggleBtn" class="hud-btn" title="Switch AI / 2P"><svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="2"/><circle cx="9.5" cy="13.5" r="1.2"/><circle cx="14.5" cy="13.5" r="1.2"/><line x1="12" y1="4" x2="12" y2="8"/></svg><span>vs AI</span></button>
       <button id="undoBtn" class="hud-btn" title="Undo Move"><svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Undo</span></button>
       <button id="hintBtn" class="hud-btn" title="Best Move Hint (Free)"><svg class="tac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.4 1 2.3h6c0-.9.3-1.7 1-2.3A7 7 0 0 0 12 2z"/></svg><span>Hint (Free)</span></button>
@@ -328,6 +329,6 @@
     </div>
   </div>
 
-  <script type="module" src="board3d.js?v=179"></script>
+  <script type="module" src="board3d.js?v=180"></script>
 </body>
 </html>

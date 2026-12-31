@@ -36,7 +36,7 @@ import {
   isInCheck,
   isInsufficientMaterial,
   chooseAIMove
-} from './chessEngine.js?v=21';
+} from './chessEngine.js?v=22';
 import {
   pushOnlineMove,
   listenOnlineMoves,
@@ -73,8 +73,8 @@ import {
   HINT_COST_OFFLINE,
   HINT_COST_ONLINE,
   UNDO_COST_OFFLINE
-} from './progression.js?v=53';
-import { incrementAchievementStat } from './achievements.js?v=13';
+} from './progression.js?v=54';
+import { incrementAchievementStat } from './achievements.js?v=14';
 import { warzoneAudio } from './audioEngine.js?v=26';
 
 const TILE_SIZE = 1.05;
@@ -214,7 +214,13 @@ const getTargetPixelRatio = () => getGraphicsConfig().pixelRatio;
 
 const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 160);
 const DEFAULT_CAM_POS = isMobilePerf ? new THREE.Vector3(0, 8.0, 7.2) : new THREE.Vector3(0, 9.2, 8.2);
-camera.position.copy(DEFAULT_CAM_POS);
+function getAspectFittedCamPos(side = 'w') {
+  const aspect = Math.max(0.55, (container.clientWidth || window.innerWidth) / Math.max(1, container.clientHeight || window.innerHeight));
+  // Pull back smoothly on narrow/square windows so all 8 columns (a–h) & ranks (1–8) stay unclipped!
+  const pull = aspect < 1.35 ? Math.min(1.58, 1.35 / aspect) : 1.0;
+  return new THREE.Vector3(0, DEFAULT_CAM_POS.y * pull, (side === 'w' ? DEFAULT_CAM_POS.z : -DEFAULT_CAM_POS.z) * pull);
+}
+camera.position.copy(getAspectFittedCamPos('w'));
 
 const renderer = new THREE.WebGLRenderer({
   antialias: gfxCfg.antialias,
@@ -487,6 +493,31 @@ function clearLegalMarkers() {
   }
 }
 
+const ENEMY_SEL_MAT = new THREE.MeshBasicMaterial({
+  color: '#ef4444',
+  side: THREE.DoubleSide,
+  transparent: true,
+  opacity: 0.96
+});
+const ENEMY_MOVE_MAT = new THREE.MeshBasicMaterial({
+  color: '#fb923c',
+  side: THREE.DoubleSide,
+  transparent: true,
+  opacity: 0.78
+});
+const ENEMY_DOT_MAT = new THREE.MeshBasicMaterial({
+  color: '#fdba74',
+  side: THREE.DoubleSide,
+  transparent: true,
+  opacity: 0.85
+});
+const ENEMY_CAP_MAT = new THREE.MeshBasicMaterial({
+  color: '#f43f5e',
+  side: THREE.DoubleSide,
+  transparent: true,
+  opacity: 0.95
+});
+
 function showLegalMarkers(moves, board) {
   clearLegalMarkers();
   // Highlight the selected piece with a bright golden ring
@@ -506,6 +537,32 @@ function showLegalMarkers(moves, board) {
     legalMarkersGroup.add(ring);
     if (!isCap) {
       const dot = new THREE.Mesh(LEGAL_DOT_GEO, LEGAL_DOT_MAT);
+      dot.rotation.x = -Math.PI / 2;
+      dot.position.set(tx, 0.096, tz);
+      legalMarkersGroup.add(dot);
+    }
+  }
+  markSceneActive();
+}
+
+function showEnemyPreviewMarkers(moves, board, enemySq) {
+  clearLegalMarkers();
+  if (enemySq) {
+    const selRing = new THREE.Mesh(SELECTED_RING_GEO, ENEMY_SEL_MAT);
+    selRing.rotation.x = -Math.PI / 2;
+    selRing.position.set((enemySq.c - 3.5) * TILE_SIZE, 0.098, (enemySq.r - 3.5) * TILE_SIZE);
+    legalMarkersGroup.add(selRing);
+  }
+  for (const m of moves) {
+    const isCap = Boolean(board[m.toR][m.toC]) || m.enPassant;
+    const tx = (m.toC - 3.5) * TILE_SIZE;
+    const tz = (m.toR - 3.5) * TILE_SIZE;
+    const ring = new THREE.Mesh(isCap ? LEGAL_CAP_GEO : LEGAL_MOVE_GEO, isCap ? ENEMY_CAP_MAT : ENEMY_MOVE_MAT);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(tx, 0.095, tz);
+    legalMarkersGroup.add(ring);
+    if (!isCap) {
+      const dot = new THREE.Mesh(LEGAL_DOT_GEO, ENEMY_DOT_MAT);
       dot.rotation.x = -Math.PI / 2;
       dot.position.set(tx, 0.096, tz);
       legalMarkersGroup.add(dot);
@@ -2875,7 +2932,7 @@ let progress = loadProgress();
 
 function aimCameraAtSide(side) {
   if (isTopView) return;
-  desiredCamPos = new THREE.Vector3(0, DEFAULT_CAM_POS.y, side === 'w' ? DEFAULT_CAM_POS.z : -DEFAULT_CAM_POS.z);
+  desiredCamPos = getAspectFittedCamPos(side);
   markSceneActive();
 }
 
@@ -2894,6 +2951,7 @@ function updateTimersUI() {
 }
 let currentLevelCfg = getLevelConfig(progress.currentLevel);
 let selectedSq = null;
+let previewEnemySq = null;
 let legalMovesForSelected = [];
 let isAnimating = false;
 let aiThinking = false;
@@ -3053,7 +3111,7 @@ function startLevel(levelNum) {
   updateCheckIndicator(false);
   renderCapturedAndLog();
   resultModal.classList.add('hidden');
-  camera.position.set(0, DEFAULT_CAM_POS.y, playerSide === 'w' ? DEFAULT_CAM_POS.z : -DEFAULT_CAM_POS.z);
+  camera.position.copy(getAspectFittedCamPos(playerSide));
   controls.target.set(0, 0.2, 0);
   controls.update();
   updateHUD();
@@ -3484,7 +3542,7 @@ renderer.domElement.addEventListener('pointerup', async (e) => {
   const tapTol = e.pointerType === 'touch' ? 14 : 9;
   if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > tapTol) return;
   if (isPaused || gameState.gameOver || isAnimating || aiThinking) return;
-  if ((gameMode === 'ai' || isOnlineMatch) && gameState.turn !== playerSide) return;
+  const isOwnTurn = !((gameMode === 'ai' || isOnlineMatch) && gameState.turn !== playerSide);
 
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -3494,6 +3552,27 @@ renderer.domElement.addEventListener('pointerup', async (e) => {
   const picked = pickBoardSquareFromRay();
   if (!picked) return;
   const { row, col } = picked;
+
+  // Read-only enemy piece move preview works even while waiting for opponent's turn!
+  if (!isOwnTurn) {
+    const codePeek = gameState.board[row][col];
+    const isHiddenGhost = activeCardEffects.ghosts.some(
+      (g) => g.r === row && g.c === col && g.byTeam !== cardViewPerspective
+    );
+    if (codePeek && codePeek[0] !== playerSide && !isHiddenGhost) {
+      previewEnemySq = { r: row, c: col };
+      const enemyMoves = getLegalMoves({ ...gameState, turn: codePeek[0] }, codePeek[0]).filter(
+        (m) => m.fromR === row && m.fromC === col
+      );
+      showEnemyPreviewMarkers(enemyMoves, gameState.board, previewEnemySq);
+      statusEl.textContent = `👁️ Enemy ${FILES[col].toUpperCase()}${8 - row} moves (view only)`;
+    } else if (previewEnemySq) {
+      previewEnemySq = null;
+      clearLegalMarkers();
+      updateHUD();
+    }
+    return;
+  }
 
   // Handle Power Card targeting in Adventure 2v2 mode
   if (activeCardCastId && (gameMode === 'squad' || isTestCardsMode)) {
@@ -3588,13 +3667,36 @@ renderer.domElement.addEventListener('pointerup', async (e) => {
       statusEl.textContent = '🧊 This piece is Frozen for 1 turn!';
       return;
     }
+    previewEnemySq = null;
     selectedSq = { r: row, c: col };
     legalMovesForSelected = getLegalMoves(gameState, gameState.turn).filter(
       m => m.fromR === row && m.fromC === col
     );
     showLegalMarkers(legalMovesForSelected, gameState.board);
     statusEl.textContent = `Selected ${FILES[col].toUpperCase()}${8 - row} — Choose target square`;
+  } else if (clickedCode && clickedCode[0] !== gameState.turn) {
+    // Read-only threat preview: show where this enemy piece can move/capture, never let player move it!
+    const isHiddenGhost = activeCardEffects.ghosts.some(
+      (g) => g.r === row && g.c === col && g.byTeam !== cardViewPerspective
+    );
+    if (isHiddenGhost) {
+      previewEnemySq = null;
+      selectedSq = null;
+      legalMovesForSelected = [];
+      clearLegalMarkers();
+      updateHUD();
+      return;
+    }
+    selectedSq = null;
+    legalMovesForSelected = [];
+    previewEnemySq = { r: row, c: col };
+    const enemyMoves = getLegalMoves({ ...gameState, turn: clickedCode[0] }, clickedCode[0]).filter(
+      (m) => m.fromR === row && m.fromC === col
+    );
+    showEnemyPreviewMarkers(enemyMoves, gameState.board, previewEnemySq);
+    statusEl.textContent = `👁️ Enemy ${FILES[col].toUpperCase()}${8 - row} moves (view only)`;
   } else {
+    previewEnemySq = null;
     selectedSq = null;
     legalMovesForSelected = [];
     clearLegalMarkers();
@@ -3942,6 +4044,32 @@ topViewBtn.addEventListener('click', () => {
   }
 });
 
+// Collapsible In-Match Right Sidebar Drawer (remembers user preference!)
+const hudActionsEl = document.getElementById('hudActionsRail');
+const hudSidebarToggleBtn = document.getElementById('hudSidebarToggleBtn');
+const HUD_COLLAPSED_KEY = 'soldierChessHudCollapsed_v1';
+function applyHudSidebarCollapsed(collapsed) {
+  if (!hudActionsEl || !hudSidebarToggleBtn) return;
+  hudActionsEl.classList.toggle('sidebar-collapsed', collapsed);
+  hudSidebarToggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  hudSidebarToggleBtn.textContent = collapsed ? '☰' : '»';
+  hudSidebarToggleBtn.title = collapsed ? 'Show Controls Sidebar' : 'Hide Controls Sidebar';
+}
+if (hudActionsEl && hudSidebarToggleBtn) {
+  let startCollapsed = window.innerWidth < 760 || window.innerWidth < window.innerHeight;
+  try {
+    const saved = localStorage.getItem(HUD_COLLAPSED_KEY);
+    if (saved === '1') startCollapsed = true;
+    else if (saved === '0') startCollapsed = false;
+  } catch (_) {}
+  applyHudSidebarCollapsed(startCollapsed);
+  hudSidebarToggleBtn.addEventListener('click', () => {
+    const next = !hudActionsEl.classList.contains('sidebar-collapsed');
+    applyHudSidebarCollapsed(next);
+    try { localStorage.setItem(HUD_COLLAPSED_KEY, next ? '1' : '0'); } catch (_) {}
+  });
+}
+
 function handleViewportResize() {
   const w = container.clientWidth || window.innerWidth;
   const h = container.clientHeight || window.innerHeight;
@@ -3949,6 +4077,10 @@ function handleViewportResize() {
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(getTargetPixelRatio());
   renderer.setSize(w, h);
+  if (!isTopView && !desiredCamPos) {
+    camera.position.copy(getAspectFittedCamPos(gameMode === 'pvp' ? gameState.turn : playerSide));
+    controls.update();
+  }
   markSceneActive();
 }
 window.addEventListener('resize', handleViewportResize);
