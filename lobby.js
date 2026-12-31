@@ -5380,6 +5380,18 @@ function openLobbySettingsModal() {
 openLobbySettingsBtn?.addEventListener('click', openLobbySettingsModal);
 closeLobbySettingsBtn?.addEventListener('click', () => lobbySettingsModal?.classList.add('hidden'));
 saveLobbySettingsBtn?.addEventListener('click', () => lobbySettingsModal?.classList.add('hidden'));
+document.getElementById('deleteAccountBtn')?.addEventListener('click', () => {
+  if (!window.confirm('Delete all local game data (coins, levels, unlocked skins, puzzles, and session) on this device? This cannot be undone.')) return;
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('soldierChess')) keys.push(k);
+    }
+    keys.forEach((k) => localStorage.removeItem(k));
+  } catch (_) {}
+  window.location.href = 'index.html';
+});
 
 gfxQualityGrid?.querySelectorAll('[data-gfx-opt]').forEach((btn) => {
   btn.addEventListener('click', () => {

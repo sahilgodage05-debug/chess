@@ -75,6 +75,13 @@ import {
   UNDO_COST_OFFLINE
 } from './progression.js?v=54';
 import { incrementAchievementStat } from './achievements.js?v=14';
+import {
+  getDailyPuzzleIndex,
+  getPuzzleState,
+  recordPuzzleSolved,
+  loadPuzzleProgress,
+  DAILY_PUZZLES
+} from './dailyPuzzles.js?v=1';
 import { warzoneAudio } from './audioEngine.js?v=27';
 
 const TILE_SIZE = 1.05;
@@ -723,9 +730,11 @@ function addMountainRing(count, minR, maxR, minH, maxH, minW, maxW) {
   }
 }
 const urlParams = new URLSearchParams(window.location.search);
-const _earlyMode = urlParams.get('mode') === 'squad'
-  ? 'squad'
-  : (urlParams.get('mode') === 'online' ? 'online' : (urlParams.get('mode') === 'pvp' ? 'pvp' : 'ai'));
+const _earlyMode = urlParams.get('mode') === 'puzzle'
+  ? 'puzzle'
+  : (urlParams.get('mode') === 'squad'
+    ? 'squad'
+    : (urlParams.get('mode') === 'online' ? 'online' : (urlParams.get('mode') === 'pvp' ? 'pvp' : 'ai')));
 const _earlyMatchId = urlParams.get('matchId') || urlParams.get('match') || null;
 const onlineMatchMeta = ((_earlyMode === 'online' || _earlyMode === 'squad') && _earlyMatchId)
   ? await fetchMatchData(_earlyMatchId)
@@ -2255,6 +2264,11 @@ function runCombatElimination(pieceCode, attackerMesh, victimMesh, targetPos, on
 let gameState = createInitialState();
 let gameMode = _earlyMode;
 const isOnlineMatch = gameMode === 'online' || gameMode === 'squad';
+const isPuzzleMode = gameMode === 'puzzle';
+let activePuzzleIdx = urlParams.get('puzzleIdx') !== null
+  ? (parseInt(urlParams.get('puzzleIdx'), 10) || 0)
+  : getDailyPuzzleIndex();
+let activePuzzleBundle = isPuzzleMode ? getPuzzleState(activePuzzleIdx) : null;
 let localUserEmail = '';
 let localUserName = 'Commander';
 try {
@@ -2282,8 +2296,16 @@ function setHudBtn(el, iconKey, label) {
 if (modeToggleBtn) {
   if (gameMode === 'squad') setHudBtn(modeToggleBtn, 'squad', '2v2 Squad');
   else if (gameMode === 'online') setHudBtn(modeToggleBtn, 'online', 'Online');
+  else if (gameMode === 'puzzle') {
+    setHudBtn(modeToggleBtn, 'hint', 'Puzzle');
+    modeToggleBtn.disabled = true;
+  }
   else if (gameMode === 'ai') setHudBtn(modeToggleBtn, 'ai', 'vs AI');
   else setHudBtn(modeToggleBtn, 'pvp', '2 Players');
+}
+if (isPuzzleMode) {
+  if (undoBtn) undoBtn.classList.add('hidden');
+  if (pauseBtn) pauseBtn.classList.add('hidden');
 }
 if (isOnlineMatch) {
   if (undoBtn) undoBtn.classList.add('hidden');
@@ -2922,6 +2944,25 @@ function initMatchChatUI() {
   toggleBtn.classList.remove('hidden');
   if (gameMode === 'squad' && tabsEl) tabsEl.classList.remove('hidden');
 
+  // Play Store UGC Safety: client-side profanity filter, Mute Opponent, and Report Message hook
+  const BAD_WORDS = ['fuck','shit','bitch','asshole','bastard','idiot','nigger','faggot','slut','whore','cunt','dick','pussy','retard'];
+  const sanitizeChatText = (raw) => {
+    let out = String(raw || '');
+    for (const w of BAD_WORDS) {
+      const re = new RegExp(`\\b${w}\\b`, 'gi');
+      out = out.replace(re, '***');
+    }
+    return out;
+  };
+  let chatMuted = false;
+  const muteBtn = document.getElementById('muteChatBtn');
+  muteBtn?.addEventListener('click', () => {
+    chatMuted = !chatMuted;
+    muteBtn.textContent = chatMuted ? '🔇' : '🔊';
+    muteBtn.title = chatMuted ? 'Unmute opponent messages' : 'Mute opponent messages';
+    statusEl.textContent = chatMuted ? '🔇 Opponent chat muted' : '🔊 Opponent chat unmuted';
+  });
+
   if (emojiGrid) {
     emojiGrid.innerHTML = MATCH_EMOJIS.map((em) => `<button type="button" class="chat-emoji-btn" data-emoji="${em}">${em}</button>`).join('');
   }
@@ -2964,8 +3005,9 @@ function initMatchChatUI() {
   const renderIncomingChatMsg = (msg) => {
     if (msg.channel === 'team' && msg.team !== playerSide) return; // keep Team chat secret!
     const isMine = (msg.senderEmail || '').toLowerCase() === localUserEmail && localUserEmail !== '';
+    if (!isMine && chatMuted) return;
     const tag = msg.channel === 'team' ? '[TEAM]' : `[${msg.team === 'w' ? 'W' : 'B'}]`;
-    const rawText = String(msg.text || '');
+    const rawText = sanitizeChatText(String(msg.text || ''));
     const stkMatch = rawText.match(/^\[STICKER:([a-z0-9_]+)\]$/i);
     const stk = stkMatch ? STICKER_BY_ID[stkMatch[1].toLowerCase()] : null;
 
@@ -2994,6 +3036,25 @@ function initMatchChatUI() {
         });
       }
     }
+    if (!isMine && !stk) {
+      const repBtn = document.createElement('button');
+      repBtn.type = 'button';
+      repBtn.className = 'chat-report-btn';
+      repBtn.textContent = '🚩';
+      repBtn.title = 'Report message';
+      repBtn.style.cssText = 'margin-left:6px;background:transparent;border:0;cursor:pointer;font-size:0.75rem;opacity:0.7;';
+      repBtn.addEventListener('click', () => {
+        try {
+          const log = JSON.parse(localStorage.getItem('soldierChessChatReports_v1') || '[]');
+          log.push({ sender: msg.senderName || 'Player', text: rawText.slice(0, 120), at: Date.now() });
+          localStorage.setItem('soldierChessChatReports_v1', JSON.stringify(log.slice(-50)));
+        } catch (_) {}
+        repBtn.textContent = '✓';
+        repBtn.disabled = true;
+        statusEl.textContent = '🚩 Message reported for moderation review.';
+      });
+      row.appendChild(repBtn);
+    }
     listEl?.appendChild(row);
     if (listEl) listEl.scrollTop = listEl.scrollHeight;
     if (drawer.classList.contains('hidden') && !isMine) {
@@ -3003,7 +3064,7 @@ function initMatchChatUI() {
   };
 
   const sendChatText = (text) => {
-    const clean = (text || '').trim();
+    const clean = sanitizeChatText((text || '').trim());
     if (!clean) return;
     const payload = {
       text: clean,
@@ -3192,7 +3253,15 @@ function triggerAIIfNeeded() {
 function startLevel(levelNum) {
   progress.currentLevel = levelNum;
   currentLevelCfg = getLevelConfig(levelNum);
-  gameState = createInitialState();
+  if (isPuzzleMode) {
+    activePuzzleBundle = getPuzzleState(activePuzzleIdx);
+    gameState = cloneState(activePuzzleBundle.state);
+    playerSide = activePuzzleBundle.puzzle.turn;
+    const pInfo = loadPuzzleProgress();
+    if (statusEl) statusEl.textContent = `🧩 ${activePuzzleBundle.puzzle.title} — Mate in 1! (🔥 ${pInfo.streak} streak)`;
+  } else {
+    gameState = createInitialState();
+  }
   selectedSq = null;
   previewEnemySq = null;
   legalMovesForSelected = [];
@@ -3302,6 +3371,26 @@ function checkGameEnd() {
         if (milestone.claimed && milestoneModal) {
           showMilestonePopup(milestone);
         }
+      } else if (isPuzzleMode && activePuzzleBundle) {
+        const res = recordPuzzleSolved(activePuzzleBundle.puzzle.id);
+        if (res.rewardCoins > 0) progress = addCoins(res.rewardCoins);
+        playSound('win');
+        resultIconEl.innerHTML = renderResultStickerHtml('victory', 'assets/sticker-victory.png', 'Puzzle Solved');
+        resultTitleEl.textContent = `🧩 ${activePuzzleBundle.puzzle.title} Solved!`;
+        resultDescEl.textContent = `Checkmate in 1! Streak: 🔥 ${res.progress.streak} • Total solved: ${res.progress.solvedTotal}`;
+        rankUnlockBox.classList.add('hidden');
+        if (coinRewardBox && coinRewardText) {
+          if (res.rewardCoins > 0) {
+            coinRewardBox.classList.remove('hidden');
+            coinRewardText.textContent = `+${res.rewardCoins} Puzzle Coins Earned!`;
+          } else {
+            coinRewardBox.classList.remove('hidden');
+            coinRewardText.textContent = `Already claimed today — try the next puzzle!`;
+          }
+        }
+        nextLevelBtn.textContent = 'Next Puzzle →';
+        nextLevelBtn.style.display = 'inline-block';
+        openResultModal('victory');
       } else {
         const winner = whiteWon ? 'White' : 'Black';
         const isVictory = gameMode === 'pvp' || whiteWon === (playerSide === 'w');
@@ -3592,6 +3681,29 @@ function executeMove(move, isRemote = false) {
     spawnLandingPulse(move.toR, move.toC);
     updateCheckIndicator(true);
     updateHUD();
+    if (isPuzzleMode && activePuzzleBundle) {
+      const legalNext = getLegalMoves(gameState, gameState.turn);
+      const isMate = isInCheck(gameState.board, gameState.turn) && legalNext.length === 0;
+      if (isMate) {
+        checkGameEnd();
+      } else {
+        // Wrong move in puzzle — bounce cleanly back so player can retry!
+        statusEl.textContent = '❌ Not checkmate — try another move!';
+        playSound('check');
+        isAnimating = true;
+        setTimeout(() => {
+          isAnimating = false;
+          gameState = cloneState(activePuzzleBundle.state);
+          moveHistory = [];
+          clearLastMovePads();
+          syncBoardMeshesFromState();
+          updateCheckIndicator(false);
+          updateHUD();
+          statusEl.textContent = `🧩 ${activePuzzleBundle.puzzle.title} — Try again! (Tap Hint if stuck)`;
+        }, 750);
+      }
+      return;
+    }
     if (!checkGameEnd()) {
       if (gameMode === 'pvp') {
         aimCameraAtSide(gameState.turn);
@@ -4053,6 +4165,15 @@ undoBtn.addEventListener('click', () => {
 if (hintBtn) {
   hintBtn.addEventListener('click', () => {
     if (isOnlineMatch || isPaused || isAnimating || aiThinking || gameState.gameOver) return;
+    if (isPuzzleMode && activePuzzleBundle) {
+      const s = activePuzzleBundle.solutionMove;
+      hintRingFrom.position.set((s.fromC - 3.5) * TILE_SIZE, 0.098, (s.fromR - 3.5) * TILE_SIZE);
+      hintRingTo.position.set((s.toC - 3.5) * TILE_SIZE, 0.098, (s.toR - 3.5) * TILE_SIZE);
+      hintRingFrom.visible = true;
+      hintRingTo.visible = true;
+      statusEl.textContent = `💡 ${activePuzzleBundle.puzzle.hint}`;
+      return;
+    }
     if (gameMode === 'ai' && gameState.turn !== playerSide) return;
     const hintCost = matchHintsUsed === 0 ? 0 : HINT_COST_OFFLINE;
     if (hintCost > 0) {
@@ -4257,7 +4378,34 @@ sfxVolSlider.addEventListener('input', () => {
   saveAudioSettings({ sfxEnabled, sfxVolume: pct / 100 });
 });
 retryLevelBtn.addEventListener('click', () => startLevel(currentLevelCfg.level));
-nextLevelBtn.addEventListener('click', () => startLevel(Math.min(MAX_LEVELS, currentLevelCfg.level + 1)));
+nextLevelBtn.addEventListener('click', () => {
+  if (isPuzzleMode) {
+    activePuzzleIdx = (activePuzzleIdx + 1) % DAILY_PUZZLES.length;
+    startLevel(currentLevelCfg.level);
+  } else {
+    startLevel(Math.min(MAX_LEVELS, currentLevelCfg.level + 1));
+  }
+});
+
+// Wire safe online resign confirmation dialog
+const resignBtnEl = document.getElementById('resignOnlineBtn');
+if (resignBtnEl && isOnlineMatch) {
+  resignBtnEl.classList.remove('hidden');
+  resignBtnEl.addEventListener('click', () => {
+    if (gameState.gameOver) return;
+    if (!window.confirm('Resign this match? This counts as a loss (-15 RP).')) return;
+    gameState.gameOver = true;
+    const rRes = updateOnlineRank(false);
+    progress = rRes.prog;
+    resultIconEl.innerHTML = renderResultStickerHtml('defeat', 'assets/sticker-defeat.png', 'Resigned');
+    resultTitleEl.textContent = 'Match Resigned';
+    resultDescEl.textContent = `You resigned this match (${rRes.delta} RP).`;
+    rankUnlockBox.classList.add('hidden');
+    if (coinRewardBox) coinRewardBox.classList.add('hidden');
+    nextLevelBtn.style.display = 'none';
+    openResultModal('defeat');
+  });
+}
 exitMatchBtn?.addEventListener('click', () => {
   window.location.href = 'lobby.html';
 });

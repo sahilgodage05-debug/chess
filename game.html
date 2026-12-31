@@ -123,7 +123,10 @@
         <span class="chat-live-dot" aria-hidden="true"></span>
         <span>Battle Comms</span>
       </div>
-      <button type="button" id="closeChatBtn" class="hud-btn chat-close-btn" aria-label="Close Chat">✕</button>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button type="button" id="muteChatBtn" class="hud-btn chat-close-btn" aria-label="Mute opponent chat" title="Mute opponent messages">🔊</button>
+        <button type="button" id="closeChatBtn" class="hud-btn chat-close-btn" aria-label="Close Chat">✕</button>
+      </div>
     </div>
     <div class="chat-tabs hidden" id="chatChannelTabs">
       <button type="button" class="chat-tab active" data-chat-ch="team">🤝 My Team</button>
@@ -338,6 +341,6 @@
     </div>
   </div>
 
-  <script type="module" src="board3d.js?v=184"></script>
+  <script type="module" src="board3d.js?v=185"></script>
 </body>
 </html>
