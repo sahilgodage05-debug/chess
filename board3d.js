@@ -48,7 +48,7 @@ import {
   listenCardPlays
 } from './firebaseClient.js?v=14';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing, buildThemedArenaFrame, THEME_FX_META, buildAmbientArenaParticles } from './themeGrounds.js?v=8';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing, buildThemedArenaFrame, THEME_FX_META, buildAmbientArenaParticles, applyUiTheme } from './themeGrounds.js?v=9';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -1870,6 +1870,8 @@ let cameraShake = 0;
 
 let lastAppliedThemeKey = '';
 function applyBattlefieldTheme() {
+  // Sync entire In-Match UI colors to the active arena theme (stronger player's theme in Online/Squad!)
+  applyUiTheme(activeBoardThemeId);
   const equipped = progress.equippedItems || [];
   const hasFlag = equipped.includes('chowki-flag');
   const nightOps = equipped.includes('night-ops') || urlParams.get('night') === '1';

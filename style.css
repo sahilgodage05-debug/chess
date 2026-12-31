@@ -2217,3 +2217,67 @@ html[data-gfx="low"] .poke-card-mini::before { display: none; }
   .hud-left-col:not(.score-collapsed) .hud-score-details .brand { padding: 5px 8px !important; }
   .hud-left-col:not(.score-collapsed) .captured-hud { display: flex !important; padding: 4px 7px !important; }
 }
+
+/* ==================== DYNAMIC THEME-MATCHED IN-MATCH UI ==================== */
+:root {
+  --ui-accent: #eab308;
+  --ui-accent-soft: rgba(234,179,8,0.18);
+  --ui-border: rgba(250,204,21,0.42);
+  --ui-surface: rgba(10,15,24,0.88);
+  --ui-surface-2: rgba(20,29,44,0.86);
+  --ui-glow: rgba(250,204,21,0.28);
+  --ui-text: #fef08a;
+  --ui-btn-text: #0f172a;
+}
+html[data-ui-theme] .brand {
+  border-color: var(--ui-border) !important;
+  border-left-color: var(--ui-accent) !important;
+  background: linear-gradient(125deg, var(--ui-surface), var(--ui-surface-2)) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), 0 0 16px var(--ui-glow) !important;
+  transition: background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+html[data-ui-theme] .brand-badge img {
+  border-color: var(--ui-accent) !important;
+  box-shadow: 0 0 12px var(--ui-glow) !important;
+}
+html[data-ui-theme] .timers-row,
+html[data-ui-theme] .captured-hud,
+html[data-ui-theme] .hud-actions,
+html[data-ui-theme] .coord-pill,
+html[data-ui-theme] .chat-drawer,
+html[data-ui-theme] .move-log-panel,
+html[data-ui-theme] .modal-card {
+  background: linear-gradient(135deg, var(--ui-surface), var(--ui-surface-2)) !important;
+  border-color: var(--ui-border) !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.44), 0 0 14px var(--ui-glow);
+  transition: background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+html[data-ui-theme] .timer-pill.active {
+  background: var(--ui-accent-soft) !important;
+  border-color: var(--ui-accent) !important;
+  color: var(--ui-text) !important;
+  box-shadow: 0 0 12px var(--ui-glow) !important;
+}
+html[data-ui-theme] .hud-score-toggle,
+html[data-ui-theme] .hud-sidebar-toggle {
+  background: var(--ui-surface) !important;
+  border-color: var(--ui-border) !important;
+  color: var(--ui-text) !important;
+}
+html[data-ui-theme] .hud-actions .hud-btn:hover {
+  border-color: var(--ui-accent) !important;
+  box-shadow: 0 0 10px var(--ui-glow);
+}
+html[data-ui-theme] .rank-chip {
+  background: var(--ui-accent-soft) !important;
+  border-color: var(--ui-border) !important;
+  color: var(--ui-text) !important;
+}
+html[data-ui-theme] .onboarding-tip {
+  background: var(--ui-surface) !important;
+  border-color: var(--ui-border) !important;
+}
+html[data-ui-theme] .onboarding-tip .tip-close {
+  background: var(--ui-accent) !important;
+  color: var(--ui-btn-text) !important;
+}

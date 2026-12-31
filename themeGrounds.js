@@ -1331,3 +1331,34 @@ export function buildAmbientArenaParticles(themeId, { quality = 'medium', ground
 
   return { points, update, fx };
 }
+
+// ==================== DYNAMIC THEME-MATCHED UI PALETTES (LOBBY + IN-MATCH) ====================
+export const THEME_UI_PALETTES = {
+  default:          { accent: '#eab308', accentSoft: 'rgba(234,179,8,0.18)',  border: 'rgba(250,204,21,0.42)', surface: 'rgba(10,15,24,0.88)', surface2: 'rgba(20,29,44,0.86)',  glow: 'rgba(250,204,21,0.28)', text: '#fef08a', btnText: '#0f172a' },
+  'board-tactical': { accent: '#38bdf8', accentSoft: 'rgba(56,189,248,0.18)', border: 'rgba(56,189,248,0.46)', surface: 'rgba(11,18,28,0.90)', surface2: 'rgba(19,32,48,0.88)',  glow: 'rgba(56,189,248,0.28)', text: '#bae6fd', btnText: '#07131e' },
+  'board-space':    { accent: '#22d3ee', accentSoft: 'rgba(34,211,238,0.20)', border: 'rgba(34,211,238,0.52)', surface: 'rgba(6,12,30,0.90)',  surface2: 'rgba(12,24,52,0.88)',  glow: 'rgba(34,211,238,0.34)', text: '#a5f3fc', btnText: '#04121c' },
+  'board-pirate':   { accent: '#f59e0b', accentSoft: 'rgba(245,158,11,0.20)', border: 'rgba(251,191,36,0.50)', surface: 'rgba(8,26,34,0.90)',  surface2: 'rgba(14,40,52,0.88)',  glow: 'rgba(245,158,11,0.30)', text: '#fde68a', btnText: '#1a1204' },
+  'board-cube':     { accent: '#84cc16', accentSoft: 'rgba(132,204,22,0.20)', border: 'rgba(163,230,53,0.48)', surface: 'rgba(14,24,15,0.90)', surface2: 'rgba(24,40,25,0.88)',  glow: 'rgba(132,204,22,0.30)', text: '#d9f99d', btnText: '#0e1907' },
+  'board-blocky':   { accent: '#f97316', accentSoft: 'rgba(249,115,22,0.20)', border: 'rgba(251,146,60,0.48)', surface: 'rgba(22,19,28,0.90)', surface2: 'rgba(38,31,46,0.88)',  glow: 'rgba(249,115,22,0.30)', text: '#fed7aa', btnText: '#1b0d04' },
+  'board-zombie':   { accent: '#a3e635', accentSoft: 'rgba(163,230,53,0.18)', border: 'rgba(163,230,53,0.44)', surface: 'rgba(20,21,15,0.92)', surface2: 'rgba(33,35,24,0.90)',  glow: 'rgba(163,230,53,0.28)', text: '#ecfccb', btnText: '#111805' },
+  'board-adv':      { accent: '#fb923c', accentSoft: 'rgba(251,146,60,0.20)', border: 'rgba(251,146,60,0.48)', surface: 'rgba(26,18,14,0.90)', surface2: 'rgba(42,29,22,0.88)',  glow: 'rgba(251,146,60,0.30)', text: '#ffedd5', btnText: '#1c0d04' },
+  'board-rpg':      { accent: '#4ade80', accentSoft: 'rgba(74,222,128,0.20)', border: 'rgba(74,222,128,0.48)', surface: 'rgba(10,25,18,0.90)', surface2: 'rgba(17,40,29,0.88)',  glow: 'rgba(74,222,128,0.30)', text: '#bbf7d0', btnText: '#061a0e' },
+  'board-wiz':      { accent: '#c084fc', accentSoft: 'rgba(192,132,252,0.22)',border: 'rgba(192,132,252,0.52)',surface: 'rgba(18,10,36,0.92)', surface2: 'rgba(32,18,60,0.90)',  glow: 'rgba(192,132,252,0.34)',text: '#f3e8ff', btnText: '#140529' }
+};
+
+export function applyUiTheme(themeId = 'default') {
+  if (typeof document === 'undefined' || !document.documentElement) return THEME_UI_PALETTES.default;
+  const key = THEME_UI_PALETTES[themeId] ? themeId : 'default';
+  const p = THEME_UI_PALETTES[key];
+  const root = document.documentElement;
+  root.setAttribute('data-ui-theme', key);
+  root.style.setProperty('--ui-accent', p.accent);
+  root.style.setProperty('--ui-accent-soft', p.accentSoft);
+  root.style.setProperty('--ui-border', p.border);
+  root.style.setProperty('--ui-surface', p.surface);
+  root.style.setProperty('--ui-surface-2', p.surface2);
+  root.style.setProperty('--ui-glow', p.glow);
+  root.style.setProperty('--ui-text', p.text);
+  root.style.setProperty('--ui-btn-text', p.btnText);
+  return p;
+}

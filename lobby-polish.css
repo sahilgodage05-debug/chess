@@ -3037,3 +3037,57 @@ html[data-gfx="low"] .mode-opt::after {
   from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: translateY(0); }
 }
+
+/* ==================== DYNAMIC THEME-MATCHED LOBBY UI ==================== */
+:root {
+  --ui-accent: #eab308;
+  --ui-accent-soft: rgba(234,179,8,0.18);
+  --ui-border: rgba(250,204,21,0.42);
+  --ui-surface: rgba(10,15,24,0.88);
+  --ui-surface-2: rgba(20,29,44,0.86);
+  --ui-glow: rgba(250,204,21,0.28);
+  --ui-text: #fef08a;
+  --ui-btn-text: #0f172a;
+}
+html[data-ui-theme] .ff-profile-card,
+html[data-ui-theme] .ff-coin-bar,
+html[data-ui-theme] .ff-brand-badge,
+html[data-ui-theme] .ff-mini-btn,
+html[data-ui-theme] .ff-right-friends,
+html[data-ui-theme] .ff-mode-pill,
+html[data-ui-theme] .ff-center-tag,
+html[data-ui-theme] .ff-left-rail .ff-rail-btn,
+html[data-ui-theme] .ff-right-rail .ff-rail-btn,
+html[data-ui-theme] .modal-card {
+  border-color: var(--ui-border) !important;
+  background: linear-gradient(135deg, var(--ui-surface), var(--ui-surface-2)) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42), 0 0 12px var(--ui-glow);
+  transition: background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+html[data-ui-theme] .ff-brand-badge span,
+html[data-ui-theme] .ff-friends-head,
+html[data-ui-theme] .ff-center-tag,
+html[data-ui-theme] .modal-head h2 {
+  color: var(--ui-text) !important;
+}
+html[data-ui-theme] .ff-lvl-tag {
+  background: var(--ui-accent) !important;
+  color: var(--ui-btn-text) !important;
+}
+html[data-ui-theme] .ff-xp-fill {
+  background: linear-gradient(90deg, var(--ui-accent), var(--ui-text)) !important;
+}
+html[data-ui-theme] .ff-start-btn {
+  background: linear-gradient(135deg, var(--ui-accent), var(--ui-text)) !important;
+  color: var(--ui-btn-text) !important;
+  border-color: var(--ui-text) !important;
+  box-shadow: 0 6px 24px var(--ui-glow) !important;
+  transition: background 0.35s ease, box-shadow 0.35s ease, transform 0.12s ease;
+}
+html[data-ui-theme] .ff-left-rail .ff-rail-btn:hover,
+html[data-ui-theme] .ff-right-rail .ff-rail-btn:hover,
+html[data-ui-theme] .ff-mode-pill:hover,
+html[data-ui-theme] .ff-mini-btn:hover {
+  border-color: var(--ui-accent) !important;
+  box-shadow: 0 0 14px var(--ui-glow) !important;
+}
