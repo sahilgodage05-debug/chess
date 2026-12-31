@@ -1,4 +1,4 @@
-import { signInWithGoogleFirebase, syncPlayerToCloud } from './firebaseClient.js?v=10';
+import { signInWithGoogleFirebase, syncPlayerToCloud } from './firebaseClient.js?v=11';
 
 (function () {
   'use strict';

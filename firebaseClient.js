@@ -10,7 +10,9 @@ import {
   onValue,
   onChildAdded,
   onDisconnect,
-  runTransaction
+  runTransaction,
+  query,
+  limitToLast
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 
 export const firebaseConfig = {
@@ -409,7 +411,7 @@ export async function pushMatchChat(matchId, msg) {
 export function listenMatchChat(matchId, onMsg) {
   if (!matchId) return () => {};
   return attachAuthedListener(() =>
-    onChildAdded(ref(db, `matches/${matchId}/chat`), (snap) => {
+    onChildAdded(query(ref(db, `matches/${matchId}/chat`), limitToLast(50)), (snap) => {
       const val = snap.val();
       if (val) onMsg({ ...val, id: snap.key });
     })
@@ -830,7 +832,7 @@ export async function pushLobbyChat(roomId, msg) {
 export function listenLobbyChat(roomId, onMsg) {
   if (!roomId) return () => {};
   return attachAuthedListener(() =>
-    onChildAdded(ref(db, `lobbyChat/${roomId}`), (snap) => {
+    onChildAdded(query(ref(db, `lobbyChat/${roomId}`), limitToLast(40)), (snap) => {
       const val = snap.val();
       if (val) onMsg({ ...val, id: snap.key });
     })

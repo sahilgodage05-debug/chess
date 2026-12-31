@@ -118,7 +118,7 @@ import {
   isUsernameAvailable,
   claimUniqueUsername,
   resolvePlayerByIdentifier
-} from './firebaseClient.js?v=10';
+} from './firebaseClient.js?v=11';
 
 function getMyMatchMeta() {
   const u = getUser();
