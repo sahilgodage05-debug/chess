@@ -171,6 +171,52 @@ button:active {
   filter: brightness(1.06);
 }
 
+.btn-guest {
+  width: 100%;
+  padding: 13px 18px;
+  border-radius: 0;
+  background: linear-gradient(135deg, #22d3ee, #0284c7 60%, #0369a1);
+  color: #f8fafc;
+  font-weight: 400;
+  font-size: 0.98rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 6px 26px rgba(14, 165, 233, 0.36);
+}
+
+.btn-guest:hover {
+  filter: brightness(1.08);
+}
+
+.btn-guest:disabled,
+.btn-google:disabled,
+.btn-google.is-disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+}
+
+.auth-notice {
+  margin-top: 12px;
+  padding: 9px 11px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #bae6fd;
+  background: rgba(14, 165, 233, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  text-align: center;
+}
+
+.auth-notice.is-error {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.auth-notice.hidden {
+  display: none;
+}
+
 .divider {
   display: flex;
   align-items: center;
@@ -363,8 +409,9 @@ button:active {
   }
 
   .btn-primary,
+  .btn-guest,
   .btn-google {
-    padding: 11px 14px;
+    padding: 10px 14px;
   }
 
   .divider {
@@ -415,18 +462,18 @@ button:active {
 body, h1, h2, h3, h4, p, span, label, input, button {
   font-weight: 300 !important;
 }
-h1, .btn-primary, .btn-google, .btn-secondary {
+h1, .btn-primary, .btn-guest, .btn-google, .btn-secondary {
   font-weight: 400 !important;
 }
-button, .btn-primary, .btn-google, .btn-secondary, .login-card, .modal-card, .brand-emblem, .brand-emblem img, input {
+button, .btn-primary, .btn-guest, .btn-google, .btn-secondary, .login-card, .modal-card, .brand-emblem, .brand-emblem img, input {
   border-radius: 0 !important;
 }
-.btn-primary, .btn-google, .btn-secondary {
+.btn-primary, .btn-guest, .btn-google, .btn-secondary {
   position: relative;
   overflow: hidden;
   box-shadow: inset 1px 1px 0 rgba(255, 255, 240, 0.45), inset -1px -1px 0 rgba(0, 0, 0, 0.35), 0 4px 16px rgba(0, 0, 0, 0.35) !important;
 }
-.btn-primary::after, .btn-google::after, .btn-secondary::after {
+.btn-primary::after, .btn-guest::after, .btn-google::after, .btn-secondary::after {
   content: '';
   position: absolute;
   inset: 0;
