@@ -1551,39 +1551,44 @@ landingPulseRing.position.y = 0.094;
 
 // ==================== FLOATING PIECE-JOB HOLOGRAM BADGE (DESKTOP HOVER & MOBILE TAP TOGGLE) ====================
 const PIECE_ROLE_META = {
-  K: { label: 'KING',   w: '♔', b: '♚', fallbackH: 1.48 },
-  Q: { label: 'QUEEN',  w: '♕', b: '♛', fallbackH: 1.40 },
-  R: { label: 'ROOK',   w: '♖', b: '♜', fallbackH: 1.32 },
-  B: { label: 'BISHOP', w: '♗', b: '♝', fallbackH: 1.28 },
-  N: { label: 'KNIGHT', w: '♘', b: '♞', fallbackH: 1.26 },
-  P: { label: 'PAWN',   w: '♙', b: '♟', fallbackH: 1.12 }
+  K: { label: 'KING',   glyph: '♚', fallbackH: 1.48 },
+  Q: { label: 'QUEEN',  glyph: '♛', fallbackH: 1.40 },
+  R: { label: 'ROOK',   glyph: '♜', fallbackH: 1.32 },
+  B: { label: 'BISHOP', glyph: '♝', fallbackH: 1.28 },
+  N: { label: 'KNIGHT', glyph: '♞', fallbackH: 1.26 },
+  P: { label: 'PAWN',   glyph: '♟', fallbackH: 1.12 }
 };
+const JOB_BADGE_BASE_SCALE = 0.98;
 const jobBadgeTexCache = new Map();
 function getJobBadgeTexture(code) {
   if (jobBadgeTexCache.has(code)) return jobBadgeTexCache.get(code);
   const team = code[0] === 'b' ? 'b' : 'w';
   const role = code[1] || 'P';
   const meta = PIECE_ROLE_META[role] || PIECE_ROLE_META.P;
-  const accent = team === 'w' ? '#fde047' : '#f87171';
-  const glow = team === 'w' ? 'rgba(253,224,71,0.55)' : 'rgba(248,113,113,0.55)';
-  const fillBg = team === 'w' ? 'rgba(15, 23, 42, 0.84)' : 'rgba(30, 12, 18, 0.86)';
+  const accent = team === 'w' ? '#fde047' : '#fb7185';
+  const glyphFill = team === 'w' ? '#fef9c3' : '#ffe4e6';
+  const fillBg = team === 'w' ? 'rgba(9, 14, 24, 0.96)' : 'rgba(24, 10, 16, 0.96)';
+  const outlineDark = '#020617';
 
+  // High-DPI 512x512 backing canvas (2x oversampled over 256x256 logical space)
+  // so icons & labels stay razor-sharp on laptops AND high-DPR phones.
   const cv = document.createElement('canvas');
-  cv.width = 256;
-  cv.height = 256;
+  cv.width = 512;
+  cv.height = 512;
   const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, 256, 256);
+  ctx.clearRect(0, 0, 512, 512);
+  ctx.save();
+  ctx.scale(2, 2);
 
-  // Soft outer glow halo
-  const rg = ctx.createRadialGradient(128, 114, 18, 128, 114, 108);
-  rg.addColorStop(0, glow);
-  rg.addColorStop(0.55, team === 'w' ? 'rgba(253,224,71,0.16)' : 'rgba(248,113,113,0.16)');
-  rg.addColorStop(1, 'rgba(0,0,0,0)');
+  // Subtle dark contact halo (keeps bright arenas from washing out the badge without blurring text)
+  const rg = ctx.createRadialGradient(128, 114, 48, 128, 114, 118);
+  rg.addColorStop(0, 'rgba(2, 6, 23, 0.55)');
+  rg.addColorStop(1, 'rgba(2, 6, 23, 0)');
   ctx.fillStyle = rg;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Rounded badge body (fallback to crisp rect on very old Android WebViews)
-  const bx = 46, by = 28, bw = 164, bh = 168, br = 30;
+  // Crisp rounded badge body (fallback to rect on very old Android WebViews)
+  const bx = 34, by = 24, bw = 188, bh = 176, br = 30;
   ctx.beginPath();
   if (typeof ctx.roundRect === 'function') ctx.roundRect(bx, by, bw, bh, br);
   else ctx.rect(bx, by, bw, bh);
@@ -1593,35 +1598,60 @@ function getJobBadgeTexture(code) {
   ctx.strokeStyle = accent;
   ctx.stroke();
 
-  // Small downward pointer triangle anchored toward the piece's head
+  // Inner dark hairline for extra edge sharpness against bright skies/lights
   ctx.beginPath();
-  ctx.moveTo(106, by + bh - 2);
-  ctx.lineTo(150, by + bh - 2);
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(bx + 5, by + 5, bw - 10, bh - 10, br - 5);
+  else ctx.rect(bx + 5, by + 5, bw - 10, bh - 10);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.stroke();
+
+  // Solid downward pointer triangle anchored cleanly to the badge
+  ctx.beginPath();
+  ctx.moveTo(106, by + bh - 3);
+  ctx.lineTo(150, by + bh - 3);
   ctx.lineTo(128, by + bh + 30);
   ctx.closePath();
   ctx.fillStyle = fillBg;
   ctx.fill();
   ctx.strokeStyle = accent;
   ctx.lineWidth = 5;
+  ctx.lineJoin = 'round';
   ctx.stroke();
+  // Cleanly mask the top seam of the triangle inside the pill
+  ctx.fillStyle = fillBg;
+  ctx.fillRect(108, by + bh - 6, 40, 8);
 
-  // Classic chess silhouette glyph
+  // Bold FILLED chess silhouette (avoids thin hollow Unicode outlines that blur on mobile)
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = 'bold 96px "Segoe UI Symbol", "Noto Sans Symbols 2", "Apple Symbols", serif';
-  ctx.shadowColor = glow;
-  ctx.shadowBlur = 14;
-  ctx.fillStyle = team === 'w' ? '#fef9c3' : '#fecaca';
-  ctx.fillText(meta[team], 128, 98);
-  ctx.shadowBlur = 0;
+  ctx.font = 'bold 104px "Segoe UI Symbol", "Noto Sans Symbols 2", "Apple Symbols", serif';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = outlineDark;
+  ctx.strokeText(meta.glyph, 128, 95);
+  ctx.fillStyle = glyphFill;
+  ctx.fillText(meta.glyph, 128, 95);
 
-  // Crisp uppercase role label
-  ctx.font = '900 28px system-ui, -apple-system, sans-serif';
+  // High-contrast crisp uppercase role label (no blur shadow!)
+  ctx.font = '900 32px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = outlineDark;
+  ctx.strokeText(meta.label, 128, 168);
   ctx.fillStyle = accent;
-  ctx.fillText(meta.label, 128, 165);
+  ctx.fillText(meta.label, 128, 168);
+
+  ctx.restore();
 
   const tex = new THREE.CanvasTexture(cv);
   if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+  // Disable mipmap downsampling so thin edges and letters stay sharp at every zoom/angle
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  if (renderer && renderer.capabilities && typeof renderer.capabilities.getMaxAnisotropy === 'function') {
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  }
   tex.needsUpdate = true;
   jobBadgeTexCache.set(code, tex);
   return tex;
@@ -1636,7 +1666,7 @@ const jobBadgeMat = new THREE.SpriteMaterial({
 const jobBadgeSprite = new THREE.Sprite(jobBadgeMat);
 jobBadgeSprite.visible = false;
 jobBadgeSprite.renderOrder = 999;
-jobBadgeSprite.scale.set(0.86, 0.86, 1);
+jobBadgeSprite.scale.set(JOB_BADGE_BASE_SCALE, JOB_BADGE_BASE_SCALE, 1);
 scene.add(jobBadgeSprite);
 
 const jobBadgeState = {
@@ -1757,16 +1787,16 @@ function updateJobBadgeAnimation(dt, elapsed) {
   let yLift;
   if (jobBadgeState.target === 1) {
     const easeOutBack = p < 1 ? (1 + 2.1 * Math.pow(p - 1, 3) + 1.1 * Math.pow(p - 1, 2)) : 1;
-    const breathe = 1 + Math.sin(elapsed * 3.8) * 0.035;
-    scale = 0.86 * Math.max(0.2, easeOutBack) * breathe;
-    yLift = (1 - p) * -0.14 + Math.sin(elapsed * 3.1) * 0.055;
+    const breathe = 1 + Math.sin(elapsed * 3.4) * 0.022;
+    scale = JOB_BADGE_BASE_SCALE * Math.max(0.2, easeOutBack) * breathe;
+    yLift = (1 - p) * -0.14 + Math.sin(elapsed * 3.0) * 0.045;
   } else {
-    scale = 0.86 * (0.58 + 0.42 * p);
+    scale = JOB_BADGE_BASE_SCALE * (0.58 + 0.42 * p);
     yLift = (1 - p) * 0.08;
   }
   jobBadgeSprite.scale.set(scale, scale, 1);
   jobBadgeSprite.position.set(jobBadgeState.anchorX, jobBadgeState.anchorY + yLift, jobBadgeState.anchorZ);
-  jobBadgeMat.opacity = Math.min(0.96, p * 1.12);
+  jobBadgeMat.opacity = Math.min(1, p * 1.18);
 }
 landingPulseRing.visible = false;
 slabGroup.add(landingPulseRing);
