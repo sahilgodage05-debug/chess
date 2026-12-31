@@ -2554,6 +2554,7 @@ html[data-gfx="low"] .mode-opt::after {
 .shop-ff-card {
   width: min(1140px, 96vw) !important;
   max-width: 1140px !important;
+  height: min(670px, 92vh);
   height: min(670px, 92dvh);
   display: flex;
   flex-direction: column;
@@ -2605,14 +2606,20 @@ html[data-gfx="low"] .mode-opt::after {
 }
 .shop-ff-tabs {
   display: flex;
+  flex-wrap: nowrap;
   gap: 6px;
   overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
   flex-shrink: 0;
   padding-bottom: 6px;
   margin-bottom: 8px;
   scrollbar-width: thin;
 }
 .shop-ff-tabs .shop-tab {
+  flex: 0 0 auto;
   white-space: nowrap;
   flex-shrink: 0;
   padding: 6px 11px;
@@ -2631,6 +2638,11 @@ html[data-gfx="low"] .mode-opt::after {
   flex-direction: column;
   gap: 8px;
   min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 .shop-stage-wrap {
   position: relative;
@@ -2751,16 +2763,24 @@ html[data-gfx="low"] .mode-opt::after {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  height: 100%;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   padding-right: 4px;
-  contain: layout style;
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+}
+.shop-grid-col > * {
+  flex-shrink: 0;
 }
 .shop-ff-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
   gap: 8px;
+  flex-shrink: 0;
 }
 .shop-ff-item {
   position: relative;
@@ -2774,6 +2794,7 @@ html[data-gfx="low"] .mode-opt::after {
   color: #f8fafc;
   text-align: left;
   cursor: pointer;
+  touch-action: pan-y;
   transition: transform 0.12s ease, border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
 }
 .shop-ff-item::after { display: none !important; }
@@ -2835,19 +2856,67 @@ html[data-gfx="low"] .mode-opt::after {
 .shop-ff-price.is-owned { color: #86efac; }
 .shop-ff-price.is-locked { color: #94a3b8; }
 
-@media (max-height: 520px) and (orientation: landscape) {
-  .shop-ff-card { height: 96dvh; padding: 8px 10px !important; }
-  .shop-ff-head { padding-bottom: 6px !important; margin-bottom: 5px !important; }
+@media (max-height: 540px) and (orientation: landscape) {
+  .shop-ff-card {
+    height: calc(100vh - 12px);
+    height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 7px 10px !important;
+  }
+  .shop-ff-head { padding-bottom: 5px !important; margin-bottom: 4px !important; }
   .shop-ff-tabs { margin-bottom: 5px; padding-bottom: 4px; }
-  .shop-split-body { grid-template-columns: 44% 56%; gap: 10px; }
-  .shop-stage-wrap { min-height: 150px; }
-  .shop-stage-footer { padding: 6px 8px; gap: 5px; }
-  .shop-stage-desc { font-size: 0.66rem; }
+  .shop-split-body {
+    grid-template-columns: 44% 56%;
+    gap: 10px;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .shop-stage-col {
+    gap: 5px;
+    height: 100%;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .shop-stage-wrap {
+    flex: 1 1 auto;
+    min-height: 92px;
+  }
+  .shop-anim-btn {
+    padding: 4px 4px;
+    font-size: 0.64rem;
+  }
+  .shop-stage-footer { padding: 5px 8px; gap: 4px; }
+  .shop-stage-desc { font-size: 0.64rem; line-height: 1.25; }
+  .shop-stage-actions .lobby-btn,
+  .shop-stage-actions .ff-start-btn {
+    min-width: 90px;
+    padding: 6px 8px;
+    font-size: 0.72rem;
+  }
+  .shop-grid-col {
+    height: 100%;
+    max-height: 100%;
+    padding-bottom: max(22px, env(safe-area-inset-bottom));
+  }
   .shop-ff-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
 }
-@media (max-width: 640px) and (orientation: portrait) {
-  .shop-ff-card { height: 94dvh; }
-  .shop-split-body { grid-template-columns: 1fr; grid-template-rows: minmax(260px, 48%) 1fr; }
+@media (max-width: 700px) and (orientation: portrait) {
+  .shop-ff-card {
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .shop-split-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    align-content: start;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+  .shop-stage-col { height: auto; min-height: auto; overflow: visible; }
+  .shop-stage-wrap { height: 220px; min-height: 180px; flex: none; }
+  .shop-grid-col { height: auto; max-height: none; overflow: visible; padding-bottom: 18px; }
 }
 
 /* In-Store Instant Purchase Confirmation Toast */
