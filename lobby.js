@@ -125,7 +125,7 @@ import {
   claimUniqueUsername,
   resolvePlayerByIdentifier,
   deletePlayerFromCloud
-} from './firebaseClient.js?v=12';
+} from './firebaseClient.js?v=13';
 
 function getMyMatchMeta() {
   const u = getUser();

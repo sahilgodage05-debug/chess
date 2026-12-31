@@ -10,7 +10,9 @@ import {
   onValue,
   onChildAdded,
   onDisconnect,
-  runTransaction
+  runTransaction,
+  query,
+  limitToLast
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 
 export const firebaseConfig = {
@@ -30,14 +32,100 @@ export function emailToKey(email) {
   return String(email || '').trim().toLowerCase().replace(/[.#$[\]/]/g, '_');
 }
 
+let _authModulePromise = null;
+let _authReadyPromise = null;
+let _anonWarned = false;
+
+function loadAuthModule() {
+  if (!_authModulePromise) {
+    _authModulePromise = import('https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js');
+  }
+  return _authModulePromise;
+}
+
+export async function ensureFirebaseAuth() {
+  try {
+    const authMod = await loadAuthModule();
+    const auth = authMod.getAuth(app);
+    if (auth.currentUser) return auth.currentUser;
+    if (_authReadyPromise) return await _authReadyPromise;
+
+    _authReadyPromise = (async () => {
+      // Wait for Firebase to restore any existing Google/Anonymous session first
+      const restored = await new Promise((resolve) => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            resolve(auth.currentUser || null);
+          }
+        }, 4000);
+        const unsub = authMod.onAuthStateChanged(
+          auth,
+          (u) => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              try { unsub(); } catch (_) {}
+              resolve(u || null);
+            }
+          },
+          () => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              resolve(null);
+            }
+          }
+        );
+      });
+      if (restored) return restored;
+      const cred = await authMod.signInAnonymously(auth);
+      return cred.user || null;
+    })();
+
+    const user = await _authReadyPromise;
+    if (!user) _authReadyPromise = null;
+    return user;
+  } catch (err) {
+    _authReadyPromise = null;
+    if (!_anonWarned) {
+      _anonWarned = true;
+      console.warn('Firebase Anonymous Auth unavailable (enable Anonymous provider in Firebase Console):', err?.code || err?.message || err);
+    }
+    return null;
+  }
+}
+
+function attachAuthedListener(subscribeFn) {
+  let cancelled = false;
+  let realUnsub = null;
+  ensureFirebaseAuth()
+    .catch(() => null)
+    .then(() => {
+      if (cancelled) return;
+      realUnsub = subscribeFn();
+    });
+  return () => {
+    cancelled = true;
+    if (typeof realUnsub === 'function') {
+      try { realUnsub(); } catch (_) {}
+    }
+  };
+}
+
+// Warm up auth silently in background without blocking lobby/login render
+if (typeof window !== 'undefined') {
+  setTimeout(() => { ensureFirebaseAuth().catch(() => {}); }, 0);
+}
+
 export async function signInWithGoogleFirebase() {
-  const { getAuth, GoogleAuthProvider, signInWithPopup } = await import(
-    'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js'
-  );
+  const { getAuth, GoogleAuthProvider, signInWithPopup } = await loadAuthModule();
   const auth = getAuth(app);
   const googleProvider = new GoogleAuthProvider();
   const result = await signInWithPopup(auth, googleProvider);
   const u = result.user;
+  _authReadyPromise = Promise.resolve(u);
   return {
     name: u.displayName || (u.email ? u.email.split('@')[0] : 'Commander'),
     email: u.email || '',
@@ -50,6 +138,7 @@ export async function syncPlayerToCloud(profile) {
   const key = emailToKey(profile?.email);
   if (!key) return;
   try {
+    await ensureFirebaseAuth();
     const pRef = ref(db, `players/${key}`);
     await update(pRef, {
       name: profile.name || 'Commander',
@@ -74,18 +163,17 @@ export async function syncPlayerToCloud(profile) {
 export async function deletePlayerFromCloud(email, username = '') {
   const key = emailToKey(email);
   if (!key) return { ok: false, reason: 'missing-email' };
-  const ops = [
-    remove(ref(db, `players/${key}`)),
-    remove(ref(db, `invites/${key}`)),
-    remove(ref(db, `squadInvites/${key}`)),
-    remove(ref(db, `teamInvites/${key}`)),
-    remove(ref(db, `gifts/${key}`))
-  ];
-  const uname = String(username || '').trim().toLowerCase().replace(/^@+/, '');
-  if (uname) {
-    ops.push(remove(ref(db, `usernames/${uname}`)));
-  }
   try {
+    await ensureFirebaseAuth();
+    const ops = [
+      remove(ref(db, `players/${key}`)),
+      remove(ref(db, `invites/${key}`)),
+      remove(ref(db, `squadInvites/${key}`)),
+      remove(ref(db, `teamInvites/${key}`)),
+      remove(ref(db, `gifts/${key}`))
+    ];
+    const uname = String(username || '').trim().toLowerCase().replace(/^@+/, '');
+    if (uname) ops.push(remove(ref(db, `usernames/${uname}`)));
     const results = await Promise.allSettled(ops);
     const failed = results.filter((r) => r.status === 'rejected').length;
     return { ok: failed === 0, failed };
@@ -98,6 +186,7 @@ export async function fetchPlayerByEmail(email) {
   const key = emailToKey(email);
   if (!key) return null;
   try {
+    await ensureFirebaseAuth();
     const snap = await get(ref(db, `players/${key}`));
     return snap.exists() ? snap.val() : null;
   } catch (_) {
@@ -120,6 +209,7 @@ export function pickHigherRankBoard(whiteMeta, blackMeta) {
 export async function fetchMatchData(matchId) {
   if (!matchId) return null;
   try {
+    await ensureFirebaseAuth();
     const snap = await get(ref(db, `matches/${matchId}`));
     return snap.exists() ? snap.val() : null;
   } catch (_) {
@@ -133,6 +223,7 @@ export async function sendCloudInvite(fromUser, toEmail, fromMeta = null) {
   if (!toKey || !fromKey) return null;
   const matchId = `m_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   try {
+    await ensureFirebaseAuth();
     const invRef = push(ref(db, `invites/${toKey}`));
     await set(invRef, {
       id: invRef.key,
@@ -153,12 +244,14 @@ export async function sendCloudInvite(fromUser, toEmail, fromMeta = null) {
 export function listenForInvites(myEmail, onInvite) {
   const key = emailToKey(myEmail);
   if (!key) return () => {};
-  const invRef = ref(db, `invites/${key}`);
-  return onChildAdded(invRef, (snap) => {
-    const val = snap.val();
-    if (val && val.status === 'pending') {
-      onInvite({ ...val, id: snap.key });
-    }
+  return attachAuthedListener(() => {
+    const invRef = ref(db, `invites/${key}`);
+    return onChildAdded(invRef, (snap) => {
+      const val = snap.val();
+      if (val && val.status === 'pending') {
+        onInvite({ ...val, id: snap.key });
+      }
+    });
   });
 }
 
@@ -169,6 +262,7 @@ export async function acceptCloudInvite(myEmail, invite, myMeta = null) {
   const blackMeta = myMeta || { equippedItems: [], level: 1, rankPoints: 0 };
   const boardTheme = pickHigherRankBoard(whiteMeta, blackMeta);
   try {
+    await ensureFirebaseAuth();
     await set(ref(db, `matches/${invite.matchId}`), {
       white: invite.fromEmail,
       black: myEmail.trim().toLowerCase(),
@@ -186,15 +280,18 @@ export async function declineCloudInvite(myEmail, inviteId) {
   const key = emailToKey(myEmail);
   if (!key || !inviteId) return;
   try {
+    await ensureFirebaseAuth();
     await remove(ref(db, `invites/${key}/${inviteId}`));
   } catch (_) {}
 }
 
 export function listenMatchReady(matchId, onReady) {
   if (!matchId) return () => {};
-  const mRef = ref(db, `matches/${matchId}/status`);
-  return onValue(mRef, (snap) => {
-    if (snap.val() === 'active') onReady();
+  return attachAuthedListener(() => {
+    const mRef = ref(db, `matches/${matchId}/status`);
+    return onValue(mRef, (snap) => {
+      if (snap.val() === 'active') onReady();
+    });
   });
 }
 
@@ -207,6 +304,7 @@ export async function joinMatchmakingQueue(myUser, myMetaOrCb, maybeCb) {
 
   const qRef = ref(db, 'matchmaking');
   try {
+    await ensureFirebaseAuth();
     const snap = await get(qRef);
     const waiting = snap.exists() ? snap.val() : {};
     const now = Date.now();
@@ -274,6 +372,7 @@ export function pickHigherRankBoardMulti(metas = []) {
 export async function pushOnlineMove(matchId, moveData) {
   if (!matchId) return;
   try {
+    await ensureFirebaseAuth();
     await set(ref(db, `matches/${matchId}/moves/${moveData.idx}`), {
       fromR: moveData.fromR,
       fromC: moveData.fromC,
@@ -289,10 +388,12 @@ export async function pushOnlineMove(matchId, moveData) {
 
 export function listenOnlineMoves(matchId, onMove) {
   if (!matchId) return () => {};
-  const movesRef = ref(db, `matches/${matchId}/moves`);
-  return onChildAdded(movesRef, (snap) => {
-    const val = snap.val();
-    if (val) onMove({ ...val, idx: Number(snap.key) });
+  return attachAuthedListener(() => {
+    const movesRef = ref(db, `matches/${matchId}/moves`);
+    return onChildAdded(movesRef, (snap) => {
+      const val = snap.val();
+      if (val) onMove({ ...val, idx: Number(snap.key) });
+    });
   });
 }
 
@@ -300,6 +401,7 @@ export function listenOnlineMoves(matchId, onMove) {
 export async function claimTurnLock(matchId, moveIdx, byEmail) {
   if (!matchId) return true;
   try {
+    await ensureFirebaseAuth();
     const lockRef = ref(db, `matches/${matchId}/turnLock/${moveIdx}`);
     const res = await runTransaction(lockRef, (cur) => {
       if (cur !== null) return; // already claimed by teammate
@@ -315,6 +417,7 @@ export async function claimTurnLock(matchId, moveIdx, byEmail) {
 export async function pushMatchChat(matchId, msg) {
   if (!matchId || !msg?.text) return;
   try {
+    await ensureFirebaseAuth();
     const chatRef = push(ref(db, `matches/${matchId}/chat`));
     await set(chatRef, {
       text: String(msg.text).slice(0, 140),
@@ -329,16 +432,19 @@ export async function pushMatchChat(matchId, msg) {
 
 export function listenMatchChat(matchId, onMsg) {
   if (!matchId) return () => {};
-  return onChildAdded(ref(db, `matches/${matchId}/chat`), (snap) => {
-    const val = snap.val();
-    if (val) onMsg({ ...val, id: snap.key });
-  });
+  return attachAuthedListener(() =>
+    onChildAdded(query(ref(db, `matches/${matchId}/chat`), limitToLast(50)), (snap) => {
+      const val = snap.val();
+      if (val) onMsg({ ...val, id: snap.key });
+    })
+  );
 }
 
 // ==================== ADVENTURE 2v2 POWER CARDS SYNC ====================
 export async function pushCardPlay(matchId, cardEvent) {
   if (!matchId || !cardEvent?.cardId) return;
   try {
+    await ensureFirebaseAuth();
     const cRef = push(ref(db, `matches/${matchId}/cards`));
     await set(cRef, {
       ...cardEvent,
@@ -349,10 +455,12 @@ export async function pushCardPlay(matchId, cardEvent) {
 
 export function listenCardPlays(matchId, onCard) {
   if (!matchId) return () => {};
-  return onChildAdded(ref(db, `matches/${matchId}/cards`), (snap) => {
-    const val = snap.val();
-    if (val) onCard({ ...val, id: snap.key });
-  });
+  return attachAuthedListener(() =>
+    onChildAdded(ref(db, `matches/${matchId}/cards`), (snap) => {
+      const val = snap.val();
+      if (val) onCard({ ...val, id: snap.key });
+    })
+  );
 }
 
 // ==================== FLEXIBLE SQUAD LOBBY (1v1 / 2v2 / 3v3, MAX 3 PER TEAM) ====================
@@ -368,6 +476,7 @@ export async function sendSquadInvite(fromMeta, toEmail, teamSize = 2, existingS
   if (!toKey || !fromKey || toKey === fromKey) return null;
   const clampedSize = Math.max(2, Math.min(3, Number(teamSize) || 2));
   try {
+    await ensureFirebaseAuth();
     let squadId = existingSquadId;
     if (squadId) {
       const snap = await get(ref(db, `squads/${squadId}`));
@@ -412,16 +521,19 @@ export async function sendSquadInvite(fromMeta, toEmail, teamSize = 2, existingS
 export function listenSquadInvites(myEmail, onInvite) {
   const key = emailToKey(myEmail);
   if (!key) return () => {};
-  return onChildAdded(ref(db, `squadInvites/${key}`), (snap) => {
-    const val = snap.val();
-    if (val && val.status === 'pending') onInvite({ ...val, id: snap.key });
-  });
+  return attachAuthedListener(() =>
+    onChildAdded(ref(db, `squadInvites/${key}`), (snap) => {
+      const val = snap.val();
+      if (val && val.status === 'pending') onInvite({ ...val, id: snap.key });
+    })
+  );
 }
 
 export async function acceptSquadInvite(partnerMeta, invite) {
   const key = emailToKey(partnerMeta?.email);
   if (!key || !invite?.squadId) return null;
   try {
+    await ensureFirebaseAuth();
     const sqRef = ref(db, `squads/${invite.squadId}`);
     const snap = await get(sqRef);
     if (!snap.exists()) {
@@ -456,20 +568,24 @@ export async function declineSquadInvite(myEmail, inviteId) {
   const key = emailToKey(myEmail);
   if (!key || !inviteId) return;
   try {
+    await ensureFirebaseAuth();
     await remove(ref(db, `squadInvites/${key}/${inviteId}`));
   } catch (_) {}
 }
 
 export function listenSquad(squadId, onSquad) {
   if (!squadId) return () => {};
-  return onValue(ref(db, `squads/${squadId}`), (snap) => {
-    onSquad(snap.exists() ? snap.val() : null);
-  });
+  return attachAuthedListener(() =>
+    onValue(ref(db, `squads/${squadId}`), (snap) => {
+      onSquad(snap.exists() ? snap.val() : null);
+    })
+  );
 }
 
 export async function leaveSquad(squadId, myEmail) {
   if (!squadId) return;
   try {
+    await ensureFirebaseAuth();
     const snap = await get(ref(db, `squads/${squadId}`));
     if (!snap.exists()) return;
     const sq = snap.val();
@@ -492,6 +608,7 @@ export async function leaveSquad(squadId, myEmail) {
 export async function transferSquadLeader(squadId, fromEmail, targetEmail) {
   if (!squadId || !fromEmail || !targetEmail) return { ok: false, error: 'Missing details' };
   try {
+    await ensureFirebaseAuth();
     const sqRef = ref(db, `squads/${squadId}`);
     const snap = await get(sqRef);
     if (!snap.exists()) return { ok: false, error: 'Squad not found' };
@@ -525,6 +642,7 @@ export async function sendTeamInvite(mySquad, toLeaderEmail, teamSize = 2) {
   const members = getSquadMembers(mySquad);
   const matchId = `sqmatch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   try {
+    await ensureFirebaseAuth();
     const invRef = push(ref(db, `teamInvites/${toKey}`));
     await set(invRef, {
       id: invRef.key,
@@ -545,10 +663,12 @@ export async function sendTeamInvite(mySquad, toLeaderEmail, teamSize = 2) {
 export function listenTeamInvites(myEmail, onInvite) {
   const key = emailToKey(myEmail);
   if (!key) return () => {};
-  return onChildAdded(ref(db, `teamInvites/${key}`), (snap) => {
-    const val = snap.val();
-    if (val && val.status === 'pending') onInvite({ ...val, id: snap.key });
-  });
+  return attachAuthedListener(() =>
+    onChildAdded(ref(db, `teamInvites/${key}`), (snap) => {
+      const val = snap.val();
+      if (val && val.status === 'pending') onInvite({ ...val, id: snap.key });
+    })
+  );
 }
 
 export async function acceptTeamInvite(myEmail, mySquad, invite) {
@@ -560,6 +680,7 @@ export async function acceptTeamInvite(myEmail, mySquad, invite) {
   const metas = [...getSquadMembers(wSq), ...getSquadMembers(bSq)];
   const boardTheme = pickHigherRankBoardMulti(metas);
   try {
+    await ensureFirebaseAuth();
     await set(ref(db, `matches/${invite.matchId}`), {
       mode: 'squad',
       teamSize,
@@ -587,6 +708,7 @@ export async function declineTeamInvite(myEmail, inviteId) {
   const key = emailToKey(myEmail);
   if (!key || !inviteId) return;
   try {
+    await ensureFirebaseAuth();
     await remove(ref(db, `teamInvites/${key}/${inviteId}`));
   } catch (_) {}
 }
@@ -598,6 +720,7 @@ export async function joinSquadMatchmakingQueue(mySquad, teamSizeOrCb, maybeCb) 
   if (!mySqId || !mySquad?.leader) return () => {};
   const qRef = ref(db, `squadMatchmaking/${teamSize}`);
   try {
+    await ensureFirebaseAuth();
     const snap = await get(qRef);
     const waiting = snap.exists() ? snap.val() : {};
     const now = Date.now();
@@ -659,6 +782,7 @@ export async function sendCloudGift(fromUser, toEmail, gift) {
   if (!toKey || !fromEmail || !gift || (gift.type !== 'coins' && gift.type !== 'card')) return null;
   if (toKey === emailToKey(fromEmail)) return null;
   try {
+    await ensureFirebaseAuth();
     const gRef = push(ref(db, `gifts/${toKey}`));
     await set(gRef, {
       id: gRef.key,
@@ -680,16 +804,19 @@ export async function sendCloudGift(fromUser, toEmail, gift) {
 export function listenCloudGifts(myEmail, onGift) {
   const key = emailToKey(myEmail);
   if (!key) return () => {};
-  return onChildAdded(ref(db, `gifts/${key}`), (snap) => {
-    const val = snap.val();
-    if (val && val.status === 'pending') onGift({ ...val, id: snap.key });
-  });
+  return attachAuthedListener(() =>
+    onChildAdded(ref(db, `gifts/${key}`), (snap) => {
+      const val = snap.val();
+      if (val && val.status === 'pending') onGift({ ...val, id: snap.key });
+    })
+  );
 }
 
 export async function claimCloudGift(myEmail, giftId) {
   const key = emailToKey(myEmail);
   if (!key || !giftId) return null;
   try {
+    await ensureFirebaseAuth();
     const gRef = ref(db, `gifts/${key}/${giftId}`);
     let claimed = null;
     const res = await runTransaction(gRef, (cur) => {
@@ -713,6 +840,7 @@ export function getDmRoomId(emailA, emailB) {
 export async function pushLobbyChat(roomId, msg) {
   if (!roomId || !msg?.text) return;
   try {
+    await ensureFirebaseAuth();
     const cRef = push(ref(db, `lobbyChat/${roomId}`));
     await set(cRef, {
       text: String(msg.text).slice(0, 140),
@@ -725,10 +853,12 @@ export async function pushLobbyChat(roomId, msg) {
 
 export function listenLobbyChat(roomId, onMsg) {
   if (!roomId) return () => {};
-  return onChildAdded(ref(db, `lobbyChat/${roomId}`), (snap) => {
-    const val = snap.val();
-    if (val) onMsg({ ...val, id: snap.key });
-  });
+  return attachAuthedListener(() =>
+    onChildAdded(query(ref(db, `lobbyChat/${roomId}`), limitToLast(40)), (snap) => {
+      const val = snap.val();
+      if (val) onMsg({ ...val, id: snap.key });
+    })
+  );
 }
 
 // ==================== UNIQUE 8-CHARACTER USERNAME SYSTEM ====================
@@ -750,6 +880,7 @@ export async function isUsernameAvailable(raw) {
   const v = validateUsername(raw);
   if (!v.ok) return { ok: false, available: false, error: v.error };
   try {
+    await ensureFirebaseAuth();
     const snap = await get(ref(db, `usernames/${v.lower}`));
     return { ok: true, available: !snap.exists(), username: v.clean, error: snap.exists() ? 'Username already taken!' : '' };
   } catch (_) {
@@ -764,6 +895,7 @@ export async function claimUniqueUsername(user, raw) {
   const key = emailToKey(email);
   if (!key) return { ok: false, error: 'Sign in first to claim a username.' };
   try {
+    await ensureFirebaseAuth();
     const uRef = ref(db, `usernames/${v.lower}`);
     const tx = await runTransaction(uRef, (cur) => {
       if (cur !== null && cur.email !== email) return; // already taken by another user
@@ -792,6 +924,7 @@ export async function fetchPlayerByUsername(raw) {
   const clean = String(raw || '').trim().replace(/^@+/, '').toLowerCase();
   if (!clean) return null;
   try {
+    await ensureFirebaseAuth();
     const uSnap = await get(ref(db, `usernames/${clean}`));
     if (!uSnap.exists()) return null;
     const uData = uSnap.val();
