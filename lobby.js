@@ -9,7 +9,7 @@ import {
   applyGraphicsDomFlag,
   loadAudioSettings,
   saveAudioSettings
-} from './graphicsSettings.js?v=3';
+} from './graphicsSettings.js?v=4';
 import {
   createCamoTexture,
   createSandTexture,
@@ -83,9 +83,9 @@ import {
   saveLobbyStagePrefs,
   isLobbyExtraUnlocked
 } from './lobbyThemes.js?v=8';
-import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=8';
+import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=9';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=5';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=6';
 import { analyzeGameMoves } from './chessEngine.js?v=22';
 import {
   syncPlayerToCloud,

@@ -88,21 +88,21 @@ export function getGraphicsConfig(quality = loadGraphicsQuality()) {
       quality: 'low',
       label: 'Smooth (Low)',
       isMobile,
-      pixelRatio: Math.min(dpr, isMobile ? 0.9 : 1.0),
+      pixelRatio: Math.min(dpr, isMobile ? 0.85 : 1.0),
       antialias: false,
       shadows: false,
       shadowMapSize: 512,
       pbrMaps: false,
       pmrem: false,
       extraLights: false,
-      particleScale: 0.35,
+      particleScale: 0.3,
       anisotropy: 1,
-      mountainScale: 0.5,
+      mountainScale: 0.45,
       mountainHSegs: 1,
       mountainSidesBase: 6,
-      idleThrottleMs: 48, // ~20 FPS idle pacing (quiet & cool)
+      idleThrottleMs: 65, // ~15 FPS idle (ice-cool phones & laptops)
       freezeIdleMixers: true,
-      mixerThrottleMod: 6,
+      mixerThrottleMod: 8,
       uiBlur: false
     };
   }
@@ -112,46 +112,46 @@ export function getGraphicsConfig(quality = loadGraphicsQuality()) {
       quality: 'high',
       label: 'Ultra (High)',
       isMobile,
-      pixelRatio: Math.min(dpr, isMobile ? 1.4 : 1.5),
+      pixelRatio: Math.min(dpr, isMobile ? 1.25 : 1.4),
       antialias: true,
       shadows: true,
       shadowMapSize: isMobile ? 512 : 1024,
       pbrMaps: true,
       pmrem: !isMobile,
       extraLights: true,
-      particleScale: 1.0,
+      particleScale: 0.85,
       anisotropy: isMobile ? 2 : 4,
       mountainScale: 1.0,
-      mountainHSegs: 4,
-      mountainSidesBase: 14,
-      idleThrottleMs: 28, // ~35 FPS idle; full 60+ FPS during interaction & combat
+      mountainHSegs: 3,
+      mountainSidesBase: 12,
+      idleThrottleMs: 33, // ~30 FPS idle; instant 60+ FPS during interaction & combat
       freezeIdleMixers: false,
-      mixerThrottleMod: 2,
-      uiBlur: true
+      mixerThrottleMod: 3,
+      uiBlur: false
     };
   }
 
-  // 'medium' (Balanced) — crisp visuals with low GPU/fan load on laptops & phones
+  // 'medium' (Balanced) — crisp visuals with low GPU/fan heat on laptops & phones
   return {
     quality: 'medium',
     label: 'Balanced (Medium)',
     isMobile,
-    pixelRatio: Math.min(dpr, isMobile ? 1.15 : 1.25),
+    pixelRatio: Math.min(dpr, isMobile ? 1.05 : 1.2),
     antialias: !isMobile,
     shadows: !isMobile,
     shadowMapSize: 512,
     pbrMaps: !isMobile,
     pmrem: false,
     extraLights: !isMobile,
-    particleScale: 0.65,
+    particleScale: 0.55,
     anisotropy: isMobile ? 1 : 2,
-    mountainScale: isMobile ? 0.65 : 0.85,
+    mountainScale: isMobile ? 0.6 : 0.8,
     mountainHSegs: isMobile ? 2 : 3,
-    mountainSidesBase: isMobile ? 8 : 11,
-    idleThrottleMs: 33, // ~30 FPS idle; full 60+ FPS during interaction & combat
+    mountainSidesBase: isMobile ? 8 : 10,
+    idleThrottleMs: 42, // ~24 FPS idle; instant 60+ FPS during interaction & combat
     freezeIdleMixers: false,
-    mixerThrottleMod: isMobile ? 5 : 3,
-    uiBlur: !isMobile
+    mixerThrottleMod: isMobile ? 6 : 4,
+    uiBlur: false
   };
 }
 

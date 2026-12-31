@@ -20,13 +20,13 @@ function mulberry32(seed) {
 export const THEME_GROUND_META = {
   'board-tactical': { repeat: 12, roughness: 0.90, metalness: 0.05, fogTint: '#8096ac', fogDensity: 0.011 },
   'board-space':    { repeat: 10, roughness: 0.95, metalness: 0.06, fogTint: '#050a18', fogDensity: 0.011 },
-  'board-pirate':   { repeat: 12, roughness: 0.34, metalness: 0.18, fogTint: '#0e7490' },
-  'board-cube':     { repeat: 10, roughness: 0.88, metalness: 0.02, fogTint: '#3f7b3a' },
-  'board-blocky':   { repeat: 13, roughness: 0.42, metalness: 0.12, fogTint: '#2f6d3a' },
-  'board-zombie':   { repeat: 10, roughness: 0.95, metalness: 0.04, fogTint: '#3d3a2c' },
-  'board-adv':      { repeat: 11, roughness: 0.88, metalness: 0.06, fogTint: '#3d382f' },
-  'board-rpg':      { repeat: 10, roughness: 0.90, metalness: 0.02, fogTint: '#355c31' },
-  'board-wiz':      { repeat: 10, roughness: 0.82, metalness: 0.10, fogTint: '#1a112d' }
+  'board-pirate':   { repeat: 12, roughness: 0.28, metalness: 0.16, fogTint: '#6aaec7', fogDensity: 0.009 },
+  'board-cube':     { repeat: 10, roughness: 0.88, metalness: 0.02, fogTint: '#7ba8b8', fogDensity: 0.011 },
+  'board-blocky':   { repeat: 13, roughness: 0.52, metalness: 0.08, fogTint: '#7998b0', fogDensity: 0.011 },
+  'board-zombie':   { repeat: 10, roughness: 0.94, metalness: 0.04, fogTint: '#3e3d34', fogDensity: 0.013 },
+  'board-adv':      { repeat: 11, roughness: 0.88, metalness: 0.06, fogTint: '#5c524a', fogDensity: 0.012 },
+  'board-rpg':      { repeat: 10, roughness: 0.90, metalness: 0.02, fogTint: '#6d9470', fogDensity: 0.011 },
+  'board-wiz':      { repeat: 10, roughness: 0.84, metalness: 0.10, fogTint: '#231a3a', fogDensity: 0.013 }
 };
 
 function makeCanvas(size = 512) {
@@ -586,188 +586,167 @@ export function buildThemeGroundDressing(themeId, { groundY = -0.82, isLowGfx = 
     }
     addInstanced(new THREE.TorusGeometry(1.15, 0.22, 6, 16), rockMat, craterPts);
   } else if (themeId === 'board-pirate') {
-    // Sandy cove island shore + crisp seafoam surf rings hugging the 9.6-radius island cylinder
-    addRing(5.8, 9.1, '#d6b87c', null, 1, 48, 0.028);
-    addRing(9.35, 10.05, '#e0f2fe', true, 0.72, 56, 0.036);
-    addRing(10.65, 11.25, '#bae6fd', true, 0.36, 56, 0.025);
-    const coralGeo = new THREE.DodecahedronGeometry(0.42, 0);
-    const coralMats = [
-      new THREE.MeshStandardMaterial({ color: '#6b7280', roughness: 0.9, flatShading: true }),
-      new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.8, flatShading: true }),
-      new THREE.MeshStandardMaterial({ color: '#fb7185', roughness: 0.8, flatShading: true })
-    ];
+    // Sunlit tropical harbor: sandy island shore, layered seafoam surf & instanced coral/reef/sea-stacks
+    addRing(5.8, 9.2, '#d9be82', null, 1, 48, 0.028);
+    addRing(9.4, 10.15, '#e0f2fe', true, 0.72, 56, 0.036);
+    addRing(10.75, 11.45, '#bae6fd', true, 0.34, 56, 0.024);
+    addRing(13.2, 13.55, '#e0f2fe', true, 0.22, 64, 0.020);
+    const rockGeo = new THREE.DodecahedronGeometry(0.55, 0);
+    const reefMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.92, flatShading: true });
+    const coralMat = new THREE.MeshStandardMaterial({ color: '#e07a5f', roughness: 0.85, flatShading: true });
+    const bushMat = new THREE.MeshStandardMaterial({ color: '#3b6f34', roughness: 0.88, flatShading: true });
+    const stackPts = [];
+    const coralPts = [];
+    const shrubPts = [];
     for (let i = 0; i < countOf(18); i++) {
+      const ang = (i / countOf(18)) * Math.PI * 2 + rnd() * 0.22;
+      const r = i < 10 ? (11.5 + rnd() * 6.5) : (20 + rnd() * 12);
+      const sc = i < 10 ? (0.85 + rnd() * 1.1) : (2.2 + rnd() * 2.8);
+      stackPts.push({ x: Math.cos(ang) * r, y: groundY + sc * 0.32, z: Math.sin(ang) * r, ry: rnd() * Math.PI, sx: sc, sy: sc * (0.75 + rnd() * 0.45), sz: sc });
+    }
+    for (let i = 0; i < countOf(14); i++) {
       const ang = rnd() * Math.PI * 2;
-      const r = 7.4 + rnd() * 5.8;
-      const m = new THREE.Mesh(coralGeo, coralMats[i % coralMats.length]);
-      const sc = 0.55 + rnd() * 0.85;
-      m.scale.set(sc, sc * 0.65, sc);
-      m.position.set(Math.cos(ang) * r, groundY + sc * 0.14, Math.sin(ang) * r);
-      m.rotation.y = rnd() * Math.PI;
-      grp.add(m);
+      const r = 7.4 + rnd() * 2.2;
+      const sc = 0.45 + rnd() * 0.55;
+      coralPts.push({ x: Math.cos(ang) * r, y: groundY + sc * 0.14, z: Math.sin(ang) * r, ry: rnd() * Math.PI, sx: sc, sy: sc * 0.65, sz: sc });
     }
-    const bushGeo = new THREE.ConeGeometry(0.45, 0.75, 6);
-    const bushMat = new THREE.MeshStandardMaterial({ color: '#3f7c34', roughness: 0.88, flatShading: true });
-    for (let i = 0; i < countOf(10); i++) {
-      const ang = (i / countOf(10)) * Math.PI * 2 + 0.3;
-      const r = 7.2 + rnd() * 1.1;
-      const f = new THREE.Mesh(bushGeo, bushMat);
-      f.position.set(Math.cos(ang) * r, groundY + 0.38, Math.sin(ang) * r);
-      grp.add(f);
+    for (let i = 0; i < countOf(12); i++) {
+      const ang = (i / countOf(12)) * Math.PI * 2 + 0.3;
+      const r = 7.1 + rnd() * 1.0;
+      shrubPts.push({ x: Math.cos(ang) * r, y: groundY + 0.34, z: Math.sin(ang) * r, ry: rnd() * Math.PI, s: 0.85 + rnd() * 0.4 });
     }
+    addInstanced(rockGeo, reefMat, stackPts);
+    addInstanced(new THREE.DodecahedronGeometry(0.4, 0), coralMat, coralPts);
+    addInstanced(new THREE.ConeGeometry(0.48, 0.72, 6), bushMat, shrubPts);
   } else if (themeId === 'board-cube') {
-    // Stepped voxel stone/grass blocks + blocky flower patches + voxel pond
-    const cubeGeo = new THREE.BoxGeometry(1.1, 0.65, 1.1);
-    const mats = [
-      new THREE.MeshStandardMaterial({ color: '#4ade80', roughness: 0.8 }),
-      new THREE.MeshStandardMaterial({ color: '#22c55e', roughness: 0.82 }),
-      new THREE.MeshStandardMaterial({ color: '#a8a29e', roughness: 0.9 }),
-      new THREE.MeshStandardMaterial({ color: '#854d0e', roughness: 0.9 })
-    ];
-    for (let i = 0; i < countOf(26); i++) {
-      const ang = (i / countOf(26)) * Math.PI * 2 + rnd() * 0.2;
-      const r = 7.6 + rnd() * 7.8;
-      const b = new THREE.Mesh(cubeGeo, mats[i % mats.length]);
-      const h = 0.5 + Math.floor(rnd() * 3) * 0.45;
-      b.scale.set(0.8 + rnd() * 0.8, h, 0.8 + rnd() * 0.8);
-      b.position.set(Math.round(Math.cos(ang) * r), groundY + (0.65 * h) / 2, Math.round(Math.sin(ang) * r));
-      grp.add(b);
+    // Stepped voxel cliffs/ridges + voxel pond + instanced foliage blocks across the valley
+    const grassA = new THREE.MeshStandardMaterial({ color: '#4f9c42', roughness: 0.86 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#7b7c82', roughness: 0.92 });
+    const dirtMat = new THREE.MeshStandardMaterial({ color: '#7d5a3b', roughness: 0.94 });
+    const ridgePts = [];
+    const earthPts = [];
+    for (let i = 0; i < countOf(32); i++) {
+      const ang = (i / countOf(32)) * Math.PI * 2 + rnd() * 0.15;
+      const r = i < 16 ? (8.2 + rnd() * 6.5) : (16.5 + rnd() * 11.5);
+      const h = i < 16 ? (0.55 + Math.floor(rnd() * 3) * 0.45) : (1.5 + Math.floor(rnd() * 4) * 0.75);
+      const w = i < 16 ? (1.0 + rnd() * 0.9) : (2.2 + rnd() * 2.0);
+      const tx = Math.round(Math.cos(ang) * r);
+      const tz = Math.round(Math.sin(ang) * r);
+      ridgePts.push({ x: tx, y: groundY + h, z: tz, sx: w, sy: 0.35, sz: w });
+      earthPts.push({ x: tx, y: groundY + h / 2, z: tz, sx: w * 0.98, sy: h, sz: w * 0.98 });
     }
+    addInstanced(new THREE.BoxGeometry(1, 1, 1), grassA, ridgePts);
+    addInstanced(new THREE.BoxGeometry(1, 1, 1), earthPts.length % 2 === 0 ? dirtMat : stoneMat, earthPts);
     const pond = new THREE.Mesh(
-      new THREE.BoxGeometry(3.2, 0.08, 2.2),
-      new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.2, metalness: 0.2 })
+      new THREE.BoxGeometry(3.8, 0.06, 2.5),
+      new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.18, metalness: 0.18 })
     );
-    pond.position.set(-9.2, groundY + 0.04, 1.4);
+    pond.position.set(-9.4, groundY + 0.03, 1.4);
     grp.add(pond);
   } else if (themeId === 'board-blocky') {
-    // Framed colorful brick walkway + hedge rows + glowing brick bollards
-    const frameMat = new THREE.MeshStandardMaterial({ color: '#d6d3d1', roughness: 0.45 });
-    const hedgeMat = new THREE.MeshStandardMaterial({ color: '#166534', roughness: 0.55 });
-    const flowerCols = ['#ef4444', '#facc15', '#3b82f6', '#ec4899'];
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.14, 12.8), frameMat);
+    // Clean courtyard brick apron, manicured hedges, instanced stone battlement ring & colorful planters
+    const frameMat = new THREE.MeshStandardMaterial({ color: '#b5afa6', roughness: 0.62 });
+    const hedgeMat = new THREE.MeshStandardMaterial({ color: '#2b5e36', roughness: 0.72 });
+    const stoneTrim = new THREE.MeshStandardMaterial({ color: '#6b7280', roughness: 0.78 });
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.12, 13.2), frameMat);
     pad.position.y = groundY + 0.06;
     grp.add(pad);
-    const hGeo = new THREE.BoxGeometry(1.9, 0.65, 0.72);
-    [[-6.8, -3.5], [-6.8, 3.5], [6.8, -3.5], [6.8, 3.5]].forEach(([x, z]) => {
-      const h = new THREE.Mesh(hGeo, hedgeMat);
-      h.position.set(x, groundY + 0.34, z);
-      h.rotation.y = Math.PI / 2;
-      grp.add(h);
-    });
-    const studGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.24, 10);
-    const flowerMats = flowerCols.map((col) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 }));
+    const hGeo = new THREE.BoxGeometry(2.0, 0.68, 0.72);
+    addInstanced(hGeo, hedgeMat, [
+      { x: -6.9, y: groundY + 0.36, z: -3.5, ry: Math.PI / 2 },
+      { x: -6.9, y: groundY + 0.36, z:  3.5, ry: Math.PI / 2 },
+      { x:  6.9, y: groundY + 0.36, z: -3.5, ry: Math.PI / 2 },
+      { x:  6.9, y: groundY + 0.36, z:  3.5, ry: Math.PI / 2 }
+    ]);
+    const flowerPts = [];
     for (let i = 0; i < countOf(24); i++) {
-      const ang = rnd() * Math.PI * 2;
-      const r = 7.4 + rnd() * 6.5;
-      const fl = new THREE.Mesh(studGeo, flowerMats[i % flowerMats.length]);
-      fl.position.set(Math.cos(ang) * r, groundY + 0.12, Math.sin(ang) * r);
-      grp.add(fl);
+      const ang = (i / countOf(24)) * Math.PI * 2 + 0.1;
+      const r = 13.8 + rnd() * 6.5;
+      flowerPts.push({ x: Math.cos(ang) * r, y: groundY + 0.18, z: Math.sin(ang) * r, s: 0.8 + rnd() * 0.5 });
     }
+    addInstanced(new THREE.CylinderGeometry(0.22, 0.24, 0.32, 8), stoneTrim, flowerPts);
+    addInstanced(new THREE.DodecahedronGeometry(0.32, 0), hedgeMat, flowerPts.map((p) => ({ ...p, y: groundY + 0.44 })));
   } else if (themeId === 'board-zombie') {
-    // Toxic glowing radioactive ooze puddles + tilted cones + rubble piles
-    const oozeMat = new THREE.MeshBasicMaterial({ color: '#84cc16', transparent: true, opacity: 0.72, side: THREE.DoubleSide });
-    [[-7.8, 2.2, 1.4], [8.1, -3.1, 1.7], [-6.2, -7.4, 1.15], [5.8, 7.6, 1.3]].forEach(([x, z, r]) => {
-      const p = new THREE.Mesh(new THREE.CircleGeometry(r, 18), oozeMat);
-      p.rotation.x = -Math.PI / 2;
-      p.position.set(x, groundY + 0.03, z);
-      grp.add(p);
-    });
-    const coneGeo = new THREE.ConeGeometry(0.22, 0.56, 8);
-    const coneMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.65 });
-    const rubbleGeo = new THREE.DodecahedronGeometry(0.55, 0);
-    const rubbleMat = new THREE.MeshStandardMaterial({ color: '#57534e', roughness: 0.96, flatShading: true });
-    for (let i = 0; i < countOf(18); i++) {
-      const ang = (i / countOf(18)) * Math.PI * 2 + rnd() * 0.25;
-      const r = 7.2 + rnd() * 8.5;
-      if (i % 3 === 0) {
-        const cn = new THREE.Mesh(coneGeo, coneMat);
-        cn.position.set(Math.cos(ang) * r, groundY + 0.22, Math.sin(ang) * r);
-        cn.rotation.z = (rnd() - 0.5) * 0.75;
-        grp.add(cn);
+    // Quarantine perimeter: instanced muted toxic puddles, traffic cones & weathered concrete rubble (1 draw call each!)
+    const oozeMat = new THREE.MeshBasicMaterial({ color: '#7ea82a', transparent: true, opacity: 0.56, side: THREE.DoubleSide });
+    addInstanced(new THREE.CircleGeometry(1.0, 16), oozeMat, [
+      { x: -8.2, y: groundY + 0.032, z:  2.2, rx: -Math.PI / 2, sx: 1.4, sy: 1.2, sz: 1 },
+      { x:  8.4, y: groundY + 0.032, z: -3.1, rx: -Math.PI / 2, sx: 1.7, sy: 1.3, sz: 1 },
+      { x: -6.4, y: groundY + 0.032, z: -7.4, rx: -Math.PI / 2, sx: 1.2, sy: 1.0, sz: 1 },
+      { x:  6.0, y: groundY + 0.032, z:  7.8, rx: -Math.PI / 2, sx: 1.35, sy: 1.15, sz: 1 }
+    ]);
+    const coneMat = new THREE.MeshStandardMaterial({ color: '#d96b27', roughness: 0.68 });
+    const rubbleMat = new THREE.MeshStandardMaterial({ color: '#504c46', roughness: 0.96, flatShading: true });
+    const conePts = [];
+    const rubblePts = [];
+    for (let i = 0; i < countOf(28); i++) {
+      const ang = (i / countOf(28)) * Math.PI * 2 + rnd() * 0.22;
+      const r = i < 12 ? (7.4 + rnd() * 3.8) : (12.5 + rnd() * 9.5);
+      if (i % 3 === 0 && r < 11) {
+        conePts.push({ x: Math.cos(ang) * r, y: groundY + 0.24, z: Math.sin(ang) * r, rz: (rnd() - 0.5) * 0.55 });
       } else {
-        const rb = new THREE.Mesh(rubbleGeo, rubbleMat);
-        const sc = 0.5 + rnd() * 0.9;
-        rb.scale.set(sc * 1.1, sc * 0.55, sc);
-        rb.position.set(Math.cos(ang) * r, groundY + sc * 0.14, Math.sin(ang) * r);
-        grp.add(rb);
+        const sc = 0.45 + rnd() * 0.95;
+        rubblePts.push({ x: Math.cos(ang) * r, y: groundY + sc * 0.16, z: Math.sin(ang) * r, ry: rnd() * Math.PI, sx: sc * 1.15, sy: sc * 0.52, sz: sc });
       }
     }
+    addInstanced(new THREE.ConeGeometry(0.18, 0.48, 8), coneMat, conePts);
+    addInstanced(new THREE.DodecahedronGeometry(0.55, 0), rubbleMat, rubblePts);
   } else if (themeId === 'board-adv') {
-    // Mossy courtyard stone ring + runestones + amber braziers
-    addRing(5.8, 7.6, '#78716c', null, 1, 8, 0.02);
-    const stoneMat = new THREE.MeshStandardMaterial({ color: '#6b655d', roughness: 0.9, flatShading: true });
-    const runeGeo = new THREE.BoxGeometry(0.55, 1.55, 0.28);
-    const flameMat = new THREE.MeshBasicMaterial({ color: '#fb923c' });
-    for (let i = 0; i < countOf(10); i++) {
-      const ang = (i / countOf(10)) * Math.PI * 2;
-      const r = 8.4 + rnd() * 4.5;
-      const st = new THREE.Mesh(runeGeo, stoneMat);
-      st.position.set(Math.cos(ang) * r, groundY + 0.72, Math.sin(ang) * r);
-      st.rotation.set((rnd() - 0.5) * 0.12, ang + Math.PI / 2, (rnd() - 0.5) * 0.1);
-      grp.add(st);
+    // Ancient stone courtyard plaza, instanced mossy runestones, perimeter wall pillars & amber braziers
+    addRing(5.8, 8.2, '#6f6960', null, 1, 8, 0.02);
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#5e5952', roughness: 0.90, flatShading: true });
+    const flameMat = new THREE.MeshBasicMaterial({ color: '#f59e0b' });
+    const runePts = [];
+    for (let i = 0; i < countOf(14); i++) {
+      const ang = (i / countOf(14)) * Math.PI * 2;
+      const r = 10.6 + rnd() * 8.5;
+      runePts.push({ x: Math.cos(ang) * r, y: groundY + 0.78, z: Math.sin(ang) * r, ry: ang + Math.PI / 2, rx: (rnd() - 0.5) * 0.1 });
     }
-    [[-6.6, -6.6], [6.6, -6.6], [-6.6, 6.6], [6.6, 6.6]].forEach(([x, z]) => {
-      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, 0.9, 6), stoneMat);
-      ped.position.set(x, groundY + 0.45, z); grp.add(ped);
-      const fire = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.6, 6), flameMat);
-      fire.position.set(x, groundY + 1.15, z); grp.add(fire);
-    });
+    addInstanced(new THREE.BoxGeometry(0.58, 1.65, 0.30), stoneMat, runePts);
+    const brazierPts = [[-6.8, -6.8], [6.8, -6.8], [-6.8, 6.8], [6.8, 6.8]].map(([x, z]) => ({ x, y: groundY + 0.46, z }));
+    addInstanced(new THREE.CylinderGeometry(0.32, 0.44, 0.92, 6), stoneMat, brazierPts);
+    addInstanced(new THREE.ConeGeometry(0.24, 0.58, 6), flameMat, brazierPts.map((p) => ({ ...p, y: groundY + 1.18 })));
   } else if (themeId === 'board-rpg') {
-    // Lush flower clusters + mana pond + glowing fairy mushrooms + mossy boulders
+    // Sunlit fantasy courtyard path, mana spring pond, instanced mossy boulders & meadow grove tufts
     const pond = new THREE.Mesh(
-      new THREE.CircleGeometry(2.1, 24),
-      new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.28, roughness: 0.18 })
+      new THREE.CircleGeometry(2.3, 24),
+      new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.22, roughness: 0.2 })
     );
     pond.rotation.x = -Math.PI / 2;
-    pond.position.set(-8.6, groundY + 0.03, 3.2);
+    pond.position.set(-8.8, groundY + 0.03, 3.4);
     grp.add(pond);
-    addRing(5.8, 7.2, '#b8a98a', null, 0.75, 48, 0.018);
-    const rockGeo = new THREE.DodecahedronGeometry(0.55, 0);
-    const rockMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.9, flatShading: true });
-    const stemMat = new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.85 });
-    const capMats = [
-      new THREE.MeshStandardMaterial({ color: '#c084fc', emissive: '#7e22ce', emissiveIntensity: 0.35 }),
-      new THREE.MeshStandardMaterial({ color: '#f472b6', emissive: '#be185d', emissiveIntensity: 0.3 })
-    ];
-    for (let i = 0; i < countOf(20); i++) {
+    addRing(5.8, 7.6, '#b0a082', null, 0.8, 48, 0.018);
+    const rockMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.92, flatShading: true });
+    const shrubMat = new THREE.MeshStandardMaterial({ color: '#3a6e34', roughness: 0.88, flatShading: true });
+    const rockPts = [];
+    const shrubPts = [];
+    for (let i = 0; i < countOf(24); i++) {
       const ang = rnd() * Math.PI * 2;
-      const r = 7.4 + rnd() * 7.5;
-      const px = Math.cos(ang) * r, pz = Math.sin(ang) * r;
-      if (i % 2 === 0) {
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.38, 6), stemMat);
-        stem.position.set(px, groundY + 0.19, pz); grp.add(stem);
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.24, 7), capMats[i % capMats.length]);
-        cap.position.set(px, groundY + 0.44, pz); grp.add(cap);
-      } else {
-        const rk = new THREE.Mesh(rockGeo, rockMat);
-        const sc = 0.5 + rnd() * 0.75;
-        rk.scale.set(sc, sc * 0.65, sc);
-        rk.position.set(px, groundY + sc * 0.18, pz);
-        grp.add(rk);
-      }
+      const r = 8.4 + rnd() * 11.5;
+      const sc = 0.5 + rnd() * 0.85;
+      if (i % 2 === 0) rockPts.push({ x: Math.cos(ang) * r, y: groundY + sc * 0.18, z: Math.sin(ang) * r, ry: rnd() * Math.PI, sx: sc, sy: sc * 0.65, sz: sc });
+      else shrubPts.push({ x: Math.cos(ang) * r, y: groundY + 0.30, z: Math.sin(ang) * r, ry: rnd() * Math.PI, sx: sc * 1.1, sy: sc * 0.72, sz: sc * 1.1 });
     }
+    addInstanced(new THREE.DodecahedronGeometry(0.55, 0), rockMat, rockPts);
+    addInstanced(new THREE.DodecahedronGeometry(0.45, 0), shrubMat, shrubPts);
   } else if (themeId === 'board-wiz') {
-    // Glowing violet arcane ritual circle + jagged obsidian spires + purple lanterns
-    addRing(6.15, 6.42, '#c084fc', true, 0.88, 64, 0.032);
-    addRing(7.45, 7.62, '#a855f7', true, 0.62, 64, 0.028);
-    addRing(8.8, 8.95, '#e879f9', true, 0.38, 64, 0.024);
-    const spireGeo = new THREE.ConeGeometry(0.55, 2.5, 5);
-    const obsMat = new THREE.MeshStandardMaterial({ color: '#1e1b2e', roughness: 0.45, metalness: 0.4, flatShading: true });
-    const glowMat = new THREE.MeshBasicMaterial({ color: '#d8b4fe' });
-    for (let i = 0; i < countOf(14); i++) {
-      const ang = (i / countOf(14)) * Math.PI * 2 + rnd() * 0.18;
-      const r = 9.2 + rnd() * 7.0;
-      const sp = new THREE.Mesh(spireGeo, obsMat);
-      const sc = 0.7 + rnd() * 1.15;
-      sp.scale.set(sc * 0.8, sc, sc * 0.8);
-      sp.position.set(Math.cos(ang) * r, groundY + sc * 1.1, Math.sin(ang) * r);
-      sp.rotation.set((rnd() - 0.5) * 0.2, rnd() * Math.PI, (rnd() - 0.5) * 0.2);
-      grp.add(sp);
+    // Moonlit gothic arcane courtyard: refined violet ritual circles & instanced obsidian spires
+    addRing(6.1, 6.32, '#a855f7', true, 0.78, 64, 0.032);
+    addRing(7.45, 7.60, '#9333ea', true, 0.48, 64, 0.028);
+    const obsMat = new THREE.MeshStandardMaterial({ color: '#26203a', roughness: 0.5, metalness: 0.38, flatShading: true });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#c084fc' });
+    const spirePts = [];
+    for (let i = 0; i < countOf(18); i++) {
+      const ang = (i / countOf(18)) * Math.PI * 2 + rnd() * 0.16;
+      const r = 10.5 + rnd() * 10.5;
+      const sc = 0.75 + rnd() * 1.25;
+      spirePts.push({ x: Math.cos(ang) * r, y: groundY + sc * 1.15, z: Math.sin(ang) * r, rx: (rnd() - 0.5) * 0.18, ry: rnd() * Math.PI, rz: (rnd() - 0.5) * 0.18, sx: sc * 0.78, sy: sc, sz: sc * 0.78 });
     }
-    [[-6.8, -6.8], [6.8, -6.8], [-6.8, 6.8], [6.8, 6.8]].forEach(([x, z]) => {
-      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), glowMat);
-      orb.position.set(x, groundY + 1.45, z); grp.add(orb);
-    });
+    addInstanced(new THREE.ConeGeometry(0.55, 2.5, 5), obsMat, spirePts);
+    addInstanced(new THREE.OctahedronGeometry(0.24, 0), glowMat, [
+      { x: -6.8, y: groundY + 1.45, z: -6.8 }, { x: 6.8, y: groundY + 1.45, z: -6.8 },
+      { x: -6.8, y: groundY + 1.45, z:  6.8 }, { x: 6.8, y: groundY + 1.45, z:  6.8 }
+    ]);
   }
 
   return grp;

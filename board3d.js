@@ -16,7 +16,7 @@ import {
   applyGraphicsDomFlag,
   loadAudioSettings,
   saveAudioSettings
-} from './graphicsSettings.js?v=3';
+} from './graphicsSettings.js?v=4';
 import {
   preloadModels,
   createGeneralKing,
@@ -27,7 +27,7 @@ import {
   createSoldierPawn,
   getCachedLuteMesh,
   disposePieceInstance
-} from './pieces3d.js?v=75';
+} from './pieces3d.js?v=76';
 import {
   createInitialState,
   cloneState,
@@ -48,7 +48,7 @@ import {
   listenCardPlays
 } from './firebaseClient.js?v=11';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=5';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=6';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -769,12 +769,8 @@ const isTacticalBoardMode = !isPirateBoardMode && !isZombieBoardMode && !isSpace
 const isAnyThemedBoardMode = isPirateBoardMode || isZombieBoardMode || isSpaceBoardMode ||
   isRpgBoardMode || isCubeBoardMode || isAdvBoardMode || isBlockyBoardMode || isWizBoardMode || isTacticalBoardMode;
 
-if (isSpaceBoardMode || isPirateBoardMode || isTacticalBoardMode) {
-  // Open deep-space / tropical ocean / full 360° city horizon with NO overlapping default snow mountains
-} else if (isAnyThemedBoardMode) {
-  // Distant horizon mountains so themed buildings, ships, towers & ground props never clip or overlap
-  addMountainRing(26, 28, 36, 5.5, 11.0, 5.5, 9.5);
-  addMountainRing(32, 38, 48, 9.5, 18.0, 7.5, 13.0);
+if (isAnyThemedBoardMode) {
+  // All 9 themed worlds provide their own full 360° horizon (zero overlapping default snow mountains!)
 } else {
   // Classic default Warzone mountain valley
   addMountainRing(26, 13.5, 19, 3.2, 6.2, 2.8, 4.8);
@@ -907,16 +903,18 @@ function addBattlefieldTanks() {
 }
 
 function addPirateBattlefieldProps() {
-  // Ocean Water + Sandy Island Base around Chessboard
+  // Sunlit Tropical Harbor + Fleet + Double Docks
+  scene.background = new THREE.Color('#6fb4cc');
+  scene.fog = new THREE.FogExp2('#6aaec7', 0.009);
   groundMesh.material.map = null;
   groundMesh.material.normalMap = null;
-  groundMesh.material.color.set('#0e5a8a');
-  groundMesh.material.roughness = 0.22;
-  groundMesh.material.metalness = 0.15;
+  groundMesh.material.color.set('#0b6b8f');
+  groundMesh.material.roughness = 0.24;
+  groundMesh.material.metalness = 0.16;
   groundMesh.material.needsUpdate = true;
 
   const islandMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(8.8, 9.6, 0.34, 36),
+    new THREE.CylinderGeometry(8.9, 9.8, 0.34, 40),
     new THREE.MeshStandardMaterial({ color: '#dcc08e', roughness: 0.92 })
   );
   islandMesh.position.y = -0.68;
@@ -925,122 +923,92 @@ function addPirateBattlefieldProps() {
 
   const pirateLoader = sharedPropLoader;
   const props = [
-    { file: './models/pirate/ship_large.glb', x: -9.5, y: -0.78, z: -1.8, ry:  0.42, s: 0.42 },
-    { file: './models/pirate/ship_small.glb', x:  9.2, y: -0.78, z:  2.2, ry: -2.55, s: 0.55 },
-    { file: './models/pirate/dock.glb',       x:  0.0, y: -0.52, z:  6.4, ry:  0.0,  s: 0.85 },
-    { file: './models/pirate/dock.glb',       x:  0.0, y: -0.52, z: -6.4, ry:  Math.PI, s: 0.85 },
-    { file: './models/pirate/palm1.glb',      x: -6.2, y: -0.52, z: -6.0, ry:  0.5,  s: 0.95 },
-    { file: './models/pirate/palm2.glb',      x:  6.2, y: -0.52, z: -6.0, ry:  1.7,  s: 0.95 },
-    { file: './models/pirate/palm2.glb',      x: -6.2, y: -0.52, z:  6.0, ry:  2.8,  s: 0.95 },
-    { file: './models/pirate/palm1.glb',      x:  6.2, y: -0.52, z:  6.0, ry:  4.1,  s: 0.95 },
-    { file: './models/pirate/rock1.glb',      x: -6.4, y: -0.55, z:  1.6, ry:  0.4,  s: 1.05 },
-    { file: './models/pirate/rock2.glb',      x:  6.5, y: -0.55, z: -1.8, ry:  2.1,  s: 1.05 },
-    { file: './models/pirate/cannon.glb',     x: -5.4, y: -0.52, z:  3.5, ry:  1.57, s: 0.85 },
-    { file: './models/pirate/cannon.glb',     x:  5.4, y: -0.52, z: -3.5, ry: -1.57, s: 0.85 },
-    { file: './models/pirate/chest.glb',      x: -5.4, y: -0.52, z: -3.4, ry:  0.6,  s: 0.85 },
-    { file: './models/pirate/barrel.glb',     x:  5.3, y: -0.52, z:  3.5, ry:  0.3,  s: 0.85 }
+    { file: './models/pirate/ship_large.glb', x: -10.8, y: -0.78, z: -2.2, ry:  0.42, s: 0.44 },
+    { file: './models/pirate/ship_large.glb', x:  12.4, y: -0.78, z: -9.8, ry: -2.15, s: 0.36 },
+    { file: './models/pirate/ship_small.glb', x:  10.2, y: -0.78, z:  2.4, ry: -2.55, s: 0.56 },
+    { file: './models/pirate/ship_small.glb', x: -11.4, y: -0.78, z: -9.6, ry:  0.85, s: 0.48 },
+    { file: './models/pirate/dock.glb',       x:  0.0,  y: -0.52, z:  6.5, ry:  0.0,  s: 0.88 },
+    { file: './models/pirate/dock.glb',       x:  0.0,  y: -0.52, z: -6.5, ry:  Math.PI, s: 0.88 },
+    { file: './models/pirate/palm1.glb',      x: -6.3,  y: -0.52, z: -6.0, ry:  0.5,  s: 1.00 },
+    { file: './models/pirate/palm2.glb',      x:  6.3,  y: -0.52, z: -6.0, ry:  1.7,  s: 1.00 },
+    { file: './models/pirate/palm2.glb',      x: -6.3,  y: -0.52, z:  6.0, ry:  2.8,  s: 0.96 },
+    { file: './models/pirate/palm1.glb',      x:  6.3,  y: -0.52, z:  6.0, ry:  4.1,  s: 0.96 },
+    { file: './models/pirate/palm1.glb',      x: -7.6,  y: -0.52, z: -1.6, ry:  1.2,  s: 0.88 },
+    { file: './models/pirate/palm2.glb',      x:  7.6,  y: -0.52, z:  1.8, ry:  3.2,  s: 0.88 },
+    { file: './models/pirate/rock1.glb',      x: -6.5,  y: -0.55, z:  1.8, ry:  0.4,  s: 1.15 },
+    { file: './models/pirate/rock2.glb',      x:  6.5,  y: -0.55, z: -2.0, ry:  2.1,  s: 1.15 },
+    { file: './models/pirate/cannon.glb',     x: -5.4,  y: -0.52, z:  3.6, ry:  1.57, s: 0.85 },
+    { file: './models/pirate/cannon.glb',     x:  5.4,  y: -0.52, z: -3.6, ry: -1.57, s: 0.85 },
+    { file: './models/pirate/chest.glb',      x: -5.4,  y: -0.52, z: -3.4, ry:  0.6,  s: 0.86 },
+    { file: './models/pirate/chest.glb',      x:  5.4,  y: -0.52, z:  3.4, ry: -2.4,  s: 0.82 },
+    { file: './models/pirate/barrel.glb',     x:  5.9,  y: -0.52, z:  4.4, ry:  0.3,  s: 0.86 },
+    { file: './models/pirate/barrel.glb',     x: -5.9,  y: -0.52, z: -4.4, ry:  1.1,  s: 0.86 }
   ];
   placeCachedGLBProps(pirateLoader, props);
 }
 
 function addZombieBattlefieldProps() {
+  // Overcast Apocalyptic Quarantine Highway (readable mature daylight, instanced road dashes!)
+  scene.background = new THREE.Color('#47453b');
+  scene.fog = new THREE.FogExp2('#3e3d34', 0.013);
   groundMesh.material.map = null;
   groundMesh.material.normalMap = null;
-  groundMesh.material.color.set('#262523');
-  groundMesh.material.roughness = 0.92;
+  groundMesh.material.color.set('#302d26');
+  groundMesh.material.roughness = 0.94;
   groundMesh.material.needsUpdate = true;
-  if (scene.fog) scene.fog.color.set('#1a231c');
 
-  // City Asphalt Roads & Dashed Yellow Lane Markings around Chessboard
-  const roadMat = new THREE.MeshStandardMaterial({ color: '#1b1d21', roughness: 0.88 });
-  const curbMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.9 });
-  const dashMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
+  const roadMat = new THREE.MeshStandardMaterial({ color: '#222529', roughness: 0.90 });
+  const curbMat = new THREE.MeshStandardMaterial({ color: '#525b66', roughness: 0.92 });
+  const dashMat = new THREE.MeshBasicMaterial({ color: '#d4a63a', transparent: true, opacity: 0.72 });
   const roadSegments = [
-    { x:  0,   z:  7.8, w: 46, d: 3.4, horiz: true  },
-    { x:  0,   z: -7.8, w: 46, d: 3.4, horiz: true  },
-    { x: -7.8, z:  0,   w: 3.4, d: 46, horiz: false },
-    { x:  7.8, z:  0,   w: 3.4, d: 46, horiz: false }
+    { x:  0,   z:  7.8, w: 50, d: 3.4, horiz: true  },
+    { x:  0,   z: -7.8, w: 50, d: 3.4, horiz: true  },
+    { x: -7.8, z:  0,   w: 3.4, d: 50, horiz: false },
+    { x:  7.8, z:  0,   w: 3.4, d: 50, horiz: false }
   ];
+  const dashMatrices = [];
+  const _dm = new THREE.Object3D();
   roadSegments.forEach((seg) => {
     const road = new THREE.Mesh(new THREE.BoxGeometry(seg.w, 0.06, seg.d), roadMat);
     road.position.set(seg.x, -0.80, seg.z);
-    road.receiveShadow = true;
+    road.receiveShadow = gfxCfg.shadows;
     scene.add(road);
-
     const curb = new THREE.Mesh(new THREE.BoxGeometry(seg.w + 0.35, 0.04, seg.d + 0.35), curbMat);
     curb.position.set(seg.x, -0.815, seg.z);
-    curb.receiveShadow = true;
     scene.add(curb);
-
-    for (let offset = -18; offset <= 18; offset += 2.2) {
-      const dash = new THREE.Mesh(
-        new THREE.BoxGeometry(seg.horiz ? 1.1 : 0.14, 0.02, seg.horiz ? 0.14 : 1.1),
-        dashMat
-      );
-      dash.position.set(seg.horiz ? offset : seg.x, -0.765, seg.horiz ? seg.z : offset);
-      scene.add(dash);
+    for (let offset = -18; offset <= 18; offset += 2.6) {
+      _dm.position.set(seg.horiz ? offset : seg.x, -0.765, seg.horiz ? seg.z : offset);
+      _dm.rotation.set(0, seg.horiz ? 0 : Math.PI / 2, 0);
+      _dm.scale.set(1, 1, 1);
+      _dm.updateMatrix();
+      dashMatrices.push(_dm.matrix.clone());
     }
   });
-
-  // 4 Corner Traffic Signals + Cones
-  const poleMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7, roughness: 0.35 });
-  const boxMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.5 });
-  const redLightMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
-  const yellowLightMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
-  const greenLightMat = new THREE.MeshBasicMaterial({ color: '#22c55e' });
-  const signalSpots = [
-    { x: -5.8, z: -5.8, ry:  0.78 },
-    { x:  5.8, z: -5.8, ry: -0.78 },
-    { x: -5.8, z:  5.8, ry:  2.35 },
-    { x:  5.8, z:  5.8, ry: -2.35 }
-  ];
-  signalSpots.forEach((sp, idx) => {
-    const sig = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.7, 8), poleMat);
-    pole.position.y = 1.35;
-    pole.castShadow = true;
-    sig.add(pole);
-
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.72, 0.24), boxMat);
-    head.position.y = 2.55;
-    sig.add(head);
-
-    [
-      { y: 2.75, mat: idx % 2 === 0 ? redLightMat : greenLightMat },
-      { y: 2.55, mat: yellowLightMat },
-      { y: 2.35, mat: idx % 2 === 0 ? greenLightMat : redLightMat }
-    ].forEach((l) => {
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), l.mat);
-      bulb.position.set(0, l.y, 0.12);
-      sig.add(bulb);
-    });
-
-    sig.position.set(sp.x, -0.82, sp.z);
-    sig.rotation.y = sp.ry;
-    scene.add(sig);
-  });
-
-  const coneMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.6 });
-  const coneSpots = [[-6.1, 2.1], [-6.1, -2.1], [6.1, 2.1], [6.1, -2.1], [2.4, 6.1], [-2.4, 6.1]];
-  coneSpots.forEach(([cx, cz]) => {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 8), coneMat);
-    cone.position.set(cx, -0.61, cz);
-    cone.castShadow = true;
-    scene.add(cone);
-  });
+  const dashInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 0.02, 0.14), dashMat, dashMatrices.length);
+  dashMatrices.forEach((m, i) => dashInst.setMatrixAt(i, m));
+  dashInst.instanceMatrix.needsUpdate = true;
+  scene.add(dashInst);
 
   const zLoader = sharedPropLoader;
   const props = [
-    { file: './models/zombie/pickup.glb',      x: -7.8, y: -0.78, z:  2.2, ry:  0.48, s: 0.78 },
-    { file: './models/zombie/truck.glb',       x:  8.0, y: -0.78, z: -2.2, ry: -2.65, s: 0.72 },
-    { file: './models/zombie/container.glb',   x: -11.2, y: -0.82, z: -5.4, ry:  0.35, s: 0.75 },
-    { file: './models/zombie/watertower.glb',  x:  11.5, y: -0.82, z:  5.4, ry: -0.4,  s: 0.72 },
-    { file: './models/zombie/barrier.glb',     x: -5.4, y: -0.82, z:  3.6, ry:  1.57, s: 0.85 },
-    { file: './models/zombie/barrier.glb',     x:  5.4, y: -0.82, z: -3.6, ry: -1.57, s: 0.85 },
-    { file: './models/zombie/streetlight.glb', x: -10.5, y: -0.82, z:  6.0, ry:  0.75, s: 0.82 },
-    { file: './models/zombie/streetlight.glb', x:  10.5, y: -0.82, z: -6.0, ry: -2.35, s: 0.82 },
-    { file: './models/zombie/barrel.glb',      x: -5.3, y: -0.82, z: -2.6, ry:  0.2,  s: 0.88 },
-    { file: './models/zombie/barrel.glb',      x:  5.3, y: -0.82, z:  2.6, ry:  1.1,  s: 0.88 }
+    { file: './models/zombie/pickup.glb',      x: -7.8,  y: -0.78, z:  2.2,  ry:  0.48, s: 0.78 },
+    { file: './models/zombie/pickup.glb',      x:  10.8, y: -0.78, z: -7.8,  ry:  0.18, s: 0.76 },
+    { file: './models/zombie/truck.glb',       x:  8.0,  y: -0.78, z: -2.2,  ry: -2.65, s: 0.72 },
+    { file: './models/zombie/truck.glb',       x: -11.8, y: -0.78, z: -11.4, ry:  0.55, s: 0.76 },
+    { file: './models/zombie/container.glb',   x: -11.8, y: -0.82, z: -5.4,  ry:  0.00, s: 0.80 },
+    { file: './models/zombie/container.glb',   x:  12.2, y: -0.82, z: -11.6, ry:  0.12, s: 0.80 },
+    { file: './models/zombie/container.glb',   x: -11.8, y: -0.82, z:  11.8, ry:  1.57, s: 0.78 },
+    { file: './models/zombie/watertower.glb',  x:  12.8, y: -0.82, z:  5.8,  ry: -0.4,  s: 0.76 },
+    { file: './models/zombie/watertower.glb',  x: -13.4, y: -0.82, z: -12.8, ry:  0.8,  s: 0.72 },
+    { file: './models/zombie/barrier.glb',     x: -5.5,  y: -0.82, z:  3.6,  ry:  1.57, s: 0.85 },
+    { file: './models/zombie/barrier.glb',     x:  5.5,  y: -0.82, z: -3.6,  ry: -1.57, s: 0.85 },
+    { file: './models/zombie/barrier.glb',     x:  0.0,  y: -0.82, z: -10.8, ry:  0.00, s: 0.90 },
+    { file: './models/zombie/streetlight.glb', x: -10.6, y: -0.82, z:  6.0,  ry:  0.75, s: 0.82 },
+    { file: './models/zombie/streetlight.glb', x:  10.6, y: -0.82, z: -6.0,  ry: -2.35, s: 0.82 },
+    { file: './models/zombie/streetlight.glb', x: -10.6, y: -0.82, z: -10.4, ry:  0.45, s: 0.82 },
+    { file: './models/zombie/barrel.glb',      x: -5.4,  y: -0.82, z: -2.6,  ry:  0.2,  s: 0.88 },
+    { file: './models/zombie/barrel.glb',      x:  5.4,  y: -0.82, z:  2.6,  ry:  1.1,  s: 0.88 },
+    { file: './models/zombie/barrel.glb',      x: -10.6, y: -0.82, z:  1.2,  ry:  2.1,  s: 0.90 }
   ];
   placeCachedGLBProps(zLoader, props);
 }
@@ -1119,78 +1087,109 @@ function addSpaceBattlefieldProps() {
 }
 
 function addRpgBattlefieldProps() {
+  scene.background = new THREE.Color('#7ca382');
+  scene.fog = new THREE.FogExp2('#6d9470', 0.011);
   groundMesh.material.map = null;
   groundMesh.material.normalMap = null;
-  groundMesh.material.color.set('#476832');
-  groundMesh.material.roughness = 0.92;
+  groundMesh.material.color.set('#3f7036');
+  groundMesh.material.roughness = 0.90;
   groundMesh.material.needsUpdate = true;
-  if (scene.fog) scene.fog.color.set('#3d523a');
 
   const rLoader = sharedPropLoader;
   const props = [
-    { file: './models/rpg/barracks.glb', x: -12.6, y: -0.82, z: -2.8, ry:  0.45, s: 4.40 },
-    { file: './models/rpg/archery.glb',  x:  12.6, y: -0.82, z:  2.8, ry: -2.60, s: 4.40 },
-    { file: './models/rpg/temple.glb',   x: -12.2, y: -0.82, z:  7.0, ry:  0.90, s: 4.20 },
-    { file: './models/rpg/mine.glb',     x:  12.2, y: -0.82, z: -7.0, ry: -2.10, s: 4.40 },
+    { file: './models/rpg/barracks.glb', x: -12.6, y: -0.82, z: -3.2, ry:  0.45, s: 4.40 },
+    { file: './models/rpg/barracks.glb', x:  13.2, y: -0.82, z: -12.2, ry: -0.60, s: 4.20 },
+    { file: './models/rpg/archery.glb',  x:  12.6, y: -0.82, z:  3.2, ry: -2.60, s: 4.40 },
+    { file: './models/rpg/temple.glb',   x: -12.4, y: -0.82, z:  7.8, ry:  0.90, s: 4.20 },
+    { file: './models/rpg/mine.glb',     x:  12.4, y: -0.82, z: -6.8, ry: -2.10, s: 4.40 },
     { file: './models/rpg/tower.glb',    x:  -8.6, y: -0.82, z: -8.6, ry:  0.60, s: 4.80 },
+    { file: './models/rpg/tower.glb',    x:   8.6, y: -0.82, z: -8.6, ry: -0.60, s: 4.80 },
+    { file: './models/rpg/tower.glb',    x:  -8.6, y: -0.82, z:  8.6, ry:  2.50, s: 4.80 },
     { file: './models/rpg/tower.glb',    x:   8.6, y: -0.82, z:  8.6, ry: -2.50, s: 4.80 },
-    { file: './models/rpg/gold.glb',     x:   8.2, y: -0.82, z: -3.2, ry:  0.40, s: 3.20 },
-    { file: './models/rpg/pines.glb',    x:  -9.6, y: -0.82, z:  9.8, ry:  0.20, s: 5.20 },
-    { file: './models/rpg/trees.glb',    x:   9.6, y: -0.82, z: -9.8, ry:  1.40, s: 5.20 },
-    { file: './models/rpg/barrel.glb',   x:  -7.4, y: -0.82, z:  2.6, ry:  0.30, s: 2.80 }
+    { file: './models/rpg/gold.glb',     x:   8.2, y: -0.82, z: -3.0, ry:  0.40, s: 3.20 },
+    { file: './models/rpg/gold.glb',     x: -13.6, y: -0.82, z: -12.4, ry: 0.90, s: 3.40 },
+    { file: './models/rpg/pines.glb',    x:  -9.6, y: -0.82, z:  11.8, ry:  0.20, s: 5.40 },
+    { file: './models/rpg/pines.glb',    x:  -4.6, y: -0.82, z: -14.8, ry:  1.10, s: 5.60 },
+    { file: './models/rpg/pines.glb',    x: -16.8, y: -0.82, z:  -4.6, ry:  0.70, s: 5.80 },
+    { file: './models/rpg/trees.glb',    x:   9.6, y: -0.82, z: -11.6, ry:  1.40, s: 5.40 },
+    { file: './models/rpg/trees.glb',    x:   4.6, y: -0.82, z: -14.8, ry:  2.20, s: 5.60 },
+    { file: './models/rpg/trees.glb',    x:  16.8, y: -0.82, z:   5.2, ry: -1.10, s: 5.80 },
+    { file: './models/rpg/barrel.glb',   x:  -7.4, y: -0.82, z:  2.6, ry:  0.30, s: 2.80 },
+    { file: './models/rpg/barrel.glb',   x:   7.4, y: -0.82, z:  2.6, ry:  1.40, s: 2.80 }
   ];
   placeCachedGLBProps(rLoader, props);
 }
 
 function addCubeBattlefieldProps() {
+  scene.background = new THREE.Color('#86b5c4');
+  scene.fog = new THREE.FogExp2('#7ba8b8', 0.011);
   groundMesh.material.map = null;
   groundMesh.material.normalMap = null;
   groundMesh.material.color.set('#559e42');
-  groundMesh.material.roughness = 0.90;
+  groundMesh.material.roughness = 0.88;
   groundMesh.material.needsUpdate = true;
-  if (scene.fog) scene.fog.color.set('#4c7a49');
 
   const cLoader = sharedPropLoader;
   const props = [
-    { file: './models/cube/tree1.glb',    x:  -9.6, y: -0.82, z: -3.0, ry:  0.40, s: 1.50 },
-    { file: './models/cube/tree2.glb',    x:   9.6, y: -0.82, z:  3.0, ry: -1.80, s: 1.50 },
-    { file: './models/cube/tree1.glb',    x:  -8.8, y: -0.82, z:  7.8, ry:  1.10, s: 1.60 },
-    { file: './models/cube/tree2.glb',    x:   8.8, y: -0.82, z: -7.8, ry: -0.60, s: 1.60 },
-    { file: './models/cube/deadtree.glb', x:  -7.2, y: -0.82, z: -7.6, ry:  0.30, s: 1.40 },
-    { file: './models/cube/crystal.glb',  x:   7.4, y: -0.82, z:  7.2, ry:  0.50, s: 1.35 },
-    { file: './models/cube/crystal.glb',  x:  -6.8, y: -0.82, z:  2.4, ry: -0.80, s: 1.25 },
-    { file: './models/cube/rock1.glb',    x:   6.8, y: -0.82, z: -2.4, ry:  0.90, s: 1.40 },
-    { file: './models/cube/rock2.glb',    x: -11.2, y: -0.82, z:  1.4, ry:  0.20, s: 1.50 },
-    { file: './models/cube/cart.glb',     x:   7.0, y: -0.82, z:  2.6, ry: -0.60, s: 1.20 },
-    { file: './models/cube/chest.glb',    x:  -6.4, y: -0.82, z: -2.2, ry:  0.50, s: 1.15 },
-    { file: './models/cube/sheep.glb',    x:   6.4, y: -0.82, z: -5.4, ry: -2.10, s: 1.05 }
+    { file: './models/cube/tree1.glb',    x:  -9.6, y: -0.82, z: -3.0,  ry:  0.40, s: 1.55 },
+    { file: './models/cube/tree2.glb',    x:   9.6, y: -0.82, z:  3.0,  ry: -1.80, s: 1.55 },
+    { file: './models/cube/tree1.glb',    x:  -9.0, y: -0.82, z:  8.0,  ry:  1.10, s: 1.65 },
+    { file: './models/cube/tree2.glb',    x:   9.0, y: -0.82, z: -8.0,  ry: -0.60, s: 1.65 },
+    { file: './models/cube/tree1.glb',    x: -13.8, y: -0.82, z: -11.4, ry:  0.25, s: 1.95 },
+    { file: './models/cube/tree2.glb',    x:  13.8, y: -0.82, z: -11.4, ry: -0.35, s: 1.95 },
+    { file: './models/cube/tree1.glb',    x:  -5.4, y: -0.82, z: -13.8, ry:  1.45, s: 1.85 },
+    { file: './models/cube/tree2.glb',    x:   5.4, y: -0.82, z: -13.8, ry: -1.25, s: 1.85 },
+    { file: './models/cube/deadtree.glb', x:  -7.4, y: -0.82, z: -7.8,  ry:  0.30, s: 1.45 },
+    { file: './models/cube/deadtree.glb', x:  14.2, y: -0.82, z:  6.4,  ry:  2.10, s: 1.65 },
+    { file: './models/cube/crystal.glb',  x:   7.4, y: -0.82, z:  7.2,  ry:  0.50, s: 1.40 },
+    { file: './models/cube/crystal.glb',  x:  -6.8, y: -0.82, z:  2.4,  ry: -0.80, s: 1.30 },
+    { file: './models/cube/crystal.glb',  x:   0.0, y: -0.82, z: -11.8, ry:  0.40, s: 1.70 },
+    { file: './models/cube/rock1.glb',    x:   6.8, y: -0.82, z: -2.4,  ry:  0.90, s: 1.45 },
+    { file: './models/cube/rock2.glb',    x: -11.4, y: -0.82, z:  1.4,  ry:  0.20, s: 1.55 },
+    { file: './models/cube/rock1.glb',    x:  11.8, y: -0.82, z: -2.0,  ry:  1.30, s: 1.60 },
+    { file: './models/cube/cart.glb',     x:   7.0, y: -0.82, z:  2.6,  ry: -0.60, s: 1.25 },
+    { file: './models/cube/cart.glb',     x:  -8.4, y: -0.82, z: -10.8, ry:  0.55, s: 1.20 },
+    { file: './models/cube/chest.glb',    x:  -6.4, y: -0.82, z: -2.2,  ry:  0.50, s: 1.18 },
+    { file: './models/cube/sheep.glb',    x:   6.6, y: -0.82, z: -5.6,  ry: -2.10, s: 1.08 },
+    { file: './models/cube/sheep.glb',    x:   8.2, y: -0.82, z: -6.4,  ry: -1.60, s: 0.98 }
   ];
   placeCachedGLBProps(cLoader, props);
 }
 
 function addAdvBattlefieldProps() {
+  scene.background = new THREE.Color('#6b5f55');
+  scene.fog = new THREE.FogExp2('#5c524a', 0.012);
   groundMesh.material.map = null;
   groundMesh.material.normalMap = null;
   groundMesh.material.color.set('#3d3a42');
   groundMesh.material.roughness = 0.88;
   groundMesh.material.needsUpdate = true;
-  if (scene.fog) scene.fog.color.set('#2b2628');
 
   const aLoader = sharedPropLoader;
   const props = [
-    { file: './models/adv/arch.glb',         x:   0.0, y: -0.82, z: -11.4, ry:  0.00, s: 1.45 },
-    { file: './models/adv/arch_door.glb',    x: -11.2, y: -0.82, z:   0.0, ry:  1.57, s: 1.35 },
-    { file: './models/adv/statue_horse.glb', x:  -9.6, y: -0.82, z:  -8.4, ry:  0.65, s: 1.05 },
-    { file: './models/adv/statue_horse.glb', x:   9.6, y: -0.82, z:   8.4, ry: -2.45, s: 1.05 },
+    { file: './models/adv/arch.glb',         x:   0.0, y: -0.82, z: -11.6, ry:  0.00, s: 1.50 },
+    { file: './models/adv/arch_door.glb',    x: -11.4, y: -0.82, z:   0.0, ry:  1.57, s: 1.38 },
+    { file: './models/adv/arch_door.glb',    x:  11.4, y: -0.82, z:   0.0, ry: -1.57, s: 1.38 },
+    { file: './models/adv/statue_horse.glb', x:  -9.6, y: -0.82, z:  -8.6, ry:  0.65, s: 1.10 },
+    { file: './models/adv/statue_horse.glb', x:   9.6, y: -0.82, z:  -8.6, ry: -0.65, s: 1.10 },
+    { file: './models/adv/statue_horse.glb', x:  -9.6, y: -0.82, z:   8.6, ry:  2.45, s: 1.05 },
+    { file: './models/adv/statue_horse.glb', x:   9.6, y: -0.82, z:   8.6, ry: -2.45, s: 1.05 },
+    { file: './models/adv/column.glb',       x:  -5.6, y: -0.82, z: -11.2, ry:  0.00, s: 1.25 },
+    { file: './models/adv/column.glb',       x:   5.6, y: -0.82, z: -11.2, ry:  0.00, s: 1.25 },
     { file: './models/adv/column.glb',       x:  -8.2, y: -0.82, z:   8.4, ry:  0.00, s: 1.20 },
     { file: './models/adv/column.glb',       x:   8.2, y: -0.82, z:  -8.4, ry:  0.00, s: 1.20 },
-    { file: './models/adv/banner.glb',       x:  10.8, y: -0.82, z:  -3.2, ry: -1.57, s: 1.20 },
-    { file: './models/adv/banner.glb',       x:  10.8, y: -0.82, z:   3.2, ry: -1.57, s: 1.20 },
-    { file: './models/adv/wall.glb',         x: -10.8, y: -0.82, z:   5.2, ry:  1.57, s: 1.50 },
-    { file: './models/adv/chest_gold.glb',   x:  -7.4, y: -0.82, z:  -2.6, ry:  0.60, s: 1.20 },
-    { file: './models/adv/pedestal.glb',     x:   7.6, y: -0.82, z:  -2.6, ry:  0.40, s: 1.10 },
-    { file: './models/adv/woodfire.glb',     x:  -7.0, y: -0.82, z:   2.6, ry:  0.00, s: 1.30 },
-    { file: './models/adv/woodfire.glb',     x:   7.0, y: -0.82, z:   2.6, ry:  0.00, s: 1.30 },
+    { file: './models/adv/banner.glb',       x:  10.8, y: -0.82, z:  -3.6, ry: -1.57, s: 1.22 },
+    { file: './models/adv/banner.glb',       x:  10.8, y: -0.82, z:   3.6, ry: -1.57, s: 1.22 },
+    { file: './models/adv/banner.glb',       x: -10.8, y: -0.82, z:  -3.6, ry:  1.57, s: 1.22 },
+    { file: './models/adv/wall.glb',         x: -11.0, y: -0.82, z:   5.6, ry:  1.57, s: 1.55 },
+    { file: './models/adv/wall.glb',         x:  11.0, y: -0.82, z:   5.6, ry: -1.57, s: 1.55 },
+    { file: './models/adv/chest_gold.glb',   x:  -7.4, y: -0.82, z:  -2.6, ry:  0.60, s: 1.22 },
+    { file: './models/adv/coin_pile.glb',    x:  -7.6, y: -0.82, z:  -4.2, ry:  0.30, s: 1.15 },
+    { file: './models/adv/pedestal.glb',     x:   7.6, y: -0.82, z:  -2.6, ry:  0.40, s: 1.12 },
+    { file: './models/adv/woodfire.glb',     x:  -7.2, y: -0.82, z:   2.6, ry:  0.00, s: 1.32 },
+    { file: './models/adv/woodfire.glb',     x:   7.2, y: -0.82, z:   2.6, ry:  0.00, s: 1.32 },
+    { file: './models/adv/torch.glb',        x:  -4.4, y: -0.82, z: -10.2, ry:  0.00, s: 1.25 },
+    { file: './models/adv/torch.glb',        x:   4.4, y: -0.82, z: -10.2, ry:  0.00, s: 1.25 },
     { file: './models/adv/table_big.glb',    x:  10.4, y: -0.82, z:   0.0, ry:  0.00, s: 1.10 },
     { file: './models/adv/barrel.glb',       x:  -8.6, y: -0.82, z:   4.6, ry:  0.30, s: 1.15 },
     { file: './models/adv/crate.glb',        x:   8.6, y: -0.82, z:  -4.8, ry:  0.50, s: 1.10 }
@@ -1199,12 +1198,13 @@ function addAdvBattlefieldProps() {
 }
 
 function addBlockyBattlefieldProps() {
+  scene.background = new THREE.Color('#86a6be');
+  scene.fog = new THREE.FogExp2('#7998b0', 0.011);
   groundMesh.material.map = null;
   groundMesh.material.normalMap = null;
   groundMesh.material.color.set('#5a8f49');
-  groundMesh.material.roughness = 0.90;
+  groundMesh.material.roughness = 0.88;
   groundMesh.material.needsUpdate = true;
-  if (scene.fog) scene.fog.color.set('#5a7558');
 
   const bLoader = sharedPropLoader;
   const props = [
@@ -1235,27 +1235,37 @@ function addBlockyBattlefieldProps() {
 }
 
 function addWizBattlefieldProps() {
+  scene.background = new THREE.Color('#201836');
+  scene.fog = new THREE.FogExp2('#231a3a', 0.013);
   groundMesh.material.map = null;
   groundMesh.material.normalMap = null;
   groundMesh.material.color.set('#2c2738');
-  groundMesh.material.roughness = 0.92;
+  groundMesh.material.roughness = 0.88;
   groundMesh.material.needsUpdate = true;
-  if (scene.fog) scene.fog.color.set('#1f1a2b');
 
   const wLoader = sharedPropLoader;
   const props = [
-    { file: './models/wizard/clock_tower.glb', x:  -9.8, y: -0.82, z:  -9.2, ry:  0.40, s: 0.48 },
-    { file: './models/wizard/clock_tower.glb', x:   9.8, y: -0.82, z:   9.2, ry: -2.60, s: 0.48 },
-    { file: './models/wizard/house1.glb',      x: -11.4, y: -0.82, z:  -2.2, ry:  1.57, s: 0.50 },
-    { file: './models/wizard/house2.glb',      x:  11.4, y: -0.82, z:   2.2, ry: -1.57, s: 0.50 },
-    { file: './models/wizard/gate.glb',        x:   0.0, y: -0.82, z: -10.8, ry:  0.00, s: 1.25 },
-    { file: './models/wizard/fence.glb',       x:  -5.4, y: -0.82, z: -10.8, ry:  0.00, s: 0.90 },
-    { file: './models/wizard/fence.glb',       x:   5.4, y: -0.82, z: -10.8, ry:  0.00, s: 0.90 },
-    { file: './models/wizard/tree.glb',        x:  -9.2, y: -0.82, z:   8.4, ry:  0.60, s: 0.65 },
-    { file: './models/wizard/tree.glb',        x:   9.2, y: -0.82, z:  -8.4, ry: -0.80, s: 0.65 },
-    { file: './models/wizard/cross_light.glb', x:  -6.8, y: -0.82, z:   2.6, ry:  1.57, s: 0.42 },
-    { file: './models/wizard/cross_light.glb', x:   6.8, y: -0.82, z:  -2.6, ry: -1.57, s: 0.42 },
-    { file: './models/wizard/grave.glb',       x:  -7.2, y: -0.82, z:  -3.2, ry:  0.30, s: 0.45 },
+    { file: './models/wizard/clock_tower.glb', x:  -9.8, y: -0.82, z:  -9.4, ry:  0.40, s: 0.50 },
+    { file: './models/wizard/clock_tower.glb', x:   9.8, y: -0.82, z:  -9.4, ry: -0.40, s: 0.50 },
+    { file: './models/wizard/clock_tower.glb', x:  10.8, y: -0.82, z:   9.8, ry: -2.60, s: 0.44 },
+    { file: './models/wizard/house1.glb',      x: -11.6, y: -0.82, z:  -2.2, ry:  1.57, s: 0.52 },
+    { file: './models/wizard/house2.glb',      x:  11.6, y: -0.82, z:   2.2, ry: -1.57, s: 0.52 },
+    { file: './models/wizard/house2.glb',      x: -12.8, y: -0.82, z:  -9.8, ry:  0.65, s: 0.48 },
+    { file: './models/wizard/house1.glb',      x:  12.8, y: -0.82, z:  -9.8, ry: -0.65, s: 0.48 },
+    { file: './models/wizard/gate.glb',        x:   0.0, y: -0.82, z: -11.0, ry:  0.00, s: 1.28 },
+    { file: './models/wizard/fence.glb',       x:  -5.4, y: -0.82, z: -11.0, ry:  0.00, s: 0.92 },
+    { file: './models/wizard/fence.glb',       x:   5.4, y: -0.82, z: -11.0, ry:  0.00, s: 0.92 },
+    { file: './models/wizard/fence.glb',       x:  -9.4, y: -0.82, z:  11.0, ry:  0.00, s: 0.90 },
+    { file: './models/wizard/fence.glb',       x:   9.4, y: -0.82, z:  11.0, ry:  0.00, s: 0.90 },
+    { file: './models/wizard/tree.glb',        x:  -9.4, y: -0.82, z:   8.4, ry:  0.60, s: 0.68 },
+    { file: './models/wizard/tree.glb',        x:   9.4, y: -0.82, z:   5.8, ry: -0.80, s: 0.68 },
+    { file: './models/wizard/tree.glb',        x:  -6.4, y: -0.82, z: -14.2, ry:  1.40, s: 0.78 },
+    { file: './models/wizard/tree.glb',        x:   6.4, y: -0.82, z: -14.2, ry: -1.20, s: 0.78 },
+    { file: './models/wizard/cross_light.glb', x:  -6.8, y: -0.82, z:   2.6, ry:  1.57, s: 0.44 },
+    { file: './models/wizard/cross_light.glb', x:   6.8, y: -0.82, z:  -2.6, ry: -1.57, s: 0.44 },
+    { file: './models/wizard/cross_light.glb', x:  -6.8, y: -0.82, z:  -5.4, ry:  1.20, s: 0.44 },
+    { file: './models/wizard/grave.glb',       x:  -7.2, y: -0.82, z:  -3.2, ry:  0.30, s: 0.46 },
+    { file: './models/wizard/grave.glb',       x:  -8.4, y: -0.82, z:  -4.2, ry:  0.15, s: 0.42 },
     { file: './models/wizard/coffin.glb',      x:   7.0, y: -0.82, z:   3.2, ry: -0.50, s: 0.85 },
     { file: './models/wizard/rock.glb',        x:  -6.4, y: -0.82, z:   6.4, ry:  0.40, s: 1.40 },
     { file: './models/wizard/rock.glb',        x:   6.4, y: -0.82, z:  -6.4, ry: -1.10, s: 1.40 }
@@ -1498,20 +1508,27 @@ function applyBattlefieldTheme() {
   if (playerChowkiFlag) {
     playerChowkiFlag.material.color.set(hasFlag ? '#dc2626' : '#eab308');
   }
-  renderer.toneMappingExposure = nightOps ? 0.65 : (activeBoardThemeId === 'board-space' ? 1.05 : 1.12);
-  if (activeBoardThemeId === 'board-space' && !nightOps) {
-    sunLight.color.set('#dceaff');
-    sunLight.intensity = 2.15;
-    hemiLight.color.set('#64748b');
-    hemiLight.intensity = gfxCfg.extraLights ? 0.78 : 1.05;
-    if (scene.fog) scene.fog.color.set('#050a18');
-  } else if (activeBoardThemeId === 'board-tactical' && !nightOps) {
-    sunLight.color.set('#fff7ea');
-    sunLight.intensity = 2.45;
-    hemiLight.color.set('#d8e8f8');
-    hemiLight.intensity = gfxCfg.extraLights ? 1.25 : 1.45;
-    if (scene.fog) scene.fog.color.set('#8096ac');
+  const THEME_LIGHTING = {
+    'board-space':    { exp: 1.06, sun: '#dceaff', sunI: 2.15, hemi: '#64748b', hemiI: 0.88, fog: '#050a18' },
+    'board-tactical': { exp: 1.12, sun: '#fff7ea', sunI: 2.45, hemi: '#d8e8f8', hemiI: 1.32, fog: '#8096ac' },
+    'board-pirate':   { exp: 1.14, sun: '#fff1d0', sunI: 2.50, hemi: '#bae6fd', hemiI: 1.28, fog: '#6aaec7' },
+    'board-cube':     { exp: 1.14, sun: '#fff8e1', sunI: 2.45, hemi: '#cfe8f5', hemiI: 1.30, fog: '#7ba8b8' },
+    'board-blocky':   { exp: 1.14, sun: '#fff7e8', sunI: 2.42, hemi: '#d4e6f5', hemiI: 1.28, fog: '#7998b0' },
+    'board-zombie':   { exp: 1.06, sun: '#eadcb8', sunI: 2.15, hemi: '#8c9178', hemiI: 1.05, fog: '#3e3d34' },
+    'board-adv':      { exp: 1.10, sun: '#ffdcb0', sunI: 2.38, hemi: '#b8a690', hemiI: 1.12, fog: '#5c524a' },
+    'board-rpg':      { exp: 1.14, sun: '#fff4d6', sunI: 2.48, hemi: '#d0e8c8', hemiI: 1.28, fog: '#6d9470' },
+    'board-wiz':      { exp: 1.08, sun: '#d9c4ff', sunI: 2.05, hemi: '#7e6aa8', hemiI: 1.02, fog: '#231a3a' }
+  };
+  const tl = (!nightOps && THEME_LIGHTING[activeBoardThemeId]) || null;
+  if (tl) {
+    renderer.toneMappingExposure = tl.exp;
+    sunLight.color.set(tl.sun);
+    sunLight.intensity = tl.sunI;
+    hemiLight.color.set(tl.hemi);
+    hemiLight.intensity = gfxCfg.extraLights ? tl.hemiI : (tl.hemiI + 0.16);
+    if (scene.fog) scene.fog.color.set(tl.fog);
   } else {
+    renderer.toneMappingExposure = nightOps ? 0.65 : 1.15;
     sunLight.color.set(nightOps ? '#93c5fd' : '#ffe4b5');
     sunLight.intensity = nightOps ? 1.05 : 2.6;
     hemiLight.color.set(nightOps ? '#475569' : '#d6cbb8');
@@ -3076,6 +3093,7 @@ function startLevel(levelNum) {
   currentLevelCfg = getLevelConfig(levelNum);
   gameState = createInitialState();
   selectedSq = null;
+  previewEnemySq = null;
   legalMovesForSelected = [];
   isAnimating = false;
   aiThinking = false;
@@ -4160,7 +4178,7 @@ function animate() {
     }
   }
 
-  if (gfxCfg.extraLights) {
+  if (gfxCfg.extraLights && (hasDynamicActivity || renderFrame % 4 === 0)) {
     fireLightLeft.intensity = 3.2 + Math.sin(t * 9) * 0.6;
     fireLightRight.intensity = 2.6 + Math.cos(t * 8) * 0.5;
   }
@@ -4829,7 +4847,9 @@ function animate() {
     requestShadowUpdate();
   }
 
-  controls.update();
+  if (desiredCamPos || cameraShake > 0.002 || cameraShakingPrev) {
+    controls.update();
+  }
   renderer.render(scene, camera);
 }
 
