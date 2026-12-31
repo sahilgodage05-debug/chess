@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { getGraphicsConfig } from './graphicsSettings.js?v=2';
+import { getGraphicsConfig } from './graphicsSettings.js?v=3';
 import { getLobbyBoardTheme } from './lobbyThemes.js?v=7';
 
 export const SHOP_CHAR_MODELS = {
@@ -152,10 +152,10 @@ export class StorePreview3D {
     this.renderer = new THREE.WebGLRenderer({
       antialias: gfx.quality !== 'low',
       alpha: true,
-      powerPreference: 'high-performance'
+      powerPreference: 'default'
     });
     this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(Math.min(gfx.pixelRatio || 1, 1.75));
+    this.renderer.setPixelRatio(Math.min(gfx.pixelRatio || 1, 1.35));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.2;
     this.renderer.domElement.style.display = 'block';
@@ -242,10 +242,18 @@ export class StorePreview3D {
     if (this.running) return;
     this.running = true;
     this.clock.getDelta();
+    this._accumMs = 0;
     const tick = () => {
       if (!this.running) return;
       this.rafId = requestAnimationFrame(tick);
-      const dt = Math.min(0.05, this.clock.getDelta());
+      const rawDt = Math.min(0.05, this.clock.getDelta());
+      const active = this._dragging || this.autoSpin || this.procAttackTimer > 0 || this.ringPulseTimer > 0;
+      if (!active) {
+        this._accumMs += rawDt * 1000;
+        if (this._accumMs < 33) return;
+      }
+      const dt = active ? rawDt : Math.min(0.05, this._accumMs / 1000);
+      this._accumMs = 0;
       const t = this.clock.elapsedTime;
 
       if (this.mixer) {

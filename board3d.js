@@ -16,7 +16,7 @@ import {
   applyGraphicsDomFlag,
   loadAudioSettings,
   saveAudioSettings
-} from './graphicsSettings.js?v=2';
+} from './graphicsSettings.js?v=3';
 import {
   preloadModels,
   createGeneralKing,
@@ -27,7 +27,7 @@ import {
   createSoldierPawn,
   getCachedLuteMesh,
   disposePieceInstance
-} from './pieces3d.js?v=74';
+} from './pieces3d.js?v=75';
 import {
   createInitialState,
   cloneState,
@@ -219,7 +219,7 @@ camera.position.copy(DEFAULT_CAM_POS);
 const renderer = new THREE.WebGLRenderer({
   antialias: gfxCfg.antialias,
   stencil: false,
-  powerPreference: 'high-performance'
+  powerPreference: 'default'
 });
 renderer.setSize(width, height);
 renderer.setPixelRatio(gfxCfg.pixelRatio);

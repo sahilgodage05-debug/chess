@@ -44,8 +44,9 @@ export function detectIsLowEndMobile() {
 
 export function getDefaultGraphicsQuality() {
   if (detectIsLowEndMobile()) return 'low';
-  if (detectIsMobile()) return 'medium';
-  return 'high';
+  // Default both desktop/laptop and mobile to Balanced ('medium') so fans stay quiet & cool;
+  // players can switch to Ultra ('high') anytime in Settings.
+  return 'medium';
 }
 
 export function normalizeGraphicsQuality(value) {
@@ -99,7 +100,7 @@ export function getGraphicsConfig(quality = loadGraphicsQuality()) {
       mountainScale: 0.5,
       mountainHSegs: 1,
       mountainSidesBase: 6,
-      idleThrottleMs: 42, // ~24 FPS idle pacing
+      idleThrottleMs: 48, // ~20 FPS idle pacing (quiet & cool)
       freezeIdleMixers: true,
       mixerThrottleMod: 6,
       uiBlur: false
@@ -111,7 +112,7 @@ export function getGraphicsConfig(quality = loadGraphicsQuality()) {
       quality: 'high',
       label: 'Ultra (High)',
       isMobile,
-      pixelRatio: Math.min(dpr, isMobile ? 1.5 : 1.85),
+      pixelRatio: Math.min(dpr, isMobile ? 1.4 : 1.5),
       antialias: true,
       shadows: true,
       shadowMapSize: isMobile ? 512 : 1024,
@@ -123,19 +124,19 @@ export function getGraphicsConfig(quality = loadGraphicsQuality()) {
       mountainScale: 1.0,
       mountainHSegs: 4,
       mountainSidesBase: 14,
-      idleThrottleMs: 0, // uncapped full FPS
+      idleThrottleMs: 28, // ~35 FPS idle; full 60+ FPS during interaction & combat
       freezeIdleMixers: false,
       mixerThrottleMod: 2,
       uiBlur: true
     };
   }
 
-  // 'medium' (Balanced)
+  // 'medium' (Balanced) — crisp visuals with low GPU/fan load on laptops & phones
   return {
     quality: 'medium',
     label: 'Balanced (Medium)',
     isMobile,
-    pixelRatio: Math.min(dpr, isMobile ? 1.15 : 1.5),
+    pixelRatio: Math.min(dpr, isMobile ? 1.15 : 1.25),
     antialias: !isMobile,
     shadows: !isMobile,
     shadowMapSize: 512,
@@ -147,7 +148,7 @@ export function getGraphicsConfig(quality = loadGraphicsQuality()) {
     mountainScale: isMobile ? 0.65 : 0.85,
     mountainHSegs: isMobile ? 2 : 3,
     mountainSidesBase: isMobile ? 8 : 11,
-    idleThrottleMs: isMobile ? 33 : 0, // ~30 FPS idle on mobile
+    idleThrottleMs: 33, // ~30 FPS idle; full 60+ FPS during interaction & combat
     freezeIdleMixers: false,
     mixerThrottleMod: isMobile ? 5 : 3,
     uiBlur: !isMobile

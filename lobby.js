@@ -9,7 +9,7 @@ import {
   applyGraphicsDomFlag,
   loadAudioSettings,
   saveAudioSettings
-} from './graphicsSettings.js?v=2';
+} from './graphicsSettings.js?v=3';
 import {
   createCamoTexture,
   createSandTexture,
@@ -83,7 +83,7 @@ import {
   saveLobbyStagePrefs,
   isLobbyExtraUnlocked
 } from './lobbyThemes.js?v=7';
-import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=6';
+import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=7';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
 import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=3';
 import { analyzeGameMoves } from './chessEngine.js?v=21';
@@ -170,14 +170,21 @@ let currentGfxQuality = loadGraphicsQuality();
 let gfxCfg = getGraphicsConfig(currentGfxQuality);
 applyGraphicsDomFlag(currentGfxQuality);
 
-const renderer = new THREE.WebGLRenderer({ antialias: gfxCfg.antialias, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: gfxCfg.antialias, powerPreference: 'default' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(gfxCfg.pixelRatio);
 renderer.shadowMap.enabled = gfxCfg.shadows;
+renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 stageEl.appendChild(renderer.domElement);
+
+function requestLobbyShadowUpdate() {
+  if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
+}
+let lastLobbyInteractAt = performance.now();
+const markLobbyActive = () => { lastLobbyInteractAt = performance.now(); };
 
 const skyTexLoader = new THREE.TextureLoader();
 const lobbySkyCache = new Map();
@@ -224,6 +231,10 @@ controls.maxDistance = initCamPreset.maxDistance;
 controls.minPolarAngle = 0.7;
 controls.maxPolarAngle = Math.PI / 2 - 0.05;
 controls.target.copy(initCamPreset.target);
+controls.addEventListener('start', markLobbyActive);
+controls.addEventListener('change', markLobbyActive);
+renderer.domElement.addEventListener('pointerdown', markLobbyActive, { passive: true });
+renderer.domElement.addEventListener('wheel', markLobbyActive, { passive: true });
 
 // Warzone Stage Lighting (adapts live to selected Graphics Quality preset)
 const lobbyHemiLight = new THREE.HemisphereLight('#fff3e0', '#1e293b', gfxCfg.extraLights ? 1.25 : 1.55);
@@ -903,6 +914,7 @@ function addLobbyTanks() {
         }
       });
       warzoneEnvGroup.add(tank);
+      requestLobbyShadowUpdate();
     });
   });
 }
@@ -1219,6 +1231,7 @@ function loadLobbyKingModel(forceFallback = false) {
       kingBaseScaleY = fitted.scale;
       kingBaseY = fitted.baseY;
       kingFloats = fitted.floats;
+      requestLobbyShadowUpdate();
       hideLobbyLoadingOverlay();
     },
     undefined,
@@ -1292,6 +1305,7 @@ function loadSlotKingModel(slot, partnerMeta, posX, plateEl) {
       slot.baseScaleY = fitted.scale;
       slot.baseY = fitted.baseY;
       slot.floats = fitted.floats;
+      requestLobbyShadowUpdate();
     },
     undefined,
     () => {
@@ -1378,16 +1392,19 @@ function animate3D() {
   requestAnimationFrame(animate3D);
   if (document.hidden || isBlockingModalOpen()) return;
   const rawDt = Math.min(0.05, clock.getDelta());
-  if (gfxCfg.idleThrottleMs > 0) {
+  const isInteracting = (performance.now() - lastLobbyInteractAt) < 1200;
+  let dt = rawDt;
+  if (gfxCfg.idleThrottleMs > 0 && !isInteracting) {
     lobbyIdleAccumDt += rawDt * 1000;
     if (lobbyIdleAccumDt < gfxCfg.idleThrottleMs) return;
+    dt = Math.min(0.05, lobbyIdleAccumDt / 1000);
     lobbyIdleAccumDt = 0;
   } else {
     lobbyIdleAccumDt = 0;
   }
   const t = clock.elapsedTime;
   if (kingMixer) {
-    if (!gfxCfg.freezeIdleMixers) kingMixer.update(rawDt);
+    if (!gfxCfg.freezeIdleMixers) kingMixer.update(dt);
   } else if (kingRoot && gfxCfg.quality !== 'low') {
     kingRoot.scale.y = kingBaseScaleY * (1 + Math.sin(t * 2.2) * 0.012);
   }
@@ -1396,7 +1413,7 @@ function animate3D() {
   }
   partnerSlots.forEach((slot, i) => {
     if (slot.mixer) {
-      if (!gfxCfg.freezeIdleMixers) slot.mixer.update(rawDt);
+      if (!gfxCfg.freezeIdleMixers) slot.mixer.update(dt);
     } else if (slot.root && gfxCfg.quality !== 'low') {
       slot.root.scale.y = slot.baseScaleY * (1 + Math.sin(t * 2.2 + (i + 1) * 1.1) * 0.012);
     }
@@ -1431,7 +1448,7 @@ function animate3D() {
   if (lobbyParticles.visible) {
     const arr = particleGeo.attributes.position.array;
     for (let i = 0; i < PARTICLE_COUNT; i++) {
-      arr[i * 3 + 1] += rawDt * 0.32;
+      arr[i * 3 + 1] += dt * 0.32;
       if (arr[i * 3 + 1] > 6.4) arr[i * 3 + 1] = -0.2;
     }
     particleGeo.attributes.position.needsUpdate = true;
@@ -5502,6 +5519,7 @@ function applyLobbyStage({ boardThemeId, skyId, decorId, ringId, particles, isLe
       stageBadge.classList.add('hidden');
     }
   }
+  requestLobbyShadowUpdate();
 }
 
 function maybeRefreshLeaderCloudProfile(leaderEmail) {
