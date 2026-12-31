@@ -85,7 +85,7 @@ import {
 } from './lobbyThemes.js?v=7';
 import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=7';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=3';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=4';
 import { analyzeGameMoves } from './chessEngine.js?v=21';
 import {
   syncPlayerToCloud,
@@ -337,15 +337,17 @@ const LOBBY_THEME_WORLD_PROPS = {
   'board-tactical': {
     groundAlign: true,
     props: [
-      { file: './models/tactical/b1_large.glb', x:   0.0, y: -0.65, z: -11.4, ry:  0.00, s: 0.72 },
-      { file: './models/tactical/b2_large.glb', x: -11.2, y: -0.65, z:  -3.6, ry:  1.57, s: 0.72 },
-      { file: './models/tactical/b3_big.glb',   x:  11.2, y: -0.65, z:   3.6, ry: -1.57, s: 0.75 },
-      { file: './models/tactical/b4.glb',       x: -10.8, y: -0.65, z:   6.8, ry:  0.70, s: 0.75 },
-      { file: './models/tactical/b1_small.glb', x:  10.8, y: -0.65, z:  -6.8, ry: -0.70, s: 0.75 },
-      { file: './models/tactical/b2_small.glb', x:  -6.8, y: -0.65, z: -11.2, ry:  0.00, s: 0.75 },
-      { file: './models/tactical/b3_small.glb', x:   6.8, y: -0.65, z: -11.2, ry:  0.00, s: 0.75 },
-      { file: './models/tactical/house1.glb',   x:  -7.6, y: -0.65, z:  10.8, ry:  0.20, s: 0.90 },
-      { file: './models/tactical/house2.glb',   x:   7.6, y: -0.65, z:  10.8, ry: -0.20, s: 0.90 }
+      { file: './models/tactical/b1_large.glb', x:   0.0, y: -0.65, z: -12.8, ry:  0.00, s: 0.82 },
+      { file: './models/tactical/b2_small.glb', x:  -6.8, y: -0.65, z: -12.0, ry:  0.00, s: 0.82 },
+      { file: './models/tactical/b3_small.glb', x:   6.8, y: -0.65, z: -12.0, ry:  0.00, s: 0.82 },
+      { file: './models/tactical/b2_large.glb', x: -12.2, y: -0.65, z:  -3.6, ry:  1.57, s: 0.78 },
+      { file: './models/tactical/b3_big.glb',   x:  12.2, y: -0.65, z:   3.2, ry: -1.57, s: 0.78 },
+      { file: './models/tactical/b4.glb',       x: -11.8, y: -0.65, z:   5.2, ry:  1.57, s: 0.80 },
+      { file: './models/tactical/b1_small.glb', x:  11.8, y: -0.65, z:  -5.4, ry: -1.57, s: 0.78 },
+      { file: './models/tactical/b1_small.glb', x: -12.6, y: -0.65, z: -11.4, ry:  0.35, s: 0.82 },
+      { file: './models/tactical/b3_big.glb',   x:  12.6, y: -0.65, z: -11.2, ry: -0.35, s: 0.82 },
+      { file: './models/tactical/house1.glb',   x:  -6.4, y: -0.65, z:  12.2, ry:  0.08, s: 0.86 },
+      { file: './models/tactical/house2.glb',   x:   6.4, y: -0.65, z:  12.2, ry: -0.08, s: 0.86 }
     ]
   },
   'board-pirate': {
@@ -364,13 +366,17 @@ const LOBBY_THEME_WORLD_PROPS = {
   },
   'board-space': {
     props: [
-      { file: './models/space/ship_frog.glb', x: -8.2, y:  0.57, z: -2.5, ry:  0.55, s: 0.72 },
-      { file: './models/space/ship_bee.glb',  x:  8.4, y:  0.67, z:  2.5, ry: -2.55, s: 0.72 },
-      { file: './models/space/rover.glb',     x: -7.2, y: -0.65, z:  3.2, ry:  0.75, s: 0.78 },
-      { file: './models/space/dome.glb',      x:  8.0, y: -0.65, z: -5.8, ry: -0.4,  s: 0.52 },
-      { file: './models/space/solar.glb',     x: -6.2, y: -0.65, z: -5.8, ry:  0.4,  s: 0.85 },
-      { file: './models/space/planet1.glb',   x: -18,  y:  9.17, z: -22,  ry:  0.3,  s: 1.8  },
-      { file: './models/space/planet2.glb',   x:  20,  y: 11.17, z: -24,  ry:  1.1,  s: 1.6  }
+      { file: './models/space/ship_frog.glb', x: -9.2, y:  0.29, z: -2.5, ry:  0.52, s: 0.76 },
+      { file: './models/space/ship_bee.glb',  x:  9.4, y:  0.52, z:  2.5, ry: -2.55, s: 0.78 },
+      { file: './models/space/rover.glb',     x: -8.6, y: -0.65, z:  4.2, ry:  0.82, s: 0.76 },
+      { file: './models/space/rover.glb',     x:  8.2, y: -0.65, z: -4.2, ry: -2.35, s: 0.72 },
+      { file: './models/space/dome.glb',      x:  4.2, y: -0.65, z: -9.6, ry: -0.35, s: 0.56 },
+      { file: './models/space/dome.glb',      x:  8.4, y: -0.65, z: -8.6, ry:  0.40, s: 0.44 },
+      { file: './models/space/solar.glb',     x: -5.6, y: -0.65, z: -8.6, ry:  0.35, s: 0.88 },
+      { file: './models/space/solar.glb',     x: -3.2, y: -0.65, z: -9.2, ry:  0.35, s: 0.88 },
+      { file: './models/space/solar.glb',     x: -0.8, y: -0.65, z: -9.8, ry:  0.35, s: 0.88 },
+      { file: './models/space/planet1.glb',   x: -18,  y:  9.37, z: -23,  ry:  0.30, s: 2.0  },
+      { file: './models/space/planet2.glb',   x:  21,  y: 11.17, z: -25,  ry:  1.10, s: 1.75 }
     ]
   },
   'board-zombie': {
@@ -469,7 +475,7 @@ function ensureLobbyThemeWorldProps(themeId) {
     group.add(islandMesh);
   }
 
-  const maxProps = isMobileDevice ? Math.min(6, spec.props.length) : spec.props.length;
+  const maxProps = isMobileDevice ? Math.min(8, spec.props.length) : spec.props.length;
   spec.props.slice(0, maxProps).forEach((cfg) => {
     if (!lobbyPropGltfCache.has(cfg.file)) {
       lobbyPropGltfCache.set(cfg.file, new Promise((resolve, reject) => {
@@ -492,6 +498,7 @@ function ensureLobbyThemeWorldProps(themeId) {
         if (isFinite(box.min.y)) obj.position.y += ((cfg.y ?? -0.65) - box.min.y);
       }
       group.add(obj);
+      requestLobbyShadowUpdate();
     }).catch(() => {});
   });
 }

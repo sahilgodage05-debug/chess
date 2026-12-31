@@ -48,7 +48,7 @@ import {
   listenCardPlays
 } from './firebaseClient.js?v=11';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
-import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=3';
+import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing } from './themeGrounds.js?v=4';
 import {
   MAX_LEVELS,
   getLevelConfig,
@@ -994,43 +994,74 @@ function addZombieBattlefieldProps() {
 }
 
 function addSpaceBattlefieldProps() {
-  scene.background = new THREE.Color('#040714');
-  if (scene.fog) scene.fog = new THREE.FogExp2('#060b1e', 0.008);
+  scene.background = new THREE.Color('#030612');
+  scene.fog = new THREE.FogExp2('#050a18', 0.011);
   groundMesh.material.map = null;
   groundMesh.material.normalMap = null;
-  groundMesh.material.color.set('#333a4a');
-  groundMesh.material.roughness = 0.88;
+  groundMesh.material.color.set('#202634');
+  groundMesh.material.roughness = 0.94;
   groundMesh.material.needsUpdate = true;
 
-  // Starfield sky
-  const starCount = 450;
+  // Dual-tone crisp starfield (cool blue-white + faint warm stars)
+  const starCount = gfxCfg.quality === 'low' ? 280 : 520;
   const starGeo = new THREE.BufferGeometry();
   const starPos = new Float32Array(starCount * 3);
+  const starCols = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
     const theta = Math.random() * Math.PI * 2;
-    const phi = Math.random() * Math.PI * 0.45;
-    const r = 48 + Math.random() * 25;
+    const phi = Math.random() * Math.PI * 0.46;
+    const r = 46 + Math.random() * 26;
     starPos[i * 3] = Math.cos(theta) * Math.sin(phi) * r;
-    starPos[i * 3 + 1] = Math.cos(phi) * r + 4;
+    starPos[i * 3 + 1] = Math.cos(phi) * r + 3.5;
     starPos[i * 3 + 2] = Math.sin(theta) * Math.sin(phi) * r;
+    const tint = Math.random();
+    if (tint < 0.25) { starCols[i * 3] = 0.72; starCols[i * 3 + 1] = 0.86; starCols[i * 3 + 2] = 1.0; }
+    else if (tint > 0.85) { starCols[i * 3] = 1.0; starCols[i * 3 + 1] = 0.88; starCols[i * 3 + 2] = 0.72; }
+    else { starCols[i * 3] = 0.92; starCols[i * 3 + 1] = 0.95; starCols[i * 3 + 2] = 0.99; }
   }
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#e2e8f0', size: 0.22 })));
+  starGeo.setAttribute('color', new THREE.BufferAttribute(starCols, 3));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.24, vertexColors: true, transparent: true, opacity: 0.9 })));
+
+  // Ringed horizon halo around the primary planet for cinematic sci-fi silhouette
+  const planetRing = new THREE.Mesh(
+    new THREE.RingGeometry(4.2, 6.2, 48),
+    new THREE.MeshBasicMaterial({ color: '#94a3b8', transparent: true, opacity: 0.34, side: THREE.DoubleSide })
+  );
+  planetRing.position.set(-18, 9.2, -23);
+  planetRing.rotation.set(Math.PI * 0.38, 0.28, -0.22);
+  scene.add(planetRing);
 
   const sLoader = sharedPropLoader;
+  // Multi-zone Lunar Colony reusing tiny existing GLBs (<1.1 MB total cached!)
   const props = [
-    { file: './models/space/ship_frog.glb', x: -8.2, y:  0.4,  z: -2.5, ry:  0.55, s: 0.72 },
-    { file: './models/space/ship_bee.glb',  x:  8.4, y:  0.5,  z:  2.5, ry: -2.55, s: 0.72 },
-    { file: './models/space/rover.glb',     x: -7.2, y: -0.82, z:  3.2, ry:  0.75, s: 0.78 },
-    { file: './models/space/dome.glb',      x:  8.0, y: -0.82, z: -5.8, ry: -0.4,  s: 0.52 },
-    { file: './models/space/solar.glb',     x: -6.2, y: -0.82, z: -5.8, ry:  0.4,  s: 0.85 },
-    { file: './models/space/solar.glb',     x:  6.2, y: -0.82, z:  5.8, ry: -2.6,  s: 0.85 },
-    { file: './models/space/planet1.glb',   x: -18,  y:  9.0,  z: -22,  ry:  0.3,  s: 1.8  },
-    { file: './models/space/planet2.glb',   x:  20,  y: 11.0,  z: -24,  ry:  1.1,  s: 1.6  },
-    { file: './models/space/rock.glb',      x: -9.6, y: -0.82, z:  1.2, ry:  0.2,  s: 0.65 },
-    { file: './models/space/rock.glb',      x:  9.6, y: -0.82, z: -1.2, ry:  1.8,  s: 0.65 }
+    // West Landing Zone: transport ship + patrol rovers
+    { file: './models/space/ship_frog.glb', x: -9.2, y:  0.12, z: -2.5, ry:  0.52, s: 0.76 },
+    { file: './models/space/rover.glb',     x: -8.6, y: -0.82, z:  4.2, ry:  0.82, s: 0.76 },
+    { file: './models/space/rover.glb',     x:  8.2, y: -0.82, z: -4.2, ry: -2.35, s: 0.72 },
+    // East Interceptor Pad
+    { file: './models/space/ship_bee.glb',  x:  9.4, y:  0.35, z:  2.5, ry: -2.55, s: 0.78 },
+    // North Colony Bio-Dome Cluster (linked visually by corridor tubes in themeGrounds.js)
+    { file: './models/space/dome.glb',      x:  4.2, y: -0.82, z: -9.6, ry: -0.35, s: 0.56 },
+    { file: './models/space/dome.glb',      x:  8.4, y: -0.82, z: -8.6, ry:  0.40, s: 0.44 },
+    { file: './models/space/dome.glb',      x: 11.4, y: -0.82, z: -5.6, ry: -1.10, s: 0.38 },
+    // Solar Array Farm (2 neat rows of 3 panels — 28 KB cached once!)
+    { file: './models/space/solar.glb',     x: -5.6, y: -0.82, z: -8.6, ry:  0.35, s: 0.88 },
+    { file: './models/space/solar.glb',     x: -3.2, y: -0.82, z: -9.2, ry:  0.35, s: 0.88 },
+    { file: './models/space/solar.glb',     x: -0.8, y: -0.82, z: -9.8, ry:  0.35, s: 0.88 },
+    { file: './models/space/solar.glb',     x: -5.6, y: -0.82, z: -11.4, ry: 0.35, s: 0.88 },
+    { file: './models/space/solar.glb',     x: -3.2, y: -0.82, z: -12.0, ry: 0.35, s: 0.88 },
+    { file: './models/space/solar.glb',     x:  6.8, y: -0.82, z:  8.6, ry: -2.65, s: 0.86 },
+    // Dramatic Horizon Planets
+    { file: './models/space/planet1.glb',   x: -18,  y:  9.2,  z: -23,  ry:  0.30, s: 2.0  },
+    { file: './models/space/planet2.glb',   x:  21,  y: 11.0,  z: -25,  ry:  1.10, s: 1.75 },
+    // Geological rock clusters (13 KB cached once!)
+    { file: './models/space/rock.glb',      x: -12.4, y: -0.82, z:  1.8, ry:  0.20, s: 0.95 },
+    { file: './models/space/rock.glb',      x:  12.6, y: -0.82, z: -1.6, ry:  1.80, s: 1.05 },
+    { file: './models/space/rock.glb',      x:  -9.6, y: -0.82, z:  9.6, ry:  2.40, s: 0.88 },
+    { file: './models/space/rock.glb',      x:   9.8, y: -0.82, z:  9.8, ry:  0.90, s: 0.92 }
   ];
-  placeCachedGLBProps(sLoader, props);
+  placeCachedGLBProps(sLoader, props, { groundAlign: false });
 }
 
 function addRpgBattlefieldProps() {
@@ -1179,24 +1210,36 @@ function addWizBattlefieldProps() {
 }
 
 function addTacticalBattlefieldProps() {
+  scene.background = new THREE.Color('#232b36');
+  scene.fog = new THREE.FogExp2('#2b3440', 0.015);
   groundMesh.material.map = null;
   groundMesh.material.normalMap = null;
-  groundMesh.material.color.set('#3a3f47');
-  groundMesh.material.roughness = 0.88;
+  groundMesh.material.color.set('#2d333c');
+  groundMesh.material.roughness = 0.92;
   groundMesh.material.needsUpdate = true;
-  if (scene.fog) scene.fog.color.set('#4c5460');
 
   const tLoader = sharedPropLoader;
+  // Architectural 4-avenue urban skyline framing the arena (all cached/cloned!)
   const props = [
-    { file: './models/tactical/b1_large.glb', x:   0.0, y: -0.82, z: -11.4, ry:  0.00, s: 0.72 },
-    { file: './models/tactical/b2_large.glb', x: -11.2, y: -0.82, z:  -3.6, ry:  1.57, s: 0.72 },
-    { file: './models/tactical/b3_big.glb',   x:  11.2, y: -0.82, z:   3.6, ry: -1.57, s: 0.75 },
-    { file: './models/tactical/b4.glb',       x: -10.8, y: -0.82, z:   6.8, ry:  0.70, s: 0.75 },
-    { file: './models/tactical/b1_small.glb', x:  10.8, y: -0.82, z:  -6.8, ry: -0.70, s: 0.75 },
-    { file: './models/tactical/b2_small.glb', x:  -6.8, y: -0.82, z: -11.2, ry:  0.00, s: 0.75 },
-    { file: './models/tactical/b3_small.glb', x:   6.8, y: -0.82, z: -11.2, ry:  0.00, s: 0.75 },
-    { file: './models/tactical/house1.glb',   x:  -7.6, y: -0.82, z:  10.8, ry:  0.20, s: 0.90 },
-    { file: './models/tactical/house2.glb',   x:   7.6, y: -0.82, z:  10.8, ry: -0.20, s: 0.90 }
+    // North Skyline Wall (high-rise backdrop)
+    { file: './models/tactical/b1_large.glb', x:   0.0, y: -0.82, z: -12.8, ry:  0.00, s: 0.82 },
+    { file: './models/tactical/b2_small.glb', x:  -6.8, y: -0.82, z: -12.0, ry:  0.00, s: 0.82 },
+    { file: './models/tactical/b3_small.glb', x:   6.8, y: -0.82, z: -12.0, ry:  0.00, s: 0.82 },
+    { file: './models/tactical/b1_small.glb', x: -12.6, y: -0.82, z: -11.4, ry:  0.35, s: 0.82 },
+    { file: './models/tactical/b3_big.glb',   x:  12.6, y: -0.82, z: -11.2, ry: -0.35, s: 0.82 },
+    // West Avenue Block
+    { file: './models/tactical/b2_large.glb', x: -12.2, y: -0.82, z:  -3.6, ry:  1.57, s: 0.78 },
+    { file: './models/tactical/b4.glb',       x: -11.8, y: -0.82, z:   5.2, ry:  1.57, s: 0.80 },
+    { file: './models/tactical/house1.glb',   x: -11.4, y: -0.82, z:  11.0, ry:  0.65, s: 0.90 },
+    // East Avenue Block
+    { file: './models/tactical/b3_big.glb',   x:  12.2, y: -0.82, z:   3.2, ry: -1.57, s: 0.78 },
+    { file: './models/tactical/b1_small.glb', x:  11.8, y: -0.82, z:  -5.4, ry: -1.57, s: 0.78 },
+    { file: './models/tactical/house2.glb',   x:  11.4, y: -0.82, z:  11.0, ry: -0.65, s: 0.90 },
+    // South Flank Houses (low height so camera sightline stays wide open!)
+    { file: './models/tactical/house2.glb',   x:  -6.4, y: -0.82, z:  12.2, ry:  0.08, s: 0.86 },
+    { file: './models/tactical/house1.glb',   x:   6.4, y: -0.82, z:  12.2, ry: -0.08, s: 0.86 },
+    { file: './models/tactical/b2_small.glb', x: -16.8, y: -0.82, z:  -8.4, ry:  0.20, s: 0.92 },
+    { file: './models/tactical/b4.glb',       x:  16.8, y: -0.82, z:  -8.4, ry: -0.20, s: 0.92 }
   ];
   placeCachedGLBProps(tLoader, props, { groundAlign: true });
 }
@@ -1342,12 +1385,29 @@ function applyBattlefieldTheme() {
   if (playerChowkiFlag) {
     playerChowkiFlag.material.color.set(hasFlag ? '#dc2626' : '#eab308');
   }
-  renderer.toneMappingExposure = nightOps ? 0.65 : 1.15;
-  sunLight.color.set(nightOps ? '#93c5fd' : '#ffe4b5');
-  sunLight.intensity = nightOps ? 1.05 : 2.6;
-  hemiLight.color.set(nightOps ? '#475569' : '#d6cbb8');
-  hemiLight.intensity = nightOps ? 0.55 : (gfxCfg.extraLights ? 0.9 : 1.18);
-  if (scene.fog) scene.fog.color.set(nightOps ? '#070d1a' : '#261d17');
+  renderer.toneMappingExposure = nightOps ? 0.65 : (activeBoardThemeId === 'board-space' ? 1.05 : 1.12);
+  if (activeBoardThemeId === 'board-space' && !nightOps) {
+    sunLight.color.set('#dceaff');
+    sunLight.intensity = 2.15;
+    hemiLight.color.set('#64748b');
+    hemiLight.intensity = gfxCfg.extraLights ? 0.78 : 1.05;
+    if (scene.fog) scene.fog.color.set('#050a18');
+  } else if (activeBoardThemeId === 'board-tactical' && !nightOps) {
+    sunLight.color.set('#eef2f6');
+    sunLight.intensity = 2.25;
+    hemiLight.color.set('#94a3b8');
+    hemiLight.intensity = gfxCfg.extraLights ? 0.85 : 1.12;
+    if (scene.fog) scene.fog.color.set('#2b3440');
+  } else {
+    sunLight.color.set(nightOps ? '#93c5fd' : '#ffe4b5');
+    sunLight.intensity = nightOps ? 1.05 : 2.6;
+    hemiLight.color.set(nightOps ? '#475569' : '#d6cbb8');
+    hemiLight.intensity = nightOps ? 0.55 : (gfxCfg.extraLights ? 0.9 : 1.18);
+    if (scene.fog) {
+      const themeFog = THEME_GROUND_META[activeBoardThemeId]?.fogTint;
+      scene.fog.color.set(nightOps ? '#070d1a' : (themeFog || '#261d17'));
+    }
+  }
   markSceneActive();
 }
 

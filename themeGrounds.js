@@ -18,8 +18,8 @@ function mulberry32(seed) {
 }
 
 export const THEME_GROUND_META = {
-  'board-tactical': { repeat: 11, roughness: 0.90, metalness: 0.08, fogTint: '#4b5563' },
-  'board-space':    { repeat: 9,  roughness: 0.96, metalness: 0.04, fogTint: '#060c1c' },
+  'board-tactical': { repeat: 12, roughness: 0.92, metalness: 0.08, fogTint: '#2b3440', fogDensity: 0.015 },
+  'board-space':    { repeat: 10, roughness: 0.95, metalness: 0.06, fogTint: '#050a18', fogDensity: 0.011 },
   'board-pirate':   { repeat: 12, roughness: 0.34, metalness: 0.18, fogTint: '#0e7490' },
   'board-cube':     { repeat: 10, roughness: 0.88, metalness: 0.02, fogTint: '#3f7b3a' },
   'board-blocky':   { repeat: 13, roughness: 0.42, metalness: 0.12, fogTint: '#2f6d3a' },
@@ -56,71 +56,96 @@ export function getThemeGroundTexture(themeId) {
   const rnd = mulberry32(themeId.split('').reduce((acc, ch) => acc * 31 + ch.charCodeAt(0), 17));
 
   if (themeId === 'board-tactical') {
-    // Cracked urban asphalt + subtle concrete grid + worn road dashes
-    ctx.fillStyle = '#3c424c';
+    // Mature weathered urban asphalt: fine aggregate, tar cracks, crosswalk bars, drains & grime
+    ctx.fillStyle = '#2d333c';
     ctx.fillRect(0, 0, S, S);
-    for (let i = 0; i < 4200; i++) {
-      const v = 42 + Math.floor(rnd() * 38);
-      ctx.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
-      const sz = 1 + rnd() * 2.5;
+    for (let i = 0; i < 6500; i++) {
+      const v = 34 + Math.floor(rnd() * 34);
+      ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+      const sz = 1 + rnd() * 2.2;
       ctx.fillRect(rnd() * S, rnd() * S, sz, sz);
     }
-    // Expansion seams
-    ctx.strokeStyle = 'rgba(20, 24, 30, 0.55)';
+    // Concrete sidewalk border panels along tile seams
+    ctx.fillStyle = 'rgba(72, 79, 90, 0.24)';
+    ctx.fillRect(0, 0, S, 26); ctx.fillRect(0, S - 26, S, 26);
+    ctx.strokeStyle = 'rgba(15, 19, 25, 0.62)';
     ctx.lineWidth = 3;
     ctx.strokeRect(0, 0, S, S);
     ctx.beginPath(); ctx.moveTo(S / 2, 0); ctx.lineTo(S / 2, S); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0, S / 2); ctx.lineTo(S, S / 2); ctx.stroke();
-    // Faded lane dashes
-    ctx.fillStyle = 'rgba(234, 179, 8, 0.42)';
-    for (let y = 24; y < S; y += 84) ctx.fillRect(S / 2 - 4, y, 8, 36);
-    // Oil stains & cracks
-    for (let i = 0; i < 8; i++) {
-      ctx.fillStyle = `rgba(15, 20, 26, ${0.14 + rnd() * 0.16})`;
-      ctx.beginPath();
-      ctx.ellipse(rnd() * S, rnd() * S, 18 + rnd() * 36, 12 + rnd() * 24, rnd() * 3, 0, Math.PI * 2);
-      ctx.fill();
+    // Subtle worn asphalt lane dashes (desaturated military ochre, never bright cartoon yellow)
+    ctx.fillStyle = 'rgba(186, 154, 78, 0.34)';
+    for (let y = 26; y < S; y += 84) ctx.fillRect(S / 2 - 3, y, 6, 34);
+    // Faint crosswalk stripes near edge
+    ctx.fillStyle = 'rgba(180, 186, 196, 0.16)';
+    for (let x = 44; x < S - 44; x += 36) ctx.fillRect(x, 34, 18, 22);
+    // Oil stains & damp road wear patches
+    for (let i = 0; i < 12; i++) {
+      const ox = rnd() * S, oy = rnd() * S, rx = 18 + rnd() * 42, ry = 12 + rnd() * 28;
+      const g = ctx.createRadialGradient(ox, oy, 2, ox, oy, rx);
+      g.addColorStop(0, `rgba(12, 16, 22, ${0.22 + rnd() * 0.18})`);
+      g.addColorStop(1, 'rgba(12, 16, 22, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(ox, oy, rx, ry, rnd() * 3, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.strokeStyle = 'rgba(18, 22, 28, 0.65)';
-    ctx.lineWidth = 1.6;
-    for (let i = 0; i < 14; i++) {
+    // Storm drain grate
+    ctx.fillStyle = '#181c23';
+    ctx.fillRect(36, S / 2 - 14, 24, 28);
+    ctx.strokeStyle = 'rgba(100, 110, 125, 0.45)';
+    ctx.lineWidth = 2;
+    for (let gy = S / 2 - 10; gy <= S / 2 + 10; gy += 5) {
+      ctx.beginPath(); ctx.moveTo(39, gy); ctx.lineTo(57, gy); ctx.stroke();
+    }
+    // Tar-sealed hairline cracks
+    ctx.strokeStyle = 'rgba(12, 15, 20, 0.72)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 18; i++) {
       let x = rnd() * S, y = rnd() * S;
       ctx.beginPath(); ctx.moveTo(x, y);
-      for (let s = 0; s < 5; s++) { x += (rnd() - 0.5) * 44; y += (rnd() - 0.5) * 44; ctx.lineTo(x, y); }
+      for (let s = 0; s < 6; s++) { x += (rnd() - 0.5) * 46; y += (rnd() - 0.5) * 46; ctx.lineTo(x, y); }
       ctx.stroke();
     }
   } else if (themeId === 'board-space') {
-    // Lunar regolith with impact craters & glowing subtle hex tech seams
-    ctx.fillStyle = '#333d52';
+    // Deep lunar basalt regolith with multi-scale craters, ejecta streaks & subtle industrial deck lines
+    ctx.fillStyle = '#202634';
     ctx.fillRect(0, 0, S, S);
-    for (let i = 0; i < 3600; i++) {
-      const v = 38 + Math.floor(rnd() * 44);
-      ctx.fillStyle = `rgb(${v},${v + 7},${v + 20})`;
-      const r = 1 + rnd() * 2.4;
+    for (let i = 0; i < 5600; i++) {
+      const v = 24 + Math.floor(rnd() * 44);
+      ctx.fillStyle = `rgb(${v},${v + 5},${v + 15})`;
+      const r = 1 + rnd() * 2.2;
       ctx.fillRect(rnd() * S, rnd() * S, r, r);
     }
-    // Shaded craters with bright rim
-    for (let i = 0; i < 20; i++) {
-      const cx = rnd() * S, cy = rnd() * S, cr = 10 + rnd() * 34;
-      const g = ctx.createRadialGradient(cx - cr * 0.18, cy - cr * 0.18, cr * 0.15, cx, cy, cr);
-      g.addColorStop(0, 'rgba(18, 24, 38, 0.72)');
-      g.addColorStop(0.75, 'rgba(34, 43, 62, 0.45)');
-      g.addColorStop(0.9, 'rgba(148, 163, 184, 0.34)');
-      g.addColorStop(1, 'rgba(51, 61, 82, 0)');
+    // Subtle lighter mare/dust drifts
+    for (let i = 0; i < 14; i++) {
+      const dx = rnd() * S, dy = rnd() * S, dr = 30 + rnd() * 70;
+      const dg = ctx.createRadialGradient(dx, dy, 4, dx, dy, dr);
+      dg.addColorStop(0, 'rgba(72, 84, 108, 0.22)');
+      dg.addColorStop(1, 'rgba(32, 38, 52, 0)');
+      ctx.fillStyle = dg;
+      ctx.beginPath(); ctx.arc(dx, dy, dr, 0, Math.PI * 2); ctx.fill();
+    }
+    // Layered shaded impact craters with crisp lit rim
+    for (let i = 0; i < 28; i++) {
+      const cx = rnd() * S, cy = rnd() * S, cr = 7 + rnd() * 36;
+      const g = ctx.createRadialGradient(cx - cr * 0.22, cy - cr * 0.22, cr * 0.12, cx, cy, cr);
+      g.addColorStop(0, 'rgba(10, 14, 24, 0.78)');
+      g.addColorStop(0.72, 'rgba(22, 28, 42, 0.48)');
+      g.addColorStop(0.89, 'rgba(128, 142, 168, 0.36)');
+      g.addColorStop(1, 'rgba(32, 38, 52, 0)');
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fill();
     }
-    // Subtle orbital cyan grid lines
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
-    ctx.lineWidth = 2;
-    for (let g = 0; g <= S; g += 128) {
-      ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, S); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(S, g); ctx.stroke();
-    }
-    // Scatter pebbles
-    for (let i = 0; i < 90; i++) {
-      const rx = rnd() * S, ry = rnd() * S, rr = 1.5 + rnd() * 3.5;
-      ctx.fillStyle = rnd() > 0.5 ? '#64748b' : '#1e293b';
+    // Subtle rover tread tracks across regolith
+    ctx.strokeStyle = 'rgba(12, 16, 26, 0.38)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.moveTo(0, 180); ctx.lineTo(S, 240); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 198); ctx.lineTo(S, 258); ctx.stroke();
+    ctx.setLineDash([]);
+    // Micro-boulders & regolith gravel
+    for (let i = 0; i < 140; i++) {
+      const rx = rnd() * S, ry = rnd() * S, rr = 1.0 + rnd() * 3.0;
+      ctx.fillStyle = rnd() > 0.45 ? '#556278' : '#141925';
       ctx.beginPath(); ctx.arc(rx, ry, rr, 0, Math.PI * 2); ctx.fill();
     }
   } else if (themeId === 'board-pirate') {
@@ -314,6 +339,22 @@ export function getThemeGroundTexture(themeId) {
   return tex;
 }
 
+export function disposeThemeGroundDressing(grp) {
+  if (!grp) return;
+  const geos = new Set();
+  const mats = new Set();
+  grp.traverse((c) => {
+    if (c.geometry) geos.add(c.geometry);
+    if (c.material) {
+      if (Array.isArray(c.material)) c.material.forEach((m) => mats.add(m));
+      else mats.add(c.material);
+    }
+  });
+  geos.forEach((g) => g.dispose());
+  mats.forEach((m) => m.dispose());
+  grp.parent?.remove(grp);
+}
+
 // ==================== LIGHTWEIGHT THEME 3D GROUND DRESSING ====================
 export function buildThemeGroundDressing(themeId, { groundY = -0.82, isLowGfx = false } = {}) {
   const grp = new THREE.Group();
@@ -321,8 +362,24 @@ export function buildThemeGroundDressing(themeId, { groundY = -0.82, isLowGfx = 
   if (!THEME_GROUND_META[themeId]) return grp;
 
   const rnd = mulberry32(themeId.length * 997 + 42);
-  const density = isLowGfx ? 0.5 : 1.0;
-  const countOf = (n) => Math.max(3, Math.round(n * density));
+  const density = isLowGfx ? 0.55 : 1.0;
+  const countOf = (n) => Math.max(4, Math.round(n * density));
+  const _dummy = new THREE.Object3D();
+
+  const addInstanced = (geo, mat, placements) => {
+    if (!placements.length) return null;
+    const im = new THREE.InstancedMesh(geo, mat, placements.length);
+    placements.forEach((p, idx) => {
+      _dummy.position.set(p.x, p.y, p.z);
+      _dummy.rotation.set(p.rx || 0, p.ry || 0, p.rz || 0);
+      _dummy.scale.set(p.sx ?? p.s ?? 1, p.sy ?? p.s ?? 1, p.sz ?? p.s ?? 1);
+      _dummy.updateMatrix();
+      im.setMatrixAt(idx, _dummy.matrix);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    grp.add(im);
+    return im;
+  };
 
   const addRing = (innerR, outerR, color, emissive = null, opacity = 1, segs = 48, yOff = 0.025) => {
     const mat = emissive
@@ -336,91 +393,211 @@ export function buildThemeGroundDressing(themeId, { groundY = -0.82, isLowGfx = 
   };
 
   if (themeId === 'board-tactical') {
-    // Urban concrete apron + yellow hazard perimeter + streetlights & jersey barriers
-    addRing(5.8, 7.6, '#525864', null, 1, 4, 0.02);
-    const pad = new THREE.Mesh(
-      new THREE.BoxGeometry(12.2, 0.08, 12.2),
-      new THREE.MeshStandardMaterial({ color: '#4c5360', roughness: 0.88 })
-    );
-    pad.position.y = groundY + 0.03;
-    grp.add(pad);
-    const stripeMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
-    for (let i = -2; i <= 2; i++) {
-      const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.02, 0.16), stripeMat);
-      s1.position.set(i * 2.1, groundY + 0.08, 6.9); grp.add(s1);
-      const s2 = s1.clone(); s2.position.z = -6.9; grp.add(s2);
+    // Mature Urban Forward Operating Base: beveled concrete plaza, tactical barriers,
+    // L-arm sodium streetlamps, sandbag rubble grounding & misty horizon skyline (all InstancedMesh!)
+    const concreteDark = new THREE.MeshStandardMaterial({ color: '#3b424d', roughness: 0.92, metalness: 0.05 });
+    const concreteLight = new THREE.MeshStandardMaterial({ color: '#58606c', roughness: 0.90 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: '#1f2630', metalness: 0.68, roughness: 0.42 });
+    const ochreMat = new THREE.MeshBasicMaterial({ color: '#b5923e', transparent: true, opacity: 0.72 });
+    const lampGlowMat = new THREE.MeshBasicMaterial({ color: '#f5d487' });
+
+    // Raised concrete apron + outer sidewalk curb framing the board
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.09, 11.6), concreteDark);
+    apron.position.y = groundY + 0.045;
+    grp.add(apron);
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.05, 12.8), concreteLight);
+    curb.position.y = groundY + 0.025;
+    grp.add(curb);
+
+    // Subtle weathered tactical dashed edge markers (instanced, muted military ochre)
+    const dashPlacements = [];
+    for (let i = -3; i <= 3; i++) {
+      const p = i * 1.65;
+      dashPlacements.push({ x: p, y: groundY + 0.094, z: 6.18 });
+      dashPlacements.push({ x: p, y: groundY + 0.094, z: -6.18 });
+      dashPlacements.push({ x: 6.18, y: groundY + 0.094, z: p, ry: Math.PI / 2 });
+      dashPlacements.push({ x: -6.18, y: groundY + 0.094, z: p, ry: Math.PI / 2 });
     }
-    const barGeo = new THREE.BoxGeometry(1.5, 0.52, 0.34);
-    const barMat = new THREE.MeshStandardMaterial({ color: '#9ca3af', roughness: 0.9 });
-    const poleGeo = new THREE.CylinderGeometry(0.05, 0.07, 3.1, 6);
-    const lampMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
-    const poleMat = new THREE.MeshStandardMaterial({ color: '#1f2937', metalness: 0.6, roughness: 0.4 });
-    [[-6.9, 5.2], [6.9, 5.2], [-6.9, -5.2], [6.9, -5.2]].forEach(([x, z]) => {
-      const bar = new THREE.Mesh(barGeo, barMat);
-      bar.position.set(x, groundY + 0.26, z);
-      bar.rotation.y = x > 0 ? Math.PI / 2 : -Math.PI / 2;
-      grp.add(bar);
-      const pole = new THREE.Mesh(poleGeo, poleMat);
-      pole.position.set(x * 1.12, groundY + 1.55, z * 1.15);
-      grp.add(pole);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), lampMat);
-      lamp.position.set(x * 1.12, groundY + 3.15, z * 1.15);
-      grp.add(lamp);
-    });
-    const bushGeo = new THREE.DodecahedronGeometry(0.45, 0);
-    const bushMat = new THREE.MeshStandardMaterial({ color: '#3b5c34', roughness: 0.92, flatShading: true });
-    for (let i = 0; i < countOf(12); i++) {
-      const ang = (i / countOf(12)) * Math.PI * 2 + 0.25;
-      const r = 8.4 + rnd() * 5.2;
-      const b = new THREE.Mesh(bushGeo, bushMat);
-      b.scale.set(1 + rnd() * 0.6, 0.65 + rnd() * 0.35, 1 + rnd() * 0.6);
-      b.position.set(Math.cos(ang) * r, groundY + 0.22, Math.sin(ang) * r);
-      grp.add(b);
-    }
-  } else if (themeId === 'board-space') {
-    // Glowing cyan launch-pad rings + scattered moon boulders + crater rims + solar beacons
-    addRing(6.5, 6.82, '#38bdf8', true, 0.85, 64, 0.03);
-    addRing(9.6, 9.78, '#22d3ee', true, 0.42, 64, 0.025);
-    addRing(6.85, 9.55, '#1e293b', null, 0.55, 64, 0.015);
-    const rockGeo = new THREE.DodecahedronGeometry(0.5, 0);
-    const rockMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.95, flatShading: true });
-    const darkRockMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.96, flatShading: true });
-    for (let i = 0; i < countOf(26); i++) {
+    addInstanced(new THREE.BoxGeometry(0.85, 0.012, 0.11), ochreMat, dashPlacements);
+
+    // 16 Fortified concrete Jersey barriers around the 4 checkpoints
+    const barrierPlacements = [
+      // South & North flanking the avenue
+      { x: -4.2, y: groundY + 0.24, z:  6.95, ry: 0.04 }, { x: -2.4, y: groundY + 0.24, z:  6.98, ry: -0.03 },
+      { x:  2.4, y: groundY + 0.24, z:  6.98, ry: 0.02 }, { x:  4.2, y: groundY + 0.24, z:  6.95, ry: -0.05 },
+      { x: -4.2, y: groundY + 0.24, z: -6.95, ry: -0.03 }, { x: -2.4, y: groundY + 0.24, z: -6.98, ry: 0.04 },
+      { x:  2.4, y: groundY + 0.24, z: -6.98, ry: -0.02 }, { x:  4.2, y: groundY + 0.24, z: -6.95, ry: 0.03 },
+      // West & East flanks
+      { x: -6.95, y: groundY + 0.24, z: -4.1, ry: Math.PI / 2 + 0.05 }, { x: -6.98, y: groundY + 0.24, z: -2.2, ry: Math.PI / 2 },
+      { x: -6.98, y: groundY + 0.24, z:  2.2, ry: Math.PI / 2 - 0.03 }, { x: -6.95, y: groundY + 0.24, z:  4.1, ry: Math.PI / 2 },
+      { x:  6.95, y: groundY + 0.24, z: -4.1, ry: Math.PI / 2 }, { x:  6.98, y: groundY + 0.24, z: -2.2, ry: Math.PI / 2 + 0.04 },
+      { x:  6.98, y: groundY + 0.24, z:  2.2, ry: Math.PI / 2 }, { x:  6.95, y: groundY + 0.24, z:  4.1, ry: Math.PI / 2 - 0.04 }
+    ];
+    addInstanced(new THREE.BoxGeometry(1.52, 0.48, 0.30), concreteLight, barrierPlacements);
+    addInstanced(new THREE.BoxGeometry(1.56, 0.14, 0.46), concreteDark, barrierPlacements.map((p) => ({ ...p, y: groundY + 0.07 })));
+
+    // 12 Steel corner bollards
+    const bollardPts = [
+      [-6.1, 6.1], [-5.2, 6.1], [5.2, 6.1], [6.1, 6.1],
+      [-6.1, -6.1], [-5.2, -6.1], [5.2, -6.1], [6.1, -6.1],
+      [-6.1, -5.2], [-6.1, 5.2], [6.1, -5.2], [6.1, 5.2]
+    ].map(([x, z]) => ({ x, y: groundY + 0.34, z }));
+    addInstanced(new THREE.CylinderGeometry(0.08, 0.09, 0.62, 8), steelMat, bollardPts);
+    addInstanced(new THREE.CylinderGeometry(0.084, 0.084, 0.08, 8), ochreMat, bollardPts.map((p) => ({ ...p, y: groundY + 0.56 })));
+
+    // 8 Industrial L-arm streetlamps (dark pole + angled overhang + recessed fixture housing + sodium lens)
+    const lampCoords = [
+      [-7.7, -7.7,  Math.PI * 0.25], [ 7.7, -7.7, -Math.PI * 0.25],
+      [-7.7,  7.7,  Math.PI * 0.75], [ 7.7,  7.7, -Math.PI * 0.75],
+      [-8.2,  0.0,  Math.PI * 0.5],  [ 8.2,  0.0, -Math.PI * 0.5],
+      [ 0.0, -8.2,  0.0],            [ 0.0,  8.2,  Math.PI]
+    ];
+    addInstanced(new THREE.CylinderGeometry(0.055, 0.085, 3.3, 6), steelMat,
+      lampCoords.map(([x, z]) => ({ x, y: groundY + 1.65, z })));
+    addInstanced(new THREE.BoxGeometry(0.11, 0.08, 0.92), steelMat,
+      lampCoords.map(([x, z, ry]) => ({ x: x + Math.sin(ry) * 0.42, y: groundY + 3.26, z: z + Math.cos(ry) * 0.42, ry })));
+    addInstanced(new THREE.BoxGeometry(0.24, 0.07, 0.42), steelMat,
+      lampCoords.map(([x, z, ry]) => ({ x: x + Math.sin(ry) * 0.80, y: groundY + 3.24, z: z + Math.cos(ry) * 0.80, ry })));
+    addInstanced(new THREE.BoxGeometry(0.18, 0.03, 0.30), lampGlowMat,
+      lampCoords.map(([x, z, ry]) => ({ x: x + Math.sin(ry) * 0.80, y: groundY + 3.19, z: z + Math.cos(ry) * 0.80, ry })));
+
+    // Instanced concrete rubble & debris slabs grounding buildings & barriers (eliminates floating clean-box look)
+    const rubblePts = [];
+    for (let i = 0; i < countOf(36); i++) {
       const ang = rnd() * Math.PI * 2;
-      const r = 7.4 + rnd() * 14.0;
-      const sc = 0.35 + rnd() * 1.15;
-      const rk = new THREE.Mesh(rockGeo, i % 2 === 0 ? rockMat : darkRockMat);
-      rk.scale.set(sc * (0.9 + rnd() * 0.5), sc * (0.45 + rnd() * 0.35), sc * (0.9 + rnd() * 0.4));
-      rk.position.set(Math.cos(ang) * r, groundY + sc * 0.16, Math.sin(ang) * r);
-      rk.rotation.set(rnd(), rnd() * Math.PI, rnd());
-      grp.add(rk);
+      const r = 7.4 + rnd() * 7.5;
+      const sc = 0.25 + rnd() * 0.55;
+      rubblePts.push({
+        x: Math.cos(ang) * r,
+        y: groundY + sc * 0.14,
+        z: Math.sin(ang) * r,
+        rx: rnd() * 0.5, ry: rnd() * Math.PI, rz: rnd() * 0.5,
+        sx: sc * (0.9 + rnd() * 0.7), sy: sc * (0.35 + rnd() * 0.4), sz: sc * (0.8 + rnd() * 0.6)
+      });
     }
-    // Raised crater rings
-    const cMat = new THREE.MeshStandardMaterial({ color: '#4b5563', roughness: 0.94, flatShading: true });
-    for (let i = 0; i < countOf(7); i++) {
-      const ang = (i / countOf(7)) * Math.PI * 2 + 0.4;
-      const r = 12.2 + rnd() * 8.5;
-      const cr = 1.1 + rnd() * 1.3;
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(cr, 0.22, 6, 16), cMat);
-      rim.rotation.x = Math.PI / 2;
-      rim.scale.set(1, 1, 0.55);
-      rim.position.set(Math.cos(ang) * r, groundY + 0.06, Math.sin(ang) * r);
-      grp.add(rim);
+    addInstanced(new THREE.DodecahedronGeometry(0.5, 0), concreteLight, rubblePts);
+
+    // Instanced desaturated olive urban foliage clusters
+    const foliageMat = new THREE.MeshStandardMaterial({ color: '#334631', roughness: 0.94, flatShading: true });
+    const bushPts = [];
+    for (let i = 0; i < countOf(16); i++) {
+      const ang = (i / countOf(16)) * Math.PI * 2 + 0.18;
+      const r = 8.4 + rnd() * 5.2;
+      bushPts.push({
+        x: Math.cos(ang) * r, y: groundY + 0.24, z: Math.sin(ang) * r,
+        ry: rnd() * Math.PI,
+        sx: 0.75 + rnd() * 0.55, sy: 0.5 + rnd() * 0.35, sz: 0.75 + rnd() * 0.55
+      });
     }
-    // Glowing cyan ground beacon bollards
-    const bGeo = new THREE.CylinderGeometry(0.1, 0.16, 0.72, 6);
-    const bMat = new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.7, roughness: 0.3 });
-    const gMat = new THREE.MeshBasicMaterial({ color: '#22d3ee' });
+    addInstanced(new THREE.DodecahedronGeometry(0.52, 0), foliageMat, bushPts);
+
+    // Distant silhouette skyline towers faded into atmospheric fog (huge depth, 1 draw call!)
+    const skyTowerMat = new THREE.MeshStandardMaterial({ color: '#1b222c', roughness: 0.9, metalness: 0.2 });
+    const winStripMat = new THREE.MeshBasicMaterial({ color: '#8ba4bf', transparent: true, opacity: 0.24 });
+    const towerPts = [];
+    const winPts = [];
+    for (let i = 0; i < countOf(18); i++) {
+      const ang = (i / countOf(18)) * Math.PI * 2 + (rnd() - 0.5) * 0.14;
+      const r = 24 + rnd() * 14;
+      const w = 3.2 + rnd() * 3.8;
+      const h = 9 + rnd() * 16;
+      const d = 3.0 + rnd() * 3.5;
+      const tx = Math.cos(ang) * r, tz = Math.sin(ang) * r;
+      towerPts.push({ x: tx, y: groundY + h / 2 - 0.2, z: tz, ry: ang, sx: w, sy: h, sz: d });
+      winPts.push({ x: Math.cos(ang) * (r - d * 0.52), y: groundY + h * 0.65, z: Math.sin(ang) * (r - d * 0.52), ry: ang, sx: w * 0.62, sy: 0.22, sz: 0.08 });
+      winPts.push({ x: Math.cos(ang) * (r - d * 0.52), y: groundY + h * 0.42, z: Math.sin(ang) * (r - d * 0.52), ry: ang, sx: w * 0.45, sy: 0.18, sz: 0.08 });
+    }
+    addInstanced(new THREE.BoxGeometry(1, 1, 1), skyTowerMat, towerPts);
+    addInstanced(new THREE.BoxGeometry(1, 1, 1), winStripMat, winPts);
+  } else if (themeId === 'board-space') {
+    // Mature Deep-Space Lunar Colony: brushed-titanium octagonal launch apron, pressurized
+    // corridor tubes, sculpted comms pylons, clustered basalt crags & distant crater ridge!
+    const hullDark = new THREE.MeshStandardMaterial({ color: '#1b2434', metalness: 0.72, roughness: 0.38 });
+    const hullLight = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.55, roughness: 0.46 });
+    const cyanMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.78 });
+    const amberMat = new THREE.MeshBasicMaterial({ color: '#d99b3d', transparent: true, opacity: 0.72 });
+
+    // Raised octagonal titanium launch apron around board
+    const apron = new THREE.Mesh(new THREE.CylinderGeometry(6.85, 7.25, 0.09, 8), hullDark);
+    apron.position.y = groundY + 0.045;
+    apron.rotation.y = Math.PI / 8;
+    grp.add(apron);
+    addRing(6.55, 6.72, '#38bdf8', true, 0.62, 8, 0.094).rotation.z = Math.PI / 8;
+
+    // West & East ship landing pads (subtle industrial decks, zero cartoonish neon)
+    const padCoords = [[-9.2, -2.5, 2.75], [9.4, 2.5, 2.55]];
+    padCoords.forEach(([px, pz, pr]) => {
+      const deck = new THREE.Mesh(new THREE.CylinderGeometry(pr, pr + 0.35, 0.08, 8), hullDark);
+      deck.position.set(px, groundY + 0.04, pz);
+      grp.add(deck);
+      const trim = new THREE.Mesh(new THREE.RingGeometry(pr - 0.18, pr - 0.06, 8), amberMat);
+      trim.rotation.x = -Math.PI / 2;
+      trim.position.set(px, groundY + 0.086, pz);
+      grp.add(trim);
+    });
+
+    // Pressurized steel colony corridor tubes visually connecting the North Bio-Domes
+    const tubeGeo = new THREE.CylinderGeometry(0.32, 0.32, 4.4, 10);
+    const t1 = new THREE.Mesh(tubeGeo, hullLight);
+    t1.rotation.z = Math.PI / 2;
+    t1.position.set(6.2, groundY + 0.42, -9.0);
+    grp.add(t1);
+    const t2 = new THREE.Mesh(tubeGeo, hullLight);
+    t2.rotation.z = Math.PI / 2;
+    t2.rotation.y = 0.38;
+    t2.position.set(9.8, groundY + 0.42, -7.2);
+    grp.add(t2);
+
+    // 2 Compact industrial comms radar towers on opposite corners
+    [[-10.8, -8.8, 0.6], [10.8, -8.8, -0.6]].forEach(([cx, cz, ry]) => {
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.24, 3.8, 6), hullLight);
+      mast.position.set(cx, groundY + 1.9, cz);
+      grp.add(mast);
+      const dish = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.42, 10, 1, true), hullDark);
+      dish.position.set(cx, groundY + 3.85, cz);
+      dish.rotation.set(Math.PI * 0.65, ry, 0);
+      grp.add(dish);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), cyanMat);
+      tip.position.set(cx, groundY + 4.18, cz);
+      grp.add(tip);
+    });
+
+    // 8 Sculpted orbital perimeter beacon pylons (instanced gunmetal base + dark housing + cyan strip)
+    const beaconPts = [];
     for (let i = 0; i < 8; i++) {
-      const ang = (i / 8) * Math.PI * 2;
-      const bx = Math.cos(ang) * 6.95, bz = Math.sin(ang) * 6.95;
-      const post = new THREE.Mesh(bGeo, bMat);
-      post.position.set(bx, groundY + 0.36, bz);
-      grp.add(post);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), gMat);
-      bulb.position.set(bx, groundY + 0.76, bz);
-      grp.add(bulb);
+      const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      beaconPts.push({ x: Math.cos(ang) * 7.05, y: groundY, z: Math.sin(ang) * 7.05, ry: -ang });
     }
+    addInstanced(new THREE.BoxGeometry(0.32, 0.16, 0.32), hullDark, beaconPts.map((p) => ({ ...p, y: groundY + 0.08 })));
+    addInstanced(new THREE.BoxGeometry(0.16, 0.62, 0.16), hullLight, beaconPts.map((p) => ({ ...p, y: groundY + 0.44 })));
+    addInstanced(new THREE.BoxGeometry(0.19, 0.10, 0.19), cyanMat, beaconPts.map((p) => ({ ...p, y: groundY + 0.72 })));
+
+    // 38 Instanced lunar basalt boulders & crags in natural geological clusters (1 draw call!)
+    const rockMat = new THREE.MeshStandardMaterial({ color: '#475266', roughness: 0.96, flatShading: true });
+    const rockPts = [];
+    for (let i = 0; i < countOf(38); i++) {
+      const ang = rnd() * Math.PI * 2;
+      const r = i < 20 ? (8.2 + rnd() * 7.5) : (16.5 + rnd() * 14.0);
+      const sc = i < 20 ? (0.28 + rnd() * 0.75) : (1.1 + rnd() * 2.4);
+      rockPts.push({
+        x: Math.cos(ang) * r,
+        y: groundY + sc * 0.18,
+        z: Math.sin(ang) * r,
+        rx: rnd() * 0.6, ry: rnd() * Math.PI, rz: rnd() * 0.6,
+        sx: sc * (0.9 + rnd() * 0.6), sy: sc * (0.42 + rnd() * 0.48), sz: sc * (0.85 + rnd() * 0.5)
+      });
+    }
+    addInstanced(new THREE.DodecahedronGeometry(0.55, 0), rockMat, rockPts);
+
+    // 8 Raised lunar crater rims in midground
+    const craterPts = [];
+    for (let i = 0; i < countOf(8); i++) {
+      const ang = (i / countOf(8)) * Math.PI * 2 + 0.35;
+      const r = 13.0 + rnd() * 11.5;
+      const sc = 1.0 + rnd() * 1.4;
+      craterPts.push({ x: Math.cos(ang) * r, y: groundY + 0.04, z: Math.sin(ang) * r, rx: Math.PI / 2, sx: sc, sy: sc, sz: 0.42 });
+    }
+    addInstanced(new THREE.TorusGeometry(1.15, 0.22, 6, 16), rockMat, craterPts);
   } else if (themeId === 'board-pirate') {
     // Sandy cove island shore + crisp seafoam surf rings hugging the 9.6-radius island cylinder
     addRing(5.8, 9.1, '#d6b87c', null, 1, 48, 0.028);
