@@ -93,7 +93,7 @@ import {
 import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=10';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
 import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing, buildThemedArenaFrame, buildAmbientArenaParticles, applyUiTheme } from './themeGrounds.js?v=9';
-import { analyzeGameMoves } from './chessEngine.js?v=23';
+import { analyzeGameMoves } from './chessEngine.js?v=24';
 import {
   syncPlayerToCloud,
   fetchPlayerByEmail,

@@ -1,4 +1,4 @@
-import { TEMP_UNLOCK_ALL_FOR_TESTING } from './progression.js?v=58';
+import { TEMP_UNLOCK_ALL_FOR_TESTING } from './progression.js?v=59';
 
 // ==================== LOBBY STAGE CUSTOMIZATION (BOARDS, 360 SKIES, DECOR & FX) ====================
 // Reuses existing Store board-* IDs from progression.js so purchased themes customize
