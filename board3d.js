@@ -213,7 +213,7 @@ const isMobilePerf = gfxCfg.isMobile;
 const getTargetPixelRatio = () => getGraphicsConfig().pixelRatio;
 
 const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 160);
-const DEFAULT_CAM_POS = isMobilePerf ? new THREE.Vector3(0, 6.5, 7.8) : new THREE.Vector3(0, 8.6, 10.2);
+const DEFAULT_CAM_POS = isMobilePerf ? new THREE.Vector3(0, 8.0, 7.2) : new THREE.Vector3(0, 9.2, 8.2);
 camera.position.copy(DEFAULT_CAM_POS);
 
 const renderer = new THREE.WebGLRenderer({
@@ -256,18 +256,12 @@ if (gfxCfg.pmrem) {
 }
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.06;
-controls.maxPolarAngle = Math.PI / 2 - 0.06;
-controls.minDistance = 4.2;
-controls.maxDistance = 24;
-controls.zoomSpeed = 1.15;
+controls.enableDamping = false;
+controls.enableRotate = false;
+controls.enableZoom = false;
+controls.enablePan = false;
 controls.target.set(0, 0.2, 0);
-controls.addEventListener('start', () => {
-  desiredCamPos = null;
-  markSceneActive();
-});
-controls.addEventListener('change', markSceneActive);
+controls.update();
 
 // Lighting
 const hemiLight = new THREE.HemisphereLight('#d6cbb8', '#33291e', gfxCfg.extraLights ? 0.9 : 1.18);
@@ -1242,33 +1236,31 @@ function addTacticalBattlefieldProps() {
     './models/tactical/house2.glb'
   ];
 
-  // Ring 1 — tight 4-avenue city frontage around the chessboard plaza
+  // Ring 1 — strictly inside the 4 sidewalk city blocks (ZERO overlap on x=0 or z=0 roads, |x|>=7.2 & |z|>=7.2!)
   const props = [
-    // North frontage (facing player across the board)
-    { file: tacFiles[0], x:  -5.4, y: -0.82, z: -13.2, ry:  0.00, s: 0.82 },
-    { file: tacFiles[5], x:   0.0, y: -0.82, z: -13.4, ry:  0.00, s: 0.84 },
-    { file: tacFiles[2], x:   5.8, y: -0.82, z: -13.0, ry:  0.00, s: 0.82 },
-    { file: tacFiles[7], x: -11.6, y: -0.82, z: -12.6, ry:  0.00, s: 0.92 },
-    { file: tacFiles[8], x:  11.6, y: -0.82, z: -12.6, ry:  0.00, s: 0.92 },
-    // West avenue
-    { file: tacFiles[1], x: -12.8, y: -0.82, z:  -5.6, ry:  1.57, s: 0.82 },
-    { file: tacFiles[6], x: -12.6, y: -0.82, z:   5.4, ry:  1.57, s: 0.82 },
-    // East avenue
-    { file: tacFiles[3], x:  12.6, y: -0.82, z:  -5.4, ry: -1.57, s: 0.82 },
-    { file: tacFiles[4], x:  12.8, y: -0.82, z:   5.6, ry: -1.57, s: 0.84 },
-    // South corners (wide open center so +Z camera stays completely clear!)
-    { file: tacFiles[8], x: -11.4, y: -0.82, z:  12.6, ry:  Math.PI, s: 0.88 },
-    { file: tacFiles[7], x:  11.4, y: -0.82, z:  12.6, ry:  Math.PI, s: 0.88 }
+    // NW Quadrant (back-left)
+    { file: tacFiles[0], x:  -7.8, y: -0.82, z: -12.6, ry:  0.00, s: 0.78 },
+    { file: tacFiles[7], x: -13.4, y: -0.82, z: -12.6, ry:  0.00, s: 0.88 },
+    { file: tacFiles[1], x: -12.8, y: -0.82, z:  -7.6, ry:  1.57, s: 0.78 },
+    // NE Quadrant (back-right)
+    { file: tacFiles[2], x:   7.8, y: -0.82, z: -12.6, ry:  0.00, s: 0.78 },
+    { file: tacFiles[8], x:  13.4, y: -0.82, z: -12.6, ry:  0.00, s: 0.88 },
+    { file: tacFiles[3], x:  12.8, y: -0.82, z:  -7.6, ry: -1.57, s: 0.78 },
+    // SW Quadrant (front-left)
+    { file: tacFiles[6], x: -12.8, y: -0.82, z:   7.6, ry:  1.57, s: 0.78 },
+    { file: tacFiles[8], x: -11.4, y: -0.82, z:  13.0, ry:  Math.PI, s: 0.84 },
+    // SE Quadrant (front-right)
+    { file: tacFiles[4], x:  12.8, y: -0.82, z:   7.6, ry: -1.57, s: 0.78 },
+    { file: tacFiles[7], x:  11.4, y: -0.82, z:  13.0, ry:  Math.PI, s: 0.84 }
   ];
 
-  // Ring 2 — dense mid-city blocks filling EVERY sightline gap across 360° (all cloned from cached 9 GLBs!)
-  const ring2Count = gfxCfg.quality === 'low' ? 14 : 20;
+  // Ring 2 — mid-city blocks strictly cleared outside both road corridors (|x|>=7.8 && |z|>=7.8!)
+  const ring2Count = gfxCfg.quality === 'low' ? 16 : 24;
   for (let i = 0; i < ring2Count; i++) {
-    const ang = (i / ring2Count) * Math.PI * 2 + 0.12;
-    const tx = Math.cos(ang) * 21.5;
-    const tz = Math.sin(ang) * 21.5;
-    // Keep narrow main avenues clear along X=0 and Z=0
-    if (Math.abs(tx) < 3.4 || Math.abs(tz) < 3.4) continue;
+    const ang = (i / ring2Count) * Math.PI * 2 + 0.14;
+    const tx = Math.cos(ang) * 22.0;
+    const tz = Math.sin(ang) * 22.0;
+    if (Math.abs(tx) < 7.8 || Math.abs(tz) < 7.8) continue;
     const f = tacFiles[(i * 5 + 2) % tacFiles.length];
     const isTall = f.includes('large') || f.includes('big');
     props.push({
@@ -1277,19 +1269,19 @@ function addTacticalBattlefieldProps() {
       y: -0.82,
       z: tz,
       ry: Math.atan2(-tx, -tz),
-      s: isTall ? 0.96 : 0.92
+      s: isTall ? 0.92 : 0.88
     });
   }
 
-  // Ring 3 — outer city skyline stretching seamlessly to the horizon fog (desktop/balanced+ only)
+  // Ring 3 — outer city skyline strictly cleared outside both roads (desktop/balanced+ only)
   if (gfxCfg.quality !== 'low') {
-    const ring3Count = 24;
+    const ring3Count = 28;
     for (let i = 0; i < ring3Count; i++) {
-      const ang = (i / ring3Count) * Math.PI * 2 + 0.06;
-      const r = 30.5 + ((i % 3) * 3.0);
+      const ang = (i / ring3Count) * Math.PI * 2 + 0.07;
+      const r = 31.0 + ((i % 3) * 3.0);
       const tx = Math.cos(ang) * r;
       const tz = Math.sin(ang) * r;
-      if (Math.abs(tx) < 3.6 || Math.abs(tz) < 3.6) continue;
+      if (Math.abs(tx) < 8.4 || Math.abs(tz) < 8.4) continue;
       const f = tacFiles[(i * 3 + 1) % tacFiles.length];
       props.push({
         file: f,
@@ -1297,7 +1289,7 @@ function addTacticalBattlefieldProps() {
         y: -0.82,
         z: tz,
         ry: Math.atan2(-tx, -tz),
-        s: f.includes('large') || f.includes('big') ? 1.15 : 1.04
+        s: f.includes('large') || f.includes('big') ? 1.08 : 0.98
       });
     }
   }
@@ -2117,6 +2109,7 @@ if (modeToggleBtn) {
 }
 if (isOnlineMatch) {
   if (undoBtn) undoBtn.classList.add('hidden');
+  if (hintBtn) hintBtn.classList.add('hidden');
   if (restartBtn) restartBtn.classList.add('hidden');
   if (pauseBtn) pauseBtn.classList.add('hidden');
   if (modeToggleBtn) modeToggleBtn.disabled = true;
@@ -2124,8 +2117,8 @@ if (isOnlineMatch) {
 let matchHintsUsed = 0;
 let matchUndosUsed = 0;
 function updateHintUndoLabels() {
-  if (hintBtn) {
-    const hCost = isOnlineMatch ? HINT_COST_ONLINE : (matchHintsUsed === 0 ? 0 : HINT_COST_OFFLINE);
+  if (hintBtn && !isOnlineMatch) {
+    const hCost = matchHintsUsed === 0 ? 0 : HINT_COST_OFFLINE;
     setHudBtn(hintBtn, 'hint', hCost > 0 ? `Hint (${hCost}🪙)` : 'Hint (Free)');
     hintBtn.title = hCost > 0
       ? `Best Move Hint (${hCost} Coins)`
@@ -2882,9 +2875,7 @@ let progress = loadProgress();
 
 function aimCameraAtSide(side) {
   if (isTopView) return;
-  const y = isMobilePerf ? 6.5 : 8.6;
-  const z = isMobilePerf ? 7.8 : 10.2;
-  desiredCamPos = new THREE.Vector3(0, y, side === 'w' ? z : -z);
+  desiredCamPos = new THREE.Vector3(0, DEFAULT_CAM_POS.y, side === 'w' ? DEFAULT_CAM_POS.z : -DEFAULT_CAM_POS.z);
   markSceneActive();
 }
 
@@ -3740,13 +3731,13 @@ undoBtn.addEventListener('click', () => {
 
 if (hintBtn) {
   hintBtn.addEventListener('click', () => {
-    if (isPaused || isAnimating || aiThinking || gameState.gameOver) return;
-    if ((gameMode === 'ai' || isOnlineMatch) && gameState.turn !== playerSide) return;
-    const hintCost = isOnlineMatch ? HINT_COST_ONLINE : (matchHintsUsed === 0 ? 0 : HINT_COST_OFFLINE);
+    if (isOnlineMatch || isPaused || isAnimating || aiThinking || gameState.gameOver) return;
+    if (gameMode === 'ai' && gameState.turn !== playerSide) return;
+    const hintCost = matchHintsUsed === 0 ? 0 : HINT_COST_OFFLINE;
     if (hintCost > 0) {
       const res = spendCoins(hintCost);
       if (!res.ok) {
-        statusEl.textContent = `⚠️ Need ${hintCost} Coins for Hint${isOnlineMatch ? ' in Online Match' : ''}!`;
+        statusEl.textContent = `⚠️ Need ${hintCost} Coins for Hint!`;
         return;
       }
       progress = res.prog;
