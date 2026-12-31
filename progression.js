@@ -261,15 +261,15 @@ export function saveProgress(prog) {
 }
 
 export const KING_LEVEL_UNLOCKS = [
-  { id: 'skin-king-royal', level: 10,  name: 'Aegis Sovereign (King)',    icon: '👑' },
-  { id: 'space-king',      level: 15,  name: 'Hyperion Mech (King)',      icon: '🤖' },
-  { id: 'pirate-king',     level: 25,  name: 'Captain Barbarossa (King)', icon: '🏴‍☠️' },
-  { id: 'cube-king',       level: 35,  name: 'Obsidian Troll (King)',     icon: '👹' },
-  { id: 'blocky-king',     level: 45,  name: 'Valor Knight (King)',       icon: '⚔️' },
-  { id: 'zombie-king',     level: 60,  name: 'Warden Matt (King)',        icon: '🔫' },
-  { id: 'adv-king',        level: 80,  name: 'Ironfang Warlord (King)',   icon: '🪓' },
-  { id: 'rpg-king',        level: 100, name: 'Archon Sage (King)',        icon: '🧙' },
-  { id: 'wiz-king',        level: 125, name: 'Bloodmoon Archmage (King)', icon: '🔮' }
+  { id: 'skin-king-royal', level: 4,   name: 'Aegis Sovereign (King)',    icon: '👑' },
+  { id: 'space-king',      level: 8,   name: 'Hyperion Mech (King)',      icon: '🤖' },
+  { id: 'pirate-king',     level: 13,  name: 'Captain Barbarossa (King)', icon: '🏴‍☠️' },
+  { id: 'cube-king',       level: 23,  name: 'Obsidian Troll (King)',     icon: '👹' },
+  { id: 'blocky-king',     level: 33,  name: 'Valor Knight (King)',       icon: '⚔️' },
+  { id: 'zombie-king',     level: 48,  name: 'Warden Matt (King)',        icon: '🔫' },
+  { id: 'adv-king',        level: 63,  name: 'Ironfang Warlord (King)',   icon: '🪓' },
+  { id: 'rpg-king',        level: 83,  name: 'Archon Sage (King)',        icon: '🧙' },
+  { id: 'wiz-king',        level: 103, name: 'Bloodmoon Archmage (King)', icon: '🔮' }
 ];
 
 // ==================== PROFESSIONAL GRIND-BALANCED COIN ECONOMY & PLAYER-LEVEL-GATED BUNDLES ====================
@@ -279,15 +279,15 @@ export const UNDO_COST_OFFLINE = 100;
 export const CARD_CRATE_COST = 3500;
 
 export const THEME_BUNDLES = [
-  { id: 'tactical', icon: '⚔️',  name: 'Iron Strike Spec-Ops',  unlockLevel: 1,   boardId: 'board-tactical', boardCost: 30000,  pieceCost: 4500,  freeKingId: 'skin-king-royal', freeKingLevel: 10 },
-  { id: 'space',    icon: '🚀',  name: 'Starforge Orbital',     unlockLevel: 5,   boardId: 'board-space',    boardCost: 42000,  pieceCost: 6000,  freeKingId: 'space-king',      freeKingLevel: 15 },
-  { id: 'pirate',   icon: '🏴‍☠️', name: 'Blacktide Raiders',     unlockLevel: 10,  boardId: 'board-pirate',   boardCost: 55000,  pieceCost: 8000,  freeKingId: 'pirate-king',     freeKingLevel: 25 },
-  { id: 'cube',     icon: '🧊',  name: 'Prism Voxel Realm',     unlockLevel: 20,  boardId: 'board-cube',     boardCost: 72000,  pieceCost: 10500, freeKingId: 'cube-king',       freeKingLevel: 35 },
-  { id: 'blocky',   icon: '🧱',  name: 'Brickforge Kingdom',    unlockLevel: 30,  boardId: 'board-blocky',   boardCost: 92000,  pieceCost: 13500, freeKingId: 'blocky-king',     freeKingLevel: 45 },
-  { id: 'zombie',   icon: '🧟',  name: 'Deadzone Outbreak',     unlockLevel: 45,  boardId: 'board-zombie',   boardCost: 115000, pieceCost: 17000, freeKingId: 'zombie-king',     freeKingLevel: 60 },
-  { id: 'adv',      icon: '🏹',  name: 'Ironkeep Legends',      unlockLevel: 60,  boardId: 'board-adv',      boardCost: 145000, pieceCost: 21000, freeKingId: 'adv-king',        freeKingLevel: 80 },
-  { id: 'rpg',      icon: '🧙',  name: 'Aetherguard Heroes',    unlockLevel: 80,  boardId: 'board-rpg',      boardCost: 180000, pieceCost: 26000, freeKingId: 'rpg-king',        freeKingLevel: 100 },
-  { id: 'wiz',      icon: '🔮',  name: 'Bloodmoon Arcane',      unlockLevel: 100, boardId: 'board-wiz',      boardCost: 220000, pieceCost: 32000, freeKingId: 'wiz-king',        freeKingLevel: 125 }
+  { id: 'tactical', icon: '⚔️',  name: 'Iron Strike Spec-Ops',  unlockLevel: 1,   boardId: 'board-tactical', boardCost: 30000,  pieceCost: 4500,  freeKingId: 'skin-king-royal', freeKingLevel: 4 },
+  { id: 'space',    icon: '🚀',  name: 'Starforge Orbital',     unlockLevel: 5,   boardId: 'board-space',    boardCost: 42000,  pieceCost: 6000,  freeKingId: 'space-king',      freeKingLevel: 8 },
+  { id: 'pirate',   icon: '🏴‍☠️', name: 'Blacktide Raiders',     unlockLevel: 10,  boardId: 'board-pirate',   boardCost: 55000,  pieceCost: 8000,  freeKingId: 'pirate-king',     freeKingLevel: 13 },
+  { id: 'cube',     icon: '🧊',  name: 'Prism Voxel Realm',     unlockLevel: 20,  boardId: 'board-cube',     boardCost: 72000,  pieceCost: 10500, freeKingId: 'cube-king',       freeKingLevel: 23 },
+  { id: 'blocky',   icon: '🧱',  name: 'Brickforge Kingdom',    unlockLevel: 30,  boardId: 'board-blocky',   boardCost: 92000,  pieceCost: 13500, freeKingId: 'blocky-king',     freeKingLevel: 33 },
+  { id: 'zombie',   icon: '🧟',  name: 'Deadzone Outbreak',     unlockLevel: 45,  boardId: 'board-zombie',   boardCost: 115000, pieceCost: 17000, freeKingId: 'zombie-king',     freeKingLevel: 48 },
+  { id: 'adv',      icon: '🏹',  name: 'Ironkeep Legends',      unlockLevel: 60,  boardId: 'board-adv',      boardCost: 145000, pieceCost: 21000, freeKingId: 'adv-king',        freeKingLevel: 63 },
+  { id: 'rpg',      icon: '🧙',  name: 'Aetherguard Heroes',    unlockLevel: 80,  boardId: 'board-rpg',      boardCost: 180000, pieceCost: 26000, freeKingId: 'rpg-king',        freeKingLevel: 83 },
+  { id: 'wiz',      icon: '🔮',  name: 'Bloodmoon Arcane',      unlockLevel: 100, boardId: 'board-wiz',      boardCost: 220000, pieceCost: 32000, freeKingId: 'wiz-king',        freeKingLevel: 103 }
 ];
 
 export const BUNDLE_DISCOUNT_RATE = 0.10; // 10% off when buying remaining bundle items together

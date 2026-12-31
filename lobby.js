@@ -52,7 +52,7 @@ import {
   TEMP_UNLOCK_ALL_FOR_TESTING,
   TEMP_UNLOCK_ITEMS,
   isTempUnlockedItem
-} from './progression.js?v=54';
+} from './progression.js?v=55';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -357,120 +357,180 @@ const LOBBY_THEME_WORLD_PROPS = {
     groundAlign: true,
     props: [
       // Ring 1 — strictly inside the 4 sidewalk quadrants (ZERO buildings on x=0 or z=0 roads!)
-      { file: './models/tactical/b1_large.glb', x:  -7.8, y: -0.65, z: -12.6, ry:  0.00, s: 0.78 },
-      { file: './models/tactical/house1.glb',   x: -13.4, y: -0.65, z: -12.6, ry:  0.00, s: 0.88 },
-      { file: './models/tactical/b2_large.glb', x: -12.8, y: -0.65, z:  -7.6, ry:  1.57, s: 0.78 },
-      { file: './models/tactical/b3_big.glb',   x:   7.8, y: -0.65, z: -12.6, ry:  0.00, s: 0.78 },
-      { file: './models/tactical/house2.glb',   x:  13.4, y: -0.65, z: -12.6, ry:  0.00, s: 0.88 },
-      { file: './models/tactical/b1_small.glb', x:  12.8, y: -0.65, z:  -7.6, ry: -1.57, s: 0.78 },
+      { file: './models/tactical/b1_large.glb', x:  -7.8, y: -0.65, z: -12.6, ry:  0.00, s: 0.80 },
+      { file: './models/tactical/house1.glb',   x: -13.4, y: -0.65, z: -12.6, ry:  0.00, s: 0.90 },
+      { file: './models/tactical/b2_large.glb', x: -12.8, y: -0.65, z:  -7.6, ry:  1.57, s: 0.80 },
+      { file: './models/tactical/b3_big.glb',   x:   7.8, y: -0.65, z: -12.6, ry:  0.00, s: 0.80 },
+      { file: './models/tactical/house2.glb',   x:  13.4, y: -0.65, z: -12.6, ry:  0.00, s: 0.90 },
+      { file: './models/tactical/b1_small.glb', x:  12.8, y: -0.65, z:  -7.6, ry: -1.57, s: 0.80 },
       { file: './models/tactical/b4.glb',       x: -12.8, y: -0.65, z:   7.6, ry:  1.57, s: 0.78 },
       { file: './models/tactical/b2_small.glb', x:  12.8, y: -0.65, z:   7.6, ry: -1.57, s: 0.78 },
-      // Ring 2 — mid-city blocks cleared well behind both roads (|x|>=8.4 && |z|>=8.4)
-      { file: './models/tactical/b1_large.glb', x: -14.8, y: -0.65, z: -20.8, ry:  0.22, s: 0.92 },
-      { file: './models/tactical/b2_large.glb', x:  -8.8, y: -0.65, z: -21.8, ry:  0.00, s: 0.92 },
-      { file: './models/tactical/b3_big.glb',   x:   8.8, y: -0.65, z: -21.8, ry:  0.00, s: 0.92 },
-      { file: './models/tactical/b1_small.glb', x:  14.8, y: -0.65, z: -20.8, ry: -0.22, s: 0.92 },
-      { file: './models/tactical/b2_small.glb', x: -21.6, y: -0.65, z: -11.4, ry:  1.57, s: 0.90 },
-      { file: './models/tactical/b4.glb',       x:  21.6, y: -0.65, z: -11.4, ry: -1.57, s: 0.90 },
-      { file: './models/tactical/house1.glb',   x: -21.2, y: -0.65, z:  10.8, ry:  1.57, s: 0.90 },
-      { file: './models/tactical/house2.glb',   x:  21.2, y: -0.65, z:  10.8, ry: -1.57, s: 0.90 }
+      // Ring 2 — dramatic mid-city skyline behind the King
+      { file: './models/tactical/b1_large.glb', x: -14.8, y: -0.65, z: -20.8, ry:  0.22, s: 0.95 },
+      { file: './models/tactical/b2_large.glb', x:  -8.8, y: -0.65, z: -21.8, ry:  0.00, s: 0.95 },
+      { file: './models/tactical/b3_big.glb',   x:   8.8, y: -0.65, z: -21.8, ry:  0.00, s: 0.95 },
+      { file: './models/tactical/b1_small.glb', x:  14.8, y: -0.65, z: -20.8, ry: -0.22, s: 0.95 },
+      { file: './models/tactical/b2_small.glb', x: -21.6, y: -0.65, z: -11.4, ry:  1.57, s: 0.92 },
+      { file: './models/tactical/b4.glb',       x:  21.6, y: -0.65, z: -11.4, ry: -1.57, s: 0.92 },
+      { file: './models/tactical/house1.glb',   x: -21.2, y: -0.65, z:  10.8, ry:  1.57, s: 0.92 },
+      { file: './models/tactical/house2.glb',   x:  21.2, y: -0.65, z:  10.8, ry: -1.57, s: 0.92 }
     ]
   },
   'board-pirate': {
     island: true,
     props: [
-      { file: './models/pirate/ship_large.glb', x: -9.5, y: -0.61, z: -1.8, ry:  0.42, s: 0.42 },
-      { file: './models/pirate/ship_small.glb', x:  9.2, y: -0.61, z:  2.2, ry: -2.55, s: 0.55 },
-      { file: './models/pirate/dock.glb',       x:  0.0, y: -0.35, z:  6.4, ry:  0.0,  s: 0.85 },
-      { file: './models/pirate/palm1.glb',      x: -6.2, y: -0.35, z: -6.0, ry:  0.5,  s: 0.95 },
-      { file: './models/pirate/palm2.glb',      x:  6.2, y: -0.35, z: -6.0, ry:  1.7,  s: 0.95 },
-      { file: './models/pirate/palm2.glb',      x: -6.2, y: -0.35, z:  6.0, ry:  2.8,  s: 0.95 },
-      { file: './models/pirate/palm1.glb',      x:  6.2, y: -0.35, z:  6.0, ry:  4.1,  s: 0.95 },
-      { file: './models/pirate/cannon.glb',     x: -5.4, y: -0.35, z:  3.5, ry:  1.57, s: 0.85 },
-      { file: './models/pirate/chest.glb',      x: -5.4, y: -0.35, z: -3.4, ry:  0.6,  s: 0.85 }
+      { file: './models/pirate/ship_large.glb', x: -9.8,  y: -0.61, z:  -3.2, ry:  0.48, s: 0.48 },
+      { file: './models/pirate/ship_large.glb', x: 10.6,  y: -0.61, z: -12.6, ry: -0.58, s: 0.46 },
+      { file: './models/pirate/ship_small.glb', x:  9.4,  y: -0.61, z:   2.0, ry: -2.55, s: 0.58 },
+      { file: './models/pirate/ship_small.glb', x: -11.2, y: -0.61, z: -13.0, ry:  0.90, s: 0.54 },
+      { file: './models/pirate/dock.glb',       x: -3.2,  y: -0.35, z:  -9.8, ry:  0.15, s: 0.95 },
+      { file: './models/pirate/palm1.glb',      x: -6.2,  y: -0.35, z:  -6.2, ry:  0.5,  s: 1.05 },
+      { file: './models/pirate/palm2.glb',      x:  6.2,  y: -0.35, z:  -6.2, ry:  1.7,  s: 1.05 },
+      { file: './models/pirate/palm2.glb',      x: -8.6,  y: -0.35, z:  -9.2, ry:  2.2,  s: 1.15 },
+      { file: './models/pirate/palm1.glb',      x:  8.6,  y: -0.35, z:  -9.2, ry:  3.6,  s: 1.15 },
+      { file: './models/pirate/palm2.glb',      x: -6.4,  y: -0.35, z:   5.8, ry:  2.8,  s: 0.95 },
+      { file: './models/pirate/palm1.glb',      x:  6.4,  y: -0.35, z:   5.8, ry:  4.1,  s: 0.95 },
+      { file: './models/pirate/rock1.glb',      x: -13.4, y: -0.58, z:  -6.8, ry:  0.4,  s: 1.35 },
+      { file: './models/pirate/rock2.glb',      x:  13.4, y: -0.58, z:  -6.8, ry:  1.8,  s: 1.35 },
+      { file: './models/pirate/cannon.glb',     x: -5.4,  y: -0.35, z:  -2.2, ry:  1.25, s: 0.90 },
+      { file: './models/pirate/cannon.glb',     x:  5.4,  y: -0.35, z:  -2.2, ry: -1.25, s: 0.90 },
+      { file: './models/pirate/chest.glb',      x: -5.2,  y: -0.35, z:  -4.6, ry:  0.6,  s: 0.92 },
+      { file: './models/pirate/barrel.glb',     x:  5.2,  y: -0.35, z:  -4.6, ry:  0.9,  s: 0.92 }
     ]
   },
   'board-space': {
     props: [
-      { file: './models/space/ship_frog.glb', x: -9.2, y:  0.29, z: -2.5, ry:  0.52, s: 0.76 },
-      { file: './models/space/ship_bee.glb',  x:  9.4, y:  0.52, z:  2.5, ry: -2.55, s: 0.78 },
-      { file: './models/space/rover.glb',     x: -8.6, y: -0.65, z:  4.2, ry:  0.82, s: 0.76 },
-      { file: './models/space/rover.glb',     x:  8.2, y: -0.65, z: -4.2, ry: -2.35, s: 0.72 },
-      { file: './models/space/dome.glb',      x:  4.2, y: -0.65, z: -9.6, ry: -0.35, s: 0.56 },
-      { file: './models/space/dome.glb',      x:  8.4, y: -0.65, z: -8.6, ry:  0.40, s: 0.44 },
-      { file: './models/space/solar.glb',     x: -5.6, y: -0.65, z: -8.6, ry:  0.35, s: 0.88 },
-      { file: './models/space/solar.glb',     x: -3.2, y: -0.65, z: -9.2, ry:  0.35, s: 0.88 },
-      { file: './models/space/solar.glb',     x: -0.8, y: -0.65, z: -9.8, ry:  0.35, s: 0.88 },
-      { file: './models/space/planet1.glb',   x: -18,  y:  9.37, z: -23,  ry:  0.30, s: 2.0  },
-      { file: './models/space/planet2.glb',   x:  21,  y: 11.17, z: -25,  ry:  1.10, s: 1.75 }
+      { file: './models/space/ship_frog.glb', x:  -9.2, y:  0.35, z:  -3.0, ry:  0.52, s: 0.80 },
+      { file: './models/space/ship_bee.glb',  x:   9.4, y:  0.58, z:  -1.2, ry: -2.45, s: 0.82 },
+      { file: './models/space/rover.glb',     x:  -7.8, y: -0.65, z:   3.6, ry:  0.82, s: 0.78 },
+      { file: './models/space/rover.glb',     x:   7.8, y: -0.65, z:  -4.4, ry: -2.35, s: 0.76 },
+      { file: './models/space/dome.glb',      x:  -5.6, y: -0.65, z: -11.2, ry:  0.35, s: 0.60 },
+      { file: './models/space/dome.glb',      x:   5.2, y: -0.65, z: -10.4, ry: -0.35, s: 0.62 },
+      { file: './models/space/dome.glb',      x:   9.6, y: -0.65, z:  -8.8, ry:  0.40, s: 0.48 },
+      { file: './models/space/dome.glb',      x: -10.4, y: -0.65, z:  -8.8, ry: -0.80, s: 0.46 },
+      { file: './models/space/solar.glb',     x:  -3.6, y: -0.65, z: -13.6, ry:  0.22, s: 0.92 },
+      { file: './models/space/solar.glb',     x:   0.0, y: -0.65, z: -14.2, ry:  0.22, s: 0.92 },
+      { file: './models/space/solar.glb',     x:   3.6, y: -0.65, z: -13.6, ry:  0.22, s: 0.92 },
+      { file: './models/space/rock.glb',      x: -13.2, y: -0.65, z:   1.4, ry:  0.4,  s: 1.10 },
+      { file: './models/space/rock.glb',      x:  13.2, y: -0.65, z:   1.4, ry:  1.9,  s: 1.10 },
+      { file: './models/space/planet1.glb',   x: -17.0, y:  9.2,  z: -22.5, ry:  0.30, s: 2.15 },
+      { file: './models/space/planet2.glb',   x:  19.5, y: 10.8,  z: -24.5, ry:  1.10, s: 1.85 }
     ]
   },
   'board-zombie': {
     props: [
-      { file: './models/zombie/pickup.glb',      x: -7.8, y: -0.61, z:  2.2, ry:  0.48, s: 0.78 },
-      { file: './models/zombie/truck.glb',       x:  8.0, y: -0.61, z: -2.2, ry: -2.65, s: 0.72 },
-      { file: './models/zombie/container.glb',   x: -11.2, y: -0.65, z: -5.4, ry:  0.35, s: 0.75 },
-      { file: './models/zombie/watertower.glb',  x:  11.5, y: -0.65, z:  5.4, ry: -0.4,  s: 0.72 },
-      { file: './models/zombie/streetlight.glb', x: -10.5, y: -0.65, z:  6.0, ry:  0.75, s: 0.82 },
-      { file: './models/zombie/streetlight.glb', x:  10.5, y: -0.65, z: -6.0, ry: -2.35, s: 0.82 }
+      { file: './models/zombie/pickup.glb',      x:  -7.8, y: -0.61, z:  -2.4, ry:  0.55, s: 0.82 },
+      { file: './models/zombie/truck.glb',       x:   8.2, y: -0.61, z:  -3.2, ry: -2.55, s: 0.78 },
+      { file: './models/zombie/container.glb',   x: -10.8, y: -0.65, z:  -8.6, ry:  0.35, s: 0.88 },
+      { file: './models/zombie/container.glb',   x:  10.8, y: -0.65, z:  -8.6, ry: -0.35, s: 0.88 },
+      { file: './models/zombie/container.glb',   x:   0.0, y: -0.65, z: -14.8, ry:  0.00, s: 0.92 },
+      { file: './models/zombie/watertower.glb',  x:  -7.4, y: -0.65, z: -13.4, ry:  0.4,  s: 0.82 },
+      { file: './models/zombie/watertower.glb',  x:   8.4, y: -0.65, z: -13.6, ry: -0.4,  s: 0.80 },
+      { file: './models/zombie/barrier.glb',     x:  -5.4, y: -0.65, z:  -6.8, ry:  0.32, s: 0.95 },
+      { file: './models/zombie/barrier.glb',     x:   5.4, y: -0.65, z:  -6.8, ry: -0.32, s: 0.95 },
+      { file: './models/zombie/streetlight.glb', x:  -7.2, y: -0.65, z:   2.4, ry:  0.75, s: 0.88 },
+      { file: './models/zombie/streetlight.glb', x:   7.2, y: -0.65, z:   2.4, ry: -2.35, s: 0.88 },
+      { file: './models/zombie/barrel.glb',      x:  -5.6, y: -0.65, z:  -4.6, ry:  0.2,  s: 0.95 },
+      { file: './models/zombie/barrel.glb',      x:   5.6, y: -0.65, z:  -4.6, ry:  1.1,  s: 0.95 }
     ]
   },
   'board-cube': {
     props: [
-      { file: './models/cube/tree1.glb',    x:  -9.6, y: -0.65, z: -3.0, ry:  0.40, s: 1.50 },
-      { file: './models/cube/tree2.glb',    x:   9.6, y: -0.65, z:  3.0, ry: -1.80, s: 1.50 },
-      { file: './models/cube/tree1.glb',    x:  -8.8, y: -0.65, z:  7.8, ry:  1.10, s: 1.60 },
-      { file: './models/cube/crystal.glb',  x:   7.4, y: -0.65, z:  7.2, ry:  0.50, s: 1.35 },
-      { file: './models/cube/crystal.glb',  x:  -6.8, y: -0.65, z:  2.4, ry: -0.80, s: 1.25 },
-      { file: './models/cube/rock1.glb',    x:   6.8, y: -0.65, z: -2.4, ry:  0.90, s: 1.40 },
-      { file: './models/cube/chest.glb',    x:  -6.4, y: -0.65, z: -2.2, ry:  0.50, s: 1.15 }
+      { file: './models/cube/tree1.glb',    x:  -8.4, y: -0.65, z:  -5.4, ry:  0.40, s: 1.65 },
+      { file: './models/cube/tree2.glb',    x:   8.4, y: -0.65, z:  -5.4, ry: -1.80, s: 1.65 },
+      { file: './models/cube/tree1.glb',    x: -11.8, y: -0.65, z: -11.2, ry:  0.25, s: 2.00 },
+      { file: './models/cube/tree2.glb',    x:  11.8, y: -0.65, z: -11.2, ry: -0.35, s: 2.00 },
+      { file: './models/cube/tree1.glb',    x:  -5.6, y: -0.65, z: -13.4, ry:  1.45, s: 1.90 },
+      { file: './models/cube/tree2.glb',    x:   5.6, y: -0.65, z: -13.4, ry: -1.25, s: 1.90 },
+      { file: './models/cube/deadtree.glb', x: -13.4, y: -0.65, z:  -2.2, ry:  0.30, s: 1.55 },
+      { file: './models/cube/crystal.glb',  x:   0.0, y: -0.65, z: -12.6, ry:  0.40, s: 1.85 },
+      { file: './models/cube/crystal.glb',  x:  -6.4, y: -0.65, z:  -3.2, ry: -0.80, s: 1.40 },
+      { file: './models/cube/crystal.glb',  x:   6.4, y: -0.65, z:  -3.2, ry:  0.50, s: 1.40 },
+      { file: './models/cube/rock1.glb',    x:  -9.6, y: -0.65, z:   2.2, ry:  0.90, s: 1.55 },
+      { file: './models/cube/rock2.glb',    x:   9.6, y: -0.65, z:   2.2, ry:  0.20, s: 1.55 },
+      { file: './models/cube/cart.glb',     x:   7.0, y: -0.65, z:  -8.4, ry: -0.60, s: 1.32 },
+      { file: './models/cube/chest.glb',    x:  -5.8, y: -0.65, z:  -7.2, ry:  0.50, s: 1.25 },
+      { file: './models/cube/sheep.glb',    x:   5.6, y: -0.65, z:  -6.8, ry: -2.10, s: 1.15 }
     ]
   },
   'board-blocky': {
     groundAlign: true,
     props: [
-      { file: './models/blocky/pointy_tower.glb', x:  -9.8, y: -0.65, z:  -8.6, ry:  0.40, s: 1.45 },
-      { file: './models/blocky/pointy_tower.glb', x:   9.8, y: -0.65, z:   8.6, ry: -2.60, s: 1.45 },
-      { file: './models/blocky/large_tower.glb',  x:  -9.8, y: -0.65, z:   8.6, ry:  0.80, s: 1.45 },
-      { file: './models/blocky/square_tower.glb', x:   9.8, y: -0.65, z:  -8.6, ry: -1.20, s: 1.45 },
-      { file: './models/blocky/wall_gate.glb',    x:   0.0, y: -0.65, z: -11.6, ry:  0.00, s: 2.20 },
-      { file: './models/blocky/bridge.glb',       x:   0.0, y: -0.65, z:  10.8, ry:  0.00, s: 2.00 },
-      { file: './models/blocky/banner.glb',       x:  -7.2, y: -0.65, z:   2.6, ry:  1.57, s: 2.20 }
+      { file: './models/blocky/wall_gate.glb',     x:   0.0, y: -0.65, z: -12.4, ry:  0.00, s: 2.35 },
+      { file: './models/blocky/pointy_tower.glb',  x:  -9.4, y: -0.65, z:  -9.4, ry:  0.40, s: 1.60 },
+      { file: './models/blocky/pointy_tower.glb',  x:   9.4, y: -0.65, z:  -9.4, ry: -0.40, s: 1.60 },
+      { file: './models/blocky/large_tower.glb',   x: -12.8, y: -0.65, z:  -3.2, ry:  0.80, s: 1.55 },
+      { file: './models/blocky/square_tower.glb',  x:  12.8, y: -0.65, z:  -3.2, ry: -1.20, s: 1.55 },
+      { file: './models/blocky/simple_tower.glb',  x:  -5.8, y: -0.65, z: -11.4, ry:  0.20, s: 1.50 },
+      { file: './models/blocky/small_tower.glb',   x:   5.8, y: -0.65, z: -11.4, ry: -0.20, s: 1.50 },
+      { file: './models/blocky/tall_wall.glb',     x: -11.6, y: -0.65, z:  -8.4, ry:  1.10, s: 2.15 },
+      { file: './models/blocky/wall_bricks.glb',   x:  11.6, y: -0.65, z:  -8.4, ry: -1.10, s: 2.15 },
+      { file: './models/blocky/watch_tower.glb',   x: -13.6, y: -0.65, z: -13.4, ry:  0.60, s: 1.65 },
+      { file: './models/blocky/watch_tower.glb',   x:  13.6, y: -0.65, z: -13.4, ry: -0.60, s: 1.65 },
+      { file: './models/blocky/banner.glb',        x:  -6.4, y: -0.65, z:  -3.8, ry:  1.25, s: 2.35 },
+      { file: './models/blocky/banner.glb',        x:   6.4, y: -0.65, z:  -3.8, ry: -1.25, s: 2.35 },
+      { file: './models/blocky/well.glb',          x:  -7.2, y: -0.65, z:  -6.4, ry:  0.50, s: 2.15 },
+      { file: './models/blocky/target.glb',        x:   7.2, y: -0.65, z:  -6.4, ry: -1.20, s: 1.80 }
     ]
   },
   'board-adv': {
     groundAlign: true,
     props: [
-      { file: './models/adv/arch.glb',         x:   0.0, y: -0.65, z: -11.4, ry:  0.00, s: 1.45 },
-      { file: './models/adv/arch_door.glb',    x: -11.2, y: -0.65, z:   0.0, ry:  1.57, s: 1.35 },
-      { file: './models/adv/statue_horse.glb', x:  -9.6, y: -0.65, z:  -8.4, ry:  0.65, s: 1.05 },
-      { file: './models/adv/statue_horse.glb', x:   9.6, y: -0.65, z:   8.4, ry: -2.45, s: 1.05 },
-      { file: './models/adv/column.glb',       x:  -8.2, y: -0.65, z:   8.4, ry:  0.00, s: 1.20 },
-      { file: './models/adv/banner.glb',       x:  10.8, y: -0.65, z:  -3.2, ry: -1.57, s: 1.20 },
-      { file: './models/adv/woodfire.glb',     x:  -7.0, y: -0.65, z:   2.6, ry:  0.00, s: 1.30 }
+      { file: './models/adv/arch.glb',         x:   0.0, y: -0.65, z: -12.2, ry:  0.00, s: 1.65 },
+      { file: './models/adv/arch_door.glb',    x: -11.4, y: -0.65, z:  -2.2, ry:  1.57, s: 1.48 },
+      { file: './models/adv/arch_door.glb',    x:  11.4, y: -0.65, z:  -2.2, ry: -1.57, s: 1.48 },
+      { file: './models/adv/statue_horse.glb', x:  -8.4, y: -0.65, z:  -8.4, ry:  0.65, s: 1.18 },
+      { file: './models/adv/statue_horse.glb', x:   8.4, y: -0.65, z:  -8.4, ry: -0.65, s: 1.18 },
+      { file: './models/adv/column.glb',       x:  -5.4, y: -0.65, z: -11.2, ry:  0.00, s: 1.32 },
+      { file: './models/adv/column.glb',       x:   5.4, y: -0.65, z: -11.2, ry:  0.00, s: 1.32 },
+      { file: './models/adv/column.glb',       x:  -9.6, y: -0.65, z: -12.8, ry:  0.00, s: 1.35 },
+      { file: './models/adv/column.glb',       x:   9.6, y: -0.65, z: -12.8, ry:  0.00, s: 1.35 },
+      { file: './models/adv/banner.glb',       x:  -6.6, y: -0.65, z:  -4.2, ry:  1.25, s: 1.28 },
+      { file: './models/adv/banner.glb',       x:   6.6, y: -0.65, z:  -4.2, ry: -1.25, s: 1.28 },
+      { file: './models/adv/woodfire.glb',     x:  -5.2, y: -0.65, z:  -6.6, ry:  0.00, s: 1.38 },
+      { file: './models/adv/woodfire.glb',     x:   5.2, y: -0.65, z:  -6.6, ry:  0.00, s: 1.38 },
+      { file: './models/adv/chest_gold.glb',   x:  -7.2, y: -0.65, z:  -6.2, ry:  0.60, s: 1.26 },
+      { file: './models/adv/coin_pile.glb',    x:   7.2, y: -0.65, z:  -6.2, ry: -0.40, s: 1.22 },
+      { file: './models/adv/torch.glb',        x:  -3.6, y: -0.65, z: -10.8, ry:  0.00, s: 1.32 },
+      { file: './models/adv/torch.glb',        x:   3.6, y: -0.65, z: -10.8, ry:  0.00, s: 1.32 }
     ]
   },
   'board-rpg': {
     props: [
-      { file: './models/rpg/barracks.glb', x: -12.6, y: -0.65, z: -2.8, ry:  0.45, s: 4.40 },
-      { file: './models/rpg/archery.glb',  x:  12.6, y: -0.65, z:  2.8, ry: -2.60, s: 4.40 },
-      { file: './models/rpg/temple.glb',   x: -12.2, y: -0.65, z:  7.0, ry:  0.90, s: 4.20 },
-      { file: './models/rpg/tower.glb',    x:  -8.6, y: -0.65, z: -8.6, ry:  0.60, s: 4.80 },
-      { file: './models/rpg/tower.glb',    x:   8.6, y: -0.65, z:  8.6, ry: -2.50, s: 4.80 },
-      { file: './models/rpg/pines.glb',    x:  -9.6, y: -0.65, z:  9.8, ry:  0.20, s: 5.20 },
-      { file: './models/rpg/trees.glb',    x:   9.6, y: -0.65, z: -9.8, ry:  1.40, s: 5.20 }
+      { file: './models/rpg/temple.glb',   x:   0.0, y: -0.65, z: -13.4, ry:  0.00, s: 4.50 },
+      { file: './models/rpg/barracks.glb', x: -11.4, y: -0.65, z:  -4.2, ry:  0.48, s: 4.50 },
+      { file: './models/rpg/archery.glb',  x:  11.4, y: -0.65, z:  -4.2, ry: -0.48, s: 4.50 },
+      { file: './models/rpg/mine.glb',     x: -12.8, y: -0.65, z: -11.6, ry:  0.80, s: 4.40 },
+      { file: './models/rpg/barracks.glb', x:  12.8, y: -0.65, z: -11.6, ry: -0.80, s: 4.40 },
+      { file: './models/rpg/tower.glb',    x:  -7.2, y: -0.65, z:  -9.6, ry:  0.55, s: 5.00 },
+      { file: './models/rpg/tower.glb',    x:   7.2, y: -0.65, z:  -9.6, ry: -0.55, s: 5.00 },
+      { file: './models/rpg/pines.glb',    x:  -5.6, y: -0.65, z: -14.8, ry:  0.20, s: 5.80 },
+      { file: './models/rpg/trees.glb',    x:   5.6, y: -0.65, z: -14.8, ry:  1.40, s: 5.80 },
+      { file: './models/rpg/pines.glb',    x: -15.6, y: -0.65, z:  -6.2, ry:  0.90, s: 6.00 },
+      { file: './models/rpg/trees.glb',    x:  15.6, y: -0.65, z:  -6.2, ry: -1.10, s: 6.00 },
+      { file: './models/rpg/gold.glb',     x:  -6.6, y: -0.65, z:  -5.4, ry:  0.40, s: 3.30 },
+      { file: './models/rpg/gold.glb',     x:   6.6, y: -0.65, z:  -5.4, ry: -0.40, s: 3.30 }
     ]
   },
   'board-wiz': {
     groundAlign: true,
     props: [
-      { file: './models/wizard/clock_tower.glb', x:  -9.8, y: -0.65, z:  -9.2, ry:  0.40, s: 0.48 },
-      { file: './models/wizard/clock_tower.glb', x:   9.8, y: -0.65, z:   9.2, ry: -2.60, s: 0.48 },
-      { file: './models/wizard/house1.glb',      x: -11.4, y: -0.65, z:  -2.2, ry:  1.57, s: 0.50 },
-      { file: './models/wizard/house2.glb',      x:  11.4, y: -0.65, z:   2.2, ry: -1.57, s: 0.50 },
-      { file: './models/wizard/gate.glb',        x:   0.0, y: -0.65, z: -10.8, ry:  0.00, s: 1.25 },
-      { file: './models/wizard/tree.glb',        x:  -9.2, y: -0.65, z:   8.4, ry:  0.60, s: 0.65 },
-      { file: './models/wizard/cross_light.glb', x:  -6.8, y: -0.65, z:   2.6, ry:  1.57, s: 0.42 }
+      { file: './models/wizard/gate.glb',        x:   0.0, y: -0.65, z: -11.8, ry:  0.00, s: 1.42 },
+      { file: './models/wizard/clock_tower.glb', x:  -9.2, y: -0.65, z: -10.2, ry:  0.40, s: 0.56 },
+      { file: './models/wizard/clock_tower.glb', x:   9.2, y: -0.65, z: -10.2, ry: -0.40, s: 0.56 },
+      { file: './models/wizard/clock_tower.glb', x:   0.0, y: -0.65, z: -18.0, ry:  0.00, s: 0.58 },
+      { file: './models/wizard/house1.glb',      x: -11.8, y: -0.65, z:  -2.4, ry:  1.57, s: 0.55 },
+      { file: './models/wizard/house2.glb',      x:  11.8, y: -0.65, z:  -2.4, ry: -1.57, s: 0.55 },
+      { file: './models/wizard/house2.glb',      x: -13.4, y: -0.65, z: -12.8, ry:  0.70, s: 0.52 },
+      { file: './models/wizard/house1.glb',      x:  13.4, y: -0.65, z: -12.8, ry: -0.70, s: 0.52 },
+      { file: './models/wizard/fence.glb',       x:  -5.2, y: -0.65, z: -11.6, ry:  0.00, s: 0.96 },
+      { file: './models/wizard/fence.glb',       x:   5.2, y: -0.65, z: -11.6, ry:  0.00, s: 0.96 },
+      { file: './models/wizard/tree.glb',        x:  -7.8, y: -0.65, z: -14.2, ry:  0.60, s: 0.78 },
+      { file: './models/wizard/tree.glb',        x:   7.8, y: -0.65, z: -14.2, ry: -0.80, s: 0.78 },
+      { file: './models/wizard/cross_light.glb', x:  -5.8, y: -0.65, z:  -4.6, ry:  1.25, s: 0.48 },
+      { file: './models/wizard/cross_light.glb', x:   5.8, y: -0.65, z:  -4.6, ry: -1.25, s: 0.48 },
+      { file: './models/wizard/rock.glb',        x:  -7.6, y: -0.65, z:  -2.2, ry:  0.40, s: 1.45 },
+      { file: './models/wizard/rock.glb',        x:   7.6, y: -0.65, z:  -2.2, ry: -0.90, s: 1.45 }
     ]
   }
 };
@@ -1228,7 +1288,13 @@ const partnerSlots = [createPartnerSlot('#38bdf8'), createPartnerSlot('#c084fc')
 
 function loadLobbyKingModel(forceFallback = false) {
   const prog = dedupeEquippedBySlot(syncLevelKingUnlocks(loadProgress()));
-  const kingInfo = forceFallback ? DEFAULT_LOBBY_KING : getEquippedKingInfo(prog.equippedItems || []);
+  const previewKingParam = new URLSearchParams(window.location.search).get('previewKing');
+  const previewKingInfo = previewKingParam
+    ? (previewKingParam === 'default' ? DEFAULT_LOBBY_KING : LOBBY_KING_SKINS[previewKingParam])
+    : null;
+  const kingInfo = forceFallback
+    ? DEFAULT_LOBBY_KING
+    : (previewKingInfo || getEquippedKingInfo(prog.equippedItems || []));
   const targetUrl = kingInfo.url;
   activeKingInfo = kingInfo;
 
@@ -1529,7 +1595,7 @@ const SHOP_ITEMS = [
   // Iron Strike Spec-Ops (Tactical)
   { id: 'board-tactical',       role: 'BOARD',  name: 'Iron Strike Arena',    img: 'assets/shop/tactical_board.png',  title: 'Iron Strike Arena (Board)',      desc: 'City skyline, fortified streets & urban warzone battlefield.', cost: 30000 },
   { id: 'skin-pawn-adventurer', role: 'PAWN',   name: 'Trailblazer Recon',    img: 'assets/shop/pawn_adventurer.png', title: 'Trailblazer Recon (Pawn)',       desc: 'Tactical Pawn • Pistol • Idle, Walk, Shoot & Death anims.', cost: 4500 },
-  { id: 'skin-king-royal',      role: 'KING',   name: 'Aegis Sovereign',      img: 'assets/shop/king_royal.png',      title: 'Aegis Sovereign (King)',         desc: 'Armored King • Pistol • Free at Player Lv.10!', cost: 0, unlockLevel: 10 },
+  { id: 'skin-king-royal',      role: 'KING',   name: 'Aegis Sovereign',      img: 'assets/shop/king_royal.png',      title: 'Aegis Sovereign (King)',         desc: 'Armored King • Pistol • Free at Player Lv.4!', cost: 0, unlockLevel: 4 },
   { id: 'skin-queen-suit',      role: 'QUEEN',  name: 'Viper Suit',           img: 'assets/shop/queen_suit.png',      title: 'Viper Suit (Queen)',             desc: 'Spec-Ops Queen • Rifle • Full tactical combat animations.', cost: 4500 },
   { id: 'skin-rook-swat',       role: 'ROOK',   name: 'Bulwark SWAT',         img: 'assets/shop/rook_swat.png',       title: 'Bulwark SWAT (Rook)',            desc: 'Heavy Rook • Rocket Launcher • Armored breach unit.', cost: 4500 },
   { id: 'skin-bishop-space',    role: 'BISHOP', name: 'Optic Nova',           img: 'assets/shop/bishop_space.png',    title: 'Optic Nova (Bishop)',            desc: 'Long-range Bishop • Sniper Rifle • Precision eliminations.', cost: 4500 },
@@ -1537,7 +1603,7 @@ const SHOP_ITEMS = [
 
   // Blacktide Raiders (Pirate)
   { id: 'board-pirate',      category: 'pirate', role: 'BOARD',  name: 'Blacktide Cove',     img: 'assets/shop/pirate_board.png',  title: 'Blacktide Cove (Board)',        desc: 'Galleon ships, palm shores, cannons & sunken gold chests.', cost: 55000 },
-  { id: 'pirate-king',       category: 'pirate', role: 'KING',   name: 'Captain Barbarossa', img: 'assets/shop/pirate_king.png',   title: 'Captain Barbarossa (King)',     desc: 'Corsair King • Hook Strike • Free at Player Lv.25!', cost: 0, unlockLevel: 25 },
+  { id: 'pirate-king',       category: 'pirate', role: 'KING',   name: 'Captain Barbarossa', img: 'assets/shop/pirate_king.png',   title: 'Captain Barbarossa (King)',     desc: 'Corsair King • Hook Strike • Free at Player Lv.13!', cost: 0, unlockLevel: 13 },
   { id: 'pirate-queen',      category: 'pirate', role: 'QUEEN',  name: 'Corsair Anne',       img: 'assets/shop/pirate_queen.png',  title: 'Corsair Anne (Queen)',          desc: 'Raider Queen • Cutlass sword slash combo.', cost: 8000 },
   { id: 'pirate-rook',       category: 'pirate', role: 'ROOK',   name: 'Jaws Leviathan',     img: 'assets/shop/pirate_rook.png',   title: 'Jaws Leviathan (Rook)',         desc: 'Heavy Rook • Brutal shark bite & devour.', cost: 8000 },
   { id: 'pirate-bishop',     category: 'pirate', role: 'BISHOP', name: 'Grim Bones',         img: 'assets/shop/pirate_bishop.png', title: 'Grim Bones (Bishop)',           desc: 'Cursed Bishop • Undead pirate blade lunge.', cost: 8000 },
@@ -1551,7 +1617,7 @@ const SHOP_ITEMS = [
   { id: 'zombie-bishop',     category: 'zombie', role: 'BISHOP', name: 'Reaper Sam',         img: 'assets/shop/zombie_bishop.png', title: 'Reaper Sam (Bishop)',           desc: 'Scout Bishop • Diagonal dash + blade slash.', cost: 17000 },
   { id: 'zombie-rook',       category: 'zombie', role: 'ROOK',   name: 'Ripper Shaun',       img: 'assets/shop/zombie_rook.png',   title: 'Ripper Shaun (Rook)',           desc: 'Brute Rook • Saw-bat overhead cleave.', cost: 17000 },
   { id: 'zombie-queen',      category: 'zombie', role: 'QUEEN',  name: 'Riff Lis',           img: 'assets/shop/zombie_queen.png',  title: 'Riff Lis (Queen)',              desc: 'Rocker Queen • Spin-up guitar shockwave slam.', cost: 17000 },
-  { id: 'zombie-king',       category: 'zombie', role: 'KING',   name: 'Warden Matt',        img: 'assets/shop/zombie_king.png',   title: 'Warden Matt (King)',            desc: 'Outbreak King • Heavy sidearm • Free at Player Lv.60!', cost: 0, unlockLevel: 60 },
+  { id: 'zombie-king',       category: 'zombie', role: 'KING',   name: 'Warden Matt',        img: 'assets/shop/zombie_king.png',   title: 'Warden Matt (King)',            desc: 'Outbreak King • Heavy sidearm • Free at Player Lv.48!', cost: 0, unlockLevel: 48 },
 
   // Starforge Orbital (Space)
   { id: 'board-space',       category: 'space',  role: 'BOARD',  name: 'Starforge Outpost',  img: 'assets/shop/space_board.png',   title: 'Starforge Outpost (Board)',     desc: 'Starships, lunar rover, bio-dome & ringed planet skyline.', cost: 42000 },
@@ -1560,7 +1626,7 @@ const SHOP_ITEMS = [
   { id: 'space-bishop',      category: 'space',  role: 'BISHOP', name: 'Valkyrie Rae',       img: 'assets/shop/space_bishop.png',  title: 'Valkyrie Rae (Bishop)',         desc: 'Recon Bishop • Rail-lance precision beam.', cost: 6000 },
   { id: 'space-rook',        category: 'space',  role: 'ROOK',   name: 'Astra Barbara',      img: 'assets/shop/space_queen.png',   title: 'Astra Barbara (Rook)',          desc: 'Command Rook • Nova burst energy volley.', cost: 6000 },
   { id: 'space-queen',       category: 'space',  role: 'QUEEN',  name: 'Titan Flamingo',     img: 'assets/shop/space_rook.png',    title: 'Titan Flamingo (Queen)',        desc: 'Mech Queen • Armored charge & ground pound.', cost: 6000 },
-  { id: 'space-king',        category: 'space',  role: 'KING',   name: 'Hyperion Mech',      img: 'assets/shop/space_king.png',    title: 'Hyperion Mech (King)',          desc: 'Orbital King • Titan chassis • Free at Player Lv.15!', cost: 0, unlockLevel: 15 },
+  { id: 'space-king',        category: 'space',  role: 'KING',   name: 'Hyperion Mech',      img: 'assets/shop/space_king.png',    title: 'Hyperion Mech (King)',          desc: 'Orbital King • Titan chassis • Free at Player Lv.8!', cost: 0, unlockLevel: 8 },
 
   // Aetherguard Heroes (RPG)
   { id: 'board-rpg',         category: 'rpg',    role: 'BOARD',  name: 'Aetherguard Keep',   img: 'assets/shop/rpg_board.png',     title: 'Aetherguard Keep (Board)',      desc: 'Castle barracks, archery range, temple & golden mine.', cost: 180000 },
@@ -1569,7 +1635,7 @@ const SHOP_ITEMS = [
   { id: 'rpg-bishop',        category: 'rpg',    role: 'BISHOP', name: 'Sunburst Cleric',    img: 'assets/shop/rpg_bishop.png',    title: 'Sunburst Cleric (Bishop)',      desc: 'Mystic Bishop • Radiant staff shockwave.', cost: 26000 },
   { id: 'rpg-rook',          category: 'rpg',    role: 'ROOK',   name: 'Greatsword Titan',   img: 'assets/shop/rpg_rook.png',      title: 'Greatsword Titan (Rook)',       desc: 'Vanguard Rook • Heavy overhead cleave.', cost: 26000 },
   { id: 'rpg-queen',         category: 'rpg',    role: 'QUEEN',  name: 'Tempest Monk',       img: 'assets/shop/rpg_queen.png',     title: 'Tempest Monk (Queen)',          desc: 'Striker Queen • Spinning martial flurry.', cost: 26000 },
-  { id: 'rpg-king',          category: 'rpg',    role: 'KING',   name: 'Archon Sage',        img: 'assets/shop/rpg_king.png',      title: 'Archon Sage (King)',            desc: 'Arcane King • Free at Player Lv.100!', cost: 0, unlockLevel: 100 },
+  { id: 'rpg-king',          category: 'rpg',    role: 'KING',   name: 'Archon Sage',        img: 'assets/shop/rpg_king.png',      title: 'Archon Sage (King)',            desc: 'Arcane King • Free at Player Lv.83!', cost: 0, unlockLevel: 83 },
 
   // Ironkeep Legends (Adventurers)
   { id: 'board-adv',         category: 'adv',    role: 'BOARD',  name: 'Ironkeep Citadel',   img: 'assets/shop/adv_board.png',     title: 'Ironkeep Citadel (Board)',      desc: 'Stone arches, horse statues, campfires & loot chests.', cost: 145000 },
@@ -1578,7 +1644,7 @@ const SHOP_ITEMS = [
   { id: 'adv-bishop',        category: 'adv',    role: 'BISHOP', name: 'Sylvan Warden',      img: 'assets/shop/adv_bishop.png',    title: 'Sylvan Warden (Bishop)',        desc: 'Druid Bishop • Nature staff shockwave.', cost: 21000 },
   { id: 'adv-rook',          category: 'adv',    role: 'ROOK',   name: 'Bastion Paladin',    img: 'assets/shop/adv_rook.png',      title: 'Bastion Paladin (Rook)',        desc: 'Shield Rook • Steel sword & tower bash.', cost: 21000 },
   { id: 'adv-queen',         category: 'adv',    role: 'QUEEN',  name: 'Hex Enchantress',    img: 'assets/shop/adv_queen.png',     title: 'Hex Enchantress (Queen)',       desc: 'Spell Queen • Wand & grimoire arcane barrage.', cost: 21000 },
-  { id: 'adv-king',          category: 'adv',    role: 'KING',   name: 'Ironfang Warlord',   img: 'assets/shop/adv_king.png',      title: 'Ironfang Warlord (King)',       desc: 'Citadel King • Battle axe • Free at Player Lv.80!', cost: 0, unlockLevel: 80 },
+  { id: 'adv-king',          category: 'adv',    role: 'KING',   name: 'Ironfang Warlord',   img: 'assets/shop/adv_king.png',      title: 'Ironfang Warlord (King)',       desc: 'Citadel King • Battle axe • Free at Player Lv.63!', cost: 0, unlockLevel: 63 },
 
   // Prism Voxel Realm (Cube)
   { id: 'board-cube',        category: 'cube',   role: 'BOARD',  name: 'Prism Voxel Valley', img: 'assets/shop/cube_board.png',    title: 'Prism Voxel Valley (Board)',    desc: 'Voxel groves, giant crystals, minecart & golden chest.', cost: 72000 },
@@ -1587,7 +1653,7 @@ const SHOP_ITEMS = [
   { id: 'cube-bishop',       category: 'cube',   role: 'BISHOP', name: 'Prism Weaver',       img: 'assets/shop/cube_bishop.png',   title: 'Prism Weaver (Bishop)',         desc: 'Crystal Bishop • Arcane prism diagonal blast.', cost: 10500 },
   { id: 'cube-rook',         category: 'cube',   role: 'ROOK',   name: 'Frost Yeti',         img: 'assets/shop/cube_rook.png',     title: 'Frost Yeti (Rook)',             desc: 'Glacier Rook • Diamond axe frost cleave.', cost: 10500 },
   { id: 'cube-queen',        category: 'cube',   role: 'QUEEN',  name: 'Voxel Blade',        img: 'assets/shop/cube_queen.png',    title: 'Voxel Blade (Queen)',           desc: 'Hero Queen • Diamond sword & key flurry.', cost: 10500 },
-  { id: 'cube-king',         category: 'cube',   role: 'KING',   name: 'Obsidian Troll',     img: 'assets/shop/cube_king.png',     title: 'Obsidian Troll (King)',         desc: 'Voxel King • Giant smash • Free at Player Lv.35!', cost: 0, unlockLevel: 35 },
+  { id: 'cube-king',         category: 'cube',   role: 'KING',   name: 'Obsidian Troll',     img: 'assets/shop/cube_king.png',     title: 'Obsidian Troll (King)',         desc: 'Voxel King • Giant smash • Free at Player Lv.23!', cost: 0, unlockLevel: 23 },
 
   // Brickforge Kingdom (Blocky)
   { id: 'board-blocky',      category: 'blocky', role: 'BOARD',  name: 'Brickforge Fort',    img: 'assets/shop/blocky_board.png',  title: 'Brickforge Fort (Board)',       desc: 'Brick towers, gatehouse, bridge, well & practice targets.', cost: 92000 },
@@ -1596,7 +1662,7 @@ const SHOP_ITEMS = [
   { id: 'blocky-bishop',     category: 'blocky', role: 'BISHOP', name: 'Glyph Sage',         img: 'assets/shop/blocky_bishop.png', title: 'Glyph Sage (Bishop)',           desc: 'Mage Bishop • Diagonal dash + wand bolt.', cost: 13500 },
   { id: 'blocky-rook',       category: 'blocky', role: 'ROOK',   name: 'Star Hopper',        img: 'assets/shop/blocky_king.png',   title: 'Star Hopper (Rook)',            desc: 'Astro Rook • Jetpack slam + shockwave.', cost: 13500 },
   { id: 'blocky-queen',      category: 'blocky', role: 'QUEEN',  name: 'Crown Aurora',       img: 'assets/shop/blocky_queen.png',  title: 'Crown Aurora (Queen)',          desc: 'Royal Queen • Spin cast + sparkle volley.', cost: 13500 },
-  { id: 'blocky-king',       category: 'blocky', role: 'KING',   name: 'Valor Knight',       img: 'assets/shop/blocky_rook.png',   title: 'Valor Knight (King)',           desc: 'Citadel King • Armored sword • Free at Player Lv.45!', cost: 0, unlockLevel: 45 },
+  { id: 'blocky-king',       category: 'blocky', role: 'KING',   name: 'Valor Knight',       img: 'assets/shop/blocky_rook.png',   title: 'Valor Knight (King)',           desc: 'Citadel King • Armored sword • Free at Player Lv.33!', cost: 0, unlockLevel: 33 },
 
   // Bloodmoon Arcane (Wizards)
   { id: 'board-wiz',         category: 'wiz',    role: 'BOARD',  name: 'Bloodmoon Citadel',  img: 'assets/shop/wiz_board.png',     title: 'Bloodmoon Citadel (Board)',     desc: 'Gothic manors, clock towers, cemetery & glowing lanterns.', cost: 220000 },
@@ -1605,7 +1671,7 @@ const SHOP_ITEMS = [
   { id: 'wiz-bishop',        category: 'wiz',    role: 'BISHOP', name: 'Tempest Zephyr',     img: 'assets/shop/wiz_bishop.png',    title: 'Tempest Zephyr (Bishop)',       desc: 'Air Bishop • Diagonal wind-gale beam.', cost: 32000 },
   { id: 'wiz-rook',          category: 'wiz',    role: 'ROOK',   name: 'Solaris Sentinel',   img: 'assets/shop/wiz_rook.png',      title: 'Solaris Sentinel (Rook)',       desc: 'Light Rook • Solar pillar charge & slam.', cost: 32000 },
   { id: 'wiz-queen',         category: 'wiz',    role: 'QUEEN',  name: 'Pyromancer Ignis',   img: 'assets/shop/wiz_knight.png',    title: 'Pyromancer Ignis (Queen)',      desc: 'Fire Queen • Spin cast + fireball volley.', cost: 32000 },
-  { id: 'wiz-king',          category: 'wiz',    role: 'KING',   name: 'Bloodmoon Archmage', img: 'assets/shop/wiz_queen.png',     title: 'Bloodmoon Archmage (King)',     desc: 'Supreme King • Arcane storm • Free at Player Lv.125!', cost: 0, unlockLevel: 125 }
+  { id: 'wiz-king',          category: 'wiz',    role: 'KING',   name: 'Bloodmoon Archmage', img: 'assets/shop/wiz_queen.png',     title: 'Bloodmoon Archmage (King)',     desc: 'Supreme King • Arcane storm • Free at Player Lv.103!', cost: 0, unlockLevel: 103 }
 ];
 
 let selectedShopItemId = 'skin-pawn-adventurer';
@@ -2020,7 +2086,9 @@ function renderHUD() {
   if (xpText) xpText.textContent = `${pLvl.xpIntoLevel}/${pLvl.xpForNext} XP`;
 
   const equipped = prog.equippedItems || [];
-  const activeKing = getEquippedKingInfo(equipped);
+  const previewKingParam = new URLSearchParams(window.location.search).get('previewKing');
+  const activeKing = (previewKingParam && (previewKingParam === 'default' ? DEFAULT_LOBBY_KING : LOBBY_KING_SKINS[previewKingParam]))
+    || getEquippedKingInfo(equipped);
   kingNamePlate.textContent = activeKing.id !== 'default'
     ? `👑 ${user.username ? '@' + user.username : user.name} • Lv.${pLvl.level} • ${activeKing.name}`
     : `👑 ${user.username ? '@' + user.username : user.name} • Lv.${pLvl.level}`;

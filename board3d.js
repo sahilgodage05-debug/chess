@@ -73,7 +73,7 @@ import {
   HINT_COST_OFFLINE,
   HINT_COST_ONLINE,
   UNDO_COST_OFFLINE
-} from './progression.js?v=54';
+} from './progression.js?v=55';
 import { incrementAchievementStat } from './achievements.js?v=14';
 import {
   getDailyPuzzleIndex,
