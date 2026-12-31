@@ -224,17 +224,36 @@ function setLobbySkyTexture(url) {
 setLobbySkyTexture('./assets/pbr/sky_sunset_warzone.jpg');
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
+controls.enableDamping = false;
+controls.enableRotate = false;
+controls.enableZoom = false;
 controls.enablePan = false;
-controls.minDistance = initCamPreset.minDistance;
-controls.maxDistance = initCamPreset.maxDistance;
-controls.minPolarAngle = 0.7;
-controls.maxPolarAngle = Math.PI / 2 - 0.05;
 controls.target.copy(initCamPreset.target);
-controls.addEventListener('start', markLobbyActive);
-controls.addEventListener('change', markLobbyActive);
-renderer.domElement.addEventListener('pointerdown', markLobbyActive, { passive: true });
-renderer.domElement.addEventListener('wheel', markLobbyActive, { passive: true });
+controls.update();
+
+// Stable front-side lobby: dragging horizontally rotates ONLY the King smoothly on its own axis!
+const kingPivot = new THREE.Group();
+scene.add(kingPivot);
+let kingRotY = 0;
+let kingTargetRotY = 0;
+let kingDragging = false;
+let kingDragLastX = 0;
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (typeof isBlockingModalOpen === 'function' && isBlockingModalOpen()) return;
+  kingDragging = true;
+  kingDragLastX = e.clientX;
+  markLobbyActive();
+}, { passive: true });
+window.addEventListener('pointermove', (e) => {
+  if (!kingDragging) return;
+  const dx = e.clientX - kingDragLastX;
+  kingDragLastX = e.clientX;
+  kingTargetRotY += dx * 0.011;
+  markLobbyActive();
+}, { passive: true });
+const endKingDrag = () => { kingDragging = false; };
+window.addEventListener('pointerup', endKingDrag, { passive: true });
+window.addEventListener('pointercancel', endKingDrag, { passive: true });
 
 // Warzone Stage Lighting (adapts live to selected Graphics Quality preset)
 const lobbyHemiLight = new THREE.HemisphereLight('#fff3e0', '#1e293b', gfxCfg.extraLights ? 1.25 : 1.55);
@@ -1216,8 +1235,7 @@ function loadLobbyKingModel(forceFallback = false) {
   setPedestalAccent(heroPedestal, kingInfo.accent);
 
   if (loadedKingUrl === targetUrl && kingRoot) {
-    kingRoot.position.x = kingRoot.position.x - (kingRoot.userData?.lastPosX || 0) + kingBasePosX;
-    kingRoot.userData.lastPosX = kingBasePosX;
+    kingPivot.position.x = kingBasePosX;
     hideLobbyLoadingOverlay();
     return;
   }
@@ -1234,12 +1252,16 @@ function loadLobbyKingModel(forceFallback = false) {
           kingMixer.uncacheRoot(kingRoot);
           kingMixer = null;
         }
-        scene.remove(kingRoot);
+        kingPivot.remove(kingRoot);
         kingRoot = null;
       }
-      const fitted = fitAndGroundLobbyKing(gltf, kingInfo, kingBasePosX);
-      fitted.model.userData.lastPosX = kingBasePosX;
-      scene.add(fitted.model);
+      // Center at local X=0 inside kingPivot so the King spins dead-center with zero wobble!
+      const fitted = fitAndGroundLobbyKing(gltf, kingInfo, 0);
+      kingPivot.position.set(kingBasePosX, 0, 0);
+      kingRotY = 0;
+      kingTargetRotY = 0;
+      kingPivot.rotation.y = 0;
+      kingPivot.add(fitted.model);
       kingRoot = fitted.model;
       kingMixer = fitted.mixer;
       kingBaseScaleY = fitted.scale;
@@ -1360,10 +1382,7 @@ function updateLobbySquadKings(partnerMetas = []) {
     loadSlotKingModel(partnerSlots[1], list[1], 1.42, plate2);
   }
   heroPedestal.group.position.x = kingBasePosX;
-  if (kingRoot && prevX !== kingBasePosX) {
-    kingRoot.position.x += (kingBasePosX - prevX);
-    kingRoot.userData.lastPosX = kingBasePosX;
-  }
+  kingPivot.position.x = kingBasePosX;
   // Slightly widen camera when 3 Kings stand together so none clip on mobile landscape
   if (list.length >= 2 && camera.position.z < 5.2) {
     camera.position.z = 5.4;
@@ -1424,6 +1443,11 @@ function animate3D() {
   }
   if (kingRoot && kingFloats) {
     kingRoot.position.y = kingBaseY + Math.sin(t * 2.1) * 0.07;
+  }
+  // Smooth damped drag-to-spin on ONLY the King (background stays rock-steady from front!)
+  if (Math.abs(kingTargetRotY - kingRotY) > 0.0005) {
+    kingRotY += (kingTargetRotY - kingRotY) * Math.min(1, dt * 12);
+    kingPivot.rotation.y = kingRotY;
   }
   partnerSlots.forEach((slot, i) => {
     if (slot.mixer) {
