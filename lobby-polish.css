@@ -3119,11 +3119,31 @@ html[data-ui-theme] .ff-mini-btn:hover {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), 0 0 10px var(--ui-glow) !important;
   transition: opacity 0.28s ease, background 0.35s ease, border-color 0.35s ease;
 }
-/* Give the left rail extra breathing room above the bottom Search/Gift/Chat bar on every screen size */
+/* Anchor left rail cleanly BELOW the profile card with zero overlap, and give ALL 5 buttons
+   the same sleek rounded pill shape as the bottom Puzzles button! */
 .ff-left-rail {
-  top: 46% !important;
-  transform: translateY(-48%) !important;
+  top: calc(max(12px, env(safe-area-inset-top)) + 96px) !important;
+  bottom: auto !important;
+  transform: none !important;
+  gap: 8px !important;
   z-index: 24 !important;
+}
+.ff-left-rail .rail-btn,
+.ff-right-rail .rail-btn {
+  border-radius: 14px !important;
+  border: 1px solid var(--ui-border) !important;
+  overflow: hidden !important;
+}
+.ff-left-rail .rail-btn {
+  min-height: 54px !important;
+  padding: 6px 6px !important;
+}
+@media (max-height: 620px) and (min-height: 541px) {
+  .ff-left-rail {
+    top: calc(max(12px, env(safe-area-inset-top)) + 94px) !important;
+    gap: 6px !important;
+  }
+  .ff-left-rail .rail-btn { min-height: 48px !important; }
 }
 @media (max-height: 540px) and (orientation: landscape) {
   .recruit-ticker {
@@ -3133,30 +3153,37 @@ html[data-ui-theme] .ff-mini-btn:hover {
     font-size: 0.6rem !important;
   }
   .ff-left-rail {
-    top: calc(max(6px, env(safe-area-inset-top)) + 48px) !important;
+    top: calc(max(8px, env(safe-area-inset-top)) + 74px) !important;
     bottom: auto !important;
     transform: none !important;
     display: grid !important;
     grid-template-columns: repeat(2, minmax(46px, 50px)) !important;
     gap: 3px !important;
-    max-height: calc(100dvh - 102px) !important;
+    max-height: calc(100dvh - 130px) !important;
     overflow-y: auto !important;
     scrollbar-width: none !important;
   }
   .ff-left-rail::-webkit-scrollbar { display: none; }
   .ff-left-rail .rail-btn {
     width: 100% !important;
-    min-height: 32px !important;
-    height: 38px !important;
+    min-height: 30px !important;
+    height: 32px !important;
     padding: 2px 2px !important;
     gap: 1px !important;
-    font-size: 0.54rem !important;
+    font-size: 0.52rem !important;
+    border-radius: 10px !important;
   }
 }
 @media (max-width: 700px) and (orientation: portrait) {
   .recruit-ticker {
-    top: 66px !important;
+    top: 82px !important;
     width: calc(100vw - 24px) !important;
     font-size: 0.64rem !important;
+  }
+  .ff-left-rail {
+    top: 114px !important;
+  }
+  .ff-right-rail {
+    top: 114px !important;
   }
 }
