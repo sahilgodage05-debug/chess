@@ -47,6 +47,7 @@ import {
   getNextLockedBundle,
   getAiLevelCoinReward,
   buyBundlePack,
+  recordVerifiedPurchase,
   getPlayerLevelInfo,
   KING_LEVEL_UNLOCKS,
   formatCoinsCompact,
@@ -57,7 +58,7 @@ import {
   TEMP_UNLOCK_ALL_FOR_TESTING,
   TEMP_UNLOCK_ITEMS,
   isTempUnlockedItem
-} from './progression.js?v=56';
+} from './progression.js?v=57';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -122,8 +123,9 @@ import {
   validateUsername,
   isUsernameAvailable,
   claimUniqueUsername,
-  resolvePlayerByIdentifier
-} from './firebaseClient.js?v=11';
+  resolvePlayerByIdentifier,
+  deletePlayerFromCloud
+} from './firebaseClient.js?v=12';
 
 function getMyMatchMeta() {
   const u = getUser();
@@ -184,6 +186,41 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 stageEl.appendChild(renderer.domElement);
+
+// Low-RAM WebGL context recovery & offline resilience banners for mobile Android WebViews
+function mountRuntimeHealthGuards(canvasEl) {
+  let ctxOverlay = null;
+  canvasEl?.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    if (ctxOverlay) return;
+    ctxOverlay = document.createElement('div');
+    ctxOverlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(7,11,18,0.94);color:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-family:system-ui,sans-serif;text-align:center;padding:24px;';
+    ctxOverlay.innerHTML = '<div style="font-size:2rem;">⚠️</div><strong style="font-size:1.05rem;">3D Graphics Paused (Low Memory)</strong><p style="font-size:0.85rem;color:#94a3b8;max-width:320px;margin:0;">Tap below to reload smoothly. Switching to Low Graphics in Settings keeps older phones fast.</p><button id="webglReloadBtn" style="padding:10px 22px;border-radius:10px;border:0;background:#eab308;color:#0f172a;font-weight:800;cursor:pointer;">Reload Lobby</button>';
+    document.body.appendChild(ctxOverlay);
+    document.getElementById('webglReloadBtn')?.addEventListener('click', () => window.location.reload());
+  }, false);
+  canvasEl?.addEventListener('webglcontextrestored', () => {
+    if (ctxOverlay) { ctxOverlay.remove(); ctxOverlay = null; }
+  }, false);
+
+  let netPill = null;
+  const syncNetBanner = () => {
+    const offline = navigator.onLine === false;
+    if (offline && !netPill) {
+      netPill = document.createElement('div');
+      netPill.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9990;background:rgba(120,53,15,0.92);border:1px solid #f59e0b;color:#fef3c7;padding:5px 14px;border-radius:999px;font:700 12px system-ui,sans-serif;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,0.4);';
+      netPill.textContent = '📡 Offline Mode — AI & Daily Puzzles still playable!';
+      document.body.appendChild(netPill);
+    } else if (!offline && netPill) {
+      netPill.remove();
+      netPill = null;
+    }
+  };
+  window.addEventListener('online', syncNetBanner);
+  window.addEventListener('offline', syncNetBanner);
+  syncNetBanner();
+}
+mountRuntimeHealthGuards(renderer.domElement);
 
 function requestLobbyShadowUpdate() {
   if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
@@ -3202,14 +3239,22 @@ function openShop() {
     if (actionsEl) {
       actionsEl.innerHTML = `<button type="button" class="ff-start-btn" id="stageBuyCoinsBtn">💳 Buy for ₹${pack.inr}</button>`;
       document.getElementById('stageBuyCoinsBtn')?.addEventListener('click', async () => {
+        let purchaseToken = '';
         if (typeof window.purchasePlayBillingSku === 'function') {
-          const ok = await window.purchasePlayBillingSku(pack.sku);
+          const billingRes = await window.purchasePlayBillingSku(pack.sku);
+          const ok = typeof billingRes === 'object' ? Boolean(billingRes?.ok) : Boolean(billingRes);
           if (!ok) return;
+          purchaseToken = typeof billingRes === 'object' ? (billingRes.purchaseToken || billingRes.token || '') : '';
         } else {
           const ok = window.confirm(`Google Play Billing (Preview Mode)\n\nBuy +${pack.coins.toLocaleString('en-IN')} Coins for ₹${pack.inr}?`);
           if (!ok) return;
         }
-        const updatedProg = addCoins(pack.coins);
+        const ledger = recordVerifiedPurchase(pack.sku, purchaseToken, pack.coins);
+        if (ledger.duplicate) {
+          showShopConfirmToast('ℹ️ Receipt already credited.');
+          return;
+        }
+        const updatedProg = ledger.prog;
         const balEl = document.getElementById('shopCoinBalance');
         if (balEl) balEl.textContent = (updatedProg?.coins ?? loadProgress().coins ?? 0).toLocaleString('en-IN');
         safeRenderHUD();
@@ -5604,8 +5649,19 @@ function openLobbySettingsModal() {
 openLobbySettingsBtn?.addEventListener('click', openLobbySettingsModal);
 closeLobbySettingsBtn?.addEventListener('click', () => lobbySettingsModal?.classList.add('hidden'));
 saveLobbySettingsBtn?.addEventListener('click', () => lobbySettingsModal?.classList.add('hidden'));
-document.getElementById('deleteAccountBtn')?.addEventListener('click', () => {
-  if (!window.confirm('Delete all local game data (coins, levels, unlocked skins, puzzles, and session) on this device? This cannot be undone.')) return;
+document.getElementById('deleteAccountBtn')?.addEventListener('click', async () => {
+  if (!window.confirm('Delete your account profile from the cloud and clear all local game data (coins, levels, unlocked skins, puzzles, and session) on this device? This cannot be undone.')) return;
+  const delBtn = document.getElementById('deleteAccountBtn');
+  if (delBtn) { delBtn.disabled = true; delBtn.textContent = 'Deleting...'; }
+  try {
+    const u = getUser();
+    if (u?.email && !String(u.email).includes('guest')) {
+      await Promise.race([
+        deletePlayerFromCloud(u.email, u.username || ''),
+        new Promise((r) => setTimeout(r, 3500))
+      ]);
+    }
+  } catch (_) {}
   try {
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) {

@@ -46,7 +46,7 @@ import {
   listenMatchChat,
   pushCardPlay,
   listenCardPlays
-} from './firebaseClient.js?v=11';
+} from './firebaseClient.js?v=12';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
 import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing, buildThemedArenaFrame, THEME_FX_META, buildAmbientArenaParticles } from './themeGrounds.js?v=8';
 import {
@@ -81,7 +81,7 @@ import {
   SQUAD_LOSS_COINS,
   PVP_MATCH_COINS,
   AI_EFFORT_LOSS_COINS
-} from './progression.js?v=56';
+} from './progression.js?v=57';
 import { incrementAchievementStat } from './achievements.js?v=14';
 import {
   getDailyPuzzleIndex,
@@ -253,6 +253,40 @@ renderer.domElement.style.display = 'block';
 renderer.domElement.style.width = '100%';
 renderer.domElement.style.height = '100%';
 container.appendChild(renderer.domElement);
+
+// Low-RAM WebGL context recovery & offline resilience banners for mobile Android WebViews
+(() => {
+  let ctxOv = null;
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    if (ctxOv) return;
+    ctxOv = document.createElement('div');
+    ctxOv.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(7,11,18,0.94);color:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-family:system-ui,sans-serif;text-align:center;padding:24px;';
+    ctxOv.innerHTML = '<div style="font-size:2rem;">⚠️</div><strong style="font-size:1.05rem;">3D Graphics Paused (Low Memory)</strong><p style="font-size:0.85rem;color:#94a3b8;max-width:320px;margin:0;">Tap below to reload the match. Try Low Graphics in Settings on older phones.</p><button id="matchWebglReloadBtn" style="padding:10px 22px;border-radius:10px;border:0;background:#eab308;color:#0f172a;font-weight:800;cursor:pointer;">Reload Match</button>';
+    document.body.appendChild(ctxOv);
+    document.getElementById('matchWebglReloadBtn')?.addEventListener('click', () => window.location.reload());
+  }, false);
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    if (ctxOv) { ctxOv.remove(); ctxOv = null; }
+  }, false);
+
+  let netPill = null;
+  const syncNet = () => {
+    const offline = navigator.onLine === false;
+    if (offline && !netPill) {
+      netPill = document.createElement('div');
+      netPill.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9990;background:rgba(120,53,15,0.92);border:1px solid #f59e0b;color:#fef3c7;padding:5px 14px;border-radius:999px;font:700 12px system-ui,sans-serif;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,0.4);';
+      netPill.textContent = '📡 Offline Mode — AI & Puzzles still playable!';
+      document.body.appendChild(netPill);
+    } else if (!offline && netPill) {
+      netPill.remove();
+      netPill = null;
+    }
+  };
+  window.addEventListener('online', syncNet);
+  window.addEventListener('offline', syncNet);
+  syncNet();
+})();
 
 function requestShadowUpdate() {
   if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;

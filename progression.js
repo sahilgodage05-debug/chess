@@ -124,12 +124,31 @@ export function getRankProgress(rankPoints = 0) {
   return { currentRank, nextRank: nextTier, progressPct: pct, currentPts: rp, nextPts: nextTier.minRP };
 }
 
+const INTEGRITY_KEY = 'soldierChessIntegrity_v1';
+function computeProgressSig(p) {
+  const payload = [
+    Number(p?.coins) || 0,
+    Number(p?.unlockedLevel) || 1,
+    Number(p?.totalMatches) || 0,
+    Array.isArray(p?.unlockedItems) ? p.unlockedItems.length : 0,
+    Array.isArray(p?.processedIapTokens) ? p.processedIapTokens.length : 0
+  ].join('|');
+  // Deterministic salted FNV-1a checksum (deters casual DevTools localStorage tampering; real security lives server-side)
+  let h = 2166136261 >>> 0;
+  const s = `sc3d_v57::${payload}::rk`;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h.toString(36);
+}
+
 export function loadProgress() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (raw && typeof raw.unlockedLevel === 'number') {
       const needsCoinScale = !raw.coinsScaledV100;
-      const migratedCoins = needsCoinScale ? Math.round((raw.coins || 0) * 100) : (raw.coins || 0);
+      const migratedCoins = needsCoinScale ? Math.round((raw.coins || 0) * 100) : Math.max(0, Number(raw.coins) || 0);
       const loaded = {
         unlockedLevel: Math.max(1, Math.min(MAX_LEVELS, raw.unlockedLevel)),
         currentLevel: Math.max(1, Math.min(MAX_LEVELS, raw.currentLevel || 1)),
@@ -153,11 +172,27 @@ export function loadProgress() {
         unlockedItems: Array.isArray(raw.unlockedItems) ? raw.unlockedItems : [],
         equippedItems: Array.isArray(raw.equippedItems) ? raw.equippedItems : [],
         claimedLevelMilestones: Array.isArray(raw.claimedLevelMilestones) ? raw.claimedLevelMilestones : [],
+        processedIapTokens: Array.isArray(raw.processedIapTokens) ? raw.processedIapTokens.slice(-100) : [],
         playerXP: typeof raw.playerXP === 'number' ? Math.max(0, raw.playerXP) : estimateLegacyXP(raw),
         lastNotifiedPlayerLevel: typeof raw.lastNotifiedPlayerLevel === 'number' ? raw.lastNotifiedPlayerLevel : 0
       };
-      if (needsCoinScale) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(loaded));
+      // Verify integrity signature if present (never breaks legacy unsigned saves!)
+      if (!needsCoinScale && typeof raw._sig === 'string') {
+        const expected = computeProgressSig(loaded);
+        if (raw._sig !== expected) {
+          try {
+            const backup = JSON.parse(localStorage.getItem(INTEGRITY_KEY) || 'null');
+            if (backup && typeof backup.coins === 'number' && backup._sig === computeProgressSig(backup)) {
+              console.warn('[ECONOMY_GUARD] Restored progress from last verified snapshot after mismatch.');
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(backup));
+              return { ...backup };
+            }
+          } catch (_) {}
+          loaded._sig = expected;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(loaded));
+        }
+      } else if (needsCoinScale || typeof raw._sig !== 'string') {
+        saveProgress(loaded);
       }
       return loaded;
     }
@@ -169,6 +204,7 @@ export function loadProgress() {
     aiWinStreak: 0, bestAiWinStreak: 0, loginDays: 0, claimedCardQuests: [], cardQuestClaims: {},
     totalMatches: 0,
     unlockedItems: [], equippedItems: [], claimedLevelMilestones: [],
+    processedIapTokens: [],
     playerXP: 0, lastNotifiedPlayerLevel: 1
   };
 }
@@ -257,7 +293,30 @@ export function updateOnlineRank(won) {
 }
 
 export function saveProgress(prog) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(prog));
+  const clean = {
+    ...prog,
+    coins: Math.max(0, Math.floor(Number(prog?.coins) || 0)),
+    processedIapTokens: Array.isArray(prog?.processedIapTokens) ? prog.processedIapTokens.slice(-100) : []
+  };
+  clean._sig = computeProgressSig(clean);
+  const serialized = JSON.stringify(clean);
+  localStorage.setItem(STORAGE_KEY, serialized);
+  try { localStorage.setItem(INTEGRITY_KEY, serialized); } catch (_) {}
+}
+
+// Idempotent Google Play Billing receipt ledger: prevents double-granting coins on retry/crash!
+export function recordVerifiedPurchase(sku, purchaseToken, coinsAmount) {
+  const amt = Math.max(0, Math.floor(Number(coinsAmount) || 0));
+  const prog = loadProgress();
+  if (!Array.isArray(prog.processedIapTokens)) prog.processedIapTokens = [];
+  const tok = purchaseToken ? String(purchaseToken).trim() : '';
+  if (tok && prog.processedIapTokens.includes(tok)) {
+    return { ok: false, duplicate: true, prog };
+  }
+  if (tok) prog.processedIapTokens.push(tok);
+  prog.coins = Math.max(0, (prog.coins || 0) + amt);
+  saveProgress(prog);
+  return { ok: true, duplicate: false, sku, prog };
 }
 
 export const KING_LEVEL_UNLOCKS = [

@@ -1,76 +1,89 @@
 {
   "rules": {
-    ".read": false,
-    ".write": false,
     "players": {
       ".read": "auth != null",
       "$playerKey": {
-        ".write": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('email').val().toLowerCase() == auth.token.email.toLowerCase())",
         "coins": {
-          ".validate": "newData.isNumber() && newData.val() >= 0"
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 50000000"
         },
         "level": {
-          ".validate": "newData.isNumber() && newData.val() >= 1"
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 2000"
+        },
+        "wins": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
         }
       }
     },
     "usernames": {
       ".read": "auth != null",
       "$uname": {
-        ".write": "auth != null && (!data.exists() || data.child('email').val() === newData.child('email').val())"
+        ".write": "auth != null && (!data.exists() || data.val().email.toLowerCase() == auth.token.email.toLowerCase())"
       }
     },
     "matches": {
-      ".read": "auth != null",
       "$matchId": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        "moves": {
+          "$moveIdx": {
+            ".write": "auth != null && !data.exists()"
+          }
+        },
+        "chat": {
+          "$msgId": {
+            ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 140"
+          }
+        }
+      }
+    },
+    "lobbyChats": {
+      "$roomId": {
+        ".read": "auth != null",
+        "$msgId": {
+          ".write": "auth != null && !data.exists()",
+          ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 240"
+        }
+      }
+    },
+    "invites": {
+      "$playerKey": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "squadInvites": {
+      "$playerKey": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "gifts": {
+      "$playerKey": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "squads": {
+      "$squadId": {
+        ".read": "auth != null",
         ".write": "auth != null"
       }
     },
     "matchmaking": {
       ".read": "auth != null",
-      "$entry": {
-        ".write": "auth != null"
-      }
-    },
-    "invites": {
-      ".read": "auth != null",
-      "$toKey": {
-        ".write": "auth != null"
-      }
-    },
-    "squads": {
-      ".read": "auth != null",
-      "$squadId": {
-        ".write": "auth != null"
-      }
-    },
-    "squadInvites": {
-      ".read": "auth != null",
-      "$toKey": {
-        ".write": "auth != null"
-      }
-    },
-    "teamInvites": {
-      ".read": "auth != null",
-      "$toKey": {
-        ".write": "auth != null"
-      }
+      ".write": "auth != null"
     },
     "squadMatchmaking": {
       ".read": "auth != null",
-      "$teamSize": {
-        ".write": "auth != null"
-      }
+      ".write": "auth != null"
     },
-    "gifts": {
-      ".read": "auth != null",
-      "$toKey": {
-        ".write": "auth != null"
-      }
-    },
-    "lobbyChat": {
-      ".read": "auth != null",
-      "$roomId": {
+    "teamInvites": {
+      "$playerKey": {
+        ".read": "auth != null",
         ".write": "auth != null"
       }
     }
