@@ -92,15 +92,14 @@ export function getLevelConfig(level) {
   const rank = getRankForLevel(lvl);
   const opName = OP_THEMES[(lvl - 1) % OP_THEMES.length];
 
-  // Competitive difficulty scaling across 2000 levels (real tactical play from Lv.1!)
+  // Sharper, tougher AI difficulty curve across 2000 levels (tactical challenge right from Lv.1!)
   let aiDepth = 2;
-  let blunderChance = 0.22;
-  if (lvl >= 5)    { aiDepth = 2; blunderChance = 0.10; }
-  if (lvl >= 15)   { aiDepth = 2; blunderChance = 0.04; }
-  if (lvl >= 30)   { aiDepth = 2; blunderChance = 0.00; }
-  if (lvl >= 60)   { aiDepth = 3; blunderChance = 0.04; }
-  if (lvl >= 200)  { aiDepth = 3; blunderChance = 0.00; }
-  if (lvl >= 1000) { aiDepth = 4; blunderChance = 0.00; }
+  let blunderChance = 0.06;
+  if (lvl >= 5)   { aiDepth = 2; blunderChance = 0.02; }
+  if (lvl >= 15)  { aiDepth = 3; blunderChance = 0.03; }
+  if (lvl >= 30)  { aiDepth = 3; blunderChance = 0.00; }
+  if (lvl >= 100) { aiDepth = 4; blunderChance = 0.02; }
+  if (lvl >= 500) { aiDepth = 4; blunderChance = 0.00; }
 
   return {
     level: lvl,

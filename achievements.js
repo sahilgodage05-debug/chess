@@ -2,7 +2,7 @@
  * 20 Tactical Mood Avatar Stickers, 13 Progressively Cooler Banners,
  * Optional Player Bio, and 50 Tiered Achievements (Easy -> Mythic).
  */
-import { loadProgress, getPlayerLevelInfo, loadCardState, THEME_BUNDLES, TEMP_UNLOCK_ALL_FOR_TESTING } from './progression.js?v=57';
+import { loadProgress, getPlayerLevelInfo, loadCardState, THEME_BUNDLES, TEMP_UNLOCK_ALL_FOR_TESTING } from './progression.js?v=58';
 
 const EXTRAS_KEY = 'soldierChessProfileExtras_v1';
 const ACH_KEY = 'soldierChessAchievements_v1';

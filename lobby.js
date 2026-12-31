@@ -58,7 +58,7 @@ import {
   TEMP_UNLOCK_ALL_FOR_TESTING,
   TEMP_UNLOCK_ITEMS,
   isTempUnlockedItem
-} from './progression.js?v=57';
+} from './progression.js?v=58';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -92,7 +92,7 @@ import {
 import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=10';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
 import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing, buildThemedArenaFrame, buildAmbientArenaParticles } from './themeGrounds.js?v=8';
-import { analyzeGameMoves } from './chessEngine.js?v=22';
+import { analyzeGameMoves } from './chessEngine.js?v=23';
 import {
   syncPlayerToCloud,
   fetchPlayerByEmail,
@@ -125,7 +125,7 @@ import {
   claimUniqueUsername,
   resolvePlayerByIdentifier,
   deletePlayerFromCloud
-} from './firebaseClient.js?v=13';
+} from './firebaseClient.js?v=14';
 
 function getMyMatchMeta() {
   const u = getUser();
@@ -3842,6 +3842,11 @@ let searchSecs = 0;
 let cancelQueueFn = null;
 
 async function startMatchmakingUI() {
+  const me = getUser();
+  if (!me?.email || String(me.email).toLowerCase().includes('guest')) {
+    showGlobalToast('⚠️ Please sign in with Google/Email to play Online matches!', true);
+    return;
+  }
   const modal = document.getElementById('matchmakingModal');
   const timerEl = document.getElementById('matchSearchTimer');
   searchSecs = 0;
@@ -3954,11 +3959,21 @@ document.getElementById('addFriendBtn').addEventListener('click', async () => {
 });
 
 deployPlayBtn.addEventListener('click', () => {
-  launchFromStart = true;
-  onlineBox.classList.toggle('hidden', selectedMode !== 'online');
-  const squadBoxEl = document.getElementById('squadBox');
-  if (squadBoxEl) squadBoxEl.classList.toggle('hidden', selectedMode !== 'squad');
-  modeModal.classList.remove('hidden');
+  // Launch the already-selected mode directly without re-opening the Mode Selection popup!
+  modeModal.classList.add('hidden');
+  if (selectedMode === 'ai' || selectedMode === 'pvp') {
+    window.location.href = `game.html?mode=${selectedMode}`;
+    return;
+  }
+  if (selectedMode === 'online') {
+    startMatchmakingUI();
+    return;
+  }
+  if (selectedMode === 'squad') {
+    document.getElementById('findSquadMatchBtn')?.click();
+    return;
+  }
+  window.location.href = 'game.html?mode=ai';
 });
 
 document.getElementById('logoutBtn').addEventListener('click', () => {

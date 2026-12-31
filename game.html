@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=55" />
+  <link rel="stylesheet" href="style.css?v=56" />
   <script type="importmap">
     {
       "imports": {
@@ -40,40 +40,44 @@
 
   <!-- Top Tactical HUD -->
   <header class="hud-top">
-    <div class="hud-left-col">
-      <div class="brand">
-        <div class="brand-badge">
-          <img src="assets/app-icon.png" alt="Soldier Chess 3D: Battle Realms" />
-        </div>
-        <div>
-          <div class="brand-title-row">
-            <span class="rank-chip" id="rankChip">🔰 Recruit</span>
-            <span class="coin-chip" id="coinChip" title="Military Score Coins">
-              <img src="assets/coin-icon.png" alt="Coin" />
-              <span id="coinCount">0</span>
-            </span>
-          </div>
-          <p class="subtitle" id="commanderGreeting">Level 1</p>
-        </div>
-      </div>
-
-      <!-- Always-visible White / Black Turn Timers (Mobile + Desktop) -->
-      <div class="timers-row" id="battleTimersBar">
+    <div class="hud-left-col" id="hudLeftCol">
+      <!-- Slim Always-Visible Essential Bar: Timers + Collapsible Scoreboard Toggle -->
+      <div class="timers-row hud-score-topbar" id="battleTimersBar">
         <span class="timer-pill active" id="whiteTimerPill">⬜ W: <strong id="whiteTimeText">00:00</strong></span>
         <span class="timer-pill" id="blackTimerPill">⬛ B: <strong id="blackTimeText">00:00</strong></span>
+        <button id="hudScoreToggleBtn" class="hud-score-toggle" type="button" title="Show / Hide Scoreboard" aria-expanded="true" aria-label="Toggle Scoreboard">▾</button>
       </div>
 
-      <!-- Captured Pieces Counter -->
-      <div class="captured-hud" id="capturedHud">
-        <div class="cap-line">
-          <span class="cap-tag w-tag">You:</span>
-          <span class="cap-icons" id="whiteCapIcons">—</span>
-          <span class="cap-diff" id="whiteMatDiff"></span>
+      <!-- Collapsible Sliding Scoreboard Details (Profile, Rank, Coins & Captured Pieces) -->
+      <div class="hud-score-details" id="hudScoreDetails">
+        <div class="brand">
+          <div class="brand-badge">
+            <img src="assets/app-icon.png" alt="Soldier Chess 3D: Battle Realms" />
+          </div>
+          <div>
+            <div class="brand-title-row">
+              <span class="rank-chip" id="rankChip">🔰 Recruit</span>
+              <span class="coin-chip" id="coinChip" title="Military Score Coins">
+                <img src="assets/coin-icon.png" alt="Coin" />
+                <span id="coinCount">0</span>
+              </span>
+            </div>
+            <p class="subtitle" id="commanderGreeting">Level 1</p>
+          </div>
         </div>
-        <div class="cap-line">
-          <span class="cap-tag b-tag">Enemy:</span>
-          <span class="cap-icons" id="blackCapIcons">—</span>
-          <span class="cap-diff" id="blackMatDiff"></span>
+
+        <!-- Captured Pieces Counter -->
+        <div class="captured-hud" id="capturedHud">
+          <div class="cap-line">
+            <span class="cap-tag w-tag">You:</span>
+            <span class="cap-icons" id="whiteCapIcons">—</span>
+            <span class="cap-diff" id="whiteMatDiff"></span>
+          </div>
+          <div class="cap-line">
+            <span class="cap-tag b-tag">Enemy:</span>
+            <span class="cap-icons" id="blackCapIcons">—</span>
+            <span class="cap-diff" id="blackMatDiff"></span>
+          </div>
         </div>
       </div>
     </div>
@@ -341,6 +345,6 @@
     </div>
   </div>
 
-  <script type="module" src="board3d.js?v=191"></script>
+  <script type="module" src="board3d.js?v=192"></script>
 </body>
 </html>

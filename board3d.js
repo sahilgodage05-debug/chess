@@ -36,7 +36,7 @@ import {
   isInCheck,
   isInsufficientMaterial,
   chooseAIMove
-} from './chessEngine.js?v=22';
+} from './chessEngine.js?v=23';
 import {
   pushOnlineMove,
   listenOnlineMoves,
@@ -46,7 +46,7 @@ import {
   listenMatchChat,
   pushCardPlay,
   listenCardPlays
-} from './firebaseClient.js?v=13';
+} from './firebaseClient.js?v=14';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
 import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing, buildThemedArenaFrame, THEME_FX_META, buildAmbientArenaParticles } from './themeGrounds.js?v=8';
 import {
@@ -81,7 +81,7 @@ import {
   SQUAD_LOSS_COINS,
   PVP_MATCH_COINS,
   AI_EFFORT_LOSS_COINS
-} from './progression.js?v=57';
+} from './progression.js?v=58';
 import { incrementAchievementStat } from './achievements.js?v=14';
 import {
   getDailyPuzzleIndex,
@@ -89,7 +89,7 @@ import {
   recordPuzzleSolved,
   loadPuzzleProgress,
   DAILY_PUZZLES
-} from './dailyPuzzles.js?v=2';
+} from './dailyPuzzles.js?v=3';
 import { warzoneAudio } from './audioEngine.js?v=27';
 
 const TILE_SIZE = 1.05;
@@ -4836,6 +4836,32 @@ if (hudActionsEl && hudSidebarToggleBtn) {
     const next = !hudActionsEl.classList.contains('sidebar-collapsed');
     applyHudSidebarCollapsed(next);
     try { localStorage.setItem(HUD_COLLAPSED_KEY, next ? '1' : '0'); } catch (_) {}
+  });
+}
+
+// Collapsible sliding top-left scoreboard (keeps board view wide open on mobile & PC!)
+const hudLeftColEl = document.getElementById('hudLeftCol');
+const hudScoreToggleBtn = document.getElementById('hudScoreToggleBtn');
+const SCORE_COLLAPSED_KEY = 'soldierChessScoreCollapsed_v1';
+function applyScoreboardCollapsed(collapsed) {
+  if (!hudLeftColEl || !hudScoreToggleBtn) return;
+  hudLeftColEl.classList.toggle('score-collapsed', collapsed);
+  hudScoreToggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  hudScoreToggleBtn.textContent = collapsed ? '▾' : '▴';
+  hudScoreToggleBtn.title = collapsed ? 'Show Rank, Coins & Captured Pieces' : 'Hide Scoreboard Details';
+}
+if (hudLeftColEl && hudScoreToggleBtn) {
+  let scoreStartCollapsed = window.innerWidth < 900 || window.innerHeight < 520;
+  try {
+    const savedScore = localStorage.getItem(SCORE_COLLAPSED_KEY);
+    if (savedScore === '1') scoreStartCollapsed = true;
+    else if (savedScore === '0') scoreStartCollapsed = false;
+  } catch (_) {}
+  applyScoreboardCollapsed(scoreStartCollapsed);
+  hudScoreToggleBtn.addEventListener('click', () => {
+    const next = !hudLeftColEl.classList.contains('score-collapsed');
+    applyScoreboardCollapsed(next);
+    try { localStorage.setItem(SCORE_COLLAPSED_KEY, next ? '1' : '0'); } catch (_) {}
   });
 }
 

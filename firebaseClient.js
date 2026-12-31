@@ -308,30 +308,36 @@ export async function joinMatchmakingQueue(myUser, myMetaOrCb, maybeCb) {
     const snap = await get(qRef);
     const waiting = snap.exists() ? snap.val() : {};
     const now = Date.now();
-    const peerKey = Object.keys(waiting).find(
+    // Try atomic runTransaction claim across all eligible waiting peers so two players NEVER double-match into empty rooms!
+    const peerKeys = Object.keys(waiting).filter(
       (k) => k !== myKey && waiting[k] && waiting[k].email && (now - (waiting[k].ts || 0)) < 60000 && !waiting[k].matchId
     );
-    if (peerKey) {
+    for (const peerKey of peerKeys) {
       const peer = waiting[peerKey];
       const matchId = `m_${now}_${Math.random().toString(36).slice(2, 7)}`;
-      const whiteMeta = peer.meta || { equippedItems: [], level: 1, rankPoints: 0 };
-      const blackMeta = myMeta || { equippedItems: [], level: 1, rankPoints: 0 };
-      const boardTheme = pickHigherRankBoard(whiteMeta, blackMeta);
-      await set(ref(db, `matches/${matchId}`), {
-        white: peer.email,
-        black: myEmail,
-        whiteMeta,
-        blackMeta,
-        boardTheme,
-        status: 'active',
-        createdAt: now
+      const txRes = await runTransaction(ref(db, `matchmaking/${peerKey}`), (cur) => {
+        if (!cur || !cur.email || cur.matchId || (Date.now() - (cur.ts || 0)) >= 60000) return;
+        return { ...cur, matchId, side: 'w', opponent: myEmail };
       });
-      await update(ref(db, `matchmaking/${peerKey}`), { matchId, side: 'w', opponent: myEmail });
-      onMatched({ matchId, side: 'b', opponent: peer.email });
-      return () => {};
+      if (txRes.committed && txRes.snapshot.val()?.matchId === matchId) {
+        const whiteMeta = peer.meta || { equippedItems: [], level: 1, rankPoints: 0 };
+        const blackMeta = myMeta || { equippedItems: [], level: 1, rankPoints: 0 };
+        const boardTheme = pickHigherRankBoard(whiteMeta, blackMeta);
+        await set(ref(db, `matches/${matchId}`), {
+          white: peer.email,
+          black: myEmail,
+          whiteMeta,
+          blackMeta,
+          boardTheme,
+          status: 'active',
+          createdAt: now
+        });
+        onMatched({ matchId, side: 'b', opponent: peer.email });
+        return () => {};
+      }
     }
 
-    // Wait in queue for another player to pair with us
+    // No free peer to claim — wait in queue atomically for an incoming player!
     const myRef = ref(db, `matchmaking/${myKey}`);
     await set(myRef, {
       email: myEmail,
@@ -340,18 +346,24 @@ export async function joinMatchmakingQueue(myUser, myMetaOrCb, maybeCb) {
       ts: now
     });
     onDisconnect(myRef).remove();
+    let settled = false;
     const unsub = onValue(myRef, (s) => {
+      if (settled) return;
       const val = s.val();
       if (val && val.matchId) {
+        settled = true;
+        try { unsub(); } catch (_) {}
         remove(myRef).catch(() => {});
         onMatched({ matchId: val.matchId, side: val.side || 'w', opponent: val.opponent || '' });
       }
     });
     return () => {
-      unsub();
+      settled = true;
+      try { unsub(); } catch (_) {}
       remove(myRef).catch(() => {});
     };
-  } catch (_) {
+  } catch (err) {
+    console.warn('joinMatchmakingQueue error:', err);
     return () => {};
   }
 }

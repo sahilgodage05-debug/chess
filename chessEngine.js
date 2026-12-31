@@ -312,29 +312,70 @@ export function isInsufficientMaterial(board) {
 
 function evaluateBoard(s) {
   let score = 0;
+  let wBishops = 0;
+  let bBishops = 0;
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
       const p = s.board[r][c];
       if (!p) continue;
       const color = p[0], type = p[1];
+      if (type === 'B') { if (color === 'w') wBishops++; else bBishops++; }
       const pstRow = color === 'w' ? r : 7 - r;
       const val = PIECE_VALUES[type] + PST[type][pstRow][c];
       score += color === 'w' ? val : -val;
     }
   }
+  if (wBishops >= 2) score += 35;
+  if (bBishops >= 2) score -= 35;
   return score;
 }
 
 function orderMoves(s, moves) {
   return moves.sort((a, b) => {
     const capA = s.board[a.toR][a.toC], capB = s.board[b.toR][b.toC];
-    return ((capB ? PIECE_VALUES[capB[1]] : 0) + (b.promo ? 800 : 0)) -
-           ((capA ? PIECE_VALUES[capA[1]] : 0) + (a.promo ? 800 : 0));
+    const attA = s.board[a.fromR][a.fromC], attB = s.board[b.fromR][b.fromC];
+    const scoreA = (capA ? PIECE_VALUES[capA[1]] * 10 - (attA ? PIECE_VALUES[attA[1]] : 0) : 0) + (a.promo ? 8500 : 0) + (a.castle ? 220 : 0);
+    const scoreB = (capB ? PIECE_VALUES[capB[1]] * 10 - (attB ? PIECE_VALUES[attB[1]] : 0) : 0) + (b.promo ? 8500 : 0) + (b.castle ? 220 : 0);
+    return scoreB - scoreA;
   });
 }
 
+// Lightweight quiescence search (max 2 plies of captures/promotions) to eliminate horizon blunders!
+function quiesce(s, alpha, beta, maxWhite, qDepth, deadline) {
+  const standPat = evaluateBoard(s);
+  if (qDepth === 0 || performance.now() > deadline) return standPat;
+  if (maxWhite) {
+    if (standPat >= beta) return beta;
+    if (standPat > alpha) alpha = standPat;
+  } else {
+    if (standPat <= alpha) return alpha;
+    if (standPat < beta) beta = standPat;
+  }
+  const tactical = getLegalMoves(s, s.turn).filter((m) => s.board[m.toR][m.toC] || m.promo);
+  if (tactical.length === 0) return standPat;
+  orderMoves(s, tactical);
+  if (maxWhite) {
+    for (const m of tactical) {
+      const { next } = applyMove(s, m);
+      const sc = quiesce(next, alpha, beta, false, qDepth - 1, deadline);
+      if (sc > alpha) alpha = sc;
+      if (alpha >= beta) break;
+    }
+    return alpha;
+  } else {
+    for (const m of tactical) {
+      const { next } = applyMove(s, m);
+      const sc = quiesce(next, alpha, beta, true, qDepth - 1, deadline);
+      if (sc < beta) beta = sc;
+      if (beta <= alpha) break;
+    }
+    return beta;
+  }
+}
+
 function minimax(s, depth, alpha, beta, maxWhite, deadline) {
-  if (depth === 0 || performance.now() > deadline) return evaluateBoard(s);
+  if (performance.now() > deadline) return evaluateBoard(s);
+  if (depth === 0) return quiesce(s, alpha, beta, maxWhite, 2, deadline);
   const moves = getLegalMoves(s, s.turn);
   if (moves.length === 0) {
     if (isInCheck(s.board, s.turn)) return maxWhite ? -99999 - depth : 99999 + depth;
@@ -365,35 +406,60 @@ function minimax(s, depth, alpha, beta, maxWhite, deadline) {
 
 export function chooseAIMove(s, levelConfig) {
   const aiColor = s.turn;
+  const oppColor = aiColor === 'w' ? 'b' : 'w';
   const isMaxWhite = aiColor === 'w';
   const moves = orderMoves(s, getLegalMoves(s, aiColor));
   if (moves.length === 0) return null;
 
-  if (levelConfig.blunderChance > 0 && Math.random() < levelConfig.blunderChance) {
+  // Instant tactical scan: ALWAYS spot & play immediate Mate-in-1 (unless very low-level blunder roll triggers!)
+  const allowBlunder = levelConfig.blunderChance > 0 && Math.random() < levelConfig.blunderChance;
+  if (!allowBlunder) {
+    for (const m of moves) {
+      const { next } = applyMove(s, m);
+      if (isInCheck(next.board, oppColor) && getLegalMoves(next, oppColor).length === 0) {
+        return m;
+      }
+    }
+  } else {
     return moves[Math.floor(Math.random() * Math.min(moves.length, 3))];
   }
 
-  const budgetMs = levelConfig.aiDepth >= 4 ? 260 : (levelConfig.aiDepth >= 3 ? 200 : 120);
+  const targetDepth = Math.max(1, levelConfig.aiDepth || 2);
+  const budgetMs = targetDepth >= 4 ? 340 : (targetDepth >= 3 ? 240 : 140);
   const deadline = performance.now() + budgetMs;
-  let alpha = -Infinity;
-  let beta = Infinity;
-  let bestScore = isMaxWhite ? -Infinity : Infinity;
-  let bestMoves = [];
-  for (const m of moves) {
-    const { next } = applyMove(s, m);
-    const sc = minimax(next, levelConfig.aiDepth - 1, alpha, beta, !isMaxWhite, deadline);
-    if (isMaxWhite) {
-      if (sc > bestScore) { bestScore = sc; bestMoves = [m]; }
-      else if (sc === bestScore) bestMoves.push(m);
-      alpha = Math.max(alpha, bestScore);
-    } else {
-      if (sc < bestScore) { bestScore = sc; bestMoves = [m]; }
-      else if (sc === bestScore) bestMoves.push(m);
-      beta = Math.min(beta, bestScore);
+
+  // Iterative deepening (1 → targetDepth) guarantees every move is genuinely evaluated even on slow phones!
+  let globalBestMoves = [moves[0]];
+  for (let d = 1; d <= targetDepth; d++) {
+    let alpha = -Infinity;
+    let beta = Infinity;
+    let bestScore = isMaxWhite ? -Infinity : Infinity;
+    let iterBestMoves = [];
+    let completed = true;
+    for (const m of moves) {
+      if (d > 1 && performance.now() > deadline) { completed = false; break; }
+      const { next } = applyMove(s, m);
+      const sc = minimax(next, d - 1, alpha, beta, !isMaxWhite, deadline);
+      if (isMaxWhite) {
+        if (sc > bestScore) { bestScore = sc; iterBestMoves = [m]; }
+        else if (sc === bestScore) iterBestMoves.push(m);
+        alpha = Math.max(alpha, bestScore);
+      } else {
+        if (sc < bestScore) { bestScore = sc; iterBestMoves = [m]; }
+        else if (sc === bestScore) iterBestMoves.push(m);
+        beta = Math.min(beta, bestScore);
+      }
     }
-    if (performance.now() > deadline && bestMoves.length > 0) break;
+    if (completed && iterBestMoves.length > 0) {
+      globalBestMoves = iterBestMoves;
+    } else if (d === 1 && iterBestMoves.length > 0) {
+      globalBestMoves = iterBestMoves;
+      break;
+    } else {
+      break;
+    }
   }
-  return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+  return globalBestMoves[Math.floor(Math.random() * globalBestMoves.length)];
 }
 
 function moveToSimpleNotation(board, m) {
