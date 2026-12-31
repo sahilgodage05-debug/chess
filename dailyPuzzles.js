@@ -4,7 +4,7 @@
  */
 
 export const PUZZLE_STORAGE_KEY = 'soldierChessPuzzleState_v1';
-export const PUZZLE_COIN_REWARD = 400;
+export const PUZZLE_COIN_REWARD = 350;
 export const PUZZLE_STREAK_BONUS = 150;
 
 function parseFenBoard(fenPlacement) {

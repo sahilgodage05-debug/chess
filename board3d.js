@@ -68,12 +68,20 @@ import {
   recordSquadWin,
   recordCaptureStat,
   getAiLevelCoinReward,
+  getAiWinStreakBonus,
   awardPlayerXP,
   getPlayerLevelInfo,
+  formatCoinsCompact,
   HINT_COST_OFFLINE,
   HINT_COST_ONLINE,
-  UNDO_COST_OFFLINE
-} from './progression.js?v=55';
+  UNDO_COST_OFFLINE,
+  ONLINE_WIN_COINS,
+  ONLINE_LOSS_COINS,
+  SQUAD_WIN_COINS,
+  SQUAD_LOSS_COINS,
+  PVP_MATCH_COINS,
+  AI_EFFORT_LOSS_COINS
+} from './progression.js?v=56';
 import { incrementAchievementStat } from './achievements.js?v=14';
 import {
   getDailyPuzzleIndex,
@@ -81,7 +89,7 @@ import {
   recordPuzzleSolved,
   loadPuzzleProgress,
   DAILY_PUZZLES
-} from './dailyPuzzles.js?v=1';
+} from './dailyPuzzles.js?v=2';
 import { warzoneAudio } from './audioEngine.js?v=27';
 
 const TILE_SIZE = 1.05;
@@ -2322,14 +2330,14 @@ function updateHintUndoLabels() {
     setHudBtn(hintBtn, 'hint', hCost > 0 ? `Hint (${hCost}🪙)` : 'Hint (Free)');
     hintBtn.title = hCost > 0
       ? `Best Move Hint (${hCost} Coins)`
-      : 'Best Move Hint (1st Hint Free, then 150 Coins)';
+      : `Best Move Hint (1st Hint Free, then ${HINT_COST_OFFLINE} Coins)`;
   }
   if (undoBtn && !isOnlineMatch) {
     const uCost = matchUndosUsed === 0 ? 0 : UNDO_COST_OFFLINE;
     setHudBtn(undoBtn, 'undo', uCost > 0 ? `Undo (${uCost}🪙)` : 'Undo (Free)');
     undoBtn.title = uCost > 0
       ? `Undo Move (${uCost} Coins)`
-      : 'Undo Move (1st Undo Free, then 100 Coins)';
+      : `Undo Move (1st Undo Free, then ${UNDO_COST_OFFLINE} Coins)`;
   }
 }
 if (hintBtn) {
@@ -3200,7 +3208,11 @@ function syncBoardMeshesFromState() {
 function updateHUD() {
   const rank = getRankForPoints(progress.rankPoints || 0);
   rankChipEl.textContent = `${rank.badge} ${rank.title} (${progress.rankPoints || 0} RP)`;
-  if (coinCountEl) coinCountEl.textContent = String(progress.coins ?? 0);
+  if (coinCountEl) {
+    const c = progress.coins ?? 0;
+    coinCountEl.textContent = formatCoinsCompact(c);
+    coinCountEl.title = `${c.toLocaleString('en-IN')} Military Coins`;
+  }
 
 const advTeamSize = Number(onlineMatchMeta?.teamSize || urlParams.get('size') || 2);
   greetingEl.textContent = gameMode === 'squad'
@@ -3334,13 +3346,15 @@ function checkGameEnd() {
           return true;
         }
         const wonLvl = currentLevelCfg.level;
-        const winCoins = getAiLevelCoinReward(wonLvl);
+        const baseWinCoins = getAiLevelCoinReward(wonLvl);
         progress = unlockNextLevel(wonLvl);
+        progress = recordMatchStats('ai', true, 20);
+        const streakBonus = getAiWinStreakBonus(progress.aiWinStreak || 0);
+        const winCoins = baseWinCoins + streakBonus;
         progress = addCoins(winCoins);
         const xpRes = awardPlayerXP(60, true);
         progress = xpRes.prog;
         const milestone = xpRes.milestone;
-        progress = recordMatchStats('ai', true, 20);
         incrementMissionProgress('win_ai', 1);
         incrementMissionProgress('play_match', 1);
         recordMatchHistory({
@@ -3362,8 +3376,9 @@ function checkGameEnd() {
         const crateRes = recordMilestoneWinForCrate();
         if (coinRewardBox && coinRewardText) {
           coinRewardBox.classList.remove('hidden');
-          const mExtra = milestone.claimed && milestone.coins > 0 ? ` + 🏆 ${milestone.coins} Milestone` : '';
-          coinRewardText.textContent = `+${winCoins} Coins${mExtra} • Check Cards to claim earned cards!`;
+          const sExtra = streakBonus > 0 ? ` (🔥 +${streakBonus} ${progress.aiWinStreak}-Win Streak!)` : '';
+          const mExtra = milestone.claimed && milestone.coins > 0 ? ` + 🏆 ${milestone.coins.toLocaleString('en-IN')} Milestone` : '';
+          coinRewardText.textContent = `+${winCoins.toLocaleString('en-IN')} Coins${sExtra}${mExtra} • Check Cards to claim earned cards!`;
         }
         nextLevelBtn.style.display = wonLvl < MAX_LEVELS ? 'inline-block' : 'none';
         openResultModal('victory');
@@ -3403,8 +3418,8 @@ function checkGameEnd() {
         if (isOnlineMatch) {
           const rRes = updateOnlineRank(isVictory);
           progress = rRes.prog;
-          const winCoins = gameMode === 'squad' ? 1600 : 1200;
-          const lossCoins = gameMode === 'squad' ? 250 : 200;
+          const winCoins = gameMode === 'squad' ? SQUAD_WIN_COINS : ONLINE_WIN_COINS;
+          const lossCoins = gameMode === 'squad' ? SQUAD_LOSS_COINS : ONLINE_LOSS_COINS;
           const earnedCoins = isVictory ? winCoins : lossCoins;
           const xpRes = awardPlayerXP(isVictory ? (gameMode === 'squad' ? 120 : 100) : (gameMode === 'squad' ? 40 : 35), true);
           progress = xpRes.prog;
@@ -3443,7 +3458,7 @@ function checkGameEnd() {
           });
           incrementMissionProgress('play_match', 1);
         } else if (gameMode === 'pvp') {
-          progress = addCoins(150);
+          progress = addCoins(PVP_MATCH_COINS);
           const xpRes = awardPlayerXP(40, true);
           progress = xpRes.prog;
           progress = recordMatchStats('pvp', true, 5);
@@ -3453,12 +3468,12 @@ function checkGameEnd() {
             mode: 'pvp',
             result: 'win',
             detail: `${winner} won 2-Player match (+${xpRes.xpGained} XP)`,
-            coinsEarned: 150,
+            coinsEarned: PVP_MATCH_COINS,
             moves: moveHistory.map((h) => ({ ...h.move, label: h.label }))
           });
           if (coinRewardBox && coinRewardText) {
             coinRewardBox.classList.remove('hidden');
-            coinRewardText.textContent = `+150 Coins & +${xpRes.xpGained} XP (Lv.${xpRes.newLevel})!`;
+            coinRewardText.textContent = `+${PVP_MATCH_COINS} Coins & +${xpRes.xpGained} XP (Lv.${xpRes.newLevel})!`;
           }
           if (xpRes.milestone.claimed && milestoneModal) {
             showMilestonePopup(xpRes.milestone);
@@ -3468,7 +3483,7 @@ function checkGameEnd() {
           if (gameMode === 'ai' && !isTestCardsMode) {
             recordAiLoss();
             if (moveHistory.length >= 10) {
-              aiLossCoins = 100;
+              aiLossCoins = AI_EFFORT_LOSS_COINS;
               progress = addCoins(aiLossCoins);
             }
             const xpRes = awardPlayerXP(20, true);

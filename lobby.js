@@ -49,10 +49,15 @@ import {
   buyBundlePack,
   getPlayerLevelInfo,
   KING_LEVEL_UNLOCKS,
+  formatCoinsCompact,
+  ONLINE_WIN_COINS,
+  SQUAD_WIN_COINS,
+  PVP_MATCH_COINS,
+  DAILY_LOGIN_STREAK_REWARDS,
   TEMP_UNLOCK_ALL_FOR_TESTING,
   TEMP_UNLOCK_ITEMS,
   isTempUnlockedItem
-} from './progression.js?v=55';
+} from './progression.js?v=56';
 import {
   TIER_META,
   MOOD_AVATARS,
@@ -2199,7 +2204,9 @@ function renderHUD() {
     lobbyAchBadge.classList.toggle('hidden', achReadyCount === 0);
   }
   lobbyRankSub.textContent = `${rank.badge} ${rank.title} (${prog.rankPoints || 0} RP) • AI Stage ${prog.unlockedLevel || 1}`;
-  lobbyCoinCount.textContent = String(prog.coins ?? 0);
+  const lc = prog.coins ?? 0;
+  lobbyCoinCount.textContent = formatCoinsCompact(lc);
+  lobbyCoinCount.title = `${lc.toLocaleString('en-IN')} Military Coins`;
 
   const xpFill = document.getElementById('lobbyXpFill');
   const xpText = document.getElementById('lobbyXpText');
@@ -2260,18 +2267,18 @@ function updateModePill() {
   } else if (selectedMode === 'pvp') {
     modePillIcon.innerHTML = MODE_PILL_SVGS.pvp;
     modePillTitle.textContent = '2 PLAYERS (LOCAL)';
-    modePillSub.textContent = 'Pass & Play • +150 Coins/Match';
+    modePillSub.textContent = `Pass & Play • +${PVP_MATCH_COINS} Coins/Match`;
   } else if (selectedMode === 'squad') {
     modePillIcon.innerHTML = MODE_PILL_SVGS.squad;
     modePillTitle.textContent = `ADVENTURE ${selectedSquadSize}v${selectedSquadSize}`;
     const mems = getLocalSquadMembers(currentSquad);
     modePillSub.textContent = selectedSquadSize === 1
-      ? 'Solo Adventure • +1600 Coins/Win'
-      : (mems.length > 1 ? `Team: ${mems.length}/${selectedSquadSize} Kings Ready` : `Invite ${selectedSquadSize - 1} Teammate(s) • +1600`);
+      ? `Solo Adventure • +${SQUAD_WIN_COINS.toLocaleString('en-IN')} Coins/Win`
+      : (mems.length > 1 ? `Team: ${mems.length}/${selectedSquadSize} Kings Ready` : `Invite ${selectedSquadSize - 1} Teammate(s) • +${SQUAD_WIN_COINS.toLocaleString('en-IN')}`);
   } else {
     modePillIcon.innerHTML = MODE_PILL_SVGS.online;
     modePillTitle.textContent = 'ONLINE MATCH';
-    modePillSub.textContent = 'Random / Friend • +1200 Coins/Win';
+    modePillSub.textContent = `Random / Friend • +${ONLINE_WIN_COINS.toLocaleString('en-IN')} Coins/Win`;
   }
 }
 
@@ -3044,13 +3051,14 @@ document.getElementById('closeAnalysisBtn')?.addEventListener('click', () => {
   document.getElementById('analysisModal')?.classList.add('hidden');
 });
 
+// Google Play Store India-aligned SKU tiers (₹19–₹999) — preserves F2P grind prestige!
 const COIN_PACKS = [
-  { sku: 'coins_25',    coins: 5000,   inr: 2,   badge: 'Starter' },
-  { sku: 'coins_100',   coins: 15000,  inr: 5,   badge: 'Value' },
-  { sku: 'coins_400',   coins: 40000,  inr: 10,  badge: '🔥 Popular' },
-  { sku: 'coins_1500',  coins: 100000, inr: 20,  badge: '⚡ Super Deal' },
-  { sku: 'coins_5000',  coins: 240000, inr: 40,  badge: '💎 Best Value' },
-  { sku: 'coins_10000', coins: 700000, inr: 100, badge: '👑 Mega Pack' }
+  { sku: 'coins_starter', coins: 6000,   inr: 19,  badge: 'Starter' },
+  { sku: 'coins_value',   coins: 18000,  inr: 49,  badge: 'Value' },
+  { sku: 'coins_popular', coins: 42000,  inr: 99,  badge: '🔥 Popular' },
+  { sku: 'coins_super',   coins: 120000, inr: 249, badge: '⚡ Super Deal' },
+  { sku: 'coins_best',    coins: 280000, inr: 499, badge: '💎 Best Value' },
+  { sku: 'coins_mega',    coins: 650000, inr: 999, badge: '👑 Mega Pack' }
 ];
 
 function getSkinSlotMatcher(id) {
@@ -3118,7 +3126,7 @@ function openShop() {
     activeShopCategory = 'tactical';
   }
 
-  document.getElementById('shopCoinBalance').textContent = String(coins);
+  document.getElementById('shopCoinBalance').textContent = coins.toLocaleString('en-IN');
   document.querySelectorAll('.shop-tab').forEach((tab) => {
     tab.classList.toggle('active', tab.dataset.shopCat === activeShopCategory);
   });
@@ -3203,7 +3211,7 @@ function openShop() {
         }
         const updatedProg = addCoins(pack.coins);
         const balEl = document.getElementById('shopCoinBalance');
-        if (balEl) balEl.textContent = String(updatedProg?.coins ?? loadProgress().coins ?? 0);
+        if (balEl) balEl.textContent = (updatedProg?.coins ?? loadProgress().coins ?? 0).toLocaleString('en-IN');
         safeRenderHUD();
         showShopConfirmToast(`✅ +${pack.coins.toLocaleString('en-IN')} Coins Added!`);
         recruitTicker.textContent = `🪙 Added +${pack.coins.toLocaleString('en-IN')} Coins (₹${pack.inr} pack)!`;
@@ -3254,11 +3262,11 @@ function openShop() {
       const canBuyBundle = curCoins >= discountedBundleCost;
       bundleBannerEl.innerHTML = `
         <div class="bundle-info">
-          <strong>🎁 ${activeBundle.icon} ${activeBundle.name} Bundle <span class="bundle-save-tag">SAVE 10%</span></strong>
-          <small>${remainingPaidItems.length} items left • ${discountedBundleCost} Coins (was ${rawRemainingCost})</small>
+          <strong>🎁 ${activeBundle.icon} ${activeBundle.name} Bundle <span class="bundle-save-tag">SAVE ${Math.round(BUNDLE_DISCOUNT_RATE * 100)}%</span></strong>
+          <small>${remainingPaidItems.length} items left • ${discountedBundleCost.toLocaleString('en-IN')} Coins (was ${rawRemainingCost.toLocaleString('en-IN')})</small>
         </div>
         <button type="button" class="lobby-btn bundle-buy-btn" id="buyBundleDealBtn" ${canBuyBundle ? '' : 'disabled style="opacity:0.55;"'}>
-          ${canBuyBundle ? `🪙 Buy Bundle (${discountedBundleCost})` : `🔒 Need ${discountedBundleCost} 🪙`}
+          ${canBuyBundle ? `🪙 Buy Bundle (${discountedBundleCost.toLocaleString('en-IN')})` : `🔒 Need ${discountedBundleCost.toLocaleString('en-IN')} 🪙`}
         </button>
       `;
       bundleBannerEl.classList.remove('hidden');
@@ -3278,7 +3286,7 @@ function openShop() {
         const curSel = filteredItems.find((it) => it.id === selectedShopItemId) || filteredItems[0];
         if (curSel) renderSelectedStage(curSel, false);
         safeRenderHUD();
-        recruitTicker.textContent = `🎁 Purchased the ${activeBundle.name} Bundle (10% saved)!`;
+        recruitTicker.textContent = `🎁 Purchased the ${activeBundle.name} Bundle (${Math.round(BUNDLE_DISCOUNT_RATE * 100)}% saved)!`;
         showRewardUnlockPopup({
           typeLabel: 'BUNDLE UNLOCKED',
           title: activeBundle.name,
@@ -3436,7 +3444,7 @@ function openShop() {
     const curProg = loadProgress();
     const curUnlocked = curProg.unlockedItems || [];
     const curEquipped = curProg.equippedItems || [];
-    document.getElementById('shopCoinBalance').textContent = String(curProg.coins ?? 0);
+    document.getElementById('shopCoinBalance').textContent = (curProg.coins ?? 0).toLocaleString('en-IN');
     grid.querySelectorAll('[data-select-item]').forEach((cardEl) => {
       const id = cardEl.getAttribute('data-select-item');
       const it = filteredItems.find((x) => x.id === id);
@@ -4159,15 +4167,44 @@ function renderDailyLoginModal() {
   const claimBtn = document.getElementById('claimDailyBtn');
   if (!claimBtn) return;
 
+  const rewards = Array.isArray(status.rewards) ? status.rewards : DAILY_LOGIN_STREAK_REWARDS;
+  let strip = document.getElementById('dailyStreakStrip');
+  if (!strip && sub && sub.parentElement) {
+    strip = document.createElement('div');
+    strip.id = 'dailyStreakStrip';
+    strip.style.cssText = 'display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:10px 0 6px;';
+    sub.parentElement.appendChild(strip);
+  }
+  if (strip) {
+    strip.innerHTML = rewards.map((amt, i) => {
+      const day = i + 1;
+      const claimed = status.canClaim ? day < status.streakDay : day <= status.streakDay;
+      const isToday = status.canClaim && day === status.streakDay;
+      const isBig = day === rewards.length;
+      const bg = isToday
+        ? 'linear-gradient(180deg,rgba(250,204,21,0.32),rgba(180,83,9,0.28))'
+        : claimed
+          ? 'rgba(34,197,94,0.18)'
+          : 'rgba(15,23,42,0.58)';
+      const border = isToday ? '#facc15' : claimed ? '#22c55e' : 'rgba(148,163,184,0.25)';
+      return `<div style="background:${bg};border:1.5px solid ${border};border-radius:10px;padding:6px 3px;text-align:center;line-height:1.18;">
+        <div style="font-size:0.65rem;font-weight:700;color:${isToday ? '#fde047' : '#94a3b8'};">D${day}</div>
+        <div style="font-size:0.78rem;margin:2px 0;">${claimed ? '✅' : (isBig ? '🎁' : '🪙')}</div>
+        <div style="font-size:0.68rem;font-weight:800;color:#f8fafc;">${formatCoinsCompact(amt)}</div>
+        ${isBig ? '<div style="font-size:0.56rem;color:#fde047;font-weight:700;">+CARD</div>' : ''}
+      </div>`;
+    }).join('');
+  }
+
   if (sub) {
     sub.textContent = status.canClaim
-      ? `Claim +${status.todayReward} Coins today! (Earn Power Cards infinitely via Cards button)`
-      : `Today's coins claimed! Check the Cards button next to Requests to earn & equip cards.`;
+      ? `Day ${status.streakDay}/7 Streak • Claim +${status.todayReward.toLocaleString('en-IN')} Coins${status.grantsCardToday ? ' + FREE Power Card!' : ' today!'}`
+      : `Day ${status.streakDay}/7 claimed! Come back tomorrow to keep your streak alive.`;
   }
 
   claimBtn.disabled = !status.canClaim;
   claimBtn.textContent = status.canClaim
-    ? `🎁 Claim +${status.todayReward} Coins`
+    ? `🎁 Claim Day ${status.streakDay}: +${status.todayReward.toLocaleString('en-IN')} Coins${status.grantsCardToday ? ' + Card' : ''}`
     : '✅ Claimed Today';
 }
 
