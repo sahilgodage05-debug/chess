@@ -1548,6 +1548,226 @@ const landingPulseMat = new THREE.MeshBasicMaterial({
 const landingPulseRing = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.38, 28), landingPulseMat);
 landingPulseRing.rotation.x = -Math.PI / 2;
 landingPulseRing.position.y = 0.094;
+
+// ==================== FLOATING PIECE-JOB HOLOGRAM BADGE (DESKTOP HOVER & MOBILE TAP TOGGLE) ====================
+const PIECE_ROLE_META = {
+  K: { label: 'KING',   w: '♔', b: '♚', fallbackH: 1.48 },
+  Q: { label: 'QUEEN',  w: '♕', b: '♛', fallbackH: 1.40 },
+  R: { label: 'ROOK',   w: '♖', b: '♜', fallbackH: 1.32 },
+  B: { label: 'BISHOP', w: '♗', b: '♝', fallbackH: 1.28 },
+  N: { label: 'KNIGHT', w: '♘', b: '♞', fallbackH: 1.26 },
+  P: { label: 'PAWN',   w: '♙', b: '♟', fallbackH: 1.12 }
+};
+const jobBadgeTexCache = new Map();
+function getJobBadgeTexture(code) {
+  if (jobBadgeTexCache.has(code)) return jobBadgeTexCache.get(code);
+  const team = code[0] === 'b' ? 'b' : 'w';
+  const role = code[1] || 'P';
+  const meta = PIECE_ROLE_META[role] || PIECE_ROLE_META.P;
+  const accent = team === 'w' ? '#fde047' : '#f87171';
+  const glow = team === 'w' ? 'rgba(253,224,71,0.55)' : 'rgba(248,113,113,0.55)';
+  const fillBg = team === 'w' ? 'rgba(15, 23, 42, 0.84)' : 'rgba(30, 12, 18, 0.86)';
+
+  const cv = document.createElement('canvas');
+  cv.width = 256;
+  cv.height = 256;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  // Soft outer glow halo
+  const rg = ctx.createRadialGradient(128, 114, 18, 128, 114, 108);
+  rg.addColorStop(0, glow);
+  rg.addColorStop(0.55, team === 'w' ? 'rgba(253,224,71,0.16)' : 'rgba(248,113,113,0.16)');
+  rg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = rg;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Rounded badge body (fallback to crisp rect on very old Android WebViews)
+  const bx = 46, by = 28, bw = 164, bh = 168, br = 30;
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(bx, by, bw, bh, br);
+  else ctx.rect(bx, by, bw, bh);
+  ctx.fillStyle = fillBg;
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = accent;
+  ctx.stroke();
+
+  // Small downward pointer triangle anchored toward the piece's head
+  ctx.beginPath();
+  ctx.moveTo(106, by + bh - 2);
+  ctx.lineTo(150, by + bh - 2);
+  ctx.lineTo(128, by + bh + 30);
+  ctx.closePath();
+  ctx.fillStyle = fillBg;
+  ctx.fill();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+
+  // Classic chess silhouette glyph
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 96px "Segoe UI Symbol", "Noto Sans Symbols 2", "Apple Symbols", serif';
+  ctx.shadowColor = glow;
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = team === 'w' ? '#fef9c3' : '#fecaca';
+  ctx.fillText(meta[team], 128, 98);
+  ctx.shadowBlur = 0;
+
+  // Crisp uppercase role label
+  ctx.font = '900 28px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = accent;
+  ctx.fillText(meta.label, 128, 165);
+
+  const tex = new THREE.CanvasTexture(cv);
+  if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  jobBadgeTexCache.set(code, tex);
+  return tex;
+}
+
+const jobBadgeMat = new THREE.SpriteMaterial({
+  transparent: true,
+  opacity: 0,
+  depthTest: false,
+  depthWrite: false
+});
+const jobBadgeSprite = new THREE.Sprite(jobBadgeMat);
+jobBadgeSprite.visible = false;
+jobBadgeSprite.renderOrder = 999;
+jobBadgeSprite.scale.set(0.86, 0.86, 1);
+scene.add(jobBadgeSprite);
+
+const jobBadgeState = {
+  hoverCoord: null,   // { r, c } on desktop mouse hover
+  pinnedCoord: null,  // { r, c } on mobile tap / desktop click (toggle off on repeat tap)
+  activeCode: null,
+  activeCoord: null,
+  anchorX: 0,
+  anchorY: 1.4,
+  anchorZ: 0,
+  progress: 0,        // 0 = hidden, 1 = fully shown
+  target: 0,          // 0 or 1
+  age: 0,
+  lastHoverProbeMs: 0
+};
+const _jobBadgeTmpBox = new THREE.Box3();
+
+function measurePieceHeadY(row, col, code) {
+  const role = code?.[1] || 'P';
+  const fallback = (PIECE_ROLE_META[role]?.fallbackH || 1.28) + 0.42;
+  const mesh = pieceGrid[row]?.[col];
+  if (!mesh || !mesh.visible) return fallback;
+  _jobBadgeTmpBox.setFromObject(mesh);
+  if (!isFinite(_jobBadgeTmpBox.max.y)) return fallback;
+  return Math.max(1.05, Math.min(2.65, _jobBadgeTmpBox.max.y + 0.44));
+}
+
+function refreshJobBadgeTarget() {
+  const chosen = jobBadgeState.hoverCoord || jobBadgeState.pinnedCoord;
+  if (!chosen) {
+    jobBadgeState.target = 0;
+    jobBadgeState.activeCoord = null;
+    return;
+  }
+  const code = gameState.board[chosen.r]?.[chosen.c];
+  if (!code) {
+    if (jobBadgeState.hoverCoord && jobBadgeState.hoverCoord.r === chosen.r && jobBadgeState.hoverCoord.c === chosen.c) {
+      jobBadgeState.hoverCoord = null;
+    }
+    if (jobBadgeState.pinnedCoord && jobBadgeState.pinnedCoord.r === chosen.r && jobBadgeState.pinnedCoord.c === chosen.c) {
+      jobBadgeState.pinnedCoord = null;
+    }
+    jobBadgeState.target = 0;
+    jobBadgeState.activeCoord = null;
+    return;
+  }
+  const changedPiece =
+    !jobBadgeState.activeCoord ||
+    jobBadgeState.activeCoord.r !== chosen.r ||
+    jobBadgeState.activeCoord.c !== chosen.c ||
+    jobBadgeState.activeCode !== code;
+
+  jobBadgeState.activeCoord = { r: chosen.r, c: chosen.c };
+  jobBadgeState.activeCode = code;
+  jobBadgeState.anchorX = (chosen.c - 3.5) * TILE_SIZE;
+  jobBadgeState.anchorZ = (chosen.r - 3.5) * TILE_SIZE;
+  jobBadgeState.anchorY = measurePieceHeadY(chosen.r, chosen.c, code);
+  jobBadgeMat.map = getJobBadgeTexture(code);
+  jobBadgeMat.needsUpdate = true;
+
+  if (changedPiece) {
+    // Re-trigger snappy pop-in bounce when switching to a new piece
+    jobBadgeState.progress = Math.min(jobBadgeState.progress, 0.18);
+    jobBadgeState.age = 0;
+  }
+  jobBadgeState.target = 1;
+  jobBadgeSprite.visible = true;
+}
+
+function setHoverPieceBadge(row, col) {
+  if (row == null || col == null) {
+    if (!jobBadgeState.hoverCoord) return;
+    jobBadgeState.hoverCoord = null;
+    refreshJobBadgeTarget();
+    return;
+  }
+  if (jobBadgeState.hoverCoord && jobBadgeState.hoverCoord.r === row && jobBadgeState.hoverCoord.c === col) return;
+  jobBadgeState.hoverCoord = { r: row, c: col };
+  refreshJobBadgeTarget();
+}
+
+function togglePinnedPieceBadge(row, col) {
+  if (jobBadgeState.pinnedCoord && jobBadgeState.pinnedCoord.r === row && jobBadgeState.pinnedCoord.c === col) {
+    // Clicking/tapping the SAME piece again hides the badge cleanly!
+    jobBadgeState.pinnedCoord = null;
+    jobBadgeState.hoverCoord = null;
+    refreshJobBadgeTarget();
+    return false;
+  }
+  jobBadgeState.pinnedCoord = { r: row, c: col };
+  refreshJobBadgeTarget();
+  return true;
+}
+
+function clearPieceJobBadge(clearHover = true) {
+  jobBadgeState.pinnedCoord = null;
+  if (clearHover) jobBadgeState.hoverCoord = null;
+  refreshJobBadgeTarget();
+}
+
+function updateJobBadgeAnimation(dt, elapsed) {
+  if (!jobBadgeSprite.visible && jobBadgeState.target === 0) return;
+  const speed = jobBadgeState.target === 1 ? 6.2 : 7.0;
+  if (jobBadgeState.target === 1) {
+    jobBadgeState.progress = Math.min(1, jobBadgeState.progress + dt * speed);
+    jobBadgeState.age += dt;
+  } else {
+    jobBadgeState.progress = Math.max(0, jobBadgeState.progress - dt * speed);
+  }
+  const p = jobBadgeState.progress;
+  if (p <= 0.001 && jobBadgeState.target === 0) {
+    jobBadgeSprite.visible = false;
+    jobBadgeMat.opacity = 0;
+    return;
+  }
+  // Spring overshoot on pop-in, smooth gentle shrink on exit
+  let scale;
+  let yLift;
+  if (jobBadgeState.target === 1) {
+    const easeOutBack = p < 1 ? (1 + 2.1 * Math.pow(p - 1, 3) + 1.1 * Math.pow(p - 1, 2)) : 1;
+    const breathe = 1 + Math.sin(elapsed * 3.8) * 0.035;
+    scale = 0.86 * Math.max(0.2, easeOutBack) * breathe;
+    yLift = (1 - p) * -0.14 + Math.sin(elapsed * 3.1) * 0.055;
+  } else {
+    scale = 0.86 * (0.58 + 0.42 * p);
+    yLift = (1 - p) * 0.08;
+  }
+  jobBadgeSprite.scale.set(scale, scale, 1);
+  jobBadgeSprite.position.set(jobBadgeState.anchorX, jobBadgeState.anchorY + yLift, jobBadgeState.anchorZ);
+  jobBadgeMat.opacity = Math.min(0.96, p * 1.12);
+}
 landingPulseRing.visible = false;
 slabGroup.add(landingPulseRing);
 let landingPulseLife = 0;
@@ -3311,6 +3531,7 @@ function startLevel(levelNum) {
   selectedSq = null;
   previewEnemySq = null;
   legalMovesForSelected = [];
+  clearPieceJobBadge(true);
   isAnimating = false;
   aiThinking = false;
   isPaused = false;
@@ -3639,6 +3860,7 @@ function checkGameEnd() {
 }
 
 function executeMove(move, isRemote = false) {
+  clearPieceJobBadge(true);
   const pieceCode = gameState.board[move.fromR][move.fromC];
   const snapshot = cloneState(gameState);
   const capWBefore = capturedByWhite.slice();
@@ -3833,8 +4055,27 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   } else {
     hoverTileRing.visible = false;
   }
+  // Desktop hover: show floating chess-job hologram above whichever piece the cursor is over!
+  if (e.pointerType !== 'touch' && !dragStartSq && !isAnimating && !isPaused) {
+    const nowMs = performance.now();
+    if (nowMs - jobBadgeState.lastHoverProbeMs >= 45) {
+      jobBadgeState.lastHoverProbeMs = nowMs;
+      const hovered = pickBoardSquareFromRay();
+      if (hovered && gameState.board[hovered.row]?.[hovered.col]) {
+        const hGhost = activeCardEffects.ghosts.some(
+          (g) => g.r === hovered.row && g.c === hovered.col && g.byTeam !== cardViewPerspective
+        );
+        setHoverPieceBadge(hGhost ? null : hovered.row, hGhost ? null : hovered.col);
+      } else {
+        setHoverPieceBadge(null, null);
+      }
+    }
+  }
 }, { passive: true });
-renderer.domElement.addEventListener('pointerleave', () => { hoverTileRing.visible = false; });
+renderer.domElement.addEventListener('pointerleave', () => {
+  hoverTileRing.visible = false;
+  setHoverPieceBadge(null, null);
+});
 renderer.domElement.addEventListener('wheel', markSceneActive, { passive: true });
 
 function findGridCoordsForPieceRoot(rootObj) {
@@ -3937,14 +4178,25 @@ renderer.domElement.addEventListener('pointerup', async (e) => {
       (g) => g.r === row && g.c === col && g.byTeam !== cardViewPerspective
     );
     if (codePeek && codePeek[0] !== playerSide && !isHiddenGhost) {
+      const stillOn = togglePinnedPieceBadge(row, col);
+      if (!stillOn) {
+        previewEnemySq = null;
+        clearLegalMarkers();
+        updateHUD();
+        return;
+      }
       previewEnemySq = { r: row, c: col };
       const enemyMoves = getLegalMoves({ ...gameState, turn: codePeek[0] }, codePeek[0]).filter(
         (m) => m.fromR === row && m.fromC === col
       );
       showEnemyPreviewMarkers(enemyMoves, gameState.board, previewEnemySq);
       statusEl.textContent = `👁️ Enemy ${FILES[col].toUpperCase()}${8 - row} moves (view only)`;
-    } else if (previewEnemySq) {
+    } else if (codePeek && codePeek[0] === playerSide) {
+      // Allow inspecting your own pieces while waiting for opponent's turn!
+      togglePinnedPieceBadge(row, col);
+    } else if (previewEnemySq || jobBadgeState.pinnedCoord) {
       previewEnemySq = null;
+      clearPieceJobBadge(true);
       clearLegalMarkers();
       updateHUD();
     }
@@ -4041,11 +4293,23 @@ renderer.domElement.addEventListener('pointerup', async (e) => {
   if (clickedCode && clickedCode[0] === gameState.turn) {
     const isFrozen = activeCardEffects.freezes.some((f) => f.r === row && f.c === col && f.byTeam !== gameState.turn);
     if (isFrozen) {
+      togglePinnedPieceBadge(row, col);
       statusEl.textContent = '🧊 This piece is Frozen for 1 turn!';
+      return;
+    }
+    // Tapping the already-selected friendly piece again hides its floating job badge (and clears selection)!
+    if (selectedSq && selectedSq.r === row && selectedSq.c === col) {
+      clearPieceJobBadge(true);
+      previewEnemySq = null;
+      selectedSq = null;
+      legalMovesForSelected = [];
+      clearLegalMarkers();
+      updateHUD();
       return;
     }
     previewEnemySq = null;
     selectedSq = { r: row, c: col };
+    togglePinnedPieceBadge(row, col);
     legalMovesForSelected = getLegalMoves(gameState, gameState.turn).filter(
       m => m.fromR === row && m.fromC === col
     );
@@ -4057,6 +4321,7 @@ renderer.domElement.addEventListener('pointerup', async (e) => {
       (g) => g.r === row && g.c === col && g.byTeam !== cardViewPerspective
     );
     if (isHiddenGhost) {
+      clearPieceJobBadge(true);
       previewEnemySq = null;
       selectedSq = null;
       legalMovesForSelected = [];
@@ -4066,6 +4331,13 @@ renderer.domElement.addEventListener('pointerup', async (e) => {
     }
     selectedSq = null;
     legalMovesForSelected = [];
+    const stillOn = togglePinnedPieceBadge(row, col);
+    if (!stillOn) {
+      previewEnemySq = null;
+      clearLegalMarkers();
+      updateHUD();
+      return;
+    }
     previewEnemySq = { r: row, c: col };
     const enemyMoves = getLegalMoves({ ...gameState, turn: clickedCode[0] }, clickedCode[0]).filter(
       (m) => m.fromR === row && m.fromC === col
@@ -4073,6 +4345,7 @@ renderer.domElement.addEventListener('pointerup', async (e) => {
     showEnemyPreviewMarkers(enemyMoves, gameState.board, previewEnemySq);
     statusEl.textContent = `👁️ Enemy ${FILES[col].toUpperCase()}${8 - row} moves (view only)`;
   } else {
+    clearPieceJobBadge(true);
     previewEnemySq = null;
     selectedSq = null;
     legalMovesForSelected = [];
@@ -4631,10 +4904,16 @@ function animate() {
     activeBloodPools.length > 0 ||
     activeFlashes.length > 0 ||
     activeSparks.length > 0 ||
+    jobBadgeSprite.visible ||
     gunFlashTimer > 0 ||
     cameraShake > 0.002 ||
     desiredCamPos !== null ||
     (performance.now() - lastInteractionAt) < 1200;
+
+  // Update floating piece-job hologram badge smoothly (0 cost when hidden!)
+  if (jobBadgeSprite.visible || jobBadgeState.target === 1) {
+    updateJobBadgeAnimation(rawDt, t);
+  }
 
   // Adaptive idle frame pacing driven by selected Graphics Quality preset
   if (gfxCfg.idleThrottleMs > 0 && !hasDynamicActivity) {
