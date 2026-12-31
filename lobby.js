@@ -83,7 +83,7 @@ import {
   saveLobbyStagePrefs,
   isLobbyExtraUnlocked
 } from './lobbyThemes.js?v=8';
-import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=9';
+import { StorePreview3D, SHOP_CHAR_MODELS } from './storePreview3d.js?v=10';
 import { CARD_DEFS, MAX_CARD_LOADOUT, getCardDef } from './cards.js?v=3';
 import { THEME_GROUND_META, getThemeGroundTexture, buildThemeGroundDressing, buildThemedArenaFrame, buildAmbientArenaParticles } from './themeGrounds.js?v=8';
 import { analyzeGameMoves } from './chessEngine.js?v=22';
@@ -1253,7 +1253,14 @@ function fitAndGroundLobbyKing(gltf, kingInfo, posX) {
       mixer = new THREE.AnimationMixer(model);
       mixer.clipAction(idle).play();
       mixer.update(0.016);
-    } else if (kingInfo?.id !== 'cube-king') {
+    } else if (kingInfo?.id === 'cube-king') {
+      // Lower Obsidian Troll's T-pose arms straight down cleanly at his sides (matches cube_king_shop.png!)
+      model.traverse((o) => {
+        if (!o.isBone) return;
+        if (o.name === 'ArmL' || o.name === 'Arm.L') o.rotateZ(-1.38);
+        else if (o.name === 'ArmR' || o.name === 'Arm.R') o.rotateZ(1.38);
+      });
+    } else {
       const calm = clips.find((c) => /(^|\|)walk(\.\d+)?$/i.test(c.name || ''));
       if (calm) {
         const poseMixer = new THREE.AnimationMixer(model);
@@ -1416,6 +1423,7 @@ function loadLobbyKingModel(forceFallback = false) {
           while (p) {
             if (p === kingPivot || p === heroPedestal.group || p === ground || p === lobbyParticles) return true;
             if (lobbyThemePropsRoot.userData._ambientPts && p === lobbyThemePropsRoot.userData._ambientPts.points) return true;
+            if (lobbyThemePropsRoot.userData._heroStage?.stageGrp && p === lobbyThemePropsRoot.userData._heroStage.stageGrp) return true;
             if (partnerSlots.some((s) => s.pedestal?.group === p || s.root === p)) return true;
             p = p.parent;
           }
@@ -5687,10 +5695,102 @@ function applyLobbyStage({ boardThemeId, skyId, decorId, ringId, particles, isLe
     lobbyThemePropsRoot.userData._activeGroundDressing = gdGrp;
   }
 
-  // ==================== THEMED CHESSBOARD FLOOR RIGHT UNDER THE HERO PEDESTAL ====================
-  // Show the sleek matching themed chessboard floor directly beneath every King (as requested!)
-  boardGroup.visible = true;
-  if (lobbyThemePropsRoot.userData._heroStage?.stageGrp) {
+  // ==================== HYPERION MECH (board-space) HERO DAIS vs THEMED CHESSBOARD FLOOR ====================
+  // Restore the exact circular cyan-trimmed hero stage dais for Space/Hyperion Mech; keep matching themed chessboard on other lobbies.
+  const useSpaceHeroStage = theme.id === 'board-space';
+  boardGroup.visible = !useSpaceHeroStage;
+  if (useSpaceHeroStage) {
+    if (!lobbyThemePropsRoot.userData._heroStage) {
+      const stageGrp = new THREE.Group();
+      const sc = document.createElement('canvas');
+      sc.width = sc.height = 512;
+      const sctx = sc.getContext('2d');
+      const sg = sctx.createRadialGradient(256, 256, 18, 256, 256, 256);
+      sg.addColorStop(0.0, 'rgba(255,255,255,0.28)');
+      sg.addColorStop(0.45, 'rgba(180,192,210,0.16)');
+      sg.addColorStop(0.75, 'rgba(60,72,92,0.18)');
+      sg.addColorStop(1.0, 'rgba(15,23,42,0.45)');
+      sctx.fillStyle = '#334155';
+      sctx.fillRect(0, 0, 512, 512);
+      sctx.fillStyle = sg;
+      sctx.fillRect(0, 0, 512, 512);
+      sctx.strokeStyle = 'rgba(255,255,255,0.18)';
+      sctx.lineWidth = 3;
+      [92, 152, 206, 240].forEach((rr) => {
+        sctx.beginPath(); sctx.arc(256, 256, rr, 0, Math.PI * 2); sctx.stroke();
+      });
+      for (let a = 0; a < 12; a++) {
+        const ang = (a / 12) * Math.PI * 2;
+        sctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        sctx.lineWidth = 2;
+        sctx.beginPath();
+        sctx.moveTo(256 + Math.cos(ang) * 92, 256 + Math.sin(ang) * 92);
+        sctx.lineTo(256 + Math.cos(ang) * 240, 256 + Math.sin(ang) * 240);
+        sctx.stroke();
+      }
+      const stageTex = new THREE.CanvasTexture(sc);
+      if ('colorSpace' in stageTex) stageTex.colorSpace = THREE.SRGBColorSpace;
+      const outerMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.72, metalness: 0.35 });
+      const innerMat = new THREE.MeshStandardMaterial({ map: stageTex, color: '#cbd5e1', roughness: 0.56, metalness: 0.30 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: '#eab308', emissive: '#eab308', emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.6 });
+      const pillarMat = new THREE.MeshStandardMaterial({ color: '#273244', roughness: 0.62, metalness: 0.42 });
+      const capMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
+      const outerStep = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.5, 0.24, 48), outerMat);
+      outerStep.position.y = -0.30;
+      outerStep.receiveShadow = true;
+      stageGrp.add(outerStep);
+      const midStep = new THREE.Mesh(new THREE.CylinderGeometry(3.25, 3.55, 0.22, 48), outerMat);
+      midStep.position.y = -0.10;
+      midStep.receiveShadow = true;
+      stageGrp.add(midStep);
+      const topPlate = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.75, 0.08, 48), innerMat);
+      topPlate.position.y = BOARD_TILE_TOP_Y - 0.04;
+      topPlate.receiveShadow = true;
+      stageGrp.add(topPlate);
+      const outerGlowRing = new THREE.Mesh(new THREE.RingGeometry(2.58, 2.72, 64), trimMat);
+      outerGlowRing.rotation.x = -Math.PI / 2;
+      outerGlowRing.position.y = BOARD_TILE_TOP_Y + 0.003;
+      stageGrp.add(outerGlowRing);
+      const lowerGlowRing = new THREE.Mesh(new THREE.RingGeometry(3.32, 3.42, 64), trimMat);
+      lowerGlowRing.rotation.x = -Math.PI / 2;
+      lowerGlowRing.position.y = 0.014;
+      stageGrp.add(lowerGlowRing);
+      [
+        [-3.15, -2.35, 1.55],
+        [ 3.15, -2.35, 1.55],
+        [-4.65, -0.55, 1.05],
+        [ 4.65, -0.55, 1.05]
+      ].forEach(([px, pz, ph]) => {
+        const col = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.22, 6), outerMat);
+        base.position.y = 0.11;
+        const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.30, ph, 0.30), pillarMat);
+        shaft.position.y = 0.22 + ph / 2;
+        shaft.rotation.y = Math.PI / 4;
+        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), capMat);
+        cap.position.y = 0.22 + ph + 0.20;
+        col.add(base, shaft, cap);
+        col.position.set(px, -0.18, pz);
+        col.lookAt(0, 0, 0);
+        stageGrp.add(col);
+      });
+      scene.add(stageGrp);
+      lobbyThemePropsRoot.userData._heroStage = { stageGrp, outerMat, innerMat, trimMat, pillarMat, capMat };
+    }
+    const hs = lobbyThemePropsRoot.userData._heroStage;
+    const aMeta = THEME_ARENA_META[theme.id];
+    hs.outerMat.color.set(aMeta ? aMeta.slabColor : '#2c261f');
+    hs.outerMat.roughness = aMeta ? aMeta.slabRough : 0.78;
+    hs.outerMat.metalness = aMeta ? aMeta.slabMetal : 0.25;
+    hs.innerMat.color.set(aMeta ? aMeta.lightBase : '#cbd5e1');
+    hs.pillarMat.color.set(aMeta ? aMeta.rimColor : '#3b3329');
+    const accentHex = aMeta ? aMeta.accentColor : '#22d3ee';
+    hs.trimMat.color.set(accentHex);
+    hs.trimMat.emissive.set(accentHex);
+    hs.trimMat.emissiveIntensity = aMeta ? Math.max(0.38, aMeta.trimEmissive) : 0.45;
+    hs.capMat.color.set(accentHex);
+    hs.stageGrp.visible = true;
+  } else if (lobbyThemePropsRoot.userData._heroStage?.stageGrp) {
     lobbyThemePropsRoot.userData._heroStage.stageGrp.visible = false;
   }
   if (!lobbyThemePropsRoot.userData._arenaFrameCache) {

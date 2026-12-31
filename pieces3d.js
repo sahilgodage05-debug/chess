@@ -138,11 +138,32 @@ function findClipByKeywords(clips, keywords, excludeKeywords = []) {
 /**
  * Preloads all 6 custom .glb 3D character models in parallel
  */
+function buildCubeKingArmsDownIdleClip(model, armAngle = 1.38) {
+  const tracks = [];
+  model.traverse((o) => {
+    if (!o.isBone) return;
+    const savedQ = o.quaternion.clone();
+    if (o.name === 'ArmL' || o.name === 'Arm.L') o.rotateZ(-armAngle);
+    else if (o.name === 'ArmR' || o.name === 'Arm.R') o.rotateZ(armAngle);
+    const p = o.position;
+    const q = o.quaternion;
+    const s = o.scale;
+    tracks.push(
+      new THREE.VectorKeyframeTrack(`${o.name}.position`, [0, 1], [p.x, p.y, p.z, p.x, p.y, p.z]),
+      new THREE.QuaternionKeyframeTrack(`${o.name}.quaternion`, [0, 1], [q.x, q.y, q.z, q.w, q.x, q.y, q.z, q.w]),
+      new THREE.VectorKeyframeTrack(`${o.name}.scale`, [0, 1], [s.x, s.y, s.z, s.x, s.y, s.z])
+    );
+    o.quaternion.copy(savedQ);
+  });
+  return tracks.length > 0 ? new THREE.AnimationClip('Idle', 1.0, tracks) : null;
+}
+
 export async function preloadModels(onProgress, equippedItems = [], onlineTeamSkins = null) {
   const pathsToLoad = { ...MODEL_PATHS };
   const activeAttackStyles = {};
   const activeScaleMults = {};
   const activeClampHoriz = {};
+  const activeSkinIds = {};
   const isOnlineTeams = Boolean(onlineTeamSkins && (Array.isArray(onlineTeamSkins.w) || Array.isArray(onlineTeamSkins.b)));
   cachedModels._onlineMode = isOnlineTeams;
 
@@ -153,6 +174,7 @@ export async function preloadModels(onProgress, equippedItems = [], onlineTeamSk
         if (teamEq.includes(skinId)) {
           const key = `${t}_${cfg.type}`;
           pathsToLoad[`${key}_skin`] = cfg.path;
+          activeSkinIds[key] = skinId;
           if (cfg.attackStyle) activeAttackStyles[key] = cfg.attackStyle;
           if (cfg.scaleMult) activeScaleMults[key] = cfg.scaleMult;
           if (cfg.clampHoriz) activeClampHoriz[key] = true;
@@ -166,6 +188,7 @@ export async function preloadModels(onProgress, equippedItems = [], onlineTeamSk
     for (const [skinId, cfg] of Object.entries(SKIN_MAP)) {
       if (Array.isArray(equippedItems) && equippedItems.includes(skinId)) {
         pathsToLoad[`${cfg.type}_skin`] = cfg.path;
+        activeSkinIds[cfg.type] = skinId;
         if (cfg.attackStyle) activeAttackStyles[cfg.type] = cfg.attackStyle;
         if (cfg.scaleMult) activeScaleMults[cfg.type] = cfg.scaleMult;
         if (cfg.clampHoriz) activeClampHoriz[cfg.type] = true;
@@ -178,6 +201,7 @@ export async function preloadModels(onProgress, equippedItems = [], onlineTeamSk
   cachedModels._attackStyles = activeAttackStyles;
   cachedModels._scaleMults = activeScaleMults;
   cachedModels._clampHoriz = activeClampHoriz;
+  cachedModels._skinIds = activeSkinIds;
   const loadEntries = Object.entries(pathsToLoad).filter(([k]) => !k.endsWith('_attackStyle'));
   const total = loadEntries.length;
   let loaded = 0;
@@ -270,8 +294,11 @@ function createGLBPiece(type, team, targetHeight = 1.18) {
   if (clips.length > 0) {
     mixer = new THREE.AnimationMixer(model);
 
-    const idleClip =
-      findClipByKeywords(clips, ['idle', 'stand', 'breath']) || clips[0];
+    const skinId = (hasCustomSkin && cachedModels._skinIds && cachedModels._skinIds[skinKey]) || null;
+    let idleClip = findClipByKeywords(clips, ['idle', 'stand', 'breath']);
+    if (!idleClip && skinId === 'cube-king') {
+      idleClip = buildCubeKingArmsDownIdleClip(model, 1.38);
+    }
     const walkClip =
       findClipByKeywords(clips, ['walk', 'run', 'march', 'move'], ['shoot', 'fire', 'death', 'die']) ||
       (clips[1] && !/shoot|fire|attack|throw|death|die|dead/i.test(clips[1].name || '') ? clips[1] : null);

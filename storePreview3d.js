@@ -445,7 +445,24 @@ export class StorePreview3D {
         let idleClip = null;
         if (clips.length > 0) {
           this.mixer = new THREE.AnimationMixer(model);
-          idleClip = findClip(clips, ['idle', 'stand', 'breath'], ['death', 'walk', 'run', 'shoot', 'attack']) || clips[0];
+          idleClip = findClip(clips, ['idle', 'stand', 'breath'], ['death', 'walk', 'run', 'shoot', 'attack']);
+          if (!idleClip && skinId === 'cube-king') {
+            const tracks = [];
+            model.traverse((o) => {
+              if (!o.isBone) return;
+              const savedQ = o.quaternion.clone();
+              if (o.name === 'ArmL' || o.name === 'Arm.L') o.rotateZ(-1.38);
+              else if (o.name === 'ArmR' || o.name === 'Arm.R') o.rotateZ(1.38);
+              const p = o.position, q = o.quaternion, s = o.scale;
+              tracks.push(
+                new THREE.VectorKeyframeTrack(`${o.name}.position`, [0, 1], [p.x, p.y, p.z, p.x, p.y, p.z]),
+                new THREE.QuaternionKeyframeTrack(`${o.name}.quaternion`, [0, 1], [q.x, q.y, q.z, q.w, q.x, q.y, q.z, q.w]),
+                new THREE.VectorKeyframeTrack(`${o.name}.scale`, [0, 1], [s.x, s.y, s.z, s.x, s.y, s.z])
+              );
+              o.quaternion.copy(savedQ);
+            });
+            if (tracks.length > 0) idleClip = new THREE.AnimationClip('Idle', 1.0, tracks);
+          }
           const walkClip = findClip(clips, ['walk', 'run', 'move', 'jog'], ['death', 'idle', 'shoot', 'attack']);
           const atkClip = findClip(clips, ['shoot', 'attack', 'slash', 'swing', 'punch', 'strike', 'bite', 'cast', 'fire', 'kick', 'stab', 'throw', 'hit'], ['death', 'idle', 'walk', 'run']);
 
